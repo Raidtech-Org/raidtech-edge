@@ -1,0 +1,108 @@
+# Raidtech Edge Hub - system tray icon.
+# Driven by the hub through stdin/stdout, one JSON object per line:
+#   hub  -> tray : {"labels":{...}}  once, then {"tooltip":"...","status":"...","online":true,"autostart":false}
+#   tray -> hub  : a command name per line (edit-launcher, open-folder, open-logs, toggle-autostart, quit)
+# The tray exits by itself when stdin closes (hub stopped). ASCII only: labels come from the hub.
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+function New-HubIcon([bool]$online) {
+  $bmp = New-Object System.Drawing.Bitmap 32, 32
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.Clear([System.Drawing.Color]::Transparent)
+  $bg = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 11, 13, 18))
+  $g.FillEllipse($bg, 0, 0, 31, 31)
+  $accent = [System.Drawing.Color]::FromArgb(255, 124, 92, 255)
+  $pen = New-Object System.Drawing.Pen $accent, 2.5
+  $g.DrawRectangle($pen, 6, 11, 20, 10)
+  $fill = New-Object System.Drawing.SolidBrush $accent
+  $g.FillRectangle($fill, 9, 14, 4, 4)
+  $g.FillRectangle($fill, 15, 14, 4, 4)
+  if ($online) { $dot = [System.Drawing.Color]::FromArgb(255, 34, 197, 94) } else { $dot = [System.Drawing.Color]::FromArgb(255, 148, 163, 184) }
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush $dot), 21, 21, 10, 10)
+  $g.Dispose()
+  return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+}
+
+function Send-Command([string]$name) {
+  [Console]::Out.WriteLine($name)
+  [Console]::Out.Flush()
+}
+
+$icons = @{ $true = (New-HubIcon $true); $false = (New-HubIcon $false) }
+
+$tray = New-Object System.Windows.Forms.NotifyIcon
+$tray.Icon = $icons[$false]
+$tray.Text = "Raidtech Edge Hub"
+
+$menu = New-Object System.Windows.Forms.ContextMenuStrip
+$statusItem = New-Object System.Windows.Forms.ToolStripMenuItem "Raidtech Edge Hub"
+$statusItem.Enabled = $false
+$editItem = New-Object System.Windows.Forms.ToolStripMenuItem "Edit apps"
+$editItem.add_Click({ Send-Command "edit-launcher" })
+$folderItem = New-Object System.Windows.Forms.ToolStripMenuItem "Open folder"
+$folderItem.add_Click({ Send-Command "open-folder" })
+$logsItem = New-Object System.Windows.Forms.ToolStripMenuItem "Logs"
+$logsItem.add_Click({ Send-Command "open-logs" })
+$autoItem = New-Object System.Windows.Forms.ToolStripMenuItem "Start with Windows"
+$autoItem.add_Click({ Send-Command "toggle-autostart" })
+$quitItem = New-Object System.Windows.Forms.ToolStripMenuItem "Quit"
+$quitItem.add_Click({ Send-Command "quit" })
+
+[void]$menu.Items.Add($statusItem)
+[void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+[void]$menu.Items.Add($editItem)
+[void]$menu.Items.Add($folderItem)
+[void]$menu.Items.Add($logsItem)
+[void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+[void]$menu.Items.Add($autoItem)
+[void]$menu.Items.Add($quitItem)
+
+$tray.ContextMenuStrip = $menu
+$tray.add_DoubleClick({ Send-Command "edit-launcher" })
+$tray.Visible = $true
+
+function Update-Tray($msg) {
+  if ($msg.labels) {
+    $editItem.Text = $msg.labels.edit
+    $folderItem.Text = $msg.labels.folder
+    $logsItem.Text = $msg.labels.logs
+    $autoItem.Text = $msg.labels.autostart
+    $quitItem.Text = $msg.labels.quit
+  }
+  if ($null -ne $msg.status) { $statusItem.Text = $msg.status }
+  if ($null -ne $msg.tooltip) {
+    # NotifyIcon.Text is limited to 63 characters.
+    $t = [string]$msg.tooltip
+    if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }
+    $tray.Text = $t
+  }
+  if ($null -ne $msg.online) { $tray.Icon = $icons[[bool]$msg.online] }
+  if ($null -ne $msg.autostart) { $autoItem.Checked = [bool]$msg.autostart }
+}
+
+$script:pending = [Console]::In.ReadLineAsync()
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 150
+$timer.add_Tick({
+  while ($script:pending.IsCompleted) {
+    $line = $script:pending.Result
+    if ($null -eq $line) {
+      # stdin closed: the hub is gone.
+      $timer.Stop()
+      $tray.Visible = $false
+      $tray.Dispose()
+      [System.Windows.Forms.Application]::Exit()
+      return
+    }
+    try { Update-Tray ($line | ConvertFrom-Json) } catch { }
+    $script:pending = [Console]::In.ReadLineAsync()
+  }
+})
+$timer.Start()
+
+[System.Windows.Forms.Application]::Run()

@@ -1,16 +1,20 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { HUB_PORT } from "@raidtech/protocol";
-import { createLogger, type Logger } from "./log.ts";
+import { isAutostartEnabled, setAutostart } from "./autostart.ts";
+import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
 import type { HubModule } from "./module.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
 import { createUiModule } from "./modules/ui/index.ts";
 import { dataDir } from "./paths.ts";
 import { startHub } from "./server.ts";
+import { startTray, type TrayCommand } from "./tray/index.ts";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
+const ENTRY = path.join(import.meta.dirname, "main.ts");
 
 /**
  * Third-party modules: <dataDir>/modules/<name>/index.js (or .mjs), default export = HubModule
@@ -38,10 +42,16 @@ async function loadExternalModules(dir: string, log: Logger): Promise<HubModule[
   return found;
 }
 
+/** Open a file or folder for the user, detached from the hub. */
+function open(program: string, target: string) {
+  spawn(program, [target], { detached: true, stdio: "ignore" }).unref();
+}
+
 async function main() {
-  const log = createLogger();
   const home = dataDir();
   fs.mkdirSync(home, { recursive: true });
+  const logFile = path.join(home, "hub.log");
+  const log = createLogger("hub", [consoleSink, fileSink(logFile)]);
   log.info(`Raidtech Edge Hub v${VERSION} — data: ${home}`);
 
   // Widget UI bundle: RAIDTECH_UI_DIR, else the widget build output of this repo.
@@ -54,9 +64,24 @@ async function main() {
     ...(await loadExternalModules(path.join(home, "modules"), log)),
   ];
 
+  let tray: ReturnType<typeof startTray>;
+  let autostart = false;
+  const describe = (clients: number) => ({
+    online: clients > 0,
+    status: clients > 0 ? `Connecté · ${clients} widget${clients > 1 ? "s" : ""}` : "En attente du widget…",
+    tooltip: `Raidtech Edge Hub · ${clients > 0 ? "connecté" : "en attente"}`,
+  });
+
   let hub;
   try {
-    hub = await startHub({ port: HUB_PORT, version: VERSION, dataDir: home, modules, log });
+    hub = await startHub({
+      port: HUB_PORT,
+      version: VERSION,
+      dataDir: home,
+      modules,
+      log,
+      onClientsChanged: (n) => tray?.update(describe(n)),
+    });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
       log.error(`port ${HUB_PORT} already in use: is another Raidtech Edge Hub already running?`);
@@ -65,13 +90,45 @@ async function main() {
     throw err;
   }
 
+  let stopping = false;
   const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
     log.info("shutting down…");
+    tray?.close();
     await hub.close();
     process.exit(0);
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+
+  if (!process.argv.includes("--no-tray")) {
+    const onCommand = async (cmd: TrayCommand) => {
+      switch (cmd) {
+        case "edit-launcher":
+          return open("notepad.exe", path.join(home, "modules-data", "launcher", "launcher.json"));
+        case "open-folder":
+          return open("explorer.exe", home);
+        case "open-logs":
+          return open("notepad.exe", logFile);
+        case "toggle-autostart":
+          try {
+            await setAutostart(!autostart, ENTRY);
+            autostart = await isAutostartEnabled();
+            log.info(`start with Windows: ${autostart ? "on" : "off"}`);
+            tray?.update({ autostart });
+          } catch (err) {
+            log.error("cannot change autostart:", err);
+          }
+          return;
+        case "quit":
+          return shutdown();
+      }
+    };
+    tray = startTray(onCommand, log);
+    autostart = await isAutostartEnabled();
+    tray?.update({ ...describe(0), autostart });
+  }
 }
 
 main().catch((err) => {

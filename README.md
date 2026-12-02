@@ -40,7 +40,12 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [d
    pnpm install
    pnpm hub
    ```
-   Laisse cette fenêtre ouverte (un installateur et une icône de barre des tâches arrivent, voir la feuille de route).
+   Une icône apparaît dans la barre des tâches (zone de notification). Pour le lancer **sans fenêtre de console** :
+   ```powershell
+   pnpm hub:bg
+   ```
+   Clic droit sur l'icône : modifier les applications, ouvrir le dossier de config, voir les journaux,
+   **Démarrer avec Windows**, quitter. Le point de l'icône passe au vert quand le widget est connecté.
 3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
 4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.
 
@@ -67,7 +72,8 @@ Au premier démarrage, le hub crée
 ## Développement
 
 ```powershell
-pnpm hub     # lance le hub
+pnpm hub     # lance le hub dans ce terminal (+ icône de barre des tâches ; --no-tray pour s'en passer)
+pnpm hub:bg  # lance le hub en arrière-plan, sans console (journaux : %APPDATA%\RaidtechEdge\hub.log)
 pnpm dev     # reconstruit l'UI à chaque sauvegarde → l'Edge se recharge ; aperçu : http://localhost:5173/widget/preview.html
 pnpm test    # tests du hub
 pnpm typecheck

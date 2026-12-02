@@ -20,6 +20,8 @@ export interface HubOptions {
   dataDir: string;
   modules: HubModule[];
   log: Logger;
+  /** Called whenever the number of connected widgets changes (tray status). */
+  onClientsChanged?(count: number): void;
 }
 
 export interface Hub {
@@ -93,6 +95,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   }
 
   const notifyClients = () => {
+    opts.onClientsChanged?.(clients.size);
     for (const mod of modules.values()) {
       try {
         mod.onClientsChanged?.(clients.size);

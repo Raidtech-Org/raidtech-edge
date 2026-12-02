@@ -1,0 +1,67 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
+import readline from "node:readline";
+import type { Logger } from "../log.ts";
+
+export type TrayCommand = "edit-launcher" | "open-folder" | "open-logs" | "toggle-autostart" | "quit";
+
+export interface TrayState {
+  online: boolean;
+  status: string;
+  tooltip: string;
+  autostart: boolean;
+}
+
+export interface Tray {
+  update(state: Partial<TrayState>): void;
+  close(): void;
+}
+
+const LABELS = {
+  edit: "Modifier les applications…",
+  folder: "Ouvrir le dossier de configuration",
+  logs: "Voir les journaux",
+  autostart: "Démarrer avec Windows",
+  quit: "Quitter Raidtech Edge Hub",
+};
+
+/**
+ * Windows tray icon, implemented as a small PowerShell/WinForms helper (tray.ps1)
+ * so the hub needs no native Node addon. Returns undefined when not on Windows.
+ */
+export function startTray(onCommand: (cmd: TrayCommand) => void, log: Logger): Tray | undefined {
+  if (process.platform !== "win32") return undefined;
+  const script = path.join(import.meta.dirname, "tray.ps1");
+  let child: ChildProcess | undefined = spawn(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden", "-File", script],
+    { stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
+  );
+
+  const send = (msg: object) => {
+    if (child?.stdin?.writable) child.stdin.write(JSON.stringify(msg) + "\n");
+  };
+
+  child.on("error", (err) => log.warn(`tray unavailable: ${err.message}`));
+  child.on("exit", (code) => {
+    if (child) log.warn(`tray helper exited (code ${code})`);
+    child = undefined;
+  });
+  child.stderr?.on("data", (d) => log.warn(`tray: ${String(d).trim()}`));
+  readline.createInterface({ input: child.stdout! }).on("line", (line) => {
+    const cmd = line.trim() as TrayCommand;
+    if (cmd) onCommand(cmd);
+  });
+
+  send({ labels: LABELS });
+
+  return {
+    update: (state) => send(state),
+    close() {
+      const c = child;
+      child = undefined;
+      c?.stdin?.end(); // the helper removes its icon and exits when stdin closes
+      setTimeout(() => c?.kill(), 1500).unref();
+    },
+  };
+}

@@ -11,6 +11,7 @@
   },
   "scripts": {
     "hub": "pnpm --filter @raidtech/edge-hub start",
+    "hub:bg": "pnpm --filter @raidtech/edge-hub background",
     "dev": "pnpm --filter @raidtech/widget dev",
     "build": "pnpm --filter @raidtech/widget build",
     "package": "pnpm --filter @raidtech/widget package",

@@ -11,7 +11,9 @@
 - [x] Installer le widget sur le XENEON EDGE (import OK, connexion hub OK)
 - [x] Vérifier le tactile (lancement d'applis depuis l'écran) et l'Origin envoyé par iCUE (`null`)
 - [ ] Mesurer les 8 layouts, ajuster le CSS
-- [ ] Hub : icône de barre des tâches, démarrage avec Windows, exécutable unique (Node SEA) + installateur
+- [x] Hub : icône de barre des tâches (menu, état de connexion), démarrage avec Windows, lancement sans console, journal fichier
+- [x] Interface servie par le hub : mises à jour sans réimport, rechargement automatique
+- [ ] Hub : exécutable unique (Node SEA) + installateur, pour ne plus dépendre de Node/pnpm
 - [ ] Page de config du lanceur (ajout d'applis depuis le PC, glisser-déposer)
 
 ## v0.3 — Module Discord
