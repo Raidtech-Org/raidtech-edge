@@ -4,7 +4,8 @@ import { HUB_HTTP } from "../../hub.ts";
 import { loadPref, savePref } from "../../hooks.ts";
 import { BellIcon, CloseIcon, HangUpIcon, PhoneIcon, StarIcon } from "../../icons.tsx";
 import { Sheet, useDiscordCall } from "./parts.tsx";
-import { dismissPopup } from "./store.ts";
+import { groupNotifications, splitTitle } from "./notifs.ts";
+import { dismissPopup, useDms } from "./store.ts";
 
 const ignore = () => {};
 
@@ -85,13 +86,20 @@ export function CallBanner({ state }: { state: DiscordState }) {
 /** DMs and mentions popping up for a few seconds; tap to read them. */
 export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOpen(n: DiscordNotification): void }) {
   if (!popups.length) return null;
+  // One popup per conversation / channel: the newest message, with how many arrived.
+  const groups = groupNotifications(popups);
   return (
     <div class="dc-popups">
-      {popups.map((n) => (
-        <div key={n.id} class="dc-popup" role="button" onClick={() => onOpen(n)}>
+      {groups.map((g) => {
+        const n = g.items[0]!;
+        return (
+        <div key={g.channelId} class="dc-popup" role="button" onClick={() => onOpen(n)}>
           <NotifIcon n={n} />
           <span class="dc-popup-text">
-            <strong>{n.title}</strong>
+            <strong>
+              {n.title}
+              {g.items.length > 1 && <span class="dc-inbox-count">{g.items.length}</span>}
+            </strong>
             <small>{n.body}</small>
           </span>
           <span class="dc-popup-open">Ouvrir</span>
@@ -100,13 +108,14 @@ export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOp
             aria-label="Fermer"
             onClick={(e) => {
               e.stopPropagation();
-              dismissPopup(n.id);
+              g.items.forEach((x) => dismissPopup(x.id));
             }}
           >
             <CloseIcon />
           </button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -122,30 +131,43 @@ export const ago = (ms: number) => {
 /** Mentions & DMs received while the hub runs (Discord only sends them while its window is not focused). */
 export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen(n: DiscordNotification): void; onClose(): void }) {
   const call = useDiscordCall();
+  const dms = useDms();
   useEffect(() => {
     call("notifications-read").catch(ignore);
   }, []);
+  const groups = groupNotifications(props.notifications, (id) => dms?.find((d) => d.id === id)?.name);
   return (
-    <Sheet title="Mentions et messages privés" onClose={props.onClose}>
-      {props.notifications.length === 0 ? (
+    <Sheet title="Mentions et messages privés" onClose={props.onClose} wide>
+      {groups.length === 0 ? (
         <p class="dc-side-hint">
           Rien pour l'instant. Discord n'envoie les notifications que quand sa fenêtre n'est pas au premier plan.
         </p>
       ) : (
         <div class="dc-inbox">
-          {props.notifications.map((n) => (
-            <button key={n.id} class="dc-inbox-row" onClick={() => props.onOpen(n)}>
-              <NotifIcon n={n} />
-              <span class="dc-popup-text">
-                <strong>
-                  {n.kind === "call" ? "📞 " : ""}
-                  {n.title}
-                </strong>
-                <small>{n.body}</small>
-              </span>
-              <time>{ago(n.timestamp)}</time>
-            </button>
-          ))}
+          {groups.map((g) => {
+            const latest = g.items[0]!;
+            const showAuthor = !latest.direct || dms?.find((d) => d.id === g.channelId)?.group;
+            return (
+              <button key={g.channelId} class="dc-inbox-group" onClick={() => props.onOpen(latest)}>
+                <NotifIcon n={latest} />
+                <span class="dc-inbox-body">
+                  <span class="dc-inbox-head">
+                    <strong>{g.name}</strong>
+                    {g.items.length > 1 && <span class="dc-inbox-count">{g.items.length}</span>}
+                    <time>{ago(latest.timestamp)}</time>
+                  </span>
+                  {g.items.slice(0, 3).map((n) => (
+                    <small key={n.id}>
+                      {n.kind === "call" ? "📞 " : ""}
+                      {showAuthor && <b>{splitTitle(n.title).author} : </b>}
+                      {n.body || (n.kind === "call" ? "Appel" : "")}
+                    </small>
+                  ))}
+                  {g.items.length > 3 && <small class="dc-inbox-more">+ {g.items.length - 3} autres</small>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </Sheet>

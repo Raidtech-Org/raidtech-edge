@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
-import { loadPref, savePref, useHubStatus } from "../hooks.ts";
+import { loadPref, savePref, useCompact, useHubStatus } from "../hooks.ts";
 import { hub } from "../hub.ts";
 import { PlugIcon } from "../icons.tsx";
 import { modules } from "../modules/registry.ts";
@@ -31,6 +31,7 @@ function HubMissing({ name }: { name: string }) {
 
 export function App() {
   const status = useHubStatus();
+  const [compact] = useCompact();
   const [current, setCurrent] = useState(() => {
     const saved = loadPref("module", "home");
     return modules.some((m) => m.id === saved) ? saved : "home";
@@ -56,7 +57,7 @@ export function App() {
 
   return (
     <NavContext.Provider value={nav}>
-      <div class="shell">
+      <div class={`shell${compact ? " compact" : ""}`}>
         <nav class="dock">
           {modules.map((m) => (
             <button key={m.id} class={`dock-btn${m.id === current ? " active" : ""}`} onClick={() => go(m.id)} aria-label={m.name}>

@@ -1,7 +1,9 @@
 # Raidtech Edge Hub - types a message into the Discord desktop app.
 # Discord's local API cannot send messages, so (like other Discord deck tools) we paste into
 # the app: the hub first opens the right channel through RPC (SELECT_TEXT_CHANNEL), then asks us:
-#   hub -> helper : {"id":1,"text":"hello"}            one JSON object per line
+#   hub -> helper : {"id":1,"text":"hello","back":true}  one JSON object per line
+#                   {"id":2,"focus":true}               (just bring Discord to the front)
+#                   {"id":3,"remember":true}            (note the window in front, to give it back after the next message)
 #   helper -> hub : {"id":1,"ok":true} or {"id":1,"ok":false,"error":"..."}
 # Steps: remember the foreground window and clipboard, bring Discord to the front (restoring it if
 # minimized), check it really is in front, paste + Enter, then put everything back.
@@ -51,11 +53,27 @@ function Set-Front([IntPtr]$h) {
   return ([RtWin]::GetForegroundWindow() -eq $h)
 }
 
-function Send-Message([string]$text) {
+# Camera / screen share: Discord shows its preview or source picker, so bring it in front.
+function Show-Discord {
   $h = Get-DiscordWindow
   if ($h -eq [IntPtr]::Zero) { throw "Discord window not found" }
-  $previous = [RtWin]::GetForegroundWindow()
-  $wasMinimized = [RtWin]::IsIconic($h)
+  if ([RtWin]::IsIconic($h)) { [void][RtWin]::ShowWindow($h, 9); Start-Sleep -Milliseconds 200 }
+  if (-not (Set-Front $h)) { throw "cannot bring Discord to the front" }
+}
+
+# The window in front before the hub opened the channel (opening it brings Discord forward),
+# and whether Discord was minimized then.
+$script:remembered = [IntPtr]::Zero
+$script:rememberedMinimized = $false
+
+function Send-Message([string]$text, [bool]$back) {
+  $h = Get-DiscordWindow
+  if ($h -eq [IntPtr]::Zero) { throw "Discord window not found" }
+  $previous = $script:remembered
+  $wasMinimized = $script:rememberedMinimized -or [RtWin]::IsIconic($h)
+  $script:remembered = [IntPtr]::Zero
+  $script:rememberedMinimized = $false
+  if ($previous -eq [IntPtr]::Zero) { $previous = [RtWin]::GetForegroundWindow() }
   $savedClip = $null
   try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $savedClip = [System.Windows.Forms.Clipboard]::GetText() } } catch { }
   try {
@@ -69,6 +87,14 @@ function Send-Message([string]$text) {
     Start-Sleep -Milliseconds 60
     [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
     Start-Sleep -Milliseconds 120
+    if ($back -and [RtWin]::GetForegroundWindow() -eq $h) {
+      # The hub opened this channel to type into it: go back to the page Discord showed before
+      # (Navigate back = Alt+Left, which only works once the message box lost the focus).
+      [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+      Start-Sleep -Milliseconds 60
+      [System.Windows.Forms.SendKeys]::SendWait("%{LEFT}")
+      Start-Sleep -Milliseconds 120
+    }
   } finally {
     try {
       if ($null -ne $savedClip) { [System.Windows.Forms.Clipboard]::SetText($savedClip) } else { [System.Windows.Forms.Clipboard]::Clear() }
@@ -85,7 +111,13 @@ while ($true) {
   try {
     $msg = $line | ConvertFrom-Json
     $id = $msg.id
-    Send-Message ([string]$msg.text)
+    if ($msg.remember) {
+      $script:remembered = [RtWin]::GetForegroundWindow()
+      $d = Get-DiscordWindow
+      $script:rememberedMinimized = ($d -ne [IntPtr]::Zero) -and [RtWin]::IsIconic($d)
+    }
+    elseif ($msg.focus) { Show-Discord }
+    else { Send-Message ([string]$msg.text) ([bool]$msg.back) }
     $out = @{ id = $id; ok = $true }
   } catch {
     $out = @{ id = $id; ok = $false; error = $_.Exception.Message }

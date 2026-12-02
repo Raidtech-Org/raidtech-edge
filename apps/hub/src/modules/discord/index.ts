@@ -1074,8 +1074,17 @@ export function createDiscordModule(): HubModule {
     const conn = readyConnection();
     needScope(cmd === "TOGGLE_VIDEO" ? "rpc.video.write" : "rpc.screenshare.write", cmd === "TOGGLE_VIDEO" ? "Caméra" : "Partage d'écran");
     if (!channel) throw new ModuleError("Rejoins d'abord un salon vocal");
+    const starting = cmd === "TOGGLE_VIDEO" ? !state.video : !state.screenshare;
     await conn.request(cmd, {}, { timeoutMs: 15_000 });
+    // Discord shows a camera preview / the screen picker: put its window in front.
+    if (starting) keyboard.focus().catch((err: Error) => ctx.log.warn(`cannot show Discord: ${err.message}`));
     return null;
+  }
+
+  /** Opens a discord:// link in the desktop app (only links we build ourselves). */
+  function openDiscordLink(url: string) {
+    if (!/^discord:\/\/-\/channels\/\d{15,25}\/\d{15,25}$/.test(url)) throw new ModuleError("lien invalide");
+    spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
   }
 
   async function listSounds(): Promise<DiscordSound[]> {
@@ -1110,8 +1119,26 @@ export function createDiscordModule(): HubModule {
   async function openInDiscord(payload: unknown) {
     const id = (payload as DiscordChannelRef | undefined)?.channelId;
     if (!isSnowflake(id)) throw new ModuleError("salon invalide");
-    await readyConnection().request("SELECT_TEXT_CHANNEL", { channel_id: id, timeout: 5 }, { timeoutMs: 10_000 });
+    await showChannelInDiscord(readyConnection(), id);
+    keyboard.focus().catch((err: Error) => ctx.log.warn(`cannot show Discord: ${err.message}`));
     return null;
+  }
+
+  /**
+   * Shows a channel in the Discord app. RPC only selects text channels ("channel is not a text
+   * channel" for a voice channel and its chat): those are opened with a discord:// link.
+   */
+  async function showChannelInDiscord(conn: DiscordIpc, id: string) {
+    try {
+      await conn.request("SELECT_TEXT_CHANNEL", { channel_id: id, timeout: 5 }, { timeoutMs: 10_000 });
+      await new Promise((r) => setTimeout(r, 250)); // let Discord switch channel and focus its message box
+    } catch (err) {
+      if (!/text channel/i.test((err as Error).message)) throw err;
+      const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id }, { timeoutMs: 10_000 });
+      if (!isSnowflake(ch?.guild_id)) throw err;
+      openDiscordLink(`discord://-/channels/${ch.guild_id}/${id}`);
+      await new Promise((r) => setTimeout(r, 900));
+    }
   }
 
   let sending = Promise.resolve();
@@ -1123,9 +1150,10 @@ export function createDiscordModule(): HubModule {
     const text = cleanOutgoing(p.text);
     if (!text) throw new ModuleError("message vide");
     const job = sending.then(async () => {
-      await conn.request("SELECT_TEXT_CHANNEL", { channel_id: p.channelId, timeout: 5 }, { timeoutMs: 10_000 });
-      await new Promise((r) => setTimeout(r, 250)); // let Discord switch channel and focus its message box
-      await keyboard.send(text);
+      // Note the app in front first: opening the channel brings Discord forward.
+      await keyboard.remember().catch(() => {});
+      await showChannelInDiscord(conn, p.channelId);
+      await keyboard.send(text, true);
       ctx.log.info(`message sent to ${p.channelId} (${text.length} chars)`);
     });
     sending = job.catch(() => {});

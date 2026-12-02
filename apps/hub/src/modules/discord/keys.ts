@@ -13,8 +13,23 @@ export class DiscordKeyboard {
   private seq = 0;
   private pending = new Map<number, Pending>();
 
-  send(text: string, timeoutMs = 10_000): Promise<void> {
-    if (process.platform !== "win32") return Promise.reject(new Error("envoi disponible uniquement sous Windows"));
+  /** Pastes `text` + Enter; `back`: then return Discord to the page it showed before (Alt+Left). */
+  send(text: string, back = false, timeoutMs = 10_000): Promise<void> {
+    return this.run({ text, back }, timeoutMs);
+  }
+
+  /** Notes the window in front now: the next `send` gives it the focus back. */
+  remember(timeoutMs = 5000): Promise<void> {
+    return this.run({ remember: true }, timeoutMs);
+  }
+
+  /** Brings the Discord window to the front. */
+  focus(timeoutMs = 5000): Promise<void> {
+    return this.run({ focus: true }, timeoutMs);
+  }
+
+  private run(cmd: Record<string, unknown>, timeoutMs: number): Promise<void> {
+    if (process.platform !== "win32") return Promise.reject(new Error("disponible uniquement sous Windows"));
     const child = this.ensure();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -23,7 +38,7 @@ export class DiscordKeyboard {
         reject(new Error("Discord n'a pas répondu à temps"));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      child.stdin!.write(JSON.stringify({ id, text }) + "\n");
+      child.stdin!.write(JSON.stringify({ id, ...cmd }) + "\n");
     });
   }
 

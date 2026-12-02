@@ -23,6 +23,8 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
+  /* No rubber-band / pull effect on the touch screen. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -137,6 +139,13 @@ code {
     display: block;
   }
 }
+/* Compact mode (toggle next to the Discord settings): icons only, narrower dock. */
+.shell.compact {
+  --dock: clamp(60px, 11cqmin, 88px);
+}
+.shell.compact .dock-label {
+  display: none;
+}
 
 .hub-dot {
   margin-top: auto;
@@ -159,7 +168,12 @@ code {
   min-height: 0;
   padding: var(--pad);
   overflow: auto;
+  overscroll-behavior: contain;
   animation: enter 0.22s ease-out;
+}
+/* Modules that lay themselves out on the whole stage never scroll it. */
+.stage:has(> .discord) {
+  overflow: hidden;
 }
 
 @keyframes enter {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   DiscordDm,
   DiscordDmInfo,
@@ -11,7 +11,7 @@ import type {
   DiscordVoiceChannelInfo,
 } from "@raidtech/protocol";
 import { HUB_HTTP } from "../../hub.ts";
-import { BackIcon, CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
+import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
 import { ago } from "./extras.tsx";
 import { Avatar, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
 import { useDms } from "./store.ts";
@@ -181,17 +181,17 @@ function VoiceCard(props: {
   state: DiscordState;
   showGuild?: boolean;
   onJoined(): void;
-  /** Reordering the favorites: arrows instead of joining. */
-  move?: { first: boolean; last: boolean; onMove(offset: number): void };
+  /** Favorites: press and hold to drag (see FavoriteGrid). */
+  drag?: { handlers: Record<string, unknown>; dragging: boolean; lifted: boolean; style?: Record<string, string>; swallowClick(): boolean };
 }) {
-  const { info, state, move } = props;
+  const { info, state, drag } = props;
   const call = useDiscordCall();
   const [joining, setJoining] = useState(false);
   const current = state.channel?.id === info.id;
   const full = info.userLimit > 0 && info.count >= info.userLimit;
   const live = info.users.some((u) => u.streaming);
   const join = () => {
-    if (move) return;
+    if (drag?.swallowClick()) return;
     if (current) return props.onJoined();
     if (joining) return;
     setJoining(true);
@@ -200,17 +200,14 @@ function VoiceCard(props: {
       .finally(() => setJoining(false));
   };
   return (
-    <div class={`dc-vcard${current ? " current" : ""}${move ? " moving" : ""}`} role="button" onClick={join}>
-      {move && (
-        <div class="dc-move">
-          <button aria-label="Avancer" disabled={move.first} onClick={() => move.onMove(-1)}>
-            <BackIcon />
-          </button>
-          <button aria-label="Reculer" disabled={move.last} onClick={() => move.onMove(1)}>
-            <BackIcon />
-          </button>
-        </div>
-      )}
+    <div
+      class={`dc-vcard${current ? " current" : ""}${drag?.lifted ? " lifted" : ""}${drag?.dragging ? " dragging" : ""}`}
+      role="button"
+      data-fav={info.id}
+      style={drag?.style}
+      onClick={join}
+      {...drag?.handlers}
+    >
       <div class="dc-vcard-top">
         {props.showGuild && <GuildIcon src={info.guildIcon} name={info.guild} />}
         <span class="dc-vcard-title">
@@ -412,6 +409,162 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
   );
 }
 
+const HOLD_MS = 450;
+/** A finger moving more than this before the hold fires is scrolling, not dragging. */
+const SLOP = 12;
+
+/**
+ * Favorite voice channels: tap to join; press and hold (or long click) to lift a card, then drag
+ * it to its new place. The new order is shown at once and saved by the hub.
+ */
+function FavoriteGrid({ favs, state, onJoined }: { favs: DiscordVoiceChannelInfo[]; state: DiscordState; onJoined(): void }) {
+  const call = useDiscordCall();
+  const grid = useRef<HTMLDivElement>(null);
+  /** Order shown until the hub confirms a move. */
+  const [order, setOrder] = useState<string[] | null>(null);
+  /** The drag: the cards never move in the DOM meanwhile (that would lose the finger), they slide. */
+  const [drag, setDrag] = useState<{ id: string; from: number; to: number; dx: number; dy: number } | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
+  const live = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    timer?: number;
+    dragging: boolean;
+    /** Screen pixels per CSS pixel (the module may be zoomed). */
+    scale: number;
+    /** Slots (card rectangles, in order) when the drag started. */
+    slots: DOMRect[];
+    from: number;
+    to: number;
+  } | null>(null);
+  const swallow = useRef(false);
+
+  // The hub's order wins once it has caught up.
+  const ids = favs.map((f) => f.id).join();
+  useEffect(() => setOrder(null), [ids]);
+  const shown = (order ?? favs.map((f) => f.id)).map((id) => favs.find((f) => f.id === id)).filter((f) => f !== undefined);
+
+  /** Slot nearest to the finger. */
+  const slotAt = (x: number, y: number, slots: DOMRect[]) => {
+    let best = 0;
+    let bestD = Infinity;
+    slots.forEach((r, i) => {
+      const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  };
+
+  // Follow the finger on the whole window (a card under the finger may slide away).
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const l = live.current;
+      if (!l) return;
+      if (!l.dragging) {
+        if (Math.hypot(e.clientX - l.x, e.clientY - l.y) > SLOP) cancel();
+        return;
+      }
+      l.to = slotAt(e.clientX, e.clientY, l.slots);
+      setDrag({ id: l.id, from: l.from, to: l.to, dx: (e.clientX - l.x) / l.scale, dy: (e.clientY - l.y) / l.scale });
+    };
+    const up = () => {
+      const l = live.current;
+      if (!l) return;
+      cancel();
+      if (!l.dragging) return;
+      swallow.current = true; // the release must not join the channel
+      setTimeout(() => (swallow.current = false), 350);
+      setDrag(null);
+      if (l.to !== l.from) {
+        const current = order ?? favs.map((f) => f.id);
+        const next = current.filter((x) => x !== l.id);
+        next.splice(l.to, 0, l.id);
+        setOrder(next);
+        call("move-favorite", { channelId: l.id, offset: l.to - l.from }).catch(() => setOrder(null));
+      }
+    };
+    // While dragging, the page must not scroll under the finger.
+    const block = (e: TouchEvent) => live.current?.dragging && e.cancelable && e.preventDefault();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("touchmove", block, { passive: false });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("touchmove", block);
+    };
+  });
+
+  const cancel = () => {
+    clearTimeout(live.current?.timer);
+    live.current = null;
+    setPressed(null);
+  };
+
+  const handlers = (id: string) => ({
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+      cancel();
+      setPressed(id);
+      const l: NonNullable<typeof live.current> = { id, x: e.clientX, y: e.clientY, dragging: false, scale: 1, slots: [], from: 0, to: 0 };
+      l.timer = window.setTimeout(() => {
+        if (live.current !== l) return;
+        const cards = [...(grid.current?.querySelectorAll<HTMLElement>("[data-fav]") ?? [])];
+        l.slots = cards.map((c) => c.getBoundingClientRect());
+        l.from = l.to = cards.findIndex((c) => c.dataset.fav === id);
+        const el = cards[l.from];
+        l.scale = el ? el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1 : 1;
+        l.dragging = true;
+        setPressed(null);
+        setDrag({ id, from: l.from, to: l.to, dx: 0, dy: 0 });
+        navigator.vibrate?.(15);
+      }, HOLD_MS);
+      live.current = l;
+    },
+    onContextMenu: (e: Event) => e.preventDefault(),
+  });
+
+  /** Where card `i` slides while the dragged one goes from `from` to `to`. */
+  const slide = (i: number): Record<string, string> | undefined => {
+    const l = live.current;
+    if (!drag || !l || i === drag.from) return undefined;
+    let j = i;
+    if (drag.from < drag.to && i > drag.from && i <= drag.to) j = i - 1;
+    else if (drag.from > drag.to && i >= drag.to && i < drag.from) j = i + 1;
+    if (j === i) return { transform: "" };
+    const a = l.slots[i]!;
+    const b = l.slots[j]!;
+    return { transform: `translate(${(b.left - a.left) / l.scale}px, ${(b.top - a.top) / l.scale}px)` };
+  };
+
+  return (
+    <div class={`dc-vgrid${drag ? " sorting" : ""}`} ref={grid}>
+      {shown.map((info, i) => (
+        <VoiceCard
+          key={info.id}
+          info={info}
+          state={state}
+          showGuild
+          onJoined={onJoined}
+          drag={{
+            handlers: handlers(info.id),
+            dragging: drag?.id === info.id,
+            lifted: pressed === info.id,
+            style: drag?.id === info.id ? { transform: `translate(${drag.dx}px, ${drag.dy}px) scale(1.03)` } : slide(i),
+            swallowClick: () => swallow.current,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function ChannelsView(props: {
   state: DiscordState;
   guilds?: DiscordGuild[];
@@ -427,7 +580,6 @@ export function ChannelsView(props: {
   const call = useDiscordCall();
   const dms = useDms();
   const [menu, setMenu] = useState(false);
-  const [reorder, setReorder] = useState(false);
   const isFav = selected === FAVORITES;
   const isDms = selected === DMS;
   const channels = useGuildChannels(isFav || isDms ? null : selected, state.channel?.id);
@@ -449,35 +601,12 @@ export function ChannelsView(props: {
       <>
         <div class="dc-cat-row">
           <h4 class="dc-cat">Favoris</h4>
-          {favs.length > 1 && (
-            <button class={`dc-chip${reorder ? " strong" : ""}`} onClick={() => setReorder((v) => !v)}>
-              {reorder ? "Terminé" : "Réorganiser"}
-            </button>
-          )}
+          {favs.length > 1 && <span class="dc-cat-hint">Reste appuyé sur un favori pour le déplacer</span>}
         </div>
         {favs.length === 0 ? (
           <p class="dc-hint">Touche l'étoile d'un salon pour l'épingler ici.</p>
         ) : (
-          <div class="dc-vgrid">
-            {favs.map((info, i) => (
-              <VoiceCard
-                key={info.id}
-                info={info}
-                state={state}
-                showGuild
-                onJoined={props.onJoined}
-                move={
-                  reorder
-                    ? {
-                        first: i === 0,
-                        last: i === favs.length - 1,
-                        onMove: (offset) => call("move-favorite", { channelId: info.id, offset }).catch(ignore),
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </div>
+          <FavoriteGrid favs={favs} state={state} onJoined={props.onJoined} />
         )}
         {recents.length > 0 && <h4 class="dc-cat">Récents</h4>}
         <div class="dc-vgrid">

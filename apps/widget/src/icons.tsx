@@ -47,6 +47,15 @@ export const ShrinkIcon = () => (
   </Svg>
 );
 
+/** Side panel with a chevron: collapse to icons (or expand back when `collapsed`). */
+export const CompactIcon = ({ collapsed }: { collapsed?: boolean }) => (
+  <Svg>
+    <rect x="3.5" y="4" width="17" height="16" rx="3" />
+    <path d="M9 4v16" />
+    <path d={collapsed ? "M13.5 9.5 16 12l-2.5 2.5" : "M16 9.5 13.5 12l2.5 2.5"} />
+  </Svg>
+);
+
 export const MessageIcon = () => (
   <Svg>
     <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.2A2.5 2.5 0 0 1 4 13.5Z" />

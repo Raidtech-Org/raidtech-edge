@@ -27,15 +27,16 @@
   --speak: var(--dc-green);
   --danger: var(--dc-red);
 
-  position: relative;
+  /* Fill the whole stage (over its padding), with our own padding. Absolute, not negative
+     margins: those are zoomed too and made the stage scroll a few pixels under the finger. */
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--gap);
-  /* Fill the whole stage, with our own padding. */
-  height: calc(100% + 2 * var(--pad));
-  margin: calc(-1 * var(--pad));
   padding: var(--gap);
   overflow: hidden;
+  overscroll-behavior: none;
   background:
     radial-gradient(120% 90% at 85% -10%, rgb(88 101 242 / 0.22), transparent 55%),
     radial-gradient(90% 80% at -10% 110%, rgb(88 101 242 / 0.12), transparent 60%),
@@ -48,6 +49,53 @@
 }
 .discord button {
   color: inherit;
+  line-height: 1.2;
+}
+/* Icons in buttons: fixed size, centered on the text (never shrunk or sitting on the baseline). */
+.discord button svg {
+  display: block;
+  flex: none;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* Every button reacts to the finger. */
+.discord button:not(:disabled):active {
+  filter: brightness(1.18);
+}
+.discord button:disabled {
+  opacity: 0.45;
+}
+.dc-chip,
+.dc-join,
+.dc-choice,
+.dc-tcard,
+.dc-quick-chip {
+  transition: transform 0.1s, filter 0.1s, background 0.15s;
+}
+.dc-chip:active,
+.dc-join:active,
+.dc-choice:active,
+.dc-tcard:active,
+.dc-quick-chip:active {
+  transform: scale(0.96);
+}
+/* The main card sizes its header by its own width (the module may be zoomed / split). */
+.dc-main {
+  container: dcmain / inline-size;
+}
+@container dcmain (width < 900px) {
+  .dc-seg button span {
+    display: none;
+  }
+  .dc-seg button {
+    padding: 0 16px;
+  }
+}
+@container dcmain (width < 620px) {
+  .dc-timer,
+  .dc-head > .dc-star {
+    display: none;
+  }
 }
 
 .dc-card {
@@ -166,14 +214,69 @@
 .dc-keys.in-call .dc-keys-spacer {
   display: none;
 }
-.dc-keys.in-call .dc-key.small {
+.dc-keys.in-call .dc-keys-foot {
   grid-column: 1 / -1;
+}
+.dc-keys.in-call .dc-key.small {
   height: clamp(60px, 10cqh, 76px);
   gap: 12px;
   justify-content: center;
 }
 .dc-keys.in-call .dc-key.small span {
   color: var(--dc-muted);
+}
+
+/* Settings + compact toggle, side by side at the bottom of the column. */
+.dc-keys-foot {
+  display: flex;
+  gap: calc(var(--gap) * 0.6);
+  min-width: 0;
+}
+.dc-keys-foot .dc-key.small:not(.square) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.dc-key.small.square {
+  flex: none;
+  width: clamp(48px, 8cqh, 64px);
+  padding: 0;
+}
+.dc-key.small.square[aria-pressed="true"] {
+  color: var(--dc-text);
+  background: var(--dc-bg3);
+}
+.dc-keys:not(.in-call) .dc-keys-foot {
+  flex-direction: column;
+}
+.dc-keys:not(.in-call) .dc-key.small.square {
+  width: auto;
+  height: 52px;
+  min-height: 0;
+}
+
+/* Compact mode (icons only): narrower column, labels hidden. */
+.shell.compact .dc-key > span {
+  display: none;
+}
+.shell.compact .dc-keys {
+  width: clamp(76px, 12cqh, 96px);
+}
+.shell.compact .dc-keys.in-call {
+  width: clamp(160px, 27cqh, 210px);
+}
+.shell.compact .dc-keys-foot {
+  flex-direction: row;
+}
+.shell.compact .dc-keys:not(.in-call) .dc-keys-foot {
+  flex-direction: column;
+}
+.shell.compact .dc-keys .dc-key.small:not(.square) {
+  height: 56px;
+  min-height: 0;
+}
+.shell.compact .dc-keys.in-call .dc-key.small.square {
+  height: 56px;
+  width: 56px;
 }
 
 /* ---------- main card ---------- */
@@ -192,7 +295,9 @@
 }
 .dc-head-title {
   display: grid;
-  min-width: 0;
+  /* Takes the free room, but never vanishes behind the tabs. */
+  flex: 1 1 0;
+  min-width: 90px;
 }
 .dc-head-title strong {
   color: var(--dc-head);
@@ -209,9 +314,10 @@
   text-overflow: ellipsis;
 }
 .dc-head-spacer {
-  flex: 1;
+  display: none;
 }
 .dc-timer {
+  flex: none;
   padding: 8px 14px;
   border-radius: 12px;
   background: rgb(35 165 90 / 0.14);
@@ -221,6 +327,7 @@
 }
 .dc-seg {
   display: flex;
+  flex: none;
   gap: 4px;
   padding: 4px;
   border-radius: 18px;
@@ -299,7 +406,12 @@
   align-content: center;
   justify-content: center;
   gap: 20px;
-  overflow: auto;
+  /* Sizes are computed so everyone fits (call.tsx fitAvatars): no scrollbar, which would
+     steal width and wrap a person onto a new row. Only a crowded call may scroll. */
+  overflow: hidden;
+}
+.dc-people.crowded {
+  overflow-y: auto;
 }
 .dc-person {
   display: grid;
@@ -316,18 +428,56 @@
   height: var(--d);
 }
 .dc-person-pic .dc-avatar {
+  --ring: max(3px, calc(var(--d) * 0.028));
   font-size: calc(var(--d) * 0.38);
-  box-shadow: 0 0 0 3px transparent;
-  transition: box-shadow 0.12s;
+  box-shadow: 0 0 0 var(--ring) transparent;
+  transition: box-shadow 0.15s, transform 0.15s, filter 0.25s, opacity 0.25s;
 }
+/* Speaking: solid green ring, a soft glow, a slight lift and waves going out. */
 .dc-person.speaking .dc-avatar {
-  box-shadow: 0 0 0 4px var(--dc-green), 0 0 26px rgb(35 165 90 / 0.55);
+  box-shadow: 0 0 0 var(--ring) var(--dc-green), 0 0 calc(var(--d) * 0.18) rgb(35 165 90 / 0.55);
+  transform: scale(1.04);
+}
+.dc-person-pic::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.dc-person.speaking .dc-person-pic::before {
+  animation: speak-wave 1.3s ease-out infinite;
+}
+@keyframes speak-wave {
+  from {
+    box-shadow: 0 0 0 calc(var(--d) * 0.03) rgb(35 165 90 / 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 calc(var(--d) * 0.16) rgb(35 165 90 / 0);
+  }
+}
+.dc-person.speaking .dc-person-name {
+  color: var(--dc-green);
 }
 .dc-person.streaming:not(.speaking) .dc-avatar {
-  box-shadow: 0 0 0 3px var(--dc-red);
+  box-shadow: 0 0 0 var(--ring) var(--dc-red);
 }
+/* Mic cut: red badge, a faint red ring. Sound cut: also greyed out (they hear nothing). */
+.dc-person.mute .dc-avatar {
+  box-shadow: 0 0 0 var(--ring) rgb(218 55 60 / 0.45);
+}
+.dc-person.deaf .dc-avatar {
+  box-shadow: 0 0 0 var(--ring) rgb(218 55 60 / 0.45);
+  filter: grayscale(0.85) brightness(0.7);
+}
+.dc-person.deaf .dc-person-name,
+.dc-person.mute .dc-person-name {
+  color: var(--dc-text);
+}
+/* Muted for me only: faded, grey badge. */
 .dc-person.local-mute .dc-avatar {
   opacity: 0.4;
+  filter: grayscale(1);
 }
 .dc-person:active .dc-avatar {
   filter: brightness(1.15);
@@ -343,8 +493,15 @@
   padding: 5%;
   border-radius: 50%;
   background: var(--dc-red);
-  box-shadow: 0 0 0 4px var(--dc-bg1);
+  box-shadow: 0 0 0 4px var(--dc-bg1), 0 2px 10px rgb(0 0 0 / 0.5);
   color: #fff;
+  animation: flag-in 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+@keyframes flag-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
 }
 .dc-person-flag.local {
   background: #6d6f78;
@@ -399,12 +556,14 @@
   z-index: 11;
 }
 .dc-pop {
+  /* left/top are set by call.tsx (placePopover), always inside the view. */
   position: absolute;
-  left: clamp(220px, var(--x), calc(100% - 220px));
   z-index: 12;
   display: grid;
   gap: 14px;
-  width: min(440px, 100%);
+  width: min(440px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
   padding: 16px;
   border-radius: 20px;
   background: #111214;
@@ -412,24 +571,6 @@
   animation: enter 0.15s ease-out;
   --bar-fill: var(--dc-green);
   --bar-rest: var(--dc-bg3);
-}
-.dc-pop.below {
-  transform: translate(-50%, 10px);
-}
-.dc-pop.above {
-  transform: translate(-50%, calc(-100% - 10px));
-}
-.dc-pop.right,
-.dc-pop.left {
-  left: var(--x);
-  max-height: 100%;
-  overflow: auto;
-}
-.dc-pop.right {
-  transform: translate(14px, -50%);
-}
-.dc-pop.left {
-  transform: translate(calc(-100% - 14px), -50%);
 }
 .dc-pop-head {
   display: flex;
@@ -1542,6 +1683,76 @@
   color: var(--dc-faint);
   font-size: 13px;
 }
+.dc-inbox-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--dc-bg1);
+  text-align: left;
+}
+.dc-inbox-group:active {
+  background: var(--dc-active);
+}
+.dc-inbox-body {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.dc-inbox-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.dc-inbox-head strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--dc-head);
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-inbox-head time {
+  flex: none;
+  color: var(--dc-faint);
+  font-size: 14px;
+}
+.dc-inbox-body small {
+  color: var(--dc-text);
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-inbox-body small b {
+  color: var(--dc-head);
+  font-weight: 600;
+}
+.dc-inbox-more {
+  color: var(--dc-muted) !important;
+}
+.dc-inbox-count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 13px;
+  background: var(--dc-red);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.dc-inbox-head .dc-inbox-count {
+  margin-left: 0;
+}
 
 /* missing permissions */
 .dc-scopebar {
@@ -2007,49 +2218,40 @@
 .dc-cat-row .dc-cat {
   flex: 1;
 }
+.dc-cat-hint {
+  color: var(--dc-faint);
+  font-size: 14px;
+}
+/* Favorites: press and hold, then drag. */
+.dc-vcard {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dc-vcard.lifted {
+  transform: scale(0.97);
+  transition: transform 0.45s ease-in;
+}
+.dc-vcard.dragging {
+  position: relative;
+  z-index: 5;
+  transition: none;
+  background: var(--dc-active);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55), 0 0 0 2px var(--dc-blurple);
+  cursor: grabbing;
+}
+/* Only while sorting: the others slide out of the way (and nothing animates when the order is committed). */
+.dc-vgrid.sorting .dc-vcard:not(.dragging) {
+  opacity: 0.8;
+  transition: transform 0.2s ease;
+}
+.dc-vgrid.sorting .dc-vcard:active:not(.dragging) {
+  transform: none;
+}
 .dc-chip.strong {
   background: var(--dc-blurple);
   color: #fff;
   font-weight: 600;
-}
-.dc-vcard.moving {
-  position: relative;
-  cursor: default;
-  outline: 2px dashed rgb(88 101 242 / 0.6);
-  outline-offset: -2px;
-}
-.dc-vcard.moving:active {
-  transform: none;
-  background: var(--dc-bg2);
-}
-.dc-move {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 10px;
-  border-radius: 20px;
-  background: rgb(17 18 20 / 0.55);
-}
-.dc-move button {
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  background: var(--dc-blurple);
-  color: #fff;
-}
-.dc-move button:last-child svg {
-  transform: scaleX(-1);
-}
-.dc-move button:disabled {
-  opacity: 0.25;
-}
-.dc-move svg {
-  width: 36px;
 }
 .dc-dm-incall {
   display: flex;

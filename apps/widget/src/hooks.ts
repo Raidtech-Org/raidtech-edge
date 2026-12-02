@@ -41,4 +41,23 @@ export function savePref(key: string, value: unknown) {
   } catch {
     /* ignore */
   }
+  for (const fn of prefListeners.get(key) ?? []) fn(value);
 }
+
+const prefListeners = new Map<string, Set<(v: unknown) => void>>();
+
+/** A saved preference shared live by every component using the same key (e.g. compact mode). */
+export function useSharedPref<T>(key: string, fallback: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => loadPref(key, fallback));
+  useEffect(() => {
+    let set = prefListeners.get(key);
+    if (!set) prefListeners.set(key, (set = new Set()));
+    const fn = (v: unknown) => setValue(v as T);
+    set.add(fn);
+    return () => void set.delete(fn);
+  }, [key]);
+  return [value, (v: T) => savePref(key, v)];
+}
+
+/** Icons-only dock and Discord keys (toggled next to the Discord settings key). */
+export const useCompact = () => useSharedPref("compact", false);

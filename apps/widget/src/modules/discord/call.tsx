@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordState, DiscordVoiceUser } from "@raidtech/protocol";
-import { useNow } from "../../hooks.ts";
-import { CameraIcon, HangUpIcon, HeadphonesIcon, LiveIcon, MicIcon, ScreenIcon, SlidersIcon, SoundboardIcon } from "../../icons.tsx";
+import { useCompact, useNow } from "../../hooks.ts";
+import { CameraIcon, CompactIcon, HangUpIcon, HeadphonesIcon, LiveIcon, MicIcon, ScreenIcon, SlidersIcon, SoundboardIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
 import { useHold } from "./extras.tsx";
@@ -22,52 +22,91 @@ export function CallTimer({ since }: { since: number }) {
   return <span class="dc-timer">{duration(now.getTime() - since)}</span>;
 }
 
-/** Height taken by the name and volume under each avatar. */
-const LABEL = 46;
+/** Height taken by the name and volume under each avatar (gap + name + volume line). */
+const LABEL = 56;
+/** Each person is a bit wider than the avatar (room for the name). */
+const EXTRA_W = 28;
 const GAP = 20;
+const MIN_D = 36;
 
 /** Largest avatar diameter so that `n` people fit in the box without scrolling. */
 export function fitAvatars(n: number, width: number, height: number): number {
   let best = 0;
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(n / cols);
-    const d = Math.min((width - GAP * (cols - 1)) / cols, (height - GAP * (rows - 1)) / rows - LABEL);
+    const d = Math.min((width - GAP * (cols - 1)) / cols - EXTRA_W, (height - GAP * (rows - 1)) / rows - LABEL);
     best = Math.max(best, d);
   }
-  return Math.floor(Math.max(56, Math.min(best, 180)));
+  // Below MIN_D a face is unreadable: only then may the list scroll. -1: rounding margin.
+  return Math.floor(Math.max(MIN_D, Math.min(best - 1, 200)));
 }
 
+/** Size of the box in its own CSS pixels (the module may be zoomed: never use screen pixels). */
 function useBoxSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      const r = entry!.contentRect;
-      setSize({ w: r.width, h: r.height });
-    });
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
+    measure();
     return () => ro.disconnect();
   }, []);
   return [ref, size] as const;
 }
 
-type Place = "below" | "above" | "left" | "right";
-/** Approximate popover height (head + volume bar + actions + padding). */
-const POPOVER_H = 290;
+/** The tapped person, in the call view's own CSS pixels. */
+type Anchor = { left: number; top: number; right: number; bottom: number };
+const POP_GAP = 12;
+const POP_MARGIN = 8;
+
+/**
+ * Where the popover goes: under or over the person when it fits, else beside them on the
+ * roomier side; always clamped inside the view (w/h: popover size, W/H: view size).
+ */
+export function placePopover(a: Anchor, w: number, h: number, W: number, H: number) {
+  const clamp = (v: number, max: number) => Math.max(POP_MARGIN, Math.min(v, max - POP_MARGIN));
+  const cx = (a.left + a.right) / 2;
+  let left: number;
+  let top: number;
+  if (H - a.bottom - POP_GAP >= h) {
+    left = cx - w / 2;
+    top = a.bottom + POP_GAP;
+  } else if (a.top - POP_GAP >= h) {
+    left = cx - w / 2;
+    top = a.top - POP_GAP - h;
+  } else {
+    // Not enough height (wide, short Edge): beside the person.
+    left = W - a.right >= a.left ? a.right + POP_GAP : a.left - POP_GAP - w;
+    top = (a.top + a.bottom) / 2 - h / 2;
+  }
+  return { left: clamp(left, W - w), top: clamp(top, H - h) };
+}
 
 /** Tap a person: a small panel next to them, like Flow/Sidekick (not a full-screen sheet). */
-function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor: { x: number; y: number; place: Place }; onClose(): void }) {
+function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor: Anchor; onClose(): void }) {
   const { user } = props;
   const call = useDiscordCall();
   const { toast } = useNav();
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // Measure the real panel (its height changes with the stream button), then place it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const host = el?.parentElement;
+    if (!el || !host) return;
+    const next = placePopover(props.anchor, el.offsetWidth, el.offsetHeight, host.clientWidth, host.clientHeight);
+    if (!pos || pos.left !== next.left || pos.top !== next.top) setPos(next);
+  });
   return (
     <>
       <div class="dc-pop-scrim" onClick={props.onClose} />
       <div
-        class={`dc-pop ${props.anchor.place}`}
-        style={{ "--x": `${props.anchor.x}px`, top: `${props.anchor.y}px` }}
+        ref={ref}
+        class="dc-pop"
+        style={pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { left: 0, top: 0, visibility: "hidden" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div class="dc-pop-head">
@@ -124,33 +163,31 @@ export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): voi
   const ch = state.channel!;
   const [box, size] = useBoxSize();
   const d = fitAvatars(ch.users.length, size.w, size.h);
-  const [open, setOpen] = useState<{ id: string; x: number; y: number; place: Place } | null>(null);
+  const [open, setOpen] = useState<{ id: string; anchor: Anchor } | null>(null);
   const openUser = open ? ch.users.find((u) => u.id === open.id) : undefined;
 
   const onTap = (u: DiscordVoiceUser, e: MouseEvent) => {
     if (u.self) return onSelf();
-    const host = box.current!.getBoundingClientRect();
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const h = u.streaming ? POPOVER_H + 76 : POPOVER_H;
-    const spaceBelow = host.bottom - r.bottom;
-    const spaceAbove = r.top - host.top;
-    if (spaceBelow >= h || spaceAbove >= h) {
-      const below = spaceBelow >= h;
-      setOpen({ id: u.id, x: r.left - host.left + r.width / 2, y: below ? r.bottom - host.top : r.top - host.top, place: below ? "below" : "above" });
-    } else {
-      // Not enough height (wide, short Edge): open beside the person, on the roomier side.
-      const right = host.right - r.right >= r.left - host.left;
-      setOpen({ id: u.id, x: right ? r.right - host.left : r.left - host.left, y: host.height / 2, place: right ? "right" : "left" });
-    }
+    const el = box.current!;
+    const host = el.getBoundingClientRect();
+    // Rects are in screen pixels; the module may be zoomed: convert to the view's CSS pixels.
+    const k = host.width / (el.offsetWidth || host.width || 1) || 1;
+    // Anchor on the picture, not the whole button (the name under it is not where the eye is).
+    const target = (e.currentTarget as HTMLElement).querySelector(".dc-person-pic") ?? (e.currentTarget as HTMLElement);
+    const r = target.getBoundingClientRect();
+    setOpen({
+      id: u.id,
+      anchor: { left: (r.left - host.left) / k, top: (r.top - host.top) / k, right: (r.right - host.left) / k, bottom: (r.bottom - host.top) / k },
+    });
   };
 
   return (
     <div class="dc-callview" ref={box}>
-      <div class="dc-people" style={{ "--d": `${d}px` }}>
+      <div class={`dc-people${d <= MIN_D ? " crowded" : ""}`} style={{ "--d": `${d}px` }}>
         {ch.users.map((u) => (
           <button
             key={u.id}
-            class={`dc-person${u.speaking ? " speaking" : ""}${u.localMute ? " local-mute" : ""}${u.streaming ? " streaming" : ""}`}
+            class={`dc-person${u.speaking && !u.mute && !u.deaf ? " speaking" : ""}${u.deaf ? " deaf" : u.mute ? " mute" : ""}${u.localMute ? " local-mute" : ""}${u.streaming ? " streaming" : ""}`}
             onClick={(e) => onTap(u, e as unknown as MouseEvent)}
           >
             <span class="dc-person-pic">
@@ -171,7 +208,7 @@ export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): voi
           </button>
         ))}
       </div>
-      {open && openUser && <UserPopover user={openUser} channelId={ch.id} anchor={open} onClose={() => setOpen(null)} />}
+      {open && openUser && <UserPopover user={openUser} channelId={ch.id} anchor={open.anchor} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -209,6 +246,7 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
   const call = useDiscordCall();
   const { toast } = useNav();
   const inCall = !!state.channel;
+  const [compact, setCompact] = useCompact();
 
   const before = useRef(false);
   const mute = useHold({
@@ -255,10 +293,20 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
         </>
       )}
       <span class="dc-keys-spacer" />
-      <button class="dc-key small" onClick={props.onSettings} aria-label="Réglages">
-        <SlidersIcon />
-        <span>{state.mode === "ptt" ? "Réglages · PTT" : "Réglages"}</span>
-      </button>
+      <div class="dc-keys-foot">
+        <button class="dc-key small" onClick={props.onSettings} aria-label="Réglages">
+          <SlidersIcon />
+          <span>{state.mode === "ptt" ? "Réglages · PTT" : "Réglages"}</span>
+        </button>
+        <button
+          class="dc-key small square"
+          onClick={() => setCompact(!compact)}
+          aria-pressed={compact}
+          aria-label={compact ? "Afficher les textes" : "Icônes seules"}
+        >
+          <CompactIcon collapsed={compact} />
+        </button>
+      </div>
     </nav>
   );
 }
