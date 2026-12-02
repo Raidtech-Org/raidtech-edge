@@ -110,12 +110,42 @@ export interface SystemStats {
 // --- discord --------------------------------------------------------------
 // Talks to the local Discord client over its RPC named pipe, with the user's own
 // Discord developer application (see docs/DISCORD.md).
-// action "state"     -> DiscordState
-// action "authorize" -> null        (starts the OAuth prompt inside Discord; progress comes as "state" events)
-// action "mute"      (DiscordTogglePayload) -> null
-// action "deafen"    (DiscordTogglePayload) -> null
-// event  "state"     -> DiscordState
-// Avatars are proxied by the hub: GET /m/discord/avatars/<userId>/<hash>.png
+// action "state"       -> DiscordState
+// action "authorize"   -> null        (starts the OAuth prompt inside Discord; progress comes as "state" events)
+// action "mute"        (DiscordTogglePayload) -> null
+// action "deafen"      (DiscordTogglePayload) -> null
+// action "audio"       (DiscordAudioPayload) -> null      (mic/output volume, voice activity vs push-to-talk)
+// action "user"        (DiscordUserPayload) -> null       (local volume / local mute of a participant)
+// action "leave"       -> null
+// action "join"        (DiscordJoinPayload) -> null
+// action "guilds"      -> DiscordGuild[]                  (recently used servers first)
+// action "channels"    (DiscordChannelsPayload) -> DiscordGuildChannels
+// action "places"      -> DiscordPlaces                   (favorite and recent voice channels, with who is inside)
+// action "favorite"    (DiscordFavoritePayload) -> null
+// action "chat"        (DiscordChatPayload) -> null       (read a text channel instead of the voice channel's chat)
+// action "messages"    -> DiscordMessage[]                (current chat, oldest first)
+// action "open-link"   (DiscordOpenLinkPayload) -> null   (opens a link of a message in the PC's browser)
+// action "video"       -> null        (toggle camera)
+// action "screenshare" -> null        (toggle screen share; starting opens Discord's source picker on the PC)
+// action "sounds"      -> DiscordSound[]   (soundboard)
+// action "play-sound"  (DiscordPlaySoundPayload) -> null
+// action "notifications" -> DiscordNotification[]   (newest first)
+// action "notifications-read" -> null
+// action "answer"      (DiscordAnswerPayload) -> null     (joins the call of a DM / group DM)
+// action "open-in-discord" (DiscordChannelRef) -> null   (shows that channel in the Discord app)
+// action "send"        (DiscordSendPayload) -> null       (types the message into the Discord app: see docs/DISCORD.md)
+// action "pin-guild"   (DiscordPinGuildPayload) -> null   (servers shown in the server column)
+// action "dms"         -> DiscordDm[]                     (known direct conversations, most recent first)
+// action "forget-dm"   (DiscordChannelRef) -> null        (removes a conversation from that list)
+// event  "dms-changed" -> null       (request "dms" again)
+// event  "notification" -> DiscordNotification
+// event  "state"       -> DiscordState
+// event  "places-changed" -> null    (favorites/recents changed: request "places" again)
+// event  "messages"    -> DiscordMessage[]   (whole chat, when the chat channel changes)
+// event  "message"     -> DiscordMessage     (new or edited message)
+// event  "message-deleted" -> { id: string }
+// Images are proxied by the hub under /m/discord/ (avatars, server icons, emojis, attachments, embeds):
+// the widget only ever loads URLs the hub gave it.
 export const DISCORD_ID = "discord";
 
 export type DiscordStatus =
@@ -141,13 +171,35 @@ export interface DiscordVoiceUser {
   mute: boolean;
   /** Deafened (self or by the server). */
   deaf: boolean;
+  /** Our local volume for this user, 0..200 (100 = normal), on the same scale as the Discord client's slider. */
+  volume: number;
+  /** Muted locally by us ("Couper pour moi"). */
+  localMute: boolean;
+  /** True for the signed-in user. */
+  self: boolean;
+  /** Sharing their screen (Go Live), when Discord reports it. */
+  streaming: boolean;
+  /** Camera on, when Discord reports it. */
+  video: boolean;
 }
 
 export interface DiscordChannel {
   id: string;
   name: string;
+  guildId?: string;
   guild?: string;
+  guildIcon?: string;
+  /** When we joined (epoch ms), for the call timer. */
+  since: number;
   users: DiscordVoiceUser[];
+}
+
+/** The channel whose messages are shown: the voice channel's own chat, or a text channel the user picked. */
+export interface DiscordChatChannel {
+  id: string;
+  name: string;
+  guild?: string;
+  kind: "voice" | "text" | "dm";
 }
 
 export interface DiscordState {
@@ -159,11 +211,265 @@ export interface DiscordState {
   /** Own microphone / audio state, once ready. */
   mute: boolean;
   deaf: boolean;
+  /** Microphone volume 0..100 and output volume 0..200, once ready. */
+  inputVolume: number;
+  outputVolume: number;
+  /** Voice activity or push-to-talk. */
+  mode: DiscordVoiceMode;
   /** Current voice channel, or null when not in one. */
   channel: DiscordChannel | null;
+  /** Channel shown in the chat panel, or null. */
+  chat: DiscordChatChannel | null;
+  /** Ids of favorite voice channels. */
+  favorites: string[];
+  /** Ids of the servers pinned to the server column, in order (empty: show them all). */
+  pinnedGuilds: string[];
+  /** Camera and screen share on. */
+  video: boolean;
+  screenshare: boolean;
+  /** Audio devices and processing. */
+  inputDevices: DiscordDevice[];
+  outputDevices: DiscordDevice[];
+  inputDevice?: string;
+  outputDevice?: string;
+  noiseSuppression: boolean;
+  echoCancellation: boolean;
+  autoGain: boolean;
+  /** Unread notifications (DMs, mentions, calls). */
+  unread: number;
+  /** Incoming call, until answered, ignored or gone. */
+  ringing: DiscordNotification | null;
+  /** Granted permissions are missing for some features: authorize again. */
+  missingScopes: boolean;
 }
+
+export interface DiscordDevice {
+  id: string;
+  name: string;
+}
+
+export type DiscordVoiceMode = "voice" | "ptt";
 
 export interface DiscordTogglePayload {
   /** Omit to toggle. */
   value?: boolean;
+}
+
+export interface DiscordAudioPayload {
+  inputVolume?: number;
+  outputVolume?: number;
+  mode?: DiscordVoiceMode;
+  inputDevice?: string;
+  outputDevice?: string;
+  noiseSuppression?: boolean;
+  echoCancellation?: boolean;
+  autoGain?: boolean;
+}
+
+export interface DiscordSound {
+  id: string;
+  name: string;
+  guildId: string;
+  /** Server name, or "Par défaut" for Discord's default sounds. */
+  guild?: string;
+  /** Unicode emoji, if any. */
+  emoji?: string;
+  /** Hub URL of a custom emoji image, if any. */
+  emojiSrc?: string;
+}
+
+export interface DiscordPlaySoundPayload {
+  guildId: string;
+  soundId: string;
+}
+
+export interface DiscordNotification {
+  id: string;
+  kind: "dm" | "mention" | "call" | "other";
+  channelId: string;
+  title: string;
+  body: string;
+  /** Hub URL of the sender's avatar or the server icon. */
+  icon?: string;
+  /** Epoch ms. */
+  timestamp: number;
+  /** Direct message / group DM (no server). */
+  direct: boolean;
+}
+
+export interface DiscordAnswerPayload {
+  channelId: string;
+}
+
+export interface DiscordChannelRef {
+  channelId: string;
+}
+
+export interface DiscordSendPayload {
+  channelId: string;
+  text: string;
+}
+
+export interface DiscordUserPayload {
+  userId: string;
+  volume?: number;
+  localMute?: boolean;
+}
+
+export interface DiscordJoinPayload {
+  channelId: string;
+}
+
+export interface DiscordChannelsPayload {
+  guildId: string;
+}
+
+export interface DiscordFavoritePayload {
+  channelId: string;
+  /** Omit to toggle. */
+  value?: boolean;
+}
+
+export interface DiscordChatPayload {
+  /** A text channel or DM id, or null to follow the voice channel's chat again. */
+  channelId: string | null;
+  /** Display name for DMs (Discord gives none). */
+  name?: string;
+}
+
+export interface DiscordPinGuildPayload {
+  guildId: string;
+  /** Omit to toggle. */
+  value?: boolean;
+}
+
+/**
+ * A DM or group DM the hub has seen (notification, call, opened from the Edge).
+ * Discord's RPC cannot list conversations, so this list fills up as they happen.
+ */
+export interface DiscordDm {
+  id: string;
+  name: string;
+  /** Hub URL path of the avatar, if known. */
+  icon?: string;
+  /** Epoch ms of the last activity seen. */
+  lastAt: number;
+  /** Last message seen. */
+  preview?: string;
+  /** Messages received since the conversation was last opened on the Edge. */
+  unread: number;
+}
+
+export interface DiscordOpenLinkPayload {
+  messageId: string;
+  url: string;
+}
+
+export interface DiscordGuild {
+  id: string;
+  name: string;
+  /** Hub URL path of the server icon, if any. */
+  icon?: string;
+}
+
+export interface DiscordMiniUser {
+  id: string;
+  name: string;
+  avatar?: string;
+  /** Sharing their screen (Go Live), when Discord reports it. */
+  streaming?: boolean;
+}
+
+/** A voice channel with who is inside (from "places" and "channels"). */
+export interface DiscordVoiceChannelInfo {
+  id: string;
+  name: string;
+  guildId: string;
+  guild?: string;
+  guildIcon?: string;
+  /** 0 = unlimited. */
+  userLimit: number;
+  /** Number of people inside. */
+  count: number;
+  /** The first few people inside. */
+  users: DiscordMiniUser[];
+}
+
+export interface DiscordTextChannelInfo {
+  id: string;
+  name: string;
+}
+
+export interface DiscordGuildChannels {
+  voice: DiscordVoiceChannelInfo[];
+  text: DiscordTextChannelInfo[];
+}
+
+export interface DiscordPlaces {
+  favorites: DiscordVoiceChannelInfo[];
+  recents: DiscordVoiceChannelInfo[];
+}
+
+/** Message text split into displayable pieces. */
+export type DiscordTextPart =
+  | { t: "text"; v: string }
+  | { t: "link"; v: string }
+  | { t: "mention"; v: string }
+  | { t: "emoji"; name: string; src: string };
+
+export interface DiscordAttachment {
+  name: string;
+  /** Hub URL of a (possibly downscaled) preview, for images and videos. */
+  src?: string;
+  width?: number;
+  height?: number;
+  /** Bytes. */
+  size: number;
+  kind: "image" | "video" | "file";
+  /** Original URL, to open on the PC with "open-link". */
+  url?: string;
+}
+
+export interface DiscordEmbed {
+  title?: string;
+  description?: string;
+  url?: string;
+  site?: string;
+  /** CSS color of the side bar. */
+  color?: string;
+  image?: string;
+  thumbnail?: string;
+}
+
+export interface DiscordReaction {
+  /** Unicode emoji, or the custom emoji's name. */
+  emoji: string;
+  /** Hub URL of a custom emoji image. */
+  src?: string;
+  count: number;
+  /** We reacted. */
+  me: boolean;
+}
+
+export interface DiscordMessage {
+  id: string;
+  authorId: string;
+  author: string;
+  avatar?: string;
+  /** Role color of the author (CSS color), if any. */
+  color?: string;
+  /** Plain readable text (mentions and emojis resolved), e.g. for reply excerpts. */
+  content: string;
+  parts: DiscordTextPart[];
+  attachments: DiscordAttachment[];
+  embeds: DiscordEmbed[];
+  reactions: DiscordReaction[];
+  /** The message this one replies to, when it is still in the loaded history. */
+  reply?: { author: string; text: string };
+  /** Epoch ms. */
+  timestamp: number;
+  edited: boolean;
+  bot: boolean;
+  /** System message (call, join, pin, boost…): shown as one centered line instead of a message. */
+  system?: { kind: "call" | "join" | "pin" | "boost" | "other"; text: string };
 }

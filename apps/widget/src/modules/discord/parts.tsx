@@ -1,0 +1,429 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  DISCORD_ID,
+  type DiscordAttachment,
+  type DiscordGuild,
+  type DiscordGuildChannels,
+  type DiscordMessage,
+  type DiscordMiniUser,
+  type DiscordState,
+  type DiscordTextPart,
+  type DiscordVoiceChannelInfo,
+  type DiscordVoiceUser,
+} from "@raidtech/protocol";
+import { HUB_HTTP, hub } from "../../hub.ts";
+import { loadPref } from "../../hooks.ts";
+import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { useNav } from "../../shell/nav.ts";
+import { Slider } from "../../shell/Slider.tsx";
+
+/** Request with an error toast (rejects too, so callers can react). */
+export function useDiscordCall() {
+  const { toast } = useNav();
+  return <T = unknown,>(action: string, payload?: unknown, timeoutMs?: number) =>
+    hub.request<T>(DISCORD_ID, action, payload, timeoutMs).catch((e: Error) => {
+      toast(e.message, "error");
+      throw e;
+    });
+}
+
+const ignore = () => {};
+
+export function Avatar({ src, name, class: cls = "" }: { src?: string; name: string; class?: string }) {
+  return src ? (
+    <img class={`dc-avatar ${cls}`} src={HUB_HTTP + src} alt="" draggable={false} />
+  ) : (
+    <span class={`dc-avatar dc-avatar-letter ${cls}`}>{name.slice(0, 1).toUpperCase()}</span>
+  );
+}
+
+function GuildIcon({ src, name }: { src?: string; name?: string }) {
+  return src ? (
+    <img class="dc-guild-icon" src={HUB_HTTP + src} alt="" draggable={false} loading="lazy" />
+  ) : (
+    <span class="dc-guild-icon dc-guild-letter">{(name ?? "?").slice(0, 2)}</span>
+  );
+}
+
+export function Sheet(props: { title: string; onClose(): void; onBack?(): void; children: preact.ComponentChildren; wide?: boolean }) {
+  return (
+    <div class="dc-sheet-backdrop" onClick={props.onClose}>
+      <div class={`dc-sheet${props.wide ? " wide" : ""}`} onClick={(e) => e.stopPropagation()}>
+        <header class="dc-sheet-head">
+          {props.onBack && (
+            <button class="dc-icon-btn" onClick={props.onBack} aria-label="Retour">
+              <BackIcon />
+            </button>
+          )}
+          <strong>{props.title}</strong>
+          <button class="dc-icon-btn" onClick={props.onClose} aria-label="Fermer">
+            <CloseIcon />
+          </button>
+        </header>
+        <div class="dc-sheet-body">{props.children}</div>
+      </div>
+    </div>
+  );
+}
+
+// --- participants & audio ------------------------------------------------------
+
+function DevicePicker(props: { label: string; devices: { id: string; name: string }[]; value?: string; onPick(id: string): void }) {
+  if (props.devices.length === 0) return null;
+  return (
+    <div class="dc-field">
+      <span class="dc-field-label">{props.label}</span>
+      <div class="dc-choices">
+        {props.devices.map((d) => (
+          <button key={d.id} class={`dc-choice${d.id === props.value ? " on" : ""}`} onClick={() => d.id !== props.value && props.onPick(d.id)}>
+            {d.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Switch(props: { label: string; hint?: string; on: boolean; onToggle(): void }) {
+  return (
+    <button class="dc-switch-row" role="switch" aria-checked={props.on} onClick={props.onToggle}>
+      <span>
+        <strong>{props.label}</strong>
+        {props.hint && <small>{props.hint}</small>}
+      </span>
+      <span class={`dc-switch${props.on ? " on" : ""}`} />
+    </button>
+  );
+}
+
+export function AudioSheet({ state, onClose, streamer, onStreamer }: { state: DiscordState; onClose(): void; streamer: boolean; onStreamer(v: boolean): void }) {
+  const call = useDiscordCall();
+  return (
+    <Sheet title="Réglages" onClose={onClose} wide>
+      <Slider
+        variant="bar"
+        label="Micro"
+        value={state.inputVolume}
+        min={0}
+        max={100}
+        format={(v) => `${v} %`}
+        onChange={(v) => call("audio", { inputVolume: v }).catch(ignore)}
+      />
+      <Slider
+        variant="bar"
+        label="Son"
+        value={state.outputVolume}
+        min={0}
+        max={200}
+        snap={[100]}
+        marks={[100]}
+        format={(v) => `${v} %`}
+        onChange={(v) => call("audio", { outputVolume: v }).catch(ignore)}
+      />
+      <div class="dc-segmented" role="radiogroup" aria-label="Mode de saisie">
+        {(
+          [
+            ["voice", "Détection de la voix"],
+            ["ptt", "Appuyer pour parler"],
+          ] as const
+        ).map(([mode, label]) => (
+          <button
+            key={mode}
+            role="radio"
+            aria-checked={state.mode === mode}
+            class={state.mode === mode ? "on" : ""}
+            onClick={() => state.mode !== mode && call("audio", { mode }).catch(ignore)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <DevicePicker label="Micro" devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
+      <DevicePicker label="Sortie audio" devices={state.outputDevices} value={state.outputDevice} onPick={(id) => call("audio", { outputDevice: id }).catch(ignore)} />
+      <Switch label="Suppression du bruit" on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
+      <Switch label="Annulation de l'écho" on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
+      <Switch label="Gain automatique" on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
+      <Switch
+        label="Mode streamer"
+        hint="Floute les messages et les noms sur l'Edge (utile en live)."
+        on={streamer}
+        onToggle={() => onStreamer(!streamer)}
+      />
+    </Sheet>
+  );
+}
+
+// --- channels ------------------------------------------------------------------
+
+export function FavoriteButton({ channelId, favorite }: { channelId: string; favorite: boolean }) {
+  const call = useDiscordCall();
+  return (
+    <button
+      class={`dc-star${favorite ? " on" : ""}`}
+      aria-label={favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+      aria-pressed={favorite}
+      onClick={(e) => {
+        e.stopPropagation();
+        call("favorite", { channelId, value: !favorite }).catch(ignore);
+      }}
+    >
+      <StarIcon filled={favorite} />
+    </button>
+  );
+}
+
+// --- chat ------------------------------------------------------------------------
+
+const time = (ms: number) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+function sizeText(bytes: number) {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} Mo`;
+}
+
+function Text({ parts, onLink }: { parts: DiscordTextPart[]; onLink(url: string): void }) {
+  // A message made only of custom emojis shows them big, like Discord.
+  const jumbo = parts.length <= 27 && parts.every((p) => p.t === "emoji" || (p.t === "text" && !p.v.trim()));
+  return (
+    <p class={jumbo ? "jumbo" : ""}>
+      {parts.map((p, i) => {
+        switch (p.t) {
+          case "link":
+            return (
+              <a key={i} class="dc-link" onClick={() => onLink(p.v)}>
+                {p.v.replace(/^https?:\/\/(www\.)?/, "")}
+              </a>
+            );
+          case "mention":
+            return (
+              <span key={i} class="dc-mention">
+                {p.v}
+              </span>
+            );
+          case "emoji":
+            return <img key={i} class="dc-emoji" src={HUB_HTTP + p.src} alt={`:${p.name}:`} title={`:${p.name}:`} draggable={false} />;
+          default:
+            return p.v;
+        }
+      })}
+    </p>
+  );
+}
+
+function Attachment({ a, onImage, onLink }: { a: DiscordAttachment; onImage(src: string): void; onLink(url: string): void }) {
+  if (a.kind === "image" && a.src) {
+    const ratio = a.width && a.height ? `${a.width} / ${a.height}` : undefined;
+    return (
+      <img
+        class="dc-att-img"
+        src={HUB_HTTP + a.src}
+        style={ratio ? { aspectRatio: ratio } : undefined}
+        alt={a.name}
+        loading="lazy"
+        draggable={false}
+        onClick={() => onImage(a.src!)}
+      />
+    );
+  }
+  return (
+    <button class="dc-att-file" onClick={() => a.url && onLink(a.url)}>
+      <FileIcon />
+      <span>
+        <strong>{a.name}</strong>
+        <small>
+          {a.kind === "video" ? "Vidéo · " : ""}
+          {sizeText(a.size)} · ouvrir sur le PC
+        </small>
+      </span>
+    </button>
+  );
+}
+
+function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: boolean; onImage(src: string): void; onLink(url: string): void }) {
+  return (
+    <div class={`dc-msg${grouped ? " grouped" : ""}`}>
+      {m.reply && (
+        <div class="dc-msg-reply">
+          ↳ <strong>{m.reply.author}</strong> {m.reply.text}
+        </div>
+      )}
+      {!grouped && <Avatar src={m.avatar} name={m.author} />}
+      <div class="dc-msg-body">
+        {!grouped && (
+          <div class="dc-msg-head">
+            <strong style={m.color ? { color: m.color } : undefined}>{m.author}</strong>
+            {m.bot && <span class="dc-tag">BOT</span>}
+            <time>{time(m.timestamp)}</time>
+          </div>
+        )}
+        {m.parts.length > 0 && <Text parts={m.parts} onLink={onLink} />}
+        {m.edited && <small class="dc-edited">(modifié)</small>}
+        {m.attachments.map((a, i) => (
+          <Attachment key={i} a={a} onImage={onImage} onLink={onLink} />
+        ))}
+        {m.embeds.map((e, i) =>
+          e.title || e.description || e.image || e.thumbnail ? (
+            <div key={i} class="dc-embed" style={e.color ? { borderColor: e.color } : undefined}>
+              <div class="dc-embed-text">
+                {e.site && <small>{e.site}</small>}
+                {e.title && (e.url ? <a class="dc-link" onClick={() => onLink(e.url!)}>{e.title}</a> : <strong>{e.title}</strong>)}
+                {e.description && <p>{e.description}</p>}
+              </div>
+              {e.thumbnail && <img class="dc-embed-thumb" src={HUB_HTTP + e.thumbnail} alt="" loading="lazy" draggable={false} />}
+              {e.image && (
+                <img class="dc-att-img" src={HUB_HTTP + e.image} alt="" loading="lazy" draggable={false} onClick={() => onImage(e.image!)} />
+              )}
+            </div>
+          ) : null,
+        )}
+        {m.reactions.length > 0 && (
+          <div class="dc-reactions">
+            {m.reactions.map((r, i) => (
+              <span key={i} class={`dc-reaction${r.me ? " me" : ""}`}>
+                {r.src ? <img class="dc-emoji" src={HUB_HTTP + r.src} alt={r.emoji} draggable={false} /> : r.emoji}
+                <b>{r.count}</b>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const QUICK = "discord.quickReplies";
+const DEFAULT_QUICK = ["J'arrive !", "2 min", "gg", "Je reviens", "👍"];
+
+/**
+ * Message bar. Discord has no API to send: the hub types the text into the Discord app on the
+ * PC (it comes to the front for a moment). Quick replies avoid needing a keyboard on the Edge.
+ */
+function Composer({ chatId, label }: { chatId: string; label: string }) {
+  const call = useDiscordCall();
+  const { toast } = useNav();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [quick] = useState<string[]>(() => loadPref(QUICK, DEFAULT_QUICK));
+
+  const send = (value: string) => {
+    const v = value.trim();
+    if (!v || busy) return;
+    setBusy(true);
+    call("send", { channelId: chatId, text: v }, 20_000)
+      .then(() => {
+        if (v === text.trim()) setText("");
+        toast("Envoyé via Discord");
+      }, ignore)
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div class="dc-composer-wrap">
+      <div class="dc-quick">
+        {quick.map((q) => (
+          <button key={q} class="dc-quick-chip" disabled={busy} onClick={() => send(q)}>
+            {q}
+          </button>
+        ))}
+      </div>
+      <form
+        class="dc-composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(text);
+        }}
+      >
+        <input
+          value={text}
+          maxLength={2000}
+          placeholder={`Envoyer un message dans ${label}`}
+          onInput={(e) => setText(e.currentTarget.value)}
+          enterKeyHint="send"
+        />
+        <button type="submit" class="dc-send" disabled={busy || !text.trim()} aria-label="Envoyer">
+          <SendIcon />
+        </button>
+      </form>
+    </div>
+  );
+}
+
+const SYSTEM_ICON: Record<NonNullable<DiscordMessage["system"]>["kind"], string> = {
+  call: "📞",
+  join: "→",
+  pin: "📌",
+  boost: "✦",
+  other: "•",
+};
+
+/** Calls, joins, pins…: one centered line, like the Discord client. */
+function SystemLine({ m }: { m: DiscordMessage }) {
+  const s = m.system!;
+  return (
+    <div class={`dc-sysmsg ${s.kind}${s.text.startsWith("Appel manqué") ? " missed" : ""}`}>
+      <span class="dc-sysmsg-icon">{SYSTEM_ICON[s.kind]}</span>
+      <span>{s.text}</span>
+      <time>{time(m.timestamp)}</time>
+    </div>
+  );
+}
+
+export function Chat({ state, messages, big, onBig }: { state: DiscordState; messages: DiscordMessage[]; big?: boolean; onBig?(): void }) {
+  const call = useDiscordCall();
+  const { toast } = useNav();
+  const list = useRef<HTMLDivElement>(null);
+  const [image, setImage] = useState<string | null>(null);
+  const last = messages[messages.length - 1]?.id;
+  const chat = state.chat;
+
+  useEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [last, chat?.id]);
+
+  const openLink = (messageId: string) => (url: string) =>
+    call("open-link", { messageId, url }).then(() => toast("Ouvert sur le PC"), ignore);
+
+  return (
+    <div class="dc-chat">
+      <header class="dc-chat-head">
+        {chat?.kind === "text" ? <HashIcon /> : chat?.kind === "dm" ? <span class="dc-at">@</span> : <HeadphonesIcon />}
+        <span>
+          <strong>{chat ? (chat.kind === "voice" ? `Chat · ${chat.name}` : chat.name) : "Chat"}</strong>
+          {chat?.guild && <small>{chat.guild}</small>}
+        </span>
+        {chat && chat.kind !== "voice" && (
+          <button class="dc-chip" onClick={() => call("chat", { channelId: null }).catch(ignore)}>
+            {state.channel ? "Chat du salon" : "Fermer"}
+          </button>
+        )}
+        {chat && onBig && (
+          <button class="dc-icon-btn" onClick={onBig} aria-label={big ? "Réduire le chat" : "Agrandir le chat"} aria-pressed={!!big}>
+            {big ? <ShrinkIcon /> : <ExpandIcon />}
+          </button>
+        )}
+      </header>
+      <div class="dc-chat-list" ref={list}>
+        {!chat ? (
+          <div class="empty">Rejoins un salon vocal ou choisis un salon textuel dans la liste des salons.</div>
+        ) : messages.length === 0 ? (
+          <div class="empty">Aucun message.</div>
+        ) : (
+          messages.map((m, i) => {
+            if (m.system) return <SystemLine key={m.id} m={m} />;
+            const prev = messages[i - 1];
+            const grouped = !!prev && !prev.system && !m.reply && prev.authorId === m.authorId && m.timestamp - prev.timestamp < 5 * 60_000;
+            return <Message key={m.id} m={m} grouped={grouped} onImage={setImage} onLink={openLink(m.id)} />;
+          })
+        )}
+      </div>
+      {chat && <Composer chatId={chat.id} label={chat.kind === "voice" ? "le chat du salon" : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`} />}
+      {image && (
+        <div class="dc-lightbox" onClick={() => setImage(null)}>
+          <img src={HUB_HTTP + image} alt="" draggable={false} />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -22,7 +22,11 @@
 - [x] Conditions de Discord : scopes vocaux RPC réservés au propriétaire de l'appli + testeurs → chaque utilisateur crée son application
 - [x] Valider de bout en bout avec une vraie application (autorisation, salon, qui parle, mute/deafen)
 - [x] Hub : le menu de l'icône de barre des tâches restait figé (lecture stdin bloquante dans tray.ps1)
-- [ ] Quitter le salon, volume par participant, liste des salons pour rejoindre
+- [x] Quitter le salon, volume par participant, liste des salons pour rejoindre
+- [x] Favoris / récents, chat (images, liens, réponses, réactions), salon textuel épinglé
+- [x] Interface façon Discord : barre des serveurs, liste des salons, appel, chat, contrôles
+- [x] Caméra, partage d'écran, soundboard, périphériques audio, notifications, appel entrant, envoi de messages
+- [ ] Valider sur l'appareil : envoi, notifications, appel entrant, caméra / partage
 
 ## Ensuite (idées)
 - Médias (lecture en cours, contrôles), mixeur de volume par application

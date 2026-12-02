@@ -1,4 +1,5 @@
 import { useNow } from "../../hooks.ts";
+import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
 import { useSystemStats } from "../system/SystemView.tsx";
 import { modules } from "../registry.ts";
@@ -26,6 +27,7 @@ export function HomeView() {
           <button key={m.id} class="module-card" onClick={() => go(m.id)}>
             <span class="module-card-icon">
               <m.icon />
+              {m.useAlert && <AlertDot use={m.useAlert} />}
             </span>
             <span>{m.name}</span>
           </button>

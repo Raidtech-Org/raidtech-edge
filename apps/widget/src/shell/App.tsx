@@ -3,6 +3,7 @@ import { loadPref, savePref, useHubStatus } from "../hooks.ts";
 import { hub } from "../hub.ts";
 import { PlugIcon } from "../icons.tsx";
 import { modules } from "../modules/registry.ts";
+import { AlertDot } from "./AlertDot.tsx";
 import { NavContext, type Nav } from "./nav.ts";
 
 interface Toast {
@@ -59,7 +60,10 @@ export function App() {
         <nav class="dock">
           {modules.map((m) => (
             <button key={m.id} class={`dock-btn${m.id === current ? " active" : ""}`} onClick={() => go(m.id)} aria-label={m.name}>
-              <m.icon />
+              <span class="dock-icon">
+                <m.icon />
+                {m.useAlert && <AlertDot use={m.useAlert} />}
+              </span>
               <span class="dock-label">{m.name}</span>
             </button>
           ))}

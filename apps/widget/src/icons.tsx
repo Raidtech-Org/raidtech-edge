@@ -22,6 +22,46 @@ export const GridIcon = () => (
   </Svg>
 );
 
+export const PinIcon = ({ filled }: { filled?: boolean }) => (
+  <Svg>
+    <path d="M9 3h6l-1 6 4 4H6l4-4-1-6Z" fill={filled ? "currentColor" : "none"} />
+    <path d="M12 13v8" />
+  </Svg>
+);
+
+export const ExpandIcon = () => (
+  <Svg>
+    <path d="M14 4h6v6" />
+    <path d="M20 4l-7 7" />
+    <path d="M10 20H4v-6" />
+    <path d="M4 20l7-7" />
+  </Svg>
+);
+
+export const ShrinkIcon = () => (
+  <Svg>
+    <path d="M20 10h-6V4" />
+    <path d="M14 10l7-7" />
+    <path d="M4 14h6v6" />
+    <path d="M10 14l-7 7" />
+  </Svg>
+);
+
+export const MessageIcon = () => (
+  <Svg>
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.2A2.5 2.5 0 0 1 4 13.5Z" />
+    <path d="M8.5 8h7M8.5 11.5h4" />
+  </Svg>
+);
+
+export const LiveIcon = () => (
+  <Svg>
+    <rect x="3" y="5" width="18" height="12" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+    <path d="M10 9l4 2-4 2Z" fill="currentColor" />
+  </Svg>
+);
+
 export const PulseIcon = () => (
   <Svg>
     <path d="M3 12h4l2.5-6 5 12 2.5-6H21" />
@@ -49,6 +89,122 @@ export const HeadphonesIcon = ({ off }: { off?: boolean }) => (
     <path d="M4 17v-5a8 8 0 0 1 16 0v5" />
     <path d="M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5V15ZM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5V15Z" />
     {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+export const HangUpIcon = () => (
+  <Svg>
+    <path d="M3.5 14.5c4.7-4.2 12.3-4.2 17 0l-1.8 2.6-3.6-1.2-.4-2.6c-1.8-.6-3.6-.6-5.4 0l-.4 2.6-3.6 1.2-1.8-2.6Z" />
+  </Svg>
+);
+
+export const ChannelsIcon = () => (
+  <Svg>
+    <path d="M5 4.5h14M5 9.5h14M5 14.5h9" />
+    <path d="M17 13v7M14.5 17.5 17 20l2.5-2.5" />
+  </Svg>
+);
+
+export const SlidersIcon = () => (
+  <Svg>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+);
+
+export const ChatIcon = () => (
+  <Svg>
+    <path d="M4 5.5h16v10H9l-5 4v-14Z" />
+  </Svg>
+);
+
+export const PeopleIcon = () => (
+  <Svg>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17 13.6a5.5 5.5 0 0 1 3.5 5.4" />
+  </Svg>
+);
+
+export const BackIcon = () => (
+  <Svg>
+    <path d="M15 5l-7 7 7 7" />
+  </Svg>
+);
+
+export const CloseIcon = () => (
+  <Svg>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Svg>
+);
+
+export const StarIcon = ({ filled }: { filled?: boolean }) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+    <path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.5Z" />
+  </svg>
+);
+
+export const HashIcon = () => (
+  <Svg>
+    <path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15" />
+  </Svg>
+);
+
+export const FileIcon = () => (
+  <Svg>
+    <path d="M6 3h8l4 4v14H6V3Z" />
+    <path d="M14 3v4h4" />
+  </Svg>
+);
+
+export const CameraIcon = ({ off }: { off?: boolean }) => (
+  <Svg>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+    <path d="m15.5 10.5 5-3v9l-5-3" />
+    {off && <path d="M3 4l17 17" />}
+  </Svg>
+);
+
+export const ScreenIcon = () => (
+  <Svg>
+    <rect x="3" y="4.5" width="18" height="12" rx="2" />
+    <path d="M9 20.5h6M12 16.5v4M12 13V8.5M9.5 11 12 8.5l2.5 2.5" />
+  </Svg>
+);
+
+export const SoundboardIcon = () => (
+  <Svg>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+  </Svg>
+);
+
+export const BellIcon = () => (
+  <Svg>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
+export const SendIcon = () => (
+  <Svg>
+    <path d="M4 12 20 4l-5 16-3-7-8-1Z" />
+    <path d="m12 13 8-9" />
+  </Svg>
+);
+
+export const PhoneIcon = () => (
+  <Svg>
+    <path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z" />
+  </Svg>
+);
+
+export const EyeOffIcon = () => (
+  <Svg>
+    <path d="M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+    <path d="M4 4l16 16" />
   </Svg>
 );
 

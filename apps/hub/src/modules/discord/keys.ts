@@ -1,0 +1,80 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
+import readline from "node:readline";
+
+type Pending = { resolve: () => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
+
+/**
+ * Types messages into the Discord desktop app through keys.ps1 (a long-lived STA PowerShell,
+ * started on first use). Windows only.
+ */
+export class DiscordKeyboard {
+  private child?: ChildProcess;
+  private seq = 0;
+  private pending = new Map<number, Pending>();
+
+  send(text: string, timeoutMs = 10_000): Promise<void> {
+    if (process.platform !== "win32") return Promise.reject(new Error("envoi disponible uniquement sous Windows"));
+    const child = this.ensure();
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error("Discord n'a pas répondu à temps"));
+      }, timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+      child.stdin!.write(JSON.stringify({ id, text }) + "\n");
+    });
+  }
+
+  close() {
+    const c = this.child;
+    this.child = undefined;
+    c?.stdin?.end();
+    setTimeout(() => c?.kill(), 1000).unref();
+  }
+
+  private ensure(): ChildProcess {
+    if (this.child) return this.child;
+    const script = path.join(import.meta.dirname, "keys.ps1");
+    const child = spawn(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden", "-File", script],
+      { stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
+    );
+    this.child = child;
+    const failAll = (err: Error) => {
+      for (const p of this.pending.values()) {
+        clearTimeout(p.timer);
+        p.reject(err);
+      }
+      this.pending.clear();
+    };
+    child.on("error", (err) => failAll(err));
+    child.on("exit", () => {
+      if (this.child === child) this.child = undefined;
+      failAll(new Error("assistant clavier arrêté"));
+    });
+    readline.createInterface({ input: child.stdout! }).on("line", (line) => {
+      let msg: { id?: number; ok?: boolean; error?: string };
+      try {
+        msg = JSON.parse(line.replace(/^﻿/, ""));
+      } catch {
+        return;
+      }
+      const p = msg.id !== undefined ? this.pending.get(msg.id) : undefined;
+      if (!p) return;
+      this.pending.delete(msg.id!);
+      clearTimeout(p.timer);
+      if (msg.ok) p.resolve();
+      else p.reject(new Error(friendly(msg.error)));
+    });
+    return child;
+  }
+}
+
+function friendly(error = ""): string {
+  if (/not found/i.test(error)) return "Fenêtre Discord introuvable : ouvre Discord sur le PC";
+  if (/front|focus/i.test(error)) return "Impossible de passer Discord au premier plan (jeu en administrateur ?)";
+  return error || "envoi impossible";
+}

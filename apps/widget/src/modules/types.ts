@@ -11,4 +11,6 @@ export interface WidgetModule {
   icon: () => JSX.Element;
   hubModule?: string;
   View: ComponentType;
+  /** Hook: true shows a red dot on the module's dock button and home card (e.g. Discord mic cut). */
+  useAlert?: () => boolean;
 }

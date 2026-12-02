@@ -1,21 +1,69 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { DISCORD_ID, type DiscordState, type DiscordTogglePayload } from "@raidtech/protocol";
+import {
+  DISCORD_ID,
+  type DiscordAnswerPayload,
+  type DiscordAudioPayload,
+  type DiscordChannelRef,
+  type DiscordNotification,
+  type DiscordPlaySoundPayload,
+  type DiscordSendPayload,
+  type DiscordSound,
+  type DiscordChannelsPayload,
+  type DiscordChatChannel,
+  type DiscordChatPayload,
+  type DiscordDm,
+  type DiscordFavoritePayload,
+  type DiscordPinGuildPayload,
+  type DiscordGuild,
+  type DiscordGuildChannels,
+  type DiscordJoinPayload,
+  type DiscordMessage,
+  type DiscordOpenLinkPayload,
+  type DiscordPlaces,
+  type DiscordState,
+  type DiscordTogglePayload,
+  type DiscordUserPayload,
+  type DiscordVoiceChannelInfo,
+} from "@raidtech/protocol";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
 import { DiscordIpc, RpcError } from "./ipc.ts";
+import { DiscordKeyboard } from "./keys.ts";
 import {
-  AVATAR_ROUTE_RE,
+  cleanOutgoing,
+  hasScopes,
+  toNotification,
+  toSound,
+  EMOJI_ROUTE_RE,
+  IMAGE_ROUTE_RE,
+  MEDIA_ROUTE_RE,
+  MediaRegistry,
   SCOPES,
   avatarPath,
+  clamp,
   defaultDiscordConfig,
   displayName,
+  dmPeer,
+  messagePreview,
+  upsertDm,
+  MAX_PINNED_GUILDS,
+  guildIconPath,
+  isSnowflake,
   parseDiscordConfig,
+  parsePlaces,
   parseTokens,
+  perceptualToAmplitude,
+  pushRecent,
+  toMessage,
   toVoiceUser,
   tokensFromResponse,
   type DiscordConfig,
+  type Place,
+  type PlacesFile,
+  type RpcMessage,
   type RpcUser,
   type RpcVoiceState,
   type StoredTokens,
@@ -26,19 +74,62 @@ const RETRY_MS = 5000;
 const REJECTED_RETRY_MS = 60_000;
 const REFRESH_MARGIN_MS = 24 * 3600_000;
 const AUTHORIZE_TIMEOUT_MS = 5 * 60_000;
+const MAX_MESSAGES = 100;
+const PREVIEW_USERS = 6;
 const TOKEN_URL = "https://discord.com/api/oauth2/token";
-const AVATAR_CDN = "https://cdn.discordapp.com/avatars";
-const CHANNEL_EVENTS = ["VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", "SPEAKING_START", "SPEAKING_STOP"];
+const CDN = "https://cdn.discordapp.com";
+const VOICE_EVENTS = ["VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", "SPEAKING_START", "SPEAKING_STOP"];
+const MESSAGE_EVENTS = ["MESSAGE_CREATE", "MESSAGE_UPDATE", "MESSAGE_DELETE"];
+/** Discord channel types. */
+const GUILD_TEXT = 0;
+const GUILD_VOICE = 2;
+const GUILD_ANNOUNCEMENT = 5;
+const DM = 1;
+const GROUP_DM = 3;
 
 interface RpcChannel {
   id: string;
   name?: string;
+  type?: number;
   guild_id?: string | null;
+  position?: number;
+  user_limit?: number;
   voice_states?: RpcVoiceState[];
+  messages?: RpcMessage[];
 }
 
+interface RpcGuild {
+  id?: string;
+  name?: string;
+  icon_url?: string | null;
+}
+
+interface RpcDevice {
+  id?: string;
+  name?: string;
+}
+
+interface RpcVoiceSettings {
+  mute?: boolean;
+  deaf?: boolean;
+  input?: { volume?: number; device_id?: string; available_devices?: RpcDevice[] };
+  output?: { volume?: number; device_id?: string; available_devices?: RpcDevice[] };
+  mode?: { type?: string };
+  noise_suppression?: boolean;
+  echo_cancellation?: boolean;
+  automatic_gain_control?: boolean;
+}
+
+const MAX_NOTIFICATIONS = 50;
+const RING_MS = 45_000;
+
+const devices = (list: RpcDevice[] | undefined) =>
+  list?.filter((d) => typeof d.id === "string" && typeof d.name === "string").map((d) => ({ id: d.id!, name: d.name! }));
+
 /**
- * Discord voice: current channel, who is speaking, mute/deafen.
+ * Discord voice: current channel, who is speaking, mute/deafen, volumes, joining/leaving
+ * channels, favorites/recents, and a chat panel (the voice channel's chat or a pinned
+ * text channel; read-only: RPC cannot send messages).
  * Uses the local RPC pipe of the Discord desktop app with the user's own developer application
  * (RPC voice scopes are restricted to an application's owner and testers).
  */
@@ -46,7 +137,8 @@ export function createDiscordModule(): HubModule {
   let ctx: ModuleContext;
   let configPath = "";
   let tokensPath = "";
-  let avatarDir = "";
+  let placesPath = "";
+  let imageDir = "";
   let configRaw = "";
   let config: DiscordConfig | undefined;
   let tokens: StoredTokens | undefined;
@@ -58,12 +150,41 @@ export function createDiscordModule(): HubModule {
   let broadcastTimer: NodeJS.Timeout | undefined;
   let watcher: fs.FSWatcher | undefined;
 
-  let state: Omit<DiscordState, "channel"> = { status: "unconfigured", mute: false, deaf: false };
-  let channel: { id: string; name: string; guild?: string } | null = null;
+  let state: Omit<DiscordState, "channel" | "chat" | "favorites" | "pinnedGuilds"> = {
+    status: "unconfigured",
+    mute: false,
+    deaf: false,
+    inputVolume: 100,
+    outputVolume: 100,
+    mode: "voice",
+    video: false,
+    screenshare: false,
+    inputDevices: [],
+    outputDevices: [],
+    noiseSuppression: false,
+    echoCancellation: false,
+    autoGain: false,
+    unread: 0,
+    ringing: null,
+    missingScopes: false,
+  };
+  let notifications: DiscordNotification[] = [];
+  let ringTimer: NodeJS.Timeout | undefined;
+  const keyboard = new DiscordKeyboard();
+  const guildNames = new Map<string, string>();
+  let channel: { id: string; name: string; guildId?: string; guild?: string; guildIcon?: string; since: number } | null = null;
   let subscribedChannel: string | undefined;
   let channelSeq = 0;
   const voiceStates = new Map<string, RpcVoiceState>();
   const speaking = new Set<string>();
+
+  let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], dms: [] };
+  let chat: DiscordChatChannel | null = null;
+  let chatSubscribed: string | undefined;
+  let chatSeq = 0;
+  let messages: DiscordMessage[] = [];
+  const messageLinks = new Map<string, Set<string>>();
+  const media = new MediaRegistry();
 
   // --- state ---------------------------------------------------------------
 
@@ -71,11 +192,19 @@ export function createDiscordModule(): HubModule {
     return {
       ...state,
       channel: channel && {
-        ...channel,
+        id: channel.id,
+        name: channel.name,
+        guildId: channel.guildId,
+        guild: channel.guild,
+        guildIcon: channel.guildIcon,
+        since: channel.since,
         users: [...voiceStates.values()]
-          .map((vs) => toVoiceUser(vs, speaking.has(vs.user?.id ?? "")))
+          .map((vs) => toVoiceUser(vs, speaking.has(vs.user?.id ?? ""), state.user?.id))
           .filter((u) => u !== undefined),
       },
+      chat,
+      favorites: places.favorites.map((p) => p.id),
+      pinnedGuilds: places.pinnedGuilds,
     };
   }
 
@@ -93,15 +222,39 @@ export function createDiscordModule(): HubModule {
     scheduleBroadcast();
   }
 
+  function applyVoiceSettings(s: RpcVoiceSettings | undefined) {
+    if (!s) return;
+    const mode = s.mode?.type;
+    set({
+      mute: typeof s.mute === "boolean" ? s.mute : state.mute,
+      deaf: typeof s.deaf === "boolean" ? s.deaf : state.deaf,
+      inputVolume: clamp(s.input?.volume, 0, 100) ?? state.inputVolume,
+      outputVolume: clamp(s.output?.volume, 0, 200) ?? state.outputVolume,
+      mode: mode === "PUSH_TO_TALK" ? "ptt" : mode === "VOICE_ACTIVITY" ? "voice" : state.mode,
+      inputDevices: devices(s.input?.available_devices) ?? state.inputDevices,
+      outputDevices: devices(s.output?.available_devices) ?? state.outputDevices,
+      inputDevice: s.input?.device_id ?? state.inputDevice,
+      outputDevice: s.output?.device_id ?? state.outputDevice,
+      noiseSuppression: s.noise_suppression ?? state.noiseSuppression,
+      echoCancellation: s.echo_cancellation ?? state.echoCancellation,
+      autoGain: s.automatic_gain_control ?? state.autoGain,
+    });
+  }
+
   function resetVoice() {
     channel = null;
     subscribedChannel = undefined;
     voiceStates.clear();
     speaking.clear();
     channelSeq++;
+    chat = null;
+    chatSubscribed = undefined;
+    chatSeq++;
+    messages = [];
+    messageLinks.clear();
   }
 
-  // --- config & tokens -----------------------------------------------------
+  // --- files -----------------------------------------------------------------
 
   async function loadConfig() {
     let text = "";
@@ -144,6 +297,29 @@ export function createDiscordModule(): HubModule {
     } catch (err) {
       ctx.log.warn(`cannot write ${tokensPath}: ${(err as Error).message}`);
     }
+  }
+
+  async function writePlaces() {
+    try {
+      await fsp.writeFile(placesPath, JSON.stringify(places, null, 2), "utf8");
+    } catch (err) {
+      ctx.log.warn(`cannot write ${placesPath}: ${(err as Error).message}`);
+    }
+  }
+
+  async function savePlaces() {
+    await writePlaces();
+    ctx.broadcast("places-changed", null);
+    scheduleBroadcast();
+  }
+
+  /** Updates the known DMs (see upsertDm), saves them and tells the widget. */
+  function rememberDm(update: Parameters<typeof upsertDm>[1]) {
+    const next = upsertDm(places.dms, update);
+    if (next === places.dms) return;
+    places.dms = next;
+    ctx.broadcast("dms-changed", null);
+    void writePlaces();
   }
 
   async function tokenRequest(cfg: DiscordConfig, params: Record<string, string>): Promise<StoredTokens> {
@@ -218,9 +394,10 @@ export function createDiscordModule(): HubModule {
   }
 
   /** Authenticates with stored tokens; with `interactive`, asks the user in Discord when there are none. */
-  async function login(conn: DiscordIpc, interactive: boolean) {
+  async function login(conn: DiscordIpc, interactive: boolean, force = false) {
     const cfg = config!;
-    let t = tokens;
+    // force: ask again even with valid tokens (to grant the newer permissions).
+    let t = force ? undefined : tokens;
     if (t && t.expiresAt - Date.now() < REFRESH_MARGIN_MS) {
       try {
         t = await tokenRequest(cfg, { grant_type: "refresh_token", refresh_token: t.refreshToken });
@@ -244,7 +421,7 @@ export function createDiscordModule(): HubModule {
       );
       t = await tokenRequest(cfg, { grant_type: "authorization_code", code, redirect_uri: cfg.redirectUri });
       await saveTokens(t);
-      ctx.log.info("Discord authorization granted");
+      ctx.log.info(`Discord authorization granted (${t.scopes.join(" ")})`);
     }
 
     let auth: { user?: RpcUser };
@@ -266,11 +443,59 @@ export function createDiscordModule(): HubModule {
     });
     ctx.log.info(`Discord ready${u ? ` as ${displayName(u)}` : ""}`);
 
-    const vs = await conn.request<{ mute?: boolean; deaf?: boolean }>("GET_VOICE_SETTINGS");
-    set({ mute: !!vs.mute, deaf: !!vs.deaf });
+    set({ missingScopes: !hasScopes(t.scopes) });
+    applyVoiceSettings(await conn.request<RpcVoiceSettings>("GET_VOICE_SETTINGS"));
     await conn.subscribe("VOICE_SETTINGS_UPDATE");
     await conn.subscribe("VOICE_CHANNEL_SELECT");
+    // Extras: only with the newer permissions; never block the rest.
+    const extra: [string, string][] = [
+      ["NOTIFICATION_CREATE", "rpc.notifications.read"],
+      ["VIDEO_STATE_UPDATE", "rpc.video.read"],
+      ["SCREENSHARE_STATE_UPDATE", "rpc.screenshare.read"],
+    ];
+    for (const [evt, scope] of extra) {
+      if (!t.scopes.includes(scope)) continue;
+      await conn.subscribe(evt).catch((err: Error) => ctx.log.warn(`cannot subscribe ${evt}: ${err.message}`));
+    }
     await showChannel(conn, await conn.request<RpcChannel | null>("GET_SELECTED_VOICE_CHANNEL"));
+  }
+
+  function stopRinging() {
+    clearTimeout(ringTimer);
+    if (state.ringing) set({ ringing: null });
+  }
+
+  function onNotification(raw: unknown) {
+    const n = toNotification(raw, media);
+    if (!n) return;
+    notifications = [n, ...notifications.filter((x) => x.id !== n.id)].slice(0, MAX_NOTIFICATIONS);
+    set({ unread: Math.min(99, state.unread + 1) });
+    if (n.direct) {
+      const open = chat?.id === n.channelId;
+      rememberDm({
+        id: n.channelId,
+        name: n.title,
+        icon: n.icon,
+        lastAt: n.timestamp,
+        preview: n.kind === "call" ? "📞 Appel" : n.body,
+        unread: open ? 0 : "+1",
+      });
+    }
+    if (n.kind === "call") {
+      clearTimeout(ringTimer);
+      set({ ringing: n });
+      ringTimer = setTimeout(stopRinging, RING_MS);
+    }
+    ctx.broadcast("notification", n);
+  }
+
+  async function getGuild(conn: DiscordIpc, guildId: string): Promise<{ name?: string; icon?: string }> {
+    try {
+      const g = await conn.request<RpcGuild>("GET_GUILD", { guild_id: guildId });
+      return { name: g?.name, icon: guildIconPath(guildId, g?.icon_url) };
+    } catch {
+      return {};
+    }
   }
 
   async function showChannel(conn: DiscordIpc, ch: RpcChannel | null) {
@@ -278,29 +503,50 @@ export function createDiscordModule(): HubModule {
     const old = subscribedChannel;
     if (old && old !== ch?.id) {
       subscribedChannel = undefined;
-      for (const evt of CHANNEL_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
+      for (const evt of VOICE_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
     }
     voiceStates.clear();
     speaking.clear();
-    channel = ch ? { id: ch.id, name: ch.name ?? "Salon vocal" } : null;
+    // Keep the join time when only the channel's details are refreshed.
+    const since = channel && ch && channel.id === ch.id ? channel.since : Date.now();
     for (const vs of ch?.voice_states ?? []) if (vs.user?.id) voiceStates.set(vs.user.id, vs);
+    const direct = !!ch && (ch.type === DM || ch.type === GROUP_DM);
+    // 1:1 DM calls have no name: use the conversation's, else the other person's.
+    const peer = direct ? [...voiceStates.values()].find((vs) => vs.user && vs.user.id !== state.user?.id) : undefined;
+    const name =
+      ch?.name ||
+      (direct ? places.dms.find((d) => d.id === ch!.id)?.name || (peer?.user && displayName(peer.user, peer.nick)) || "Appel privé" : "Salon vocal");
+    channel = ch ? { id: ch.id, name, guildId: ch.guild_id ?? undefined, since } : null;
+    if (ch && state.ringing?.channelId === ch.id) stopRinging(); // answered (here or in Discord)
     scheduleBroadcast();
-    if (!ch) return;
 
-    if (subscribedChannel !== ch.id) {
+    if (ch && subscribedChannel !== ch.id) {
       subscribedChannel = ch.id;
-      for (const evt of CHANNEL_EVENTS) await conn.subscribe(evt, { channel_id: ch.id });
+      for (const evt of VOICE_EVENTS) await conn.subscribe(evt, { channel_id: ch.id });
     }
-    if (ch.guild_id) {
-      conn
-        .request<{ name?: string }>("GET_GUILD", { guild_id: ch.guild_id })
-        .then((g) => {
-          if (seq === channelSeq && channel && g?.name) {
-            channel.guild = g.name;
-            scheduleBroadcast();
-          }
-        })
-        .catch(() => {});
+    // The chat is a bonus: never let it break the voice part.
+    updateChat(conn, ch).catch((err: Error) => ctx.log.warn(`chat update failed: ${err.message}`));
+
+    if (ch && direct) {
+      // A DM call: remember the conversation.
+      rememberDm({
+        id: ch.id,
+        name: ch.name || (peer?.user ? displayName(peer.user, peer.nick) : undefined),
+        icon: ch.type === DM && peer?.user ? avatarPath(peer.user.id, peer.user.avatar) : undefined,
+        lastAt: Date.now(),
+      });
+    }
+
+    if (ch?.guild_id) {
+      const guildId = ch.guild_id;
+      const g = await getGuild(conn, guildId);
+      if (seq !== channelSeq || !channel) return;
+      channel.guild = g.name;
+      channel.guildIcon = g.icon;
+      if (chat?.kind === "voice" && chat.id === ch.id) chat = { ...chat, guild: g.name };
+      scheduleBroadcast();
+      places.recents = pushRecent(places.recents, { id: ch.id, name: channel.name, guildId, guild: g.name, guildIcon: g.icon });
+      await savePlaces();
     }
   }
 
@@ -311,18 +557,108 @@ export function createDiscordModule(): HubModule {
     if (seq === channelSeq && ipc === conn) await showChannel(conn, ch);
   }
 
+  // --- chat ------------------------------------------------------------------
+
+  function findMessage(id: string) {
+    return messages.find((m) => m.id === id);
+  }
+
+  function addMessage(raw: RpcMessage) {
+    const parsed = toMessage(raw, media, findMessage, state.user?.id);
+    if (!parsed) return undefined;
+    const { message, links } = parsed;
+    messageLinks.set(message.id, links);
+    const i = messages.findIndex((m) => m.id === message.id);
+    if (i >= 0) messages[i] = message;
+    else {
+      messages.push(message);
+      while (messages.length > MAX_MESSAGES) messageLinks.delete(messages.shift()!.id);
+    }
+    return message;
+  }
+
+  /** Points the chat at the pinned text channel, else at the current voice channel. */
+  async function updateChat(conn: DiscordIpc, voiceCh?: RpcChannel | null) {
+    const pinned = places.chat;
+    const target: DiscordChatChannel | null = pinned
+      ? { id: pinned.id, name: pinned.name, guild: pinned.guild, kind: pinned.guildId ? "text" : "dm" }
+      : channel
+        ? { id: channel.id, name: channel.name, guild: channel.guild, kind: "voice" }
+        : null;
+
+    if (target && chat?.id === target.id && chatSubscribed === target.id) {
+      chat = target; // same channel: only names may have changed
+      scheduleBroadcast();
+      return;
+    }
+    const seq = ++chatSeq;
+    if (chatSubscribed) {
+      const old = chatSubscribed;
+      chatSubscribed = undefined;
+      for (const evt of MESSAGE_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
+    }
+    chat = target;
+    messages = [];
+    messageLinks.clear();
+    scheduleBroadcast();
+    if (!target) {
+      ctx.broadcast("messages", messages);
+      return;
+    }
+    try {
+      const raw = voiceCh?.id === target.id ? voiceCh.messages : (await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: target.id })).messages;
+      if (seq !== chatSeq) return;
+      const sorted = [...(raw ?? [])].sort((a, b) => Date.parse(a.timestamp ?? "") - Date.parse(b.timestamp ?? ""));
+      for (const m of sorted) addMessage(m);
+      chatSubscribed = target.id;
+      for (const evt of MESSAGE_EVENTS) await conn.subscribe(evt, { channel_id: target.id });
+    } catch (err) {
+      ctx.log.warn(`cannot read chat of ${target.kind} channel: ${(err as Error).message}`);
+    }
+    if (seq === chatSeq) ctx.broadcast("messages", messages);
+  }
+
+  function onMessage(evt: string, data: Record<string, unknown>) {
+    if (!chat || data.channel_id !== chat.id) return;
+    const raw = (data.message ?? {}) as RpcMessage;
+    if (evt === "MESSAGE_DELETE") {
+      if (typeof raw.id !== "string") return;
+      messages = messages.filter((m) => m.id !== raw.id);
+      messageLinks.delete(raw.id);
+      ctx.broadcast("message-deleted", { id: raw.id });
+      return;
+    }
+    const msg = addMessage(raw);
+    if (!msg) return;
+    ctx.broadcast("message", msg);
+    if (chat.kind === "dm" && evt === "MESSAGE_CREATE") {
+      rememberDm({ id: chat.id, name: chat.name, lastAt: msg.timestamp, preview: messagePreview(msg), unread: 0 });
+    }
+  }
+
   function onDispatch(conn: DiscordIpc, evt: string, data: unknown) {
     if (ipc !== conn) return;
     const d = (data ?? {}) as Record<string, unknown>;
     switch (evt) {
       case "VOICE_SETTINGS_UPDATE":
-        set({
-          mute: typeof d.mute === "boolean" ? d.mute : state.mute,
-          deaf: typeof d.deaf === "boolean" ? d.deaf : state.deaf,
-        });
+        applyVoiceSettings(d as RpcVoiceSettings);
         return;
       case "VOICE_CHANNEL_SELECT":
         selectChannel(conn, d.channel_id as string | null).catch((err) => ctx.log.warn(`channel update failed: ${err.message}`));
+        return;
+      case "MESSAGE_CREATE":
+      case "MESSAGE_UPDATE":
+      case "MESSAGE_DELETE":
+        onMessage(evt, d);
+        return;
+      case "NOTIFICATION_CREATE":
+        onNotification(d);
+        return;
+      case "VIDEO_STATE_UPDATE":
+        set({ video: !!d.active });
+        return;
+      case "SCREENSHARE_STATE_UPDATE":
+        set({ screenshare: !!d.active });
         return;
       case "VOICE_STATE_CREATE":
       case "VOICE_STATE_UPDATE": {
@@ -351,6 +687,8 @@ export function createDiscordModule(): HubModule {
     scheduleBroadcast();
   }
 
+  // --- actions -------------------------------------------------------------
+
   function readyConnection(): DiscordIpc {
     if (!ipc) throw new ModuleError("Discord n'est pas lancé");
     if (state.status !== "ready") throw new ModuleError("Discord n'est pas autorisé");
@@ -361,24 +699,354 @@ export function createDiscordModule(): HubModule {
     const conn = readyConnection();
     const v = (payload as DiscordTogglePayload | undefined)?.value;
     const value = typeof v === "boolean" ? v : !state[key];
-    const res = await conn.request<{ mute?: boolean; deaf?: boolean }>("SET_VOICE_SETTINGS", { [key]: value });
-    set({ mute: res?.mute ?? state.mute, deaf: res?.deaf ?? state.deaf });
+    applyVoiceSettings(await conn.request<RpcVoiceSettings>("SET_VOICE_SETTINGS", { [key]: value }));
     return null;
+  }
+
+  async function setAudio(payload: unknown) {
+    const conn = readyConnection();
+    const p = (payload ?? {}) as DiscordAudioPayload;
+    const args: Record<string, unknown> = {};
+    const input = clamp(p.inputVolume, 0, 100);
+    const output = clamp(p.outputVolume, 0, 200);
+    if (input !== undefined) args.input = { volume: input };
+    if (output !== undefined) args.output = { volume: output };
+    if (p.mode === "voice" || p.mode === "ptt") args.mode = { type: p.mode === "ptt" ? "PUSH_TO_TALK" : "VOICE_ACTIVITY" };
+    // Devices: only ids Discord itself listed.
+    if (typeof p.inputDevice === "string") {
+      if (!state.inputDevices.some((d) => d.id === p.inputDevice)) throw new ModuleError("micro inconnu");
+      args.input = { ...(args.input as object), device_id: p.inputDevice };
+    }
+    if (typeof p.outputDevice === "string") {
+      if (!state.outputDevices.some((d) => d.id === p.outputDevice)) throw new ModuleError("sortie audio inconnue");
+      args.output = { ...(args.output as object), device_id: p.outputDevice };
+    }
+    if (typeof p.noiseSuppression === "boolean") args.noise_suppression = p.noiseSuppression;
+    if (typeof p.echoCancellation === "boolean") args.echo_cancellation = p.echoCancellation;
+    if (typeof p.autoGain === "boolean") args.automatic_gain_control = p.autoGain;
+    if (!Object.keys(args).length) throw new ModuleError("rien à changer");
+    applyVoiceSettings(await conn.request<RpcVoiceSettings>("SET_VOICE_SETTINGS", args));
+    return null;
+  }
+
+  async function setUser(payload: unknown) {
+    const conn = readyConnection();
+    const p = (payload ?? {}) as DiscordUserPayload;
+    if (!isSnowflake(p.userId)) throw new ModuleError("utilisateur invalide");
+    const args: Record<string, unknown> = { user_id: p.userId };
+    // The widget speaks the client's percentage; the RPC wants an amplitude.
+    const perceptual = clamp(p.volume, 0, 200);
+    const amplitude = perceptual === undefined ? undefined : perceptualToAmplitude(perceptual);
+    if (amplitude !== undefined) args.volume = amplitude;
+    if (typeof p.localMute === "boolean") args.mute = p.localMute;
+    const res = await conn.request<{ volume?: number; mute?: boolean }>("SET_USER_VOICE_SETTINGS", args);
+    const vs = voiceStates.get(p.userId);
+    if (vs) {
+      voiceStates.set(p.userId, { ...vs, volume: res?.volume ?? amplitude ?? vs.volume, mute: res?.mute ?? p.localMute ?? vs.mute });
+      scheduleBroadcast();
+    }
+    return null;
+  }
+
+  async function listGuilds(): Promise<DiscordGuild[]> {
+    const res = await readyConnection().request<{ guilds?: RpcGuild[] }>("GET_GUILDS");
+    const recent = [...new Set(places.recents.map((p) => p.guildId))];
+    const rank = (id: string) => {
+      const i = recent.indexOf(id);
+      return i < 0 ? recent.length : i;
+    };
+    for (const g of res?.guilds ?? []) if (g.id && g.name) guildNames.set(g.id, g.name);
+    return (res?.guilds ?? [])
+      .filter((g): g is RpcGuild & { id: string } => isSnowflake(g.id))
+      .map((g, i) => ({ g: { id: g.id, name: g.name ?? "?", icon: guildIconPath(g.id, g.icon_url) }, i }))
+      .sort((a, b) => rank(a.g.id) - rank(b.g.id) || a.i - b.i)
+      .map((x) => x.g);
+  }
+
+  /** Who is inside a voice channel (one GET_CHANNEL). */
+  async function voiceInfo(conn: DiscordIpc, base: Place): Promise<DiscordVoiceChannelInfo & { position: number }> {
+    let ch: RpcChannel | undefined;
+    try {
+      ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: base.id });
+    } catch {
+      /* deleted or no access: keep the remembered info */
+    }
+    const states = ch?.voice_states ?? [];
+    return {
+      id: base.id,
+      name: ch?.name ?? base.name,
+      guildId: base.guildId,
+      guild: base.guild,
+      guildIcon: base.guildIcon,
+      userLimit: ch?.user_limit ?? 0,
+      count: states.length,
+      users: [...states]
+        // People streaming first: their faces are the ones worth seeing.
+        .sort((a, b) => Number(!!b.voice_state?.self_stream) - Number(!!a.voice_state?.self_stream))
+        .slice(0, PREVIEW_USERS)
+        .filter((vs) => vs.user?.id)
+        .map((vs) => ({
+          id: vs.user!.id,
+          name: displayName(vs.user!, vs.nick),
+          avatar: avatarPath(vs.user!.id, vs.user!.avatar),
+          streaming: !!vs.voice_state?.self_stream,
+        })),
+      position: ch?.position ?? 0,
+    };
+  }
+
+  const stripPosition = ({ position: _p, ...info }: DiscordVoiceChannelInfo & { position: number }): DiscordVoiceChannelInfo => info;
+
+  async function listChannels(payload: unknown): Promise<DiscordGuildChannels> {
+    const conn = readyConnection();
+    const guildId = (payload as DiscordChannelsPayload | undefined)?.guildId;
+    if (!isSnowflake(guildId)) throw new ModuleError("serveur invalide");
+    const [res, g] = await Promise.all([
+      conn.request<{ channels?: { id: string; name: string; type: number }[] }>("GET_CHANNELS", { guild_id: guildId }),
+      getGuild(conn, guildId),
+    ]);
+    const all = res?.channels ?? [];
+    const voice = await Promise.all(
+      all
+        .filter((c) => c.type === GUILD_VOICE)
+        .map((c) => voiceInfo(conn, { id: c.id, name: c.name, guildId, guild: g.name, guildIcon: g.icon })),
+    );
+    return {
+      voice: voice.sort((a, b) => a.position - b.position).map(stripPosition),
+      text: all.filter((c) => c.type === GUILD_TEXT || c.type === GUILD_ANNOUNCEMENT).map((c) => ({ id: c.id, name: c.name })),
+    };
+  }
+
+  async function listPlaces(): Promise<DiscordPlaces> {
+    const conn = readyConnection();
+    const unique = new Map<string, Place>();
+    for (const p of [...places.favorites, ...places.recents]) unique.set(p.id, p);
+    const infos = new Map((await Promise.all([...unique.values()].map((p) => voiceInfo(conn, p)))).map((i) => [i.id, stripPosition(i)]));
+    return {
+      favorites: places.favorites.map((p) => infos.get(p.id)!),
+      recents: places.recents.map((p) => infos.get(p.id)!),
+    };
+  }
+
+  /** Builds a Place for any channel id (name and server looked up in Discord). */
+  async function placeFor(conn: DiscordIpc, channelId: string): Promise<Place & { type?: number }> {
+    const known = [...places.favorites, ...places.recents].find((p) => p.id === channelId);
+    if (known) return known;
+    const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: channelId });
+    if (!isSnowflake(ch?.guild_id)) throw new ModuleError("salon introuvable");
+    const g = await getGuild(conn, ch.guild_id);
+    return { id: ch.id, name: ch.name ?? "salon", guildId: ch.guild_id, guild: g.name, guildIcon: g.icon, type: ch.type };
+  }
+
+  async function setFavorite(payload: unknown) {
+    const conn = readyConnection();
+    const p = (payload ?? {}) as DiscordFavoritePayload;
+    if (!isSnowflake(p.channelId)) throw new ModuleError("salon invalide");
+    const isFav = places.favorites.some((f) => f.id === p.channelId);
+    const value = typeof p.value === "boolean" ? p.value : !isFav;
+    if (value === isFav) return null;
+    if (value) {
+      const { type: _type, ...place } = await placeFor(conn, p.channelId);
+      places.favorites = [...places.favorites, place];
+    } else {
+      places.favorites = places.favorites.filter((f) => f.id !== p.channelId);
+    }
+    await savePlaces();
+    return null;
+  }
+
+  async function setChat(payload: unknown) {
+    const conn = readyConnection();
+    const p = payload as DiscordChatPayload | undefined;
+    const id = p?.channelId;
+    if (id === null) {
+      places.chat = null;
+    } else {
+      if (!isSnowflake(id)) throw new ModuleError("salon invalide");
+      const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id });
+      if (ch?.type === DM || ch?.type === GROUP_DM) {
+        // Direct messages: no server; Discord gives no name for 1:1 DMs: use the other person's.
+        const parsed = (ch.messages ?? [])
+          .map((m) => toMessage(m, media, undefined, state.user?.id)?.message)
+          .filter((m): m is DiscordMessage => m !== undefined && !m.system);
+        parsed.sort((a, b) => a.timestamp - b.timestamp);
+        const peer = dmPeer(parsed, state.user?.id);
+        const known = places.dms.find((d) => d.id === id);
+        const name =
+          (typeof p?.name === "string" && p.name.trim().slice(0, 80)) || ch.name || known?.name || peer?.name || "Message privé";
+        places.chat = { id, name, guildId: "" };
+        const last = parsed[parsed.length - 1];
+        rememberDm({
+          id,
+          name,
+          icon: ch.type === DM ? peer?.icon : undefined,
+          lastAt: last?.timestamp ?? Date.now(),
+          preview: last ? messagePreview(last) : undefined,
+          unread: 0,
+        });
+      } else {
+        const { type, ...place } = await placeFor(conn, id);
+        if (type !== undefined && type !== GUILD_TEXT && type !== GUILD_ANNOUNCEMENT) throw new ModuleError("ce n'est pas un salon textuel");
+        places.chat = place;
+      }
+    }
+    await savePlaces();
+    await updateChat(conn);
+    return null;
+  }
+
+  async function pinGuild(payload: unknown) {
+    const p = (payload ?? {}) as DiscordPinGuildPayload;
+    if (!isSnowflake(p.guildId)) throw new ModuleError("serveur invalide");
+    const pinned = places.pinnedGuilds.includes(p.guildId);
+    const value = typeof p.value === "boolean" ? p.value : !pinned;
+    if (value === pinned) return null;
+    if (value && places.pinnedGuilds.length >= MAX_PINNED_GUILDS) throw new ModuleError("trop de serveurs épinglés");
+    places.pinnedGuilds = value ? [...places.pinnedGuilds, p.guildId] : places.pinnedGuilds.filter((g) => g !== p.guildId);
+    await savePlaces();
+    return null;
+  }
+
+  function listDms(): DiscordDm[] {
+    return places.dms.map((d) => ({ ...d }));
+  }
+
+  function forgetDm(payload: unknown) {
+    const id = (payload as DiscordChannelRef | undefined)?.channelId;
+    if (!isSnowflake(id)) throw new ModuleError("conversation invalide");
+    places.dms = places.dms.filter((d) => d.id !== id);
+    ctx.broadcast("dms-changed", null);
+    void writePlaces();
+    return null;
+  }
+
+  async function selectVoice(channelId: string | null) {
+    // force: switch even when already in another channel (the user tapped it on purpose).
+    await readyConnection().request("SELECT_VOICE_CHANNEL", { channel_id: channelId, force: true }, { timeoutMs: 15_000 });
+    return null;
+  }
+
+  function openLink(payload: unknown) {
+    const p = (payload ?? {}) as DiscordOpenLinkPayload;
+    // Only a link that really is in that message, and only http(s): the widget never picks what runs.
+    if (typeof p.messageId !== "string" || typeof p.url !== "string" || !messageLinks.get(p.messageId)?.has(p.url)) {
+      throw new ModuleError("lien inconnu");
+    }
+    if (!/^https?:\/\//i.test(p.url)) throw new ModuleError("lien non pris en charge");
+    spawn("rundll32.exe", ["url.dll,FileProtocolHandler", p.url], { detached: true, stdio: "ignore" }).unref();
+    return null;
+  }
+
+  function needScope(scope: string, what: string) {
+    if (!tokens?.scopes.includes(scope)) throw new ModuleError(`${what} : autorise d'abord les nouvelles fonctions dans l'onglet Discord`);
+  }
+
+  async function toggle(cmd: "TOGGLE_VIDEO" | "TOGGLE_SCREENSHARE") {
+    const conn = readyConnection();
+    needScope(cmd === "TOGGLE_VIDEO" ? "rpc.video.write" : "rpc.screenshare.write", cmd === "TOGGLE_VIDEO" ? "Caméra" : "Partage d'écran");
+    if (!channel) throw new ModuleError("Rejoins d'abord un salon vocal");
+    await conn.request(cmd, {}, { timeoutMs: 15_000 });
+    return null;
+  }
+
+  async function listSounds(): Promise<DiscordSound[]> {
+    const conn = readyConnection();
+    if (!guildNames.size) await listGuilds().catch(() => []);
+    const raw = await conn.request<unknown[]>("GET_SOUNDBOARD_SOUNDS", {}, { timeoutMs: 15_000 });
+    const sounds = (Array.isArray(raw) ? raw : []).map((s) => toSound(s, guildNames)).filter((s) => s !== undefined);
+    // Sounds of the current server first, then Discord's defaults, then the rest.
+    const rank = (s: DiscordSound) => (s.guildId === channel?.guildId ? 0 : s.guildId === "DEFAULT" ? 1 : 2);
+    return sounds.sort((a, b) => rank(a) - rank(b) || (a.guild ?? "").localeCompare(b.guild ?? "") || a.name.localeCompare(b.name));
+  }
+
+  async function playSound(payload: unknown) {
+    const conn = readyConnection();
+    const p = (payload ?? {}) as DiscordPlaySoundPayload;
+    if (typeof p.soundId !== "string" || !/^\d{1,25}$/.test(p.soundId) || typeof p.guildId !== "string" || !/^(\d{1,25}|DEFAULT)$/.test(p.guildId)) {
+      throw new ModuleError("son invalide");
+    }
+    if (!channel) throw new ModuleError("Rejoins d'abord un salon vocal");
+    await conn.request("PLAY_SOUNDBOARD_SOUND", { guild_id: p.guildId, sound_id: p.soundId });
+    return null;
+  }
+
+  async function answer(payload: unknown) {
+    const id = (payload as DiscordAnswerPayload | undefined)?.channelId;
+    if (!isSnowflake(id)) throw new ModuleError("appel invalide");
+    stopRinging();
+    await selectVoice(id);
+    return null;
+  }
+
+  async function openInDiscord(payload: unknown) {
+    const id = (payload as DiscordChannelRef | undefined)?.channelId;
+    if (!isSnowflake(id)) throw new ModuleError("salon invalide");
+    await readyConnection().request("SELECT_TEXT_CHANNEL", { channel_id: id, timeout: 5 }, { timeoutMs: 10_000 });
+    return null;
+  }
+
+  let sending = Promise.resolve();
+  /** Opens the channel in Discord (RPC), then types the text into the app (keys.ps1). One at a time. */
+  function sendMessage(payload: unknown) {
+    const conn = readyConnection();
+    const p = (payload ?? {}) as DiscordSendPayload;
+    if (!isSnowflake(p.channelId)) throw new ModuleError("salon invalide");
+    const text = cleanOutgoing(p.text);
+    if (!text) throw new ModuleError("message vide");
+    const job = sending.then(async () => {
+      await conn.request("SELECT_TEXT_CHANNEL", { channel_id: p.channelId, timeout: 5 }, { timeoutMs: 10_000 });
+      await new Promise((r) => setTimeout(r, 250)); // let Discord switch channel and focus its message box
+      await keyboard.send(text);
+      ctx.log.info(`message sent to ${p.channelId} (${text.length} chars)`);
+    });
+    sending = job.catch(() => {});
+    return job.then(() => null);
+  }
+
+  // --- http ------------------------------------------------------------------
+
+  async function cachedImage(res: import("node:http").ServerResponse, file: string, url: string) {
+    let data = await fsp.readFile(file).catch(() => undefined);
+    if (!data) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (r.ok) {
+          data = Buffer.from(await r.arrayBuffer());
+          await fsp.mkdir(imageDir, { recursive: true });
+          await fsp.writeFile(file, data);
+        }
+      } catch (err) {
+        ctx.log.warn(`image download failed: ${(err as Error).message}`);
+      }
+    }
+    if (!data) {
+      res.writeHead(404);
+      res.end();
+    } else {
+      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" });
+      res.end(data);
+    }
   }
 
   // --- module --------------------------------------------------------------
 
   return {
-    info: { id: DISCORD_ID, name: "Discord", version: "0.1.0" },
+    info: { id: DISCORD_ID, name: "Discord", version: "0.4.0" },
 
     async start(context) {
       ctx = context;
       configPath = path.join(ctx.dir, "discord.json");
       tokensPath = path.join(ctx.dir, "tokens.json");
-      avatarDir = path.join(ctx.dir, "avatars");
+      placesPath = path.join(ctx.dir, "channels.json");
+      imageDir = path.join(ctx.dir, "images");
       if (!fs.existsSync(configPath)) {
         await fsp.writeFile(configPath, JSON.stringify(defaultDiscordConfig(), null, 2) + "\n", "utf8");
         ctx.log.info(`created ${configPath}`);
+      }
+      try {
+        places = parsePlaces(JSON.parse(await fsp.readFile(placesPath, "utf8")));
+      } catch {
+        /* none yet */
       }
       await loadConfig();
       void connect();
@@ -399,6 +1067,8 @@ export function createDiscordModule(): HubModule {
       watcher?.close();
       clearTimeout(reloadTimer);
       clearTimeout(broadcastTimer);
+      clearTimeout(ringTimer);
+      keyboard.close();
       disconnect();
     },
 
@@ -409,10 +1079,13 @@ export function createDiscordModule(): HubModule {
         case "authorize": {
           if (!config) throw new ModuleError("Configure d'abord discord.json");
           if (!ipc) throw new ModuleError("Discord n'est pas lancé");
-          if (state.status === "authorizing" || state.status === "ready") return null;
+          if (state.status === "authorizing") return null;
+          // Already connected: only ask again to grant the newer permissions.
+          if (state.status === "ready" && !state.missingScopes) return null;
           const conn = ipc;
+          const again = state.status === "ready";
           // Resolves when the user answers in Discord: report progress through "state" events.
-          login(conn, true).catch((err: Error) => {
+          login(conn, true, again).catch((err: Error) => {
             if (ipc !== conn) return;
             ctx.log.warn(`authorization failed: ${err.message}`);
             const denied = err instanceof RpcError && err.code > 0;
@@ -424,34 +1097,100 @@ export function createDiscordModule(): HubModule {
           return setVoice("mute", payload);
         case "deafen":
           return setVoice("deaf", payload);
+        case "audio":
+          return setAudio(payload);
+        case "user":
+          return setUser(payload);
+        case "leave":
+          return selectVoice(null);
+        case "join": {
+          const channelId = (payload as DiscordJoinPayload | undefined)?.channelId;
+          if (!isSnowflake(channelId)) throw new ModuleError("salon invalide");
+          return selectVoice(channelId);
+        }
+        case "guilds":
+          return listGuilds();
+        case "channels":
+          return listChannels(payload);
+        case "places":
+          return listPlaces();
+        case "favorite":
+          return setFavorite(payload);
+        case "chat":
+          return setChat(payload);
+        case "messages":
+          return messages;
+        case "open-link":
+          return openLink(payload);
+        case "video":
+          return toggle("TOGGLE_VIDEO");
+        case "screenshare":
+          return toggle("TOGGLE_SCREENSHARE");
+        case "sounds":
+          return listSounds();
+        case "play-sound":
+          return playSound(payload);
+        case "notifications":
+          return notifications;
+        case "notifications-read":
+          set({ unread: 0 });
+          return null;
+        case "answer":
+          return answer(payload);
+        case "ignore-call":
+          stopRinging();
+          return null;
+        case "open-in-discord":
+          return openInDiscord(payload);
+        case "send":
+          return sendMessage(payload);
+        case "pin-guild":
+          return pinGuild(payload);
+        case "dms":
+          return listDms();
+        case "forget-dm":
+          return forgetDm(payload);
         default:
           throw new ModuleError(`unknown action "${action}"`);
       }
     },
 
     async http(subPath, _req, res) {
-      const m = AVATAR_ROUTE_RE.exec(subPath);
-      if (!m) return false;
-      const file = path.join(avatarDir, `${m[1]}-${m[2]}.png`);
-      let data = await fsp.readFile(file).catch(() => undefined);
-      if (!data) {
-        try {
-          const r = await fetch(`${AVATAR_CDN}/${m[1]}/${m[2]}.png?size=128`, { signal: AbortSignal.timeout(8000) });
-          if (r.ok) {
-            data = Buffer.from(await r.arrayBuffer());
-            await fsp.mkdir(avatarDir, { recursive: true });
-            await fsp.writeFile(file, data);
-          }
-        } catch (err) {
-          ctx.log.warn(`avatar download failed: ${(err as Error).message}`);
-        }
+      const img = IMAGE_ROUTE_RE.exec(subPath);
+      if (img) {
+        const [, kind, id, hash] = img;
+        await cachedImage(res, path.join(imageDir, `${kind}-${id}-${hash}.png`), `${CDN}/${kind}/${id}/${hash}.png?size=128`);
+        return true;
       }
-      if (!data) {
+      const emoji = EMOJI_ROUTE_RE.exec(subPath);
+      if (emoji) {
+        await cachedImage(res, path.join(imageDir, `emoji-${emoji[1]}.png`), `${CDN}/emojis/${emoji[1]}.png?size=64`);
+        return true;
+      }
+      const m = MEDIA_ROUTE_RE.exec(subPath);
+      if (!m) return false;
+      const url = media.get(m[1]!);
+      if (!url) {
         res.writeHead(404);
         res.end();
-      } else {
-        res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" });
-        res.end(data);
+        return true;
+      }
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+        const type = r.headers.get("content-type") ?? "application/octet-stream";
+        if (r.status === 404 || r.status === 403) {
+          // Expired attachment links are common in old messages: not worth a warning.
+          res.writeHead(404);
+          res.end();
+          return true;
+        }
+        if (!r.ok || !/^(image|video)\//.test(type)) throw new Error(`HTTP ${r.status} ${type}`);
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=3600" });
+        res.end(Buffer.from(await r.arrayBuffer()));
+      } catch (err) {
+        ctx.log.warn(`media proxy failed: ${(err as Error).message}`);
+        res.writeHead(502);
+        res.end();
       }
       return true;
     },

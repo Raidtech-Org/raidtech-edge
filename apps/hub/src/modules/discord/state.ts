@@ -1,5 +1,16 @@
 /** Pure helpers for the Discord module (unit-tested, no I/O). */
-import { DISCORD_ID, type DiscordVoiceUser } from "@raidtech/protocol";
+import { createHash } from "node:crypto";
+import {
+  DISCORD_ID,
+  type DiscordAttachment,
+  type DiscordEmbed,
+  type DiscordMessage,
+  type DiscordNotification,
+  type DiscordReaction,
+  type DiscordSound,
+  type DiscordTextPart,
+  type DiscordVoiceUser,
+} from "@raidtech/protocol";
 
 export interface DiscordConfig {
   clientId: string;
@@ -8,11 +19,34 @@ export interface DiscordConfig {
   redirectUri: string;
 }
 
-export const SCOPES = ["rpc", "rpc.voice.read", "rpc.voice.write"];
+/** Needed for the module to work at all: tokens without them are dropped. */
+export const CORE_SCOPES = ["rpc", "rpc.voice.read", "rpc.voice.write", "messages.read"];
+/**
+ * Everything we ask for. Tokens missing only the extras keep working; the widget offers to
+ * authorize again to unlock camera, screen share and notifications.
+ */
+export const SCOPES = [
+  ...CORE_SCOPES,
+  "rpc.notifications.read",
+  "rpc.video.read",
+  "rpc.video.write",
+  "rpc.screenshare.read",
+  "rpc.screenshare.write",
+];
+
+export const hasScopes = (granted: string[], wanted: string[] = SCOPES) => wanted.every((s) => granted.includes(s));
 
 const SNOWFLAKE_RE = /^\d{15,25}$/;
-const AVATAR_HASH_RE = /^(a_)?[0-9a-f]{32}$/;
-export const AVATAR_ROUTE_RE = /^\/avatars\/(\d{15,25})\/((?:a_)?[0-9a-f]{32})\.png$/;
+const HASH_RE = /^(a_)?[0-9a-f]{32}$/;
+/** /avatars/<userId>/<hash>.png and /icons/<guildId>/<hash>.png */
+export const IMAGE_ROUTE_RE = /^\/(avatars|icons)\/(\d{15,25})\/((?:a_)?[0-9a-f]{32})\.png$/;
+
+export const isSnowflake = (v: unknown): v is string => typeof v === "string" && SNOWFLAKE_RE.test(v);
+
+export function clamp(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
 
 export function defaultDiscordConfig() {
   return {
@@ -45,14 +79,17 @@ export interface StoredTokens {
   refreshToken: string;
   /** Epoch ms. */
   expiresAt: number;
+  scopes: string[];
 }
 
-/** Tokens saved for another application id are ignored. */
+/** Tokens saved for another application id, or missing a scope we now need, are ignored. */
 export function parseTokens(raw: unknown, clientId: string): StoredTokens | undefined {
   const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (v.clientId !== clientId) return undefined;
   if (typeof v.accessToken !== "string" || typeof v.refreshToken !== "string" || typeof v.expiresAt !== "number") return undefined;
-  return { clientId, accessToken: v.accessToken, refreshToken: v.refreshToken, expiresAt: v.expiresAt };
+  const scopes = Array.isArray(v.scopes) ? v.scopes.filter((s): s is string => typeof s === "string") : [];
+  if (!hasScopes(scopes, CORE_SCOPES)) return undefined;
+  return { clientId, accessToken: v.accessToken, refreshToken: v.refreshToken, expiresAt: v.expiresAt, scopes };
 }
 
 /** Converts an OAuth2 token endpoint response. */
@@ -62,12 +99,20 @@ export function tokensFromResponse(clientId: string, body: unknown, now = Date.n
     throw new Error(`unexpected token response: ${JSON.stringify(v.error_description ?? v.error ?? v).slice(0, 200)}`);
   }
   const expiresIn = typeof v.expires_in === "number" ? v.expires_in : 604800;
-  return { clientId, accessToken: v.access_token, refreshToken: v.refresh_token, expiresAt: now + expiresIn * 1000 };
+  const scopes = typeof v.scope === "string" ? v.scope.split(/\s+/).filter(Boolean) : [...SCOPES];
+  return { clientId, accessToken: v.access_token, refreshToken: v.refresh_token, expiresAt: now + expiresIn * 1000, scopes };
 }
 
 export function avatarPath(userId: string, hash: unknown): string | undefined {
-  if (typeof hash !== "string" || !AVATAR_HASH_RE.test(hash) || !SNOWFLAKE_RE.test(userId)) return undefined;
+  if (typeof hash !== "string" || !HASH_RE.test(hash) || !SNOWFLAKE_RE.test(userId)) return undefined;
   return `/m/${DISCORD_ID}/avatars/${userId}/${hash}.png`;
+}
+
+/** GET_GUILDS gives a full CDN URL; keep only what our proxy route accepts. */
+export function guildIconPath(guildId: string, iconUrl: unknown): string | undefined {
+  if (typeof iconUrl !== "string") return undefined;
+  const m = /\/icons\/(\d{15,25})\/((?:a_)?[0-9a-f]{32})\./.exec(iconUrl);
+  return m && m[1] === guildId ? `/m/${DISCORD_ID}/icons/${m[1]}/${m[2]}.png` : undefined;
 }
 
 export interface RpcUser {
@@ -75,21 +120,52 @@ export interface RpcUser {
   username?: string;
   global_name?: string | null;
   avatar?: string | null;
+  bot?: boolean;
 }
 
-/** One element of `voice_states` (GET_SELECTED_VOICE_CHANNEL) or a VOICE_STATE_* payload. */
+/** One element of `voice_states` (GET_CHANNEL) or a VOICE_STATE_* payload. */
 export interface RpcVoiceState {
   nick?: string | null;
-  mute?: boolean; // muted locally by *us*
+  /** Muted locally by *us*. */
+  mute?: boolean;
+  /** Our local volume for this user, 0..200. */
+  volume?: number;
   user?: RpcUser;
-  voice_state?: { mute?: boolean; deaf?: boolean; self_mute?: boolean; self_deaf?: boolean; suppress?: boolean };
+  voice_state?: {
+    mute?: boolean;
+    deaf?: boolean;
+    self_mute?: boolean;
+    self_deaf?: boolean;
+    suppress?: boolean;
+    /** Go Live / camera: sent by recent Discord versions only. */
+    self_stream?: boolean;
+    self_video?: boolean;
+  };
 }
 
 export function displayName(user: RpcUser, nick?: string | null): string {
   return nick || user.global_name || user.username || "?";
 }
 
-export function toVoiceUser(vs: RpcVoiceState, speaking: boolean): DiscordVoiceUser | undefined {
+/*
+ * Per-user volume: the RPC value is not the percentage the Discord client shows. Measured against
+ * the client: RPC 61.3 ↔ 85 % shown, i.e. shown = 100 × ∛(rpc / 100). We convert both ways so the
+ * Edge shows (and sets) the number Discord shows.
+ */
+export function amplitudeToPerceptual(amplitude: number): number {
+  if (!Number.isFinite(amplitude) || amplitude <= 0) return 0;
+  // Discord truncates (84.9 % shows as 84 %); the epsilon keeps exact values exact (50 → 12.5 → 50).
+  return Math.min(200, Math.max(0, Math.floor(100 * Math.cbrt(amplitude / 100) + 1e-6)));
+}
+
+export function perceptualToAmplitude(perceptual: number): number {
+  if (!Number.isFinite(perceptual) || perceptual <= 0) return 0;
+  const p = Math.min(200, perceptual) / 100;
+  // Keep decimals: low volumes are tiny values (10 % = 0.1, 1 % = 0.0001).
+  return Math.round(100 * p * p * p * 1e6) / 1e6;
+}
+
+export function toVoiceUser(vs: RpcVoiceState, speaking: boolean, selfId?: string): DiscordVoiceUser | undefined {
   const user = vs.user;
   if (!user || typeof user.id !== "string") return undefined;
   const s = vs.voice_state ?? {};
@@ -100,5 +176,495 @@ export function toVoiceUser(vs: RpcVoiceState, speaking: boolean): DiscordVoiceU
     speaking,
     mute: !!(s.mute || s.self_mute || s.suppress),
     deaf: !!(s.deaf || s.self_deaf),
+    volume: typeof vs.volume === "number" ? amplitudeToPerceptual(vs.volume) : 100,
+    localMute: !!vs.mute,
+    self: user.id === selfId,
+    streaming: !!s.self_stream,
+    video: !!s.self_video,
   };
+}
+
+// --- messages ---------------------------------------------------------------
+
+export interface RpcAttachment {
+  filename?: string;
+  size?: number;
+  url?: string;
+  proxy_url?: string;
+  width?: number | null;
+  height?: number | null;
+  content_type?: string;
+}
+
+export interface RpcEmbedMedia {
+  url?: string;
+  proxy_url?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface RpcEmbed {
+  type?: string;
+  title?: string;
+  description?: string;
+  url?: string;
+  color?: number;
+  provider?: { name?: string };
+  author?: { name?: string };
+  image?: RpcEmbedMedia;
+  thumbnail?: RpcEmbedMedia;
+}
+
+export interface RpcMessage {
+  id?: string;
+  content?: string;
+  nick?: string | null;
+  author_color?: string | number | null;
+  timestamp?: string;
+  edited_timestamp?: string | null;
+  author?: RpcUser;
+  mentions?: RpcUser[];
+  attachments?: RpcAttachment[];
+  embeds?: RpcEmbed[];
+  reactions?: { emoji?: { id?: string | null; name?: string | null }; count?: number; me?: boolean }[];
+  message_reference?: { message_id?: string } | null;
+  /** Discord message type (0 = default, 19 = reply, others are mostly system messages). */
+  type?: number;
+  /** Type 3 (call): who joined and when it ended. */
+  call?: { participants?: string[]; ended_timestamp?: string | null } | null;
+}
+
+/** Message types shown as normal messages (default, reply, slash commands, context menu). */
+const NORMAL_TYPES = new Set([0, 19, 20, 23]);
+
+function minutes(ms: number) {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Text of a system message (calls, joins, pins…), like the Discord client shows it. */
+export function systemText(m: RpcMessage, author: string, selfId?: string): { kind: "call" | "join" | "pin" | "boost" | "other"; text: string } | undefined {
+  const type = m.type ?? 0;
+  if (NORMAL_TYPES.has(type)) return undefined;
+  const content = (m.content ?? "").trim();
+  switch (type) {
+    case 1:
+      return { kind: "join", text: `${author} a ajouté ${m.mentions?.[0] ? displayName(m.mentions[0]) : "quelqu'un"} au groupe.` };
+    case 2: {
+      const removed = m.mentions?.[0];
+      return removed && removed.id !== m.author?.id
+        ? { kind: "other", text: `${author} a retiré ${displayName(removed)} du groupe.` }
+        : { kind: "other", text: `${author} a quitté le groupe.` };
+    }
+    case 3: {
+      const start = Date.parse(m.timestamp ?? "");
+      const end = Date.parse(m.call?.ended_timestamp ?? "");
+      const missed = !!selfId && Array.isArray(m.call?.participants) && !m.call.participants.includes(selfId);
+      if (missed) return { kind: "call", text: `Appel manqué de ${author}.` };
+      if (Number.isFinite(start) && Number.isFinite(end)) return { kind: "call", text: `${author} a démarré un appel qui a duré ${minutes(end - start)}.` };
+      return { kind: "call", text: `${author} a démarré un appel.` };
+    }
+    case 4:
+      return { kind: "other", text: `${author} a renommé le salon${content ? ` : ${content}` : "."}` };
+    case 5:
+      return { kind: "other", text: `${author} a changé l'icône du groupe.` };
+    case 6:
+      return { kind: "pin", text: `${author} a épinglé un message dans ce salon.` };
+    case 7:
+      return { kind: "join", text: `${author} vient d'arriver. 👋` };
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+      return { kind: "boost", text: `${author} a boosté le serveur !` };
+    case 12:
+      return { kind: "other", text: `${author} a ajouté ${content || "un salon"} à ce salon.` };
+    case 18:
+      return { kind: "other", text: `${author} a créé un fil${content ? ` : ${content}` : "."}` };
+    default:
+      return content ? undefined : { kind: "other", text: `${author} : message système.` };
+  }
+}
+
+const MEDIA_HOST_RE = /^(cdn\.discordapp\.com|media\.discordapp\.net|images-ext-\d+\.discordapp\.net)$/;
+export const MEDIA_ROUTE_RE = /^\/media\/([0-9a-f]{24})$/;
+export const EMOJI_ROUTE_RE = /^\/emojis\/(\d{15,25})\.png$/;
+
+/**
+ * Remembers the Discord media URLs the hub has seen in messages and hands the widget
+ * an opaque hub path for each: the proxy only fetches URLs registered here.
+ */
+export class MediaRegistry {
+  private urls = new Map<string, string>();
+  private max: number;
+  constructor(max = 2000) {
+    this.max = max;
+  }
+
+  register(url: unknown): string | undefined {
+    if (typeof url !== "string") return undefined;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return undefined;
+    }
+    if (parsed.protocol !== "https:" || !MEDIA_HOST_RE.test(parsed.hostname)) return undefined;
+    const key = createHash("sha1").update(url).digest("hex").slice(0, 24);
+    if (!this.urls.has(key)) {
+      if (this.urls.size >= this.max) this.urls.delete(this.urls.keys().next().value!);
+      this.urls.set(key, url);
+    }
+    return `/m/${DISCORD_ID}/media/${key}`;
+  }
+
+  get(key: string): string | undefined {
+    return this.urls.get(key);
+  }
+}
+
+export function emojiPath(id: unknown): string | undefined {
+  return isSnowflake(id) ? `/m/${DISCORD_ID}/emojis/${id}.png` : undefined;
+}
+
+const TOKEN_RE =
+  /<@!?(\d+)>|<@&\d+>|<#\d+>|<(a?):(\w+):(\d+)>|<t:(\d+)(?::\w)?>|<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])>?/g;
+
+/** Splits Discord markup into text, links, mentions and custom emojis. */
+export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTextPart[] {
+  const names = new Map(mentions.map((u) => [u.id, displayName(u)]));
+  const parts: DiscordTextPart[] = [];
+  const text = (v: string) => {
+    if (!v) return;
+    const last = parts[parts.length - 1];
+    if (last?.t === "text") last.v += v;
+    else parts.push({ t: "text", v });
+  };
+  let at = 0;
+  for (const m of content.matchAll(TOKEN_RE)) {
+    text(content.slice(at, m.index));
+    at = m.index + m[0].length;
+    const [whole, userId, , emojiName, emojiId, unix, url] = m;
+    if (userId) parts.push({ t: "mention", v: `@${names.get(userId) ?? "utilisateur"}` });
+    else if (whole.startsWith("<@&")) parts.push({ t: "mention", v: "@rôle" });
+    else if (whole.startsWith("<#")) parts.push({ t: "mention", v: "#salon" });
+    else if (emojiId && emojiName) parts.push({ t: "emoji", name: emojiName, src: emojiPath(emojiId)! });
+    else if (unix)
+      text(new Date(Number(unix) * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
+    else if (url) parts.push({ t: "link", v: url });
+    else text(whole);
+  }
+  text(content.slice(at));
+  return parts;
+}
+
+export function partsToText(parts: DiscordTextPart[]): string {
+  return parts.map((p) => (p.t === "emoji" ? `:${p.name}:` : p.v)).join("");
+}
+
+/** Kept for compatibility: plain readable text of Discord markup. */
+export function readableContent(content: string, mentions: RpcUser[] = []): string {
+  return partsToText(parseParts(content, mentions));
+}
+
+function cssColor(c: unknown): string | undefined {
+  if (typeof c === "number" && c > 0) return `#${c.toString(16).padStart(6, "0")}`;
+  if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) return c;
+  return undefined;
+}
+
+const MAX_PREVIEW = 960;
+
+/** Discord's media proxy can resize images: ask for a size fit for the Edge. */
+function previewUrl(url: string | undefined, width?: number | null, height?: number | null): string | undefined {
+  if (!url) return undefined;
+  if (!width || !height || width <= MAX_PREVIEW) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}width=${MAX_PREVIEW}&height=${Math.round((height * MAX_PREVIEW) / width)}`;
+}
+
+function attachmentKind(a: RpcAttachment): DiscordAttachment["kind"] {
+  const type = a.content_type ?? "";
+  if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif)$/i.test(a.filename ?? "")) return "image";
+  if (type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(a.filename ?? "")) return "video";
+  return "file";
+}
+
+function clip(text: string | undefined, max: number): string | undefined {
+  if (!text) return undefined;
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+export interface ParsedMessage {
+  message: DiscordMessage;
+  /** URLs of the message the widget may ask the hub to open (links, embeds, attachments). */
+  links: Set<string>;
+}
+
+export function toMessage(
+  m: RpcMessage,
+  media: MediaRegistry = new MediaRegistry(),
+  findReply: (id: string) => DiscordMessage | undefined = () => undefined,
+  selfId?: string,
+): ParsedMessage | undefined {
+  const author = m.author;
+  if (typeof m.id !== "string" || !author || typeof author.id !== "string") return undefined;
+  const ts = Date.parse(m.timestamp ?? "");
+  const links = new Set<string>();
+  const parts = parseParts(m.content ?? "", m.mentions);
+  for (const p of parts) if (p.t === "link") links.add(p.v);
+
+  const attachments: DiscordAttachment[] = (m.attachments ?? []).map((a) => {
+    const kind = attachmentKind(a);
+    if (a.url) links.add(a.url);
+    return {
+      name: a.filename ?? "fichier",
+      size: a.size ?? 0,
+      kind,
+      url: a.url,
+      width: a.width ?? undefined,
+      height: a.height ?? undefined,
+      src: kind === "image" ? media.register(previewUrl(a.proxy_url ?? a.url, a.width, a.height)) : undefined,
+    };
+  });
+
+  const embeds: DiscordEmbed[] = (m.embeds ?? []).map((e) => {
+    if (e.url) links.add(e.url);
+    const img = e.image ?? (e.type === "image" || e.type === "gifv" ? e.thumbnail : undefined);
+    // GIFs and pasted images: like Discord, show only the picture.
+    if (e.type === "image" || e.type === "gifv") {
+      return { url: e.url, image: media.register(previewUrl(img?.proxy_url ?? img?.url, img?.width, img?.height)) };
+    }
+    return {
+      title: clip(e.title, 200),
+      description: clip(e.description, 400),
+      url: e.url,
+      site: e.provider?.name ?? e.author?.name,
+      color: cssColor(e.color),
+      image: media.register(previewUrl(img?.proxy_url ?? img?.url, img?.width, img?.height)),
+      thumbnail: img ? undefined : media.register(e.thumbnail?.proxy_url ?? e.thumbnail?.url),
+    };
+  });
+
+  const reactions: DiscordReaction[] = (m.reactions ?? [])
+    .filter((r) => r.emoji?.name)
+    .map((r) => ({ emoji: r.emoji!.name!, src: emojiPath(r.emoji!.id), count: r.count ?? 1, me: !!r.me }));
+
+  const plain = partsToText(parts);
+  // A message that is only a GIF/image link shows the picture, not the URL.
+  const only = parts.length === 1 && parts[0]!.t === "link" ? parts[0]!.v : undefined;
+  if (only && (m.embeds ?? []).some((e) => (e.type === "gifv" || e.type === "image") && e.url === only)) parts.length = 0;
+
+  const refId = m.message_reference?.message_id;
+  // Pins and follows also carry a reference: only replies show it.
+  const ref = refId && NORMAL_TYPES.has(m.type ?? 0) ? findReply(refId) : undefined;
+  const system = systemText(m, displayName(author, m.nick), selfId);
+
+  return {
+    links,
+    message: {
+      id: m.id,
+      authorId: author.id,
+      author: displayName(author, m.nick),
+      avatar: avatarPath(author.id, author.avatar),
+      color: cssColor(m.author_color),
+      content: plain,
+      parts,
+      attachments,
+      embeds,
+      reactions,
+      reply: ref ? { author: ref.author, text: clip(ref.content || (ref.attachments.length ? "📎 pièce jointe" : ""), 120) ?? "" } : undefined,
+      timestamp: Number.isFinite(ts) ? ts : Date.now(),
+      edited: !!m.edited_timestamp,
+      bot: !!author.bot,
+      system,
+    },
+  };
+}
+
+// --- favorites & recents ----------------------------------------------------
+
+/** A voice channel remembered by the hub (favorites, recents) or the pinned text channel. */
+export interface Place {
+  id: string;
+  name: string;
+  guildId: string;
+  guild?: string;
+  guildIcon?: string;
+}
+
+/** A direct conversation the hub has seen (Discord's RPC cannot list them). */
+export interface DmPlace {
+  id: string;
+  name: string;
+  /** Hub avatar path (only /avatars/ paths: media keys do not survive a restart). */
+  icon?: string;
+  /** Epoch ms of the last activity seen. */
+  lastAt: number;
+  preview?: string;
+  unread: number;
+}
+
+export interface PlacesFile {
+  favorites: Place[];
+  recents: Place[];
+  /** Text channel shown in the chat instead of the voice channel's chat. */
+  chat: Place | null;
+  /** Server ids shown in the server column, in order. */
+  pinnedGuilds: string[];
+  /** Known DMs, most recent first. */
+  dms: DmPlace[];
+}
+
+export const MAX_RECENTS = 8;
+export const MAX_DMS = 40;
+export const MAX_PINNED_GUILDS = 100;
+
+const isAvatarPath = (v: unknown): v is string => typeof v === "string" && v.startsWith(`/m/${DISCORD_ID}/avatars/`);
+
+function parseDm(v: unknown): DmPlace | undefined {
+  const p = (v ?? {}) as Record<string, unknown>;
+  if (!isSnowflake(p.id) || typeof p.name !== "string" || !p.name) return undefined;
+  return {
+    id: p.id,
+    name: p.name.slice(0, 80),
+    icon: isAvatarPath(p.icon) ? p.icon : undefined,
+    lastAt: typeof p.lastAt === "number" && Number.isFinite(p.lastAt) ? p.lastAt : 0,
+    preview: typeof p.preview === "string" ? p.preview.slice(0, 200) : undefined,
+    unread: clamp(p.unread, 0, 99) ?? 0,
+  };
+}
+
+/**
+ * Adds or updates a DM and moves it to the front. Fields left undefined keep their old value;
+ * `unread: "+1"` increments, a number sets it.
+ */
+export function upsertDm(
+  dms: DmPlace[],
+  update: { id: string; name?: string; icon?: string; lastAt?: number; preview?: string; unread?: number | "+1" },
+): DmPlace[] {
+  const old = dms.find((d) => d.id === update.id);
+  const name = update.name?.trim().slice(0, 80) || old?.name;
+  if (!name) return dms;
+  const unread = update.unread === "+1" ? Math.min(99, (old?.unread ?? 0) + 1) : (update.unread ?? old?.unread ?? 0);
+  const next: DmPlace = {
+    id: update.id,
+    name,
+    icon: isAvatarPath(update.icon) ? update.icon : old?.icon,
+    lastAt: Math.max(update.lastAt ?? 0, old?.lastAt ?? 0),
+    preview: update.preview !== undefined ? clip(update.preview, 200) : old?.preview,
+    unread,
+  };
+  return [next, ...dms.filter((d) => d.id !== update.id)].sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_DMS);
+}
+
+/** Name and avatar of the other person of a DM, from its messages (newest first). */
+export function dmPeer(messages: DiscordMessage[], selfId?: string): { name: string; icon?: string } | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    if (m.authorId !== selfId) return { name: m.author, icon: m.avatar };
+  }
+  return undefined;
+}
+
+/** One-line preview of a message for the DM list. */
+export function messagePreview(m: DiscordMessage): string {
+  return clip(m.content.replace(/\s+/g, " ").trim() || (m.attachments.length ? "📎 pièce jointe" : m.embeds.length ? "🔗 lien" : ""), 200) ?? "";
+}
+
+function parsePlace(v: unknown, allowDirect = false): Place | undefined {
+  const p = (v ?? {}) as Record<string, unknown>;
+  if (!isSnowflake(p.id) || typeof p.name !== "string") return undefined;
+  if (!isSnowflake(p.guildId) && !(allowDirect && p.guildId === "")) return undefined;
+  return {
+    id: p.id,
+    name: p.name,
+    guildId: p.guildId,
+    guild: typeof p.guild === "string" ? p.guild : undefined,
+    guildIcon: typeof p.guildIcon === "string" && p.guildIcon.startsWith(`/m/${DISCORD_ID}/icons/`) ? p.guildIcon : undefined,
+  };
+}
+
+export function parsePlaces(raw: unknown): PlacesFile {
+  const v = (raw ?? {}) as Record<string, unknown>;
+  const list = (x: unknown) => {
+    const seen = new Set<string>();
+    return (Array.isArray(x) ? x : []).map((p) => parsePlace(p)).filter((p): p is Place => !!p && !seen.has(p.id) && !!seen.add(p.id));
+  };
+  const pinned = Array.isArray(v.pinnedGuilds) ? [...new Set(v.pinnedGuilds.filter(isSnowflake))].slice(0, MAX_PINNED_GUILDS) : [];
+  const dmSeen = new Set<string>();
+  const dms = (Array.isArray(v.dms) ? v.dms : [])
+    .map(parseDm)
+    .filter((d): d is DmPlace => !!d && !dmSeen.has(d.id) && !!dmSeen.add(d.id))
+    .sort((a, b) => b.lastAt - a.lastAt)
+    .slice(0, MAX_DMS);
+  return {
+    favorites: list(v.favorites),
+    recents: list(v.recents).slice(0, MAX_RECENTS),
+    chat: parsePlace(v.chat, true) ?? null,
+    pinnedGuilds: pinned,
+    dms,
+  };
+}
+
+/** Moves `place` to the front of the recents. */
+export function pushRecent(recents: Place[], place: Place): Place[] {
+  return [place, ...recents.filter((p) => p.id !== place.id)].slice(0, MAX_RECENTS);
+}
+// --- soundboard & notifications ---------------------------------------------
+
+/** GET_SOUNDBOARD_SOUNDS items (snake_case on the wire; camelCase tolerated). */
+export function toSound(raw: unknown, guildNames: Map<string, string> = new Map()): DiscordSound | undefined {
+  const v = (raw ?? {}) as Record<string, unknown>;
+  const id = String(v.sound_id ?? v.soundId ?? "");
+  const guildId = String(v.guild_id ?? v.guildId ?? "");
+  const name = typeof v.name === "string" ? v.name : "";
+  if (!/^\d{1,25}$/.test(id) || !/^(\d{1,25}|DEFAULT)$/.test(guildId) || !name) return undefined;
+  if (v.available === false) return undefined;
+  const emojiId = v.emoji_id ?? v.emojiId;
+  const emojiName = v.emoji_name ?? v.emojiName;
+  return {
+    id,
+    name,
+    guildId,
+    guild: isSnowflake(guildId) ? guildNames.get(guildId) : "Par défaut",
+    emoji: typeof emojiName === "string" && !emojiId ? emojiName : undefined,
+    emojiSrc: emojiPath(emojiId),
+  };
+}
+
+/** Discord message type of a call ("X started a call"). */
+const MESSAGE_TYPE_CALL = 3;
+
+/** NOTIFICATION_CREATE payload: { channel_id, message, icon_url, title, body }. */
+export function toNotification(raw: unknown, media: MediaRegistry, now = Date.now()): DiscordNotification | undefined {
+  const v = (raw ?? {}) as Record<string, unknown>;
+  const channelId = v.channel_id;
+  if (!isSnowflake(channelId)) return undefined;
+  const msg = (v.message ?? {}) as Record<string, unknown>;
+  const direct = !isSnowflake(msg.guild_id);
+  const kind: DiscordNotification["kind"] = msg.type === MESSAGE_TYPE_CALL ? "call" : direct ? "dm" : "mention";
+  const author = msg.author as RpcUser | undefined;
+  const icon = (author?.id && avatarPath(author.id, author.avatar)) || media.register(v.icon_url);
+  const ts = Date.parse(typeof msg.timestamp === "string" ? msg.timestamp : "");
+  return {
+    id: typeof msg.id === "string" ? msg.id : `${channelId}-${now}`,
+    kind,
+    channelId,
+    title: clip(typeof v.title === "string" ? v.title : author ? displayName(author) : "Discord", 80) ?? "Discord",
+    body: clip(typeof v.body === "string" ? v.body : "", 200) ?? "",
+    icon,
+    timestamp: Number.isFinite(ts) ? ts : now,
+    direct,
+  };
+}
+
+/** Text typed into Discord: one line (Enter sends), bounded, no control characters. */
+export function cleanOutgoing(text: unknown): string | undefined {
+  if (typeof text !== "string") return undefined;
+  const t = text
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim();
+  return t ? t.slice(0, 2000) : undefined;
 }

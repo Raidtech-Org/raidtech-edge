@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { DiscordNotification, DiscordSound, DiscordState } from "@raidtech/protocol";
+import { HUB_HTTP } from "../../hub.ts";
+import { loadPref, savePref } from "../../hooks.ts";
+import { BellIcon, CloseIcon, HangUpIcon, PhoneIcon, StarIcon } from "../../icons.tsx";
+import { Sheet, useDiscordCall } from "./parts.tsx";
+import { dismissPopup } from "./store.ts";
+
+const ignore = () => {};
+
+/**
+ * Tap vs press-and-hold on one button (pointer events: works with touch and mouse).
+ * `onHoldStart` fires after `ms`; `onHoldEnd` when released after a hold; `onTap` otherwise.
+ */
+export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void; onHoldEnd?(): void }) {
+  const timer = useRef<number>();
+  const held = useRef(false);
+  const [holding, setHolding] = useState(false);
+  const end = (cancel: boolean) => {
+    clearTimeout(timer.current);
+    if (timer.current === undefined && !held.current) return;
+    timer.current = undefined;
+    setHolding(false);
+    if (held.current) {
+      held.current = false;
+      opts.onHoldEnd?.();
+    } else if (!cancel) {
+      opts.onTap();
+    }
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    holding,
+    handlers: {
+      onPointerDown: (e: PointerEvent) => {
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        held.current = false;
+        setHolding(true);
+        timer.current = window.setTimeout(() => {
+          held.current = true;
+          timer.current = undefined;
+          opts.onHoldStart();
+        }, opts.ms ?? 350);
+      },
+      onPointerUp: () => end(false),
+      onPointerCancel: () => end(true),
+      // Keyboard / assistive "click" without pointer events.
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") opts.onTap();
+      },
+    },
+  };
+}
+
+function NotifIcon({ n }: { n: DiscordNotification }) {
+  return n.icon ? (
+    <img class="dc-notif-icon" src={HUB_HTTP + n.icon} alt="" draggable={false} />
+  ) : (
+    <span class="dc-notif-icon dc-avatar-letter">{n.title.slice(0, 1).toUpperCase()}</span>
+  );
+}
+
+/** Incoming call: Discord-like banner with Answer / Ignore. */
+export function CallBanner({ state }: { state: DiscordState }) {
+  const call = useDiscordCall();
+  const n = state.ringing;
+  if (!n) return null;
+  return (
+    <div class="dc-ring" role="alert">
+      <NotifIcon n={n} />
+      <span class="dc-ring-text">
+        <strong>{n.title}</strong>
+        <small>{n.body || "t'appelle…"}</small>
+      </span>
+      <button class="dc-ring-btn accept" onClick={() => call("answer", { channelId: n.channelId }, 20_000).catch(ignore)} aria-label="Répondre">
+        <PhoneIcon />
+      </button>
+      <button class="dc-ring-btn decline" onClick={() => call("ignore-call").catch(ignore)} aria-label="Ignorer">
+        <HangUpIcon />
+      </button>
+    </div>
+  );
+}
+
+/** DMs and mentions popping up for a few seconds; tap to read them. */
+export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOpen(n: DiscordNotification): void }) {
+  if (!popups.length) return null;
+  return (
+    <div class="dc-popups">
+      {popups.map((n) => (
+        <div key={n.id} class="dc-popup" role="button" onClick={() => onOpen(n)}>
+          <NotifIcon n={n} />
+          <span class="dc-popup-text">
+            <strong>{n.title}</strong>
+            <small>{n.body}</small>
+          </span>
+          <span class="dc-popup-open">Ouvrir</span>
+          <button
+            class="dc-icon-btn"
+            aria-label="Fermer"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismissPopup(n.id);
+            }}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export const ago = (ms: number) => {
+  const m = Math.round((Date.now() - ms) / 60_000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `il y a ${h} h` : new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+};
+
+/** Mentions & DMs received while the hub runs (Discord only sends them while its window is not focused). */
+export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen(n: DiscordNotification): void; onClose(): void }) {
+  const call = useDiscordCall();
+  useEffect(() => {
+    call("notifications-read").catch(ignore);
+  }, []);
+  return (
+    <Sheet title="Mentions et messages privés" onClose={props.onClose}>
+      {props.notifications.length === 0 ? (
+        <p class="dc-side-hint">
+          Rien pour l'instant. Discord n'envoie les notifications que quand sa fenêtre n'est pas au premier plan.
+        </p>
+      ) : (
+        <div class="dc-inbox">
+          {props.notifications.map((n) => (
+            <button key={n.id} class="dc-inbox-row" onClick={() => props.onOpen(n)}>
+              <NotifIcon n={n} />
+              <span class="dc-popup-text">
+                <strong>
+                  {n.kind === "call" ? "📞 " : ""}
+                  {n.title}
+                </strong>
+                <small>{n.body}</small>
+              </span>
+              <time>{ago(n.timestamp)}</time>
+            </button>
+          ))}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** The bell in the stage header, with the unread count. */
+export function InboxButton({ unread, onClick }: { unread: number; onClick(): void }) {
+  return (
+    <button class="dc-head-btn" onClick={onClick} aria-label="Mentions et messages privés">
+      <BellIcon />
+      {unread > 0 && <span class="dc-badge-count">{unread > 9 ? "9+" : unread}</span>}
+    </button>
+  );
+}
+
+const FAV_SOUNDS = "discord.soundFavorites";
+
+export function SoundboardSheet({ onClose }: { onClose(): void }) {
+  const call = useDiscordCall();
+  const [sounds, setSounds] = useState<DiscordSound[] | null>(null);
+  const [favs, setFavs] = useState<string[]>(() => loadPref(FAV_SOUNDS, [] as string[]));
+  const [played, setPlayed] = useState<string | null>(null);
+
+  useEffect(() => {
+    call<DiscordSound[]>("sounds", undefined, 15_000).then(setSounds, () => setSounds([]));
+  }, []);
+
+  const key = (s: DiscordSound) => `${s.guildId}:${s.id}`;
+  const toggleFav = (s: DiscordSound) => {
+    const k = key(s);
+    const next = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k];
+    setFavs(next);
+    savePref(FAV_SOUNDS, next);
+  };
+  const play = (s: DiscordSound) => {
+    setPlayed(key(s));
+    setTimeout(() => setPlayed((p) => (p === key(s) ? null : p)), 800);
+    call("play-sound", { guildId: s.guildId, soundId: s.id }).catch(ignore);
+  };
+
+  // Favorites first, then grouped by server as the hub sorted them.
+  const groups: [string, DiscordSound[]][] = [];
+  if (sounds) {
+    const fav = sounds.filter((s) => favs.includes(key(s)));
+    if (fav.length) groups.push(["Favoris", fav]);
+    for (const s of sounds) {
+      const g = s.guild ?? "Serveur";
+      const last = groups[groups.length - 1];
+      if (last && last[0] === g) last[1].push(s);
+      else groups.push([g, [s]]);
+    }
+  }
+
+  return (
+    <Sheet title="Soundboard" onClose={onClose} wide>
+      {!sounds ? (
+        <p class="dc-side-hint">Chargement des sons…</p>
+      ) : sounds.length === 0 ? (
+        <p class="dc-side-hint">Aucun son disponible (il faut être dans un salon vocal d'un serveur qui a des sons).</p>
+      ) : (
+        groups.map(([title, list]) => (
+          <section key={title}>
+            <h4 class="dc-cat">{title}</h4>
+            <div class="dc-sounds">
+              {list.map((s) => (
+                <div key={key(s)} class={`dc-sound${played === key(s) ? " played" : ""}`} role="button" onClick={() => play(s)}>
+                  <span class="dc-sound-emoji">
+                    {s.emojiSrc ? <img src={HUB_HTTP + s.emojiSrc} alt="" draggable={false} /> : (s.emoji ?? "🔊")}
+                  </span>
+                  <span class="dc-sound-name">{s.name}</span>
+                  <button
+                    class={`dc-sound-fav${favs.includes(key(s)) ? " on" : ""}`}
+                    aria-label="Favori"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFav(s);
+                    }}
+                  >
+                    <StarIcon filled={favs.includes(key(s))} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+    </Sheet>
+  );
+}
+
+/** Shown once the token lacks the newer permissions (camera, screen share, notifications). */
+export function MissingScopesBar() {
+  const call = useDiscordCall();
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  return (
+    <div class="dc-scopebar">
+      <span>Nouvelles fonctions : caméra, partage d'écran, mentions et messages privés.</span>
+      <button class="dc-scopebar-go" onClick={() => call("authorize").catch(ignore)}>
+        Autoriser dans Discord
+      </button>
+      <button class="dc-icon-btn" onClick={() => setHidden(true)} aria-label="Plus tard">
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
