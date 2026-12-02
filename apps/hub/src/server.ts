@@ -1,0 +1,230 @@
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { WebSocketServer, type WebSocket } from "ws";
+import {
+  PROTOCOL_VERSION,
+  isRequest,
+  type EventMessage,
+  type HelloMessage,
+  type ResponseMessage,
+} from "@raidtech/protocol";
+import type { Logger } from "./log.ts";
+import type { HubModule, ModuleContext } from "./module.ts";
+
+export interface HubOptions {
+  port: number;
+  /** Interface to bind. Always loopback by default: the hub must never be reachable from the network. */
+  host?: string;
+  version: string;
+  dataDir: string;
+  modules: HubModule[];
+  log: Logger;
+}
+
+export interface Hub {
+  port: number;
+  close(): Promise<void>;
+}
+
+/**
+ * Browsers always send an Origin header on WebSocket upgrades. We only accept
+ * the iCUE widget runtime (local file / Qt resource / opaque origin) and local
+ * dev servers, so a random website open in the user's browser cannot drive the hub.
+ */
+export function isAllowedOrigin(origin: string | undefined): boolean {
+  if (origin === undefined || origin === "" || origin === "null") return true;
+  if (/^(file|qrc):/i.test(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
+}
+
+const MODULE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+export async function startHub(opts: HubOptions): Promise<Hub> {
+  const { log } = opts;
+  const clients = new Set<WebSocket>();
+  const modules = new Map<string, HubModule>();
+
+  for (const mod of opts.modules) {
+    if (!MODULE_ID_RE.test(mod.info.id)) {
+      log.warn(`skipping module with invalid id "${mod.info.id}"`);
+      continue;
+    }
+    if (modules.has(mod.info.id)) {
+      log.warn(`duplicate module id "${mod.info.id}", keeping the first one`);
+      continue;
+    }
+    modules.set(mod.info.id, mod);
+  }
+
+  const send = (ws: WebSocket, msg: HelloMessage | ResponseMessage | EventMessage) => {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  };
+
+  const contextFor = (mod: HubModule): ModuleContext => {
+    const dir = path.join(opts.dataDir, "modules-data", mod.info.id);
+    return {
+      log: log.child(mod.info.id),
+      dir,
+      broadcast(event, payload) {
+        const msg: EventMessage = { t: "evt", module: mod.info.id, event, payload };
+        for (const ws of clients) send(ws, msg);
+      },
+      clientCount: () => clients.size,
+    };
+  };
+
+  // Start modules; a module that fails to start is dropped, the hub keeps running.
+  for (const [id, mod] of [...modules]) {
+    try {
+      const ctx = contextFor(mod);
+      fs.mkdirSync(ctx.dir, { recursive: true });
+      await mod.start?.(ctx);
+      log.info(`module ready: ${id} v${mod.info.version}`);
+    } catch (err) {
+      log.error(`module "${id}" failed to start, disabled:`, err);
+      modules.delete(id);
+    }
+  }
+
+  const notifyClients = () => {
+    for (const mod of modules.values()) {
+      try {
+        mod.onClientsChanged?.(clients.size);
+      } catch (err) {
+        log.error(`module "${mod.info.id}" onClientsChanged failed:`, err);
+      }
+    }
+  };
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    // Resources (icons…) are loaded by the widget with <img>; allow any origin to read them.
+    res.setHeader("Access-Control-Allow-Origin", "*");
+
+    if (url.pathname === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, version: opts.version, modules: [...modules.keys()] }));
+      return;
+    }
+
+    const m = /^\/m\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
+    const mod = m ? modules.get(m[1]!) : undefined;
+    if (m && mod?.http) {
+      try {
+        if (await mod.http(m[2]!, req, res)) return;
+      } catch (err) {
+        log.error(`http handler of "${mod.info.id}" failed:`, err);
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+        return;
+      }
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+
+  server.on("upgrade", (req, socket, head) => {
+    const origin = req.headers.origin;
+    if (!isAllowedOrigin(origin)) {
+      log.warn(`rejected WebSocket from origin ${origin}`);
+      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+  });
+
+  wss.on("connection", (ws, req: http.IncomingMessage) => {
+    clients.add(ws);
+    log.info(`widget connected (origin: ${req.headers.origin ?? "none"}), ${clients.size} client(s)`);
+    send(ws, {
+      t: "hello",
+      protocol: PROTOCOL_VERSION,
+      hubVersion: opts.version,
+      modules: [...modules.values()].map((m) => m.info),
+    });
+    notifyClients();
+
+    ws.on("message", async (raw, isBinary) => {
+      if (isBinary) return;
+      let msg: unknown;
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        return;
+      }
+      if (!isRequest(msg)) return;
+      const mod = modules.get(msg.module);
+      if (!mod) {
+        send(ws, { t: "res", id: msg.id, ok: false, error: `unknown module "${msg.module}"` });
+        return;
+      }
+      try {
+        const data = await mod.handle(msg.action, msg.payload);
+        send(ws, { t: "res", id: msg.id, ok: true, data: data ?? null });
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        log.warn(`${msg.module}.${msg.action} failed: ${error}`);
+        send(ws, { t: "res", id: msg.id, ok: false, error });
+      }
+    });
+
+    ws.on("close", () => {
+      clients.delete(ws);
+      log.info(`widget disconnected, ${clients.size} client(s)`);
+      notifyClients();
+    });
+    ws.on("error", (err) => log.warn("socket error:", err.message));
+  });
+
+  const listen = (srv: http.Server, port: number, host: string) =>
+    new Promise<void>((resolve, reject) => {
+      srv.once("error", reject);
+      srv.listen(port, host, () => {
+        srv.off("error", reject);
+        resolve();
+      });
+    });
+
+  await listen(server, opts.port, opts.host ?? "127.0.0.1");
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : opts.port;
+
+  // "localhost" may resolve to ::1 first in Chromium: also listen on IPv6 loopback when available.
+  const servers = [server];
+  if (!opts.host) {
+    const v6 = http.createServer((req, res) => server.emit("request", req, res));
+    v6.on("upgrade", (req, socket, head) => server.emit("upgrade", req, socket, head));
+    try {
+      await listen(v6, port, "::1");
+      servers.push(v6);
+    } catch {
+      // No IPv6 loopback on this machine: fine.
+    }
+  }
+  log.info(`listening on ws://localhost:${port}`);
+
+  return {
+    port,
+    async close() {
+      for (const ws of clients) ws.terminate();
+      wss.close();
+      await Promise.all(servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))));
+      for (const mod of modules.values()) {
+        try {
+          await mod.stop?.();
+        } catch (err) {
+          log.error(`module "${mod.info.id}" failed to stop:`, err);
+        }
+      }
+    },
+  };
+}

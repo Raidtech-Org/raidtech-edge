@@ -1,0 +1,36 @@
+import { useNow } from "../../hooks.ts";
+import { useNav } from "../../shell/nav.ts";
+import { useSystemStats } from "../system/SystemView.tsx";
+import { modules } from "../registry.ts";
+
+export function HomeView() {
+  const now = useNow();
+  const { go } = useNav();
+  const stats = useSystemStats();
+  const shortcuts = modules.filter((m) => m.id !== "home");
+
+  return (
+    <div class="home">
+      <div class="home-clock">
+        <div class="clock">{now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div>
+        <div class="date">{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
+        {stats && (
+          <div class="chips">
+            <span class="chip">CPU {Math.round(stats.cpu)}%</span>
+            <span class="chip">RAM {Math.round((stats.memUsed / stats.memTotal) * 100)}%</span>
+          </div>
+        )}
+      </div>
+      <div class="home-modules">
+        {shortcuts.map((m) => (
+          <button key={m.id} class="module-card" onClick={() => go(m.id)}>
+            <span class="module-card-icon">
+              <m.icon />
+            </span>
+            <span>{m.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

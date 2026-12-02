@@ -1,0 +1,84 @@
+# Raidtech Edge
+
+Écosystème **gratuit et open source** pour l'écran tactile **CORSAIR XENEON EDGE** : un seul widget iCUE qui sert de « super app » (accueil, lanceur d'applications, stats PC…) et un petit compagnon PC, **Raidtech Hub**, qui fait ce qu'un widget ne peut pas faire seul (lancer des programmes, parler à Discord, lire le système…).
+
+Tout est **modulaire** : chaque fonctionnalité est un module qu'on ajoute sans toucher au reste.
+
+> Projet indépendant, non affilié à CORSAIR, Elgato ou Discord.
+
+## Comment ça marche
+
+```
+┌──────────── XENEON EDGE (iCUE) ────────────┐        ┌──────────── PC ────────────┐
+│  Widget « Raidtech Edge »                  │        │  Raidtech Hub (Node.js)    │
+│  ┌──────┐ ┌──────────────────────────────┐ │  WS    │  ┌──────────────────────┐  │
+│  │ Dock │ │ Vue du module actif          │◄├────────┤► │ Modules : launcher,  │  │
+│  └──────┘ └──────────────────────────────┘ │ :47821 │  │ system, (discord…)   │  │
+└────────────────────────────────────────────┘        │  └──────────────────────┘  │
+                                                      └────────────────────────────┘
+```
+
+- Le **widget** (`apps/widget`) est une page web (Preact) qui tourne dans iCUE. Il affiche et envoie les actions.
+- Le **hub** (`apps/hub`) écoute uniquement sur `localhost:47821` (WebSocket + HTTP pour les icônes).
+- Le **protocole** (`packages/protocol`) définit les messages échangés.
+
+Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [docs/MODULES.md](docs/MODULES.md) · Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md)
+
+## Modules actuels
+
+| Module | Ce qu'il fait |
+|---|---|
+| Accueil | Horloge, date, mini-stats, raccourcis vers les modules |
+| Applications | Grille d'applis à lancer d'un tap (icônes Windows extraites automatiquement) |
+| Système | CPU, RAM, nom de la machine, uptime |
+
+## Installation (utilisateur)
+
+1. Installe [Node.js](https://nodejs.org) 24 ou plus récent et [pnpm](https://pnpm.io).
+2. Récupère le projet puis :
+   ```powershell
+   pnpm install
+   pnpm hub
+   ```
+   Laisse cette fenêtre ouverte (un installateur et une icône de barre des tâches arrivent, voir la feuille de route).
+3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
+4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.
+
+### Configurer le lanceur
+
+Au premier démarrage, le hub crée
+`%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`. Modifie-le : le widget se met à jour tout seul.
+
+```json
+{
+  "items": [
+    { "id": "discord", "label": "Discord", "target": "discord://", "icon": "%LOCALAPPDATA%\\Discord\\app.ico", "color": "#5865f2" },
+    { "id": "game", "label": "Mon jeu", "target": "D:\\Games\\Jeu\\jeu.exe", "args": ["-fullscreen"] }
+  ]
+}
+```
+
+`target` accepte un `.exe`, un raccourci `.lnk`, un dossier, un fichier ou une URI (`steam://…`, `ms-settings:`…). Les variables `%VAR%` sont remplacées.
+
+## Développement
+
+```powershell
+pnpm hub     # lance le hub
+pnpm dev     # widget en mode dev : http://localhost:5173/preview.html (aperçu aux tailles de l'Edge)
+pnpm test    # tests du hub
+pnpm typecheck
+pnpm package # construit et empaquette le .icuewidget (CLI officiel icuewidget-cli)
+```
+
+Le CLI officiel s'installe avec `npm install -g icuewidget-cli`.
+
+## Sécurité
+
+- Le hub n'écoute que sur la boucle locale (`127.0.0.1` / `::1`).
+- Les connexions WebSocket venant d'un site web (Origin `http(s)://…` autre que `localhost`) sont refusées.
+- Le widget ne peut lancer **que** les entrées de ton `launcher.json`, par identifiant : il n'envoie jamais de chemin.
+- Les modules tiers (`%APPDATA%\RaidtechEdge\modules\`) tournent avec les droits du hub : n'installe que du code de confiance.
+
+## Licence
+
+[MIT](LICENSE)

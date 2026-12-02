@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Raidtech Edge — preview</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #1c1f26; color: #ddd; font: 14px system-ui, sans-serif; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    button { padding: 6px 12px; border: 1px solid #444; border-radius: 8px; background: #2a2e37; color: inherit; cursor: pointer; }
+    button.on { border-color: #7c5cff; background: #3a3260; }
+    label { margin-left: 12px; }
+    .frame-wrap { transform-origin: 0 0; }
+    iframe { display: block; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px #000, 0 20px 60px #0008; background: #000; }
+    small { color: #888; }
+  </style>
+</head>
+<body>
+  <div class="bar" id="bar"></div>
+  <small>Tailles approximatives des emplacements XENEON EDGE (écran 2560×720). Les valeurs exactes de chaque layout iCUE restent à mesurer sur l'appareil.</small>
+  <div class="frame-wrap" id="wrap"><iframe id="frame" src="index.html"></iframe></div>
+  <script>
+    const sizes = [
+      ["Plein écran", 2560, 720], ["XL", 1920, 720], ["L", 1280, 720], ["M", 840, 720], ["S", 640, 360],
+      ["Vertical plein", 720, 2560], ["Vertical L", 720, 1280], ["Vertical S", 360, 640],
+    ];
+    const bar = document.getElementById("bar"), frame = document.getElementById("frame"), wrap = document.getElementById("wrap");
+    let current = 0, fit = true;
+    function apply() {
+      const [, w, h] = sizes[current];
+      frame.width = w; frame.height = h;
+      const scale = fit ? Math.min(1, (innerWidth - 32) / w, (innerHeight - 110) / h) : 1;
+      wrap.style.transform = `scale(${scale})`;
+      [...bar.querySelectorAll("button[data-i]")].forEach((b) => b.classList.toggle("on", +b.dataset.i === current));
+    }
+    sizes.forEach(([name, w, h], i) => {
+      const b = document.createElement("button");
+      b.dataset.i = i; b.textContent = `${name} ${w}×${h}`;
+      b.onclick = () => { current = i; apply(); };
+      bar.append(b);
+    });
+    const fitLabel = document.createElement("label");
+    fitLabel.innerHTML = '<input type="checkbox" checked /> Ajuster à la fenêtre';
+    fitLabel.querySelector("input").onchange = (e) => { fit = e.target.checked; apply(); };
+    bar.append(fitLabel);
+    addEventListener("resize", apply);
+    apply();
+  </script>
+</body>
+</html>

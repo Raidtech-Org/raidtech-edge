@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tr('Raidtech Edge')</title>
+  <link rel="icon" href="resources/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="scripts/app.css" />
+  <meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#e8ecf4'" />
+  <meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#7c5cff'" />
+  <meta name="x-icue-property" content="backgroundColor" data-label="tr('Background')" data-type="color" data-default="'#0b0d12'" />
+  <script id="x-icue-groups" type="application/json">
+  [
+    {
+      "title": "tr('Widget Personalization')",
+      "properties": ["textColor", "accentColor", "backgroundColor"]
+    }
+  ]
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="scripts/app.js"></script>
+  <script>
+    icueEvents = {
+      onICUEInitialized: function (payload) { window.raidtechApplySettings(payload && payload.settings); },
+      onDataUpdated: function (payload) { window.raidtechApplySettings(payload && payload.settings); },
+    };
+    if (typeof iCUE_initialized !== "undefined" && iCUE_initialized) {
+      window.raidtechApplySettings();
+    }
+  </script>
+</body>
+</html>

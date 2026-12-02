@@ -1,0 +1,20 @@
+{
+  "name": "raidtech-edge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Modular, open-source ecosystem for the CORSAIR XENEON EDGE: an iCUE widget shell + a local PC hub with pluggable modules.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.27.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "hub": "pnpm --filter @raidtech/hub start",
+    "dev": "pnpm --filter @raidtech/widget dev",
+    "build": "pnpm --filter @raidtech/widget build",
+    "package": "pnpm --filter @raidtech/widget package",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
