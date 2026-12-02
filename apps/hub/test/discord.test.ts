@@ -7,6 +7,9 @@ import {
   amplitudeToPerceptual,
   dmPeer,
   groupName,
+  mergeMembers,
+  moveById,
+  rosterFromMessages,
   pushRecentGuild,
   perceptualToAmplitude,
   upsertDm,
@@ -439,4 +442,33 @@ test("recent servers: most recent first, capped, migrated from recent channels",
   const old = parsePlaces({ recents: [{ id: ID, name: "Général", guildId: g(1) }] });
   assert.deepEqual(old.recentGuilds, [g(1)]);
   assert.deepEqual(parsePlaces({ recentGuilds: [g(2), g(2), "x"] }).recentGuilds, [g(2)]);
+});
+
+test("favorites move by one place, clamped", () => {
+  const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.deepEqual(moveById(list, "c", -1).map((x) => x.id), ["a", "c", "b"]);
+  assert.deepEqual(moveById(list, "a", 1).map((x) => x.id), ["b", "a", "c"]);
+  assert.deepEqual(moveById(list, "a", -5).map((x) => x.id), ["a", "b", "c"]);
+  assert.equal(moveById(list, "a", -1), list);
+  assert.equal(moveById(list, "zz", 1), list);
+  assert.equal(moveById(list, "b", 0.5), list);
+});
+
+test("group roster from messages: authors and added people in, removed ones out", () => {
+  const u = (n: number, name: string) => ({ id: `40000000000000000${n}`, username: name });
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  const r = rosterFromMessages([
+    { type: 2, author: u(1, "Raid"), mentions: [u(3, "Ghost")], timestamp: at(5) },
+    { type: 0, author: u(3, "Ghost"), timestamp: at(1) },
+    { type: 1, author: u(1, "Raid"), mentions: [u(4, "OcR")], timestamp: at(2) },
+    { type: 0, author: u(2, "Lix"), timestamp: at(3) },
+    { type: 2, author: u(4, "OcR"), mentions: [u(4, "OcR")], timestamp: at(6) },
+  ]);
+  assert.deepEqual(r.seen.map((m) => m.name).sort(), ["Lix", "Raid"]);
+  assert.deepEqual(r.gone.sort(), [u(3, "").id, u(4, "").id].sort());
+  const self = u(1, "").id;
+  const merged = mergeMembers([], r.seen, self);
+  assert.deepEqual(merged.map((m) => m.name), ["Lix"]);
+  assert.equal(mergeMembers(merged, [{ id: u(2, "").id, name: "Lix" }], self), merged);
+  assert.equal(mergeMembers(merged, [{ id: u(2, "").id, name: "Lix 2" }], self)[0]!.name, "Lix 2");
 });

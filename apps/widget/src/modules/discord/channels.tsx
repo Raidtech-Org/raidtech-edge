@@ -1,7 +1,17 @@
 import { useEffect, useState } from "preact/hooks";
-import type { DiscordDm, DiscordGuild, DiscordGuildChannels, DiscordPlaces, DiscordState, DiscordVoiceChannelInfo } from "@raidtech/protocol";
+import type {
+  DiscordDm,
+  DiscordDmInfo,
+  DiscordDmMember,
+  DiscordGuild,
+  DiscordGuildChannels,
+  DiscordMiniUser,
+  DiscordPlaces,
+  DiscordState,
+  DiscordVoiceChannelInfo,
+} from "@raidtech/protocol";
 import { HUB_HTTP } from "../../hub.ts";
-import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
+import { BackIcon, CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
 import { ago } from "./extras.tsx";
 import { Avatar, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
 import { useDms } from "./store.ts";
@@ -166,14 +176,22 @@ function Faces({ users, count }: { users: DiscordVoiceChannelInfo["users"]; coun
 }
 
 /** A voice channel as a big touch card: name, faces, Join. */
-function VoiceCard(props: { info: DiscordVoiceChannelInfo; state: DiscordState; showGuild?: boolean; onJoined(): void }) {
-  const { info, state } = props;
+function VoiceCard(props: {
+  info: DiscordVoiceChannelInfo;
+  state: DiscordState;
+  showGuild?: boolean;
+  onJoined(): void;
+  /** Reordering the favorites: arrows instead of joining. */
+  move?: { first: boolean; last: boolean; onMove(offset: number): void };
+}) {
+  const { info, state, move } = props;
   const call = useDiscordCall();
   const [joining, setJoining] = useState(false);
   const current = state.channel?.id === info.id;
   const full = info.userLimit > 0 && info.count >= info.userLimit;
   const live = info.users.some((u) => u.streaming);
   const join = () => {
+    if (move) return;
     if (current) return props.onJoined();
     if (joining) return;
     setJoining(true);
@@ -182,7 +200,17 @@ function VoiceCard(props: { info: DiscordVoiceChannelInfo; state: DiscordState; 
       .finally(() => setJoining(false));
   };
   return (
-    <div class={`dc-vcard${current ? " current" : ""}`} role="button" onClick={join}>
+    <div class={`dc-vcard${current ? " current" : ""}${move ? " moving" : ""}`} role="button" onClick={join}>
+      {move && (
+        <div class="dc-move">
+          <button aria-label="Avancer" disabled={move.first} onClick={() => move.onMove(-1)}>
+            <BackIcon />
+          </button>
+          <button aria-label="Reculer" disabled={move.last} onClick={() => move.onMove(1)}>
+            <BackIcon />
+          </button>
+        </div>
+      )}
       <div class="dc-vcard-top">
         {props.showGuild && <GuildIcon src={info.guildIcon} name={info.guild} />}
         <span class="dc-vcard-title">
@@ -204,9 +232,101 @@ function VoiceCard(props: { info: DiscordVoiceChannelInfo; state: DiscordState; 
   );
 }
 
-/** Known DMs: Discord cannot list them, so they appear as messages and calls come in. */
-function DmList({ dms, state, onRead }: { dms?: DiscordDm[]; state: DiscordState; onRead(): void }) {
+/** Who is in the call of each recent DM / group, refreshed while the list is shown. */
+function useDmCalls(channelId: string | undefined) {
   const call = useDiscordCall();
+  const [calls, setCalls] = useState<Record<string, DiscordMiniUser[]>>({});
+  useEffect(() => {
+    let alive = true;
+    const load = () => call<Record<string, DiscordMiniUser[]>>("dm-calls", undefined, 20_000).then((c) => alive && setCalls(c), ignore);
+    load();
+    const timer = setInterval(load, 10_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [channelId]);
+  return calls;
+}
+
+/** Everyone in a DM / group that Discord let us see, the people in its call first. */
+export function MembersSheet({ channelId, onClose, onJoined }: { channelId: string; onClose(): void; onJoined?(): void }) {
+  const call = useDiscordCall();
+  const [info, setInfo] = useState<DiscordDmInfo | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => call<DiscordDmInfo>("dm-info", { channelId }, 15_000).then((i) => alive && setInfo(i), ignore);
+    load();
+    const timer = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [channelId]);
+  const inCall = info?.members.filter((m) => m.inCall) ?? [];
+  const others = info?.members.filter((m) => !m.inCall) ?? [];
+  const row = (m: DiscordDmMember) => (
+    <div key={m.id} class={`dc-member${m.inCall ? " in-call" : ""}`}>
+      <Avatar src={m.avatar} name={m.name} />
+      <strong>
+        {m.name}
+        {m.self && <em> (toi)</em>}
+      </strong>
+      {m.inCall && (
+        <span class="dc-member-call">
+          <HeadphonesIcon /> En vocal
+        </span>
+      )}
+    </div>
+  );
+  return (
+    <Sheet title={info?.name ?? "Membres"} onClose={onClose} wide>
+      {!info ? (
+        <p class="dc-side-hint">Chargement…</p>
+      ) : (
+        <>
+          {inCall.length > 0 && (
+            <section>
+              <div class="dc-member-head">
+                <h4 class="dc-cat">En vocal · {inCall.length}</h4>
+                {!inCall.some((m) => m.self) && (
+                  <button
+                    class="dc-chip strong"
+                    onClick={() =>
+                      call("join", { channelId }, 20_000).then(() => {
+                        onClose();
+                        onJoined?.();
+                      }, ignore)
+                    }
+                  >
+                    Rejoindre l'appel
+                  </button>
+                )}
+              </div>
+              <div class="dc-members">{inCall.map(row)}</div>
+            </section>
+          )}
+          <section>
+            <h4 class="dc-cat">{info.group ? "Membres du groupe" : "Conversation avec"}</h4>
+            {others.length === 0 ? <p class="dc-side-hint">Personne d'autre pour l'instant.</p> : <div class="dc-members">{others.map(row)}</div>}
+          </section>
+          {info.group && (
+            <p class="dc-side-hint">
+              Discord ne donne pas la liste des membres d'un groupe à ses applications : elle se complète avec les messages, les appels et
+              les ajouts au groupe.
+            </p>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** Known DMs: Discord cannot list them, so they appear as messages and calls come in. */
+function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void; onJoined(): void; onMembers(channelId: string): void }) {
+  const { dms, state, onRead, onJoined } = props;
+  const call = useDiscordCall();
+  const calls = useDmCalls(state.channel?.id);
   if (!dms) return <p class="dc-hint">Chargement…</p>;
   return (
     <>
@@ -230,12 +350,46 @@ function DmList({ dms, state, onRead }: { dms?: DiscordDm[]; state: DiscordState
               )}
               <span class="dc-dm-text">
                 <strong>{d.name}</strong>
-                {d.preview && <small>{d.preview}</small>}
+                {calls[d.id] ? (
+                  <small class="dc-dm-incall">
+                    <HeadphonesIcon /> En appel : {calls[d.id]!.map((u) => u.name).join(", ")}
+                  </small>
+                ) : (
+                  d.preview && <small>{d.preview}</small>
+                )}
               </span>
+              {calls[d.id] && (
+                <span class="dc-faces">
+                  {calls[d.id]!.slice(0, 4).map((u) => (
+                    <Avatar key={u.id} src={u.avatar} name={u.name} />
+                  ))}
+                </span>
+              )}
               <span class="dc-dm-side">
                 {d.lastAt > 0 && <time>{ago(d.lastAt)}</time>}
                 {d.unread > 0 && <span class="dc-dm-count">{d.unread > 9 ? "9+" : d.unread}</span>}
               </span>
+              {calls[d.id] && state.channel?.id !== d.id && (
+                <button
+                  class="dc-join"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    call("join", { channelId: d.id }, 20_000).then(onJoined, ignore);
+                  }}
+                >
+                  Rejoindre
+                </button>
+              )}
+              <button
+                class="dc-icon-btn"
+                aria-label="Membres"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onMembers(d.id);
+                }}
+              >
+                <PeopleIcon />
+              </button>
               <button
                 class="dc-icon-btn"
                 aria-label="Retirer de la liste"
@@ -267,11 +421,13 @@ export function ChannelsView(props: {
   /** After joining a voice channel or picking a text channel. */
   onJoined(): void;
   onReadText(): void;
+  onMembers(channelId: string): void;
 }) {
   const { state, selected } = props;
   const call = useDiscordCall();
   const dms = useDms();
   const [menu, setMenu] = useState(false);
+  const [reorder, setReorder] = useState(false);
   const isFav = selected === FAVORITES;
   const isDms = selected === DMS;
   const channels = useGuildChannels(isFav || isDms ? null : selected, state.channel?.id);
@@ -282,7 +438,7 @@ export function ChannelsView(props: {
   let body: preact.ComponentChildren;
   if (isDms) {
     title = <h3 class="dc-channels-title">Messages privés</h3>;
-    body = <DmList dms={dms} state={state} onRead={props.onReadText} />;
+    body = <DmList dms={dms} state={state} onRead={props.onReadText} onJoined={props.onJoined} onMembers={props.onMembers} />;
   } else if (isFav) {
     title = <h3 class="dc-channels-title">Favoris et récents</h3>;
     const favs = props.places?.favorites ?? [];
@@ -291,13 +447,35 @@ export function ChannelsView(props: {
       <p class="dc-hint">Chargement…</p>
     ) : (
       <>
-        <h4 class="dc-cat">Favoris</h4>
+        <div class="dc-cat-row">
+          <h4 class="dc-cat">Favoris</h4>
+          {favs.length > 1 && (
+            <button class={`dc-chip${reorder ? " strong" : ""}`} onClick={() => setReorder((v) => !v)}>
+              {reorder ? "Terminé" : "Réorganiser"}
+            </button>
+          )}
+        </div>
         {favs.length === 0 ? (
           <p class="dc-hint">Touche l'étoile d'un salon pour l'épingler ici.</p>
         ) : (
           <div class="dc-vgrid">
-            {favs.map((info) => (
-              <VoiceCard key={info.id} info={info} state={state} showGuild onJoined={props.onJoined} />
+            {favs.map((info, i) => (
+              <VoiceCard
+                key={info.id}
+                info={info}
+                state={state}
+                showGuild
+                onJoined={props.onJoined}
+                move={
+                  reorder
+                    ? {
+                        first: i === 0,
+                        last: i === favs.length - 1,
+                        onMove: (offset) => call("move-favorite", { channelId: info.id, offset }).catch(ignore),
+                      }
+                    : undefined
+                }
+              />
             ))}
           </div>
         )}

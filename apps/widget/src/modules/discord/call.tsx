@@ -226,7 +226,7 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
   });
 
   return (
-    <nav class="dc-keys">
+    <nav class={`dc-keys${inCall ? " in-call" : ""}`}>
       <Key label={state.mute ? "Micro coupé" : "Micro"} tone={state.mute ? "danger" : undefined} holding={mute.holding} handlers={mute.handlers} pressed={state.mute}>
         <MicIcon off={state.mute} />
       </Key>
@@ -257,7 +257,7 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
       <span class="dc-keys-spacer" />
       <button class="dc-key small" onClick={props.onSettings} aria-label="Réglages">
         <SlidersIcon />
-        {state.mode === "ptt" && <span>PTT</span>}
+        <span>{state.mode === "ptt" ? "Réglages · PTT" : "Réglages"}</span>
       </button>
     </nav>
   );

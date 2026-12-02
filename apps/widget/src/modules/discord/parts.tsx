@@ -53,10 +53,18 @@ function GuildIcon({ src, name }: { src?: string; name?: string }) {
   );
 }
 
-export function Sheet(props: { title: string; onClose(): void; onBack?(): void; children: preact.ComponentChildren; wide?: boolean }) {
+export function Sheet(props: {
+  title: string;
+  onClose(): void;
+  onBack?(): void;
+  children: preact.ComponentChildren;
+  wide?: boolean;
+  /** Whole module (settings laid out in columns). */
+  full?: boolean;
+}) {
   return (
     <div class="dc-sheet-backdrop" onClick={props.onClose}>
-      <div class={`dc-sheet${props.wide ? " wide" : ""}`} onClick={(e) => e.stopPropagation()}>
+      <div class={`dc-sheet${props.wide ? " wide" : ""}${props.full ? " full" : ""}`} onClick={(e) => e.stopPropagation()}>
         <header class="dc-sheet-head">
           {props.onBack && (
             <button class="dc-icon-btn" onClick={props.onBack} aria-label="Retour">
@@ -115,15 +123,10 @@ export function AudioSheet(props: {
   const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
   return (
-    <Sheet title="Réglages" onClose={onClose} wide>
-      <h4 class="dc-cat">Taille de l'interface</h4>
-      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
-        {SCALES.map(([s, label]) => (
-          <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
-            {label}
-          </button>
-        ))}
-      </div>
+    <Sheet title="Réglages" onClose={onClose} full>
+      <div class="dc-settings">
+      <section class="dc-settings-col">
+      <h4 class="dc-cat">Volume</h4>
       <Slider
         variant="bar"
         label="Micro"
@@ -162,8 +165,23 @@ export function AudioSheet(props: {
           </button>
         ))}
       </div>
-      <DevicePicker label="Micro" devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
-      <DevicePicker label="Sortie audio" devices={state.outputDevices} value={state.outputDevice} onPick={(id) => call("audio", { outputDevice: id }).catch(ignore)} />
+      <h4 class="dc-cat">Taille de l'interface</h4>
+      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
+        {SCALES.map(([s, label]) => (
+          <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      </section>
+      <section class="dc-settings-col">
+        <DevicePicker label="Micro" devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
+      </section>
+      <section class="dc-settings-col">
+        <DevicePicker label="Sortie audio" devices={state.outputDevices} value={state.outputDevice} onPick={(id) => call("audio", { outputDevice: id }).catch(ignore)} />
+      </section>
+      <section class="dc-settings-col">
+      <h4 class="dc-cat">Options</h4>
       <Switch label="Suppression du bruit" on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
       <Switch label="Annulation de l'écho" on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
       <Switch label="Gain automatique" on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
@@ -173,6 +191,8 @@ export function AudioSheet(props: {
         on={streamer}
         onToggle={() => onStreamer(!streamer)}
       />
+      </section>
+      </div>
     </Sheet>
   );
 }
@@ -393,7 +413,20 @@ function SystemLine({ m }: { m: DiscordMessage }) {
   );
 }
 
-export function Chat({ state, messages, big, onBig }: { state: DiscordState; messages: DiscordMessage[]; big?: boolean; onBig?(): void }) {
+export function Chat({
+  state,
+  messages,
+  big,
+  onBig,
+  onMembers,
+}: {
+  state: DiscordState;
+  messages: DiscordMessage[];
+  big?: boolean;
+  onBig?(): void;
+  /** DM / group: show its members. */
+  onMembers?(channelId: string): void;
+}) {
   const call = useDiscordCall();
   const { toast } = useNav();
   const list = useRef<HTMLDivElement>(null);
@@ -419,6 +452,11 @@ export function Chat({ state, messages, big, onBig }: { state: DiscordState; mes
           <strong>{chat ? (chat.kind === "voice" ? `Chat · ${chat.name}` : chat.name) : "Chat"}</strong>
           {chat?.guild && <small>{chat.guild}</small>}
         </span>
+        {chat?.kind === "dm" && onMembers && (
+          <button class="dc-icon-btn" onClick={() => onMembers(chat.id)} aria-label="Membres">
+            <PeopleIcon />
+          </button>
+        )}
         {chat && chat.kind !== "voice" && (
           <button class="dc-chip" onClick={() => call("chat", { channelId: null }).catch(ignore)}>
             {state.channel ? "Chat du salon" : "Fermer"}

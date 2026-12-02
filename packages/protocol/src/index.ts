@@ -134,7 +134,9 @@ export interface SystemStats {
 // action "answer"      (DiscordAnswerPayload) -> null     (joins the call of a DM / group DM)
 // action "open-in-discord" (DiscordChannelRef) -> null   (shows that channel in the Discord app)
 // action "send"        (DiscordSendPayload) -> null       (types the message into the Discord app: see docs/DISCORD.md)
-// action "pin-guild"   (DiscordPinGuildPayload) -> null   (servers shown in the server column)
+// action "pin-guild"   (DiscordPinGuildPayload) -> null   (servers kept at the top of the servers menu)
+// action "move-favorite" (DiscordMoveFavoritePayload) -> null (reorders the favorite voice channels)
+// action "dm-info"     (DiscordChannelRef) -> DiscordDmInfo   (members of a DM / group, who is in its call)
 // action "dms"         -> DiscordDm[]                     (known direct conversations, most recent first)
 // action "forget-dm"   (DiscordChannelRef) -> null        (removes a conversation from that list)
 // event  "dms-changed" -> null       (request "dms" again)
@@ -343,6 +345,31 @@ export interface DiscordPinGuildPayload {
   guildId: string;
   /** Omit to toggle. */
   value?: boolean;
+}
+
+export interface DiscordMoveFavoritePayload {
+  channelId: string;
+  /** Places to move by: -1 = one earlier, 1 = one later. */
+  offset: number;
+}
+
+export interface DiscordDmMember {
+  id: string;
+  name: string;
+  avatar?: string;
+  /** In the conversation's call right now. */
+  inCall: boolean;
+  self?: boolean;
+}
+
+export interface DiscordDmInfo {
+  id: string;
+  name: string;
+  group: boolean;
+  /** Everyone in the conversation that Discord told us about (the people in the call first). */
+  members: DiscordDmMember[];
+  /** Number of people in the conversation's call (0: no call). */
+  inCall: number;
 }
 
 /**

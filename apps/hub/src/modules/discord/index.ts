@@ -17,6 +17,10 @@ import {
   type DiscordDm,
   type DiscordFavoritePayload,
   type DiscordPinGuildPayload,
+  type DiscordMoveFavoritePayload,
+  type DiscordDmInfo,
+  type DiscordDmMember,
+  type DiscordMiniUser,
   type DiscordGuild,
   type DiscordGuildChannels,
   type DiscordJoinPayload,
@@ -48,6 +52,10 @@ import {
   displayName,
   dmPeer,
   groupName,
+  mergeMembers,
+  moveById,
+  rosterFromMessages,
+  type DmMember,
   pushRecentGuild,
   messagePreview,
   upsertDm,
@@ -102,14 +110,23 @@ interface RpcChannel {
   recipients?: RpcUser[];
 }
 
-/** Members of a group DM known from the channel: recipients, people in the call, message authors. */
-function membersOf(ch: RpcChannel, parsed: DiscordMessage[] = []): { id: string; name: string }[] {
-  const out: { id: string; name: string }[] = [];
-  for (const u of ch.recipients ?? []) if (u?.id) out.push({ id: u.id, name: displayName(u) });
-  for (const vs of ch.voice_states ?? []) if (vs.user?.id) out.push({ id: vs.user.id, name: displayName(vs.user, vs.nick) });
-  for (const m of parsed) out.push({ id: m.authorId, name: m.author });
-  return out;
+/**
+ * Members of a DM as far as the channel tells: recipients (when sent), people in the call,
+ * message authors, people added / removed (group system messages); `old` is what we knew.
+ */
+function membersOf(ch: RpcChannel, old: DmMember[] | undefined, selfId: string | undefined): DmMember[] {
+  const { seen, gone } = rosterFromMessages(ch.messages);
+  for (const u of ch.recipients ?? []) if (u?.id) seen.push({ id: u.id, name: displayName(u), avatar: avatarPath(u.id, u.avatar) });
+  const inCall = new Set<string>();
+  for (const vs of ch.voice_states ?? []) {
+    if (!vs.user?.id) continue;
+    inCall.add(vs.user.id);
+    seen.push({ id: vs.user.id, name: displayName(vs.user, vs.nick), avatar: avatarPath(vs.user.id, vs.user.avatar) });
+  }
+  return mergeMembers(old, seen, selfId).filter((m) => inCall.has(m.id) || !gone.includes(m.id));
 }
+
+const DM_CALLS_MAX = 15;
 
 interface RpcGuild {
   id?: string;
@@ -539,7 +556,8 @@ export function createDiscordModule(): HubModule {
     const group = ch?.type === GROUP_DM;
     // DM calls have no name: a group is named after its members ("Lix, OcR"), a 1:1 DM after the other person.
     const peer = direct ? [...voiceStates.values()].find((vs) => vs.user && vs.user.id !== state.user?.id) : undefined;
-    const members = group ? groupName(membersOf(ch!), state.user?.id) : undefined;
+    const roster = direct ? membersOf(ch!, places.dms.find((d) => d.id === ch!.id)?.members, state.user?.id) : undefined;
+    const members = group && roster ? groupName(roster, state.user?.id) : undefined;
     const name =
       ch?.name ||
       (direct
@@ -564,6 +582,7 @@ export function createDiscordModule(): HubModule {
         icon: !group && peer?.user ? avatarPath(peer.user.id, peer.user.avatar) : undefined,
         lastAt: Date.now(),
         group,
+        members: roster,
       });
     }
 
@@ -905,7 +924,8 @@ export function createDiscordModule(): HubModule {
         const known = places.dms.find((d) => d.id === id);
         const group = ch.type === GROUP_DM;
         // An unnamed group is always named after its members (a name given by the widget may be stale).
-        const members = group && !ch.name ? groupName(membersOf(ch, parsed), state.user?.id) : undefined;
+        const roster = membersOf(ch, known?.members, state.user?.id);
+        const members = group && !ch.name ? groupName(roster, state.user?.id) : undefined;
         const given = typeof p?.name === "string" ? p.name.trim().slice(0, 80) : "";
         const name = ch.name || members || given || known?.name || peer?.name || "Message privé";
         places.chat = { id, name, guildId: "" };
@@ -918,6 +938,7 @@ export function createDiscordModule(): HubModule {
           preview: last ? (group ? `${last.author} : ${messagePreview(last)}` : messagePreview(last)) : undefined,
           unread: 0,
           group,
+          members: roster,
         });
       } else {
         const { type, ...place } = await placeFor(conn, id);
@@ -928,6 +949,16 @@ export function createDiscordModule(): HubModule {
     }
     await savePlaces();
     await updateChat(conn);
+    return null;
+  }
+
+  async function moveFavorite(payload: unknown) {
+    const p = (payload ?? {}) as DiscordMoveFavoritePayload;
+    if (!isSnowflake(p.channelId) || !Number.isInteger(p.offset)) throw new ModuleError("déplacement invalide");
+    const next = moveById(places.favorites, p.channelId, p.offset);
+    if (next === places.favorites) return null;
+    places.favorites = next;
+    await savePlaces();
     return null;
   }
 
@@ -944,7 +975,69 @@ export function createDiscordModule(): HubModule {
   }
 
   function listDms(): DiscordDm[] {
-    return places.dms.map((d) => ({ ...d }));
+    return places.dms.map(({ members: _m, ...d }) => ({ ...d }));
+  }
+
+  /**
+   * Updates who is in a DM from its channel (without moving it in the list). An unnamed group is
+   * renamed after its members, like Discord does.
+   */
+  function noteMembers(ch: RpcChannel) {
+    const d = places.dms.find((x) => x.id === ch.id);
+    if (!d) return;
+    const members = membersOf(ch, d.members, state.user?.id);
+    const name = ch.type === GROUP_DM && !ch.name ? (groupName(members) ?? d.name) : d.name;
+    if (name === d.name && JSON.stringify(members) === JSON.stringify(d.members ?? [])) return;
+    places.dms = places.dms.map((x) => (x.id === ch.id ? { ...x, name, members } : x));
+    if (name !== d.name) {
+      if (places.chat?.id === ch.id) places.chat = { ...places.chat, name };
+      if (chat?.id === ch.id) chat = { ...chat, name };
+      ctx.broadcast("dms-changed", null);
+      scheduleBroadcast();
+    }
+    void writePlaces();
+  }
+
+  const miniUser = (vs: RpcVoiceState): DiscordMiniUser | undefined =>
+    vs.user?.id ? { id: vs.user.id, name: displayName(vs.user, vs.nick), avatar: avatarPath(vs.user.id, vs.user.avatar) } : undefined;
+
+  /** Who is in the call of each recent DM / group (Discord has no event for calls we are not in). */
+  async function dmCalls(): Promise<Record<string, DiscordMiniUser[]>> {
+    const conn = readyConnection();
+    const out: Record<string, DiscordMiniUser[]> = {};
+    await Promise.all(
+      places.dms.slice(0, DM_CALLS_MAX).map(async (d) => {
+        try {
+          const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: d.id }, { timeoutMs: 8000 });
+          noteMembers(ch);
+          const users = (ch.voice_states ?? []).map(miniUser).filter((u) => u !== undefined);
+          if (users.length) out[d.id] = users;
+        } catch {
+          /* deleted or left: skip */
+        }
+      }),
+    );
+    return out;
+  }
+
+  /** Members of a DM / group: everyone seen so far, the people in its call first. */
+  async function dmInfo(payload: unknown): Promise<DiscordDmInfo> {
+    const conn = readyConnection();
+    const id = (payload as DiscordChannelRef | undefined)?.channelId;
+    if (!isSnowflake(id)) throw new ModuleError("conversation invalide");
+    const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id }, { timeoutMs: 10_000 });
+    if (ch.type !== DM && ch.type !== GROUP_DM) throw new ModuleError("ce n'est pas une conversation privée");
+    noteMembers(ch);
+    const known = places.dms.find((d) => d.id === id);
+    const inCall = (ch.voice_states ?? []).map(miniUser).filter((u) => u !== undefined);
+    const self = state.user?.id;
+    const members: DiscordDmMember[] = [
+      ...inCall.map((u) => ({ ...u, inCall: true, self: u.id === self || undefined })),
+      ...(known?.members ?? membersOf(ch, undefined, self))
+        .filter((m) => !inCall.some((u) => u.id === m.id))
+        .map((m) => ({ ...m, inCall: false })),
+    ];
+    return { id, name: known?.name ?? ch.name ?? "Message privé", group: ch.type === GROUP_DM, members, inCall: inCall.length };
   }
 
   function forgetDm(payload: unknown) {
@@ -1152,6 +1245,8 @@ export function createDiscordModule(): HubModule {
           return listPlaces();
         case "favorite":
           return setFavorite(payload);
+        case "move-favorite":
+          return moveFavorite(payload);
         case "chat":
           return setChat(payload);
         case "messages":
@@ -1186,6 +1281,10 @@ export function createDiscordModule(): HubModule {
           return listDms();
         case "forget-dm":
           return forgetDm(payload);
+        case "dm-calls":
+          return dmCalls();
+        case "dm-info":
+          return dmInfo(payload);
         default:
           throw new ModuleError(`unknown action "${action}"`);
       }

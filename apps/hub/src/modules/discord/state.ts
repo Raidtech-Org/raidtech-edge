@@ -505,6 +505,61 @@ export interface DmPlace {
   unread: number;
   /** Group DM (several people). */
   group?: boolean;
+  /** Members seen in the conversation (recipients, call, messages), self excluded. */
+  members?: DmMember[];
+}
+
+export interface DmMember {
+  id: string;
+  name: string;
+  /** Hub avatar path (/avatars/ only). */
+  avatar?: string;
+}
+
+export const MAX_DM_MEMBERS = 30;
+
+/** Adds members (new names and avatars win), self excluded; same array if nothing changed. */
+export function mergeMembers(old: DmMember[] | undefined, add: DmMember[], selfId?: string): DmMember[] {
+  const list = [...(old ?? [])];
+  let changed = !old;
+  for (const m of add) {
+    if (!isSnowflake(m.id) || m.id === selfId || !m.name) continue;
+    const avatar = isAvatarPath(m.avatar) ? m.avatar : undefined;
+    const i = list.findIndex((x) => x.id === m.id);
+    if (i < 0) {
+      list.push({ id: m.id, name: m.name.slice(0, 80), avatar });
+      changed = true;
+    } else if (list[i]!.name !== m.name || (avatar && list[i]!.avatar !== avatar)) {
+      list[i] = { id: m.id, name: m.name.slice(0, 80), avatar: avatar ?? list[i]!.avatar };
+      changed = true;
+    }
+  }
+  return changed ? list.slice(0, MAX_DM_MEMBERS) : old!;
+}
+
+const memberOf = (u: RpcUser): DmMember => ({ id: u.id, name: displayName(u), avatar: avatarPath(u.id, u.avatar) });
+
+/**
+ * Who belongs to a group, from its recent messages (RPC does not list a group's members):
+ * authors and people added are in, people removed (or who left) are out unless they came back.
+ */
+export function rosterFromMessages(messages: RpcMessage[] = []): { seen: DmMember[]; gone: string[] } {
+  const time = (m: RpcMessage) => Date.parse(m.timestamp ?? "") || 0;
+  const last = new Map<string, { member: DmMember; in: boolean }>();
+  for (const m of [...messages].sort((a, b) => time(a) - time(b))) {
+    const author = m.author?.id ? m.author : undefined;
+    const target = m.mentions?.[0]?.id ? m.mentions[0] : undefined;
+    if (m.type === 2) {
+      const out = target ?? author;
+      if (out) last.set(out.id, { member: memberOf(out), in: false });
+      if (author && target && author.id !== target.id) last.set(author.id, { member: memberOf(author), in: true });
+      continue;
+    }
+    if (author) last.set(author.id, { member: memberOf(author), in: true });
+    if (m.type === 1 && target) last.set(target.id, { member: memberOf(target), in: true });
+  }
+  const all = [...last.values()];
+  return { seen: all.filter((x) => x.in).map((x) => x.member), gone: all.filter((x) => !x.in).map((x) => x.member.id) };
 }
 
 export interface PlacesFile {
@@ -544,6 +599,7 @@ function parseDm(v: unknown): DmPlace | undefined {
     preview: typeof p.preview === "string" ? p.preview.slice(0, 200) : undefined,
     unread: clamp(p.unread, 0, 99) ?? 0,
     group: p.group === true || undefined,
+    members: Array.isArray(p.members) && p.members.length ? mergeMembers([], p.members as DmMember[]) : undefined,
   };
 }
 
@@ -569,7 +625,16 @@ export function groupName(members: { id: string; name: string }[], selfId?: stri
  */
 export function upsertDm(
   dms: DmPlace[],
-  update: { id: string; name?: string; icon?: string; lastAt?: number; preview?: string; unread?: number | "+1"; group?: boolean },
+  update: {
+    id: string;
+    name?: string;
+    icon?: string;
+    lastAt?: number;
+    preview?: string;
+    unread?: number | "+1";
+    group?: boolean;
+    members?: DmMember[];
+  },
 ): DmPlace[] {
   const old = dms.find((d) => d.id === update.id);
   const name = update.name?.trim().slice(0, 80) || old?.name;
@@ -585,6 +650,8 @@ export function upsertDm(
     preview: update.preview !== undefined ? clip(update.preview, 200) : old?.preview,
     unread,
     group: group || undefined,
+    // The full, up-to-date list (see mergeMembers / rosterFromMessages), or the old one.
+    members: update.members ?? old?.members,
   };
   return [next, ...dms.filter((d) => d.id !== update.id)].sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_DMS);
 }
@@ -642,6 +709,17 @@ export function parsePlaces(raw: unknown): PlacesFile {
     recentGuilds,
     dms,
   };
+}
+
+/** Moves the item `id` by `offset` places (clamped to the list); same array if nothing moves. */
+export function moveById<T extends { id: string }>(list: T[], id: string, offset: number): T[] {
+  const from = list.findIndex((x) => x.id === id);
+  if (from < 0 || !Number.isInteger(offset)) return list;
+  const to = Math.max(0, Math.min(list.length - 1, from + offset));
+  if (to === from) return list;
+  const next = list.filter((_, i) => i !== from);
+  next.splice(to, 0, list[from]!);
+  return next;
 }
 
 /** Moves `place` to the front of the recents. */

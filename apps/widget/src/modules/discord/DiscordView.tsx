@@ -4,7 +4,7 @@ import { loadPref, savePref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { ChannelsIcon, ChatIcon, HeadphonesIcon, HeadsetIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
-import { ChannelsView, FAVORITES, useGuilds } from "./channels.tsx";
+import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { dismissPopup, useDiscord, usePlaces } from "./store.ts";
@@ -88,7 +88,7 @@ function useWide(min: number, scale: number) {
   return [ref, wide] as const;
 }
 
-type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | null;
+type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "members"; channelId: string } | null;
 type Tab = "call" | "channels" | "chat";
 
 const STREAMER = "discord.streamer";
@@ -123,6 +123,7 @@ function Ready({ state }: { state: DiscordState }) {
   const [root, wide] = useWide(1300, scale);
   const close = () => setSheet(null);
   const openAudio = () => setSheet({ kind: "audio" });
+  const openMembers = (channelId: string) => setSheet({ kind: "members", channelId });
   const hasChat = !!state.chat;
   /** Chat taking the whole module (next to the keys). */
   const [bigChat, setBigChat] = useState(false);
@@ -150,7 +151,7 @@ function Ready({ state }: { state: DiscordState }) {
 
       {showBig && (
         <section class="dc-card dc-chatcard big">
-          <Chat state={state} messages={messages} big onBig={toggleBig} />
+          <Chat state={state} messages={messages} big onBig={toggleBig} onMembers={openMembers} />
           <CallBanner state={state} />
           <Popups popups={popups} onOpen={openNotification} />
         </section>
@@ -205,11 +206,12 @@ function Ready({ state }: { state: DiscordState }) {
               places={places}
               onJoined={() => setTab("call")}
               onReadText={() => setTab("chat")}
+              onMembers={openMembers}
             />
           ) : mainTab === "call" ? (
             <CallView state={state} onSelf={openAudio} />
           ) : (
-            <Chat state={state} messages={messages} onBig={toggleBig} />
+            <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
           )}
         </div>
 
@@ -219,7 +221,7 @@ function Ready({ state }: { state: DiscordState }) {
 
       {chatCard && !showBig && (
         <section class="dc-card dc-chatcard">
-          <Chat state={state} messages={messages} onBig={toggleBig} />
+          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
         </section>
       )}
 
@@ -241,6 +243,7 @@ function Ready({ state }: { state: DiscordState }) {
       )}
       {sheet?.kind === "inbox" && <InboxSheet notifications={notifications} onOpen={openNotification} onClose={close} />}
       {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}
+      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
     </div>
   );
 }

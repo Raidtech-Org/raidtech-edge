@@ -139,6 +139,42 @@
   flex: 1;
   min-height: 0;
 }
+.dc-keys:not(.in-call) .dc-key.small {
+  grid-auto-flow: row;
+  gap: 2px;
+  font-size: 13px;
+}
+.dc-keys:not(.in-call) .dc-key.small svg {
+  width: 26px;
+}
+
+/* In a call: a 2 × 3 grid of big square-ish keys (mic / headset, camera / share, sounds / leave). */
+.dc-keys.in-call {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr)) auto;
+  width: clamp(250px, 42cqh, 330px);
+}
+.dc-keys.in-call .dc-key {
+  min-height: 0;
+  border-radius: 26px;
+  font-size: clamp(14px, 2.4cqh, 18px);
+}
+.dc-keys.in-call .dc-key svg {
+  width: clamp(32px, 6.2cqh, 50px);
+}
+.dc-keys.in-call .dc-keys-spacer {
+  display: none;
+}
+.dc-keys.in-call .dc-key.small {
+  grid-column: 1 / -1;
+  height: clamp(60px, 10cqh, 76px);
+  gap: 12px;
+  justify-content: center;
+}
+.dc-keys.in-call .dc-key.small span {
+  color: var(--dc-muted);
+}
 
 /* ---------- main card ---------- */
 
@@ -1560,6 +1596,63 @@
 .dc-sheet.wide {
   width: min(100%, 1100px);
 }
+/* Settings: the whole module, sections side by side (each scrolls on its own if needed). */
+.dc-sheet.full {
+  width: 100%;
+  height: 100%;
+}
+.dc-sheet.full .dc-sheet-body {
+  flex: 1;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+.dc-settings {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+.dc-settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--dc-bg1);
+  overflow: auto;
+}
+.dc-settings-col:empty {
+  display: none;
+}
+.dc-settings-col .dc-cat {
+  margin: 0;
+}
+.dc-settings-col .dc-choices {
+  grid-template-columns: 1fr;
+  max-height: none;
+  overflow: visible;
+}
+.dc-settings-col .dc-switch-row {
+  min-height: 64px;
+}
+.dc-settings-col .slider.bar {
+  --bar-h: 64px;
+}
+.dc-settings-col .dc-segmented button {
+  min-height: 56px;
+}
+@container (aspect-ratio < 1) {
+  .dc-settings {
+    grid-auto-flow: row;
+    overflow: auto;
+  }
+  .dc-settings-col {
+    overflow: visible;
+  }
+}
 .dc-sheet-head {
   display: flex;
   align-items: center;
@@ -1818,11 +1911,19 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .dc-keys {
+  .dc-keys,
+  .dc-keys.in-call {
     grid-row: 2;
+    display: flex;
     flex-direction: row;
     width: auto;
     height: clamp(80px, 12cqw, 108px);
+  }
+  .dc-keys.in-call .dc-key.small {
+    height: auto;
+  }
+  .dc-keys .dc-key.small span {
+    display: none;
   }
   .dc-key {
     flex: 1 1 0;
@@ -1858,6 +1959,9 @@
     gap: 8px;
     width: clamp(76px, 22cqh, 96px);
   }
+  .dc-keys.in-call {
+    width: clamp(150px, 44cqh, 200px);
+  }
   .dc-key {
     min-height: 48px;
     border-radius: 16px;
@@ -1891,4 +1995,138 @@
   .dc-quick {
     display: none;
   }
+}
+
+/* ---------- favorites reorder, DM calls, members ---------- */
+
+.dc-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dc-cat-row .dc-cat {
+  flex: 1;
+}
+.dc-chip.strong {
+  background: var(--dc-blurple);
+  color: #fff;
+  font-weight: 600;
+}
+.dc-vcard.moving {
+  position: relative;
+  cursor: default;
+  outline: 2px dashed rgb(88 101 242 / 0.6);
+  outline-offset: -2px;
+}
+.dc-vcard.moving:active {
+  transform: none;
+  background: var(--dc-bg2);
+}
+.dc-move {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 20px;
+  background: rgb(17 18 20 / 0.55);
+}
+.dc-move button {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--dc-blurple);
+  color: #fff;
+}
+.dc-move button:last-child svg {
+  transform: scaleX(-1);
+}
+.dc-move button:disabled {
+  opacity: 0.25;
+}
+.dc-move svg {
+  width: 36px;
+}
+.dc-dm-incall {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dc-green) !important;
+  font-weight: 600;
+}
+.dc-dm-incall svg {
+  width: 18px;
+  flex: none;
+}
+.dc-dm .dc-faces {
+  flex: none;
+  padding-left: 10px;
+}
+.dc-dm .dc-faces .dc-avatar {
+  box-shadow: 0 0 0 3px var(--dc-green);
+}
+.dc-dm .dc-join {
+  margin-left: 0;
+  flex: none;
+}
+.dc-member-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dc-member-head .dc-cat {
+  flex: 1;
+}
+.dc-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.dc-member {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--dc-bg1);
+}
+.dc-member .dc-avatar {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  font-size: 22px;
+}
+.dc-member.in-call .dc-avatar {
+  box-shadow: 0 0 0 3px var(--dc-green);
+}
+.dc-member strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--dc-head);
+  font-size: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-member em {
+  color: var(--dc-muted);
+  font-style: normal;
+}
+.dc-member-call {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dc-green);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dc-member-call svg {
+  width: 20px;
 }
