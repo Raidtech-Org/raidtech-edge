@@ -222,8 +222,10 @@ export interface DiscordState {
   chat: DiscordChatChannel | null;
   /** Ids of favorite voice channels. */
   favorites: string[];
-  /** Ids of the servers pinned to the server column, in order (empty: show them all). */
+  /** Ids of the pinned servers, in order: listed first in the servers menu. */
   pinnedGuilds: string[];
+  /** Servers recently visited (voice or text channel), most recent first: the server column. */
+  recentGuilds: string[];
   /** Camera and screen share on. */
   video: boolean;
   screenshare: boolean;
@@ -358,6 +360,8 @@ export interface DiscordDm {
   preview?: string;
   /** Messages received since the conversation was last opened on the Edge. */
   unread: number;
+  /** Group DM (several people). */
+  group?: boolean;
 }
 
 export interface DiscordOpenLinkPayload {

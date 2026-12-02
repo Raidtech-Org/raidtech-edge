@@ -47,6 +47,8 @@ import {
   defaultDiscordConfig,
   displayName,
   dmPeer,
+  groupName,
+  pushRecentGuild,
   messagePreview,
   upsertDm,
   MAX_PINNED_GUILDS,
@@ -96,6 +98,17 @@ interface RpcChannel {
   user_limit?: number;
   voice_states?: RpcVoiceState[];
   messages?: RpcMessage[];
+  /** DMs: the other members (not always sent over RPC). */
+  recipients?: RpcUser[];
+}
+
+/** Members of a group DM known from the channel: recipients, people in the call, message authors. */
+function membersOf(ch: RpcChannel, parsed: DiscordMessage[] = []): { id: string; name: string }[] {
+  const out: { id: string; name: string }[] = [];
+  for (const u of ch.recipients ?? []) if (u?.id) out.push({ id: u.id, name: displayName(u) });
+  for (const vs of ch.voice_states ?? []) if (vs.user?.id) out.push({ id: vs.user.id, name: displayName(vs.user, vs.nick) });
+  for (const m of parsed) out.push({ id: m.authorId, name: m.author });
+  return out;
 }
 
 interface RpcGuild {
@@ -150,7 +163,7 @@ export function createDiscordModule(): HubModule {
   let broadcastTimer: NodeJS.Timeout | undefined;
   let watcher: fs.FSWatcher | undefined;
 
-  let state: Omit<DiscordState, "channel" | "chat" | "favorites" | "pinnedGuilds"> = {
+  let state: Omit<DiscordState, "channel" | "chat" | "favorites" | "pinnedGuilds" | "recentGuilds"> = {
     status: "unconfigured",
     mute: false,
     deaf: false,
@@ -178,7 +191,7 @@ export function createDiscordModule(): HubModule {
   const voiceStates = new Map<string, RpcVoiceState>();
   const speaking = new Set<string>();
 
-  let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], dms: [] };
+  let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [] };
   let chat: DiscordChatChannel | null = null;
   let chatSubscribed: string | undefined;
   let chatSeq = 0;
@@ -205,6 +218,7 @@ export function createDiscordModule(): HubModule {
       chat,
       favorites: places.favorites.map((p) => p.id),
       pinnedGuilds: places.pinnedGuilds,
+      recentGuilds: places.recentGuilds,
     };
   }
 
@@ -319,6 +333,15 @@ export function createDiscordModule(): HubModule {
     if (next === places.dms) return;
     places.dms = next;
     ctx.broadcast("dms-changed", null);
+    void writePlaces();
+  }
+
+  /** Puts a server first in the server column (recent servers). */
+  function rememberGuild(guildId: string | undefined) {
+    const next = pushRecentGuild(places.recentGuilds, guildId);
+    if (next === places.recentGuilds) return;
+    places.recentGuilds = next;
+    scheduleBroadcast();
     void writePlaces();
   }
 
@@ -472,12 +495,14 @@ export function createDiscordModule(): HubModule {
     set({ unread: Math.min(99, state.unread + 1) });
     if (n.direct) {
       const open = chat?.id === n.channelId;
+      const known = places.dms.find((d) => d.id === n.channelId);
       rememberDm({
         id: n.channelId,
-        name: n.title,
+        // In a known group the title is the sender, not the conversation: keep the group's name.
+        name: known?.group ? undefined : n.title,
         icon: n.icon,
+        preview: n.kind === "call" ? "📞 Appel" : known?.group ? `${n.title} : ${n.body}` : n.body,
         lastAt: n.timestamp,
-        preview: n.kind === "call" ? "📞 Appel" : n.body,
         unread: open ? 0 : "+1",
       });
     }
@@ -511,11 +536,15 @@ export function createDiscordModule(): HubModule {
     const since = channel && ch && channel.id === ch.id ? channel.since : Date.now();
     for (const vs of ch?.voice_states ?? []) if (vs.user?.id) voiceStates.set(vs.user.id, vs);
     const direct = !!ch && (ch.type === DM || ch.type === GROUP_DM);
-    // 1:1 DM calls have no name: use the conversation's, else the other person's.
+    const group = ch?.type === GROUP_DM;
+    // DM calls have no name: a group is named after its members ("Lix, OcR"), a 1:1 DM after the other person.
     const peer = direct ? [...voiceStates.values()].find((vs) => vs.user && vs.user.id !== state.user?.id) : undefined;
+    const members = group ? groupName(membersOf(ch!), state.user?.id) : undefined;
     const name =
       ch?.name ||
-      (direct ? places.dms.find((d) => d.id === ch!.id)?.name || (peer?.user && displayName(peer.user, peer.nick)) || "Appel privé" : "Salon vocal");
+      (direct
+        ? (members ?? places.dms.find((d) => d.id === ch!.id)?.name) || (peer?.user && displayName(peer.user, peer.nick)) || "Appel privé"
+        : "Salon vocal");
     channel = ch ? { id: ch.id, name, guildId: ch.guild_id ?? undefined, since } : null;
     if (ch && state.ringing?.channelId === ch.id) stopRinging(); // answered (here or in Discord)
     scheduleBroadcast();
@@ -531,13 +560,15 @@ export function createDiscordModule(): HubModule {
       // A DM call: remember the conversation.
       rememberDm({
         id: ch.id,
-        name: ch.name || (peer?.user ? displayName(peer.user, peer.nick) : undefined),
-        icon: ch.type === DM && peer?.user ? avatarPath(peer.user.id, peer.user.avatar) : undefined,
+        name: ch.name || members || (peer?.user ? displayName(peer.user, peer.nick) : undefined),
+        icon: !group && peer?.user ? avatarPath(peer.user.id, peer.user.avatar) : undefined,
         lastAt: Date.now(),
+        group,
       });
     }
 
     if (ch?.guild_id) {
+      rememberGuild(ch.guild_id);
       const guildId = ch.guild_id;
       const g = await getGuild(conn, guildId);
       if (seq !== channelSeq || !channel) return;
@@ -872,22 +903,27 @@ export function createDiscordModule(): HubModule {
         parsed.sort((a, b) => a.timestamp - b.timestamp);
         const peer = dmPeer(parsed, state.user?.id);
         const known = places.dms.find((d) => d.id === id);
-        const name =
-          (typeof p?.name === "string" && p.name.trim().slice(0, 80)) || ch.name || known?.name || peer?.name || "Message privé";
+        const group = ch.type === GROUP_DM;
+        // An unnamed group is always named after its members (a name given by the widget may be stale).
+        const members = group && !ch.name ? groupName(membersOf(ch, parsed), state.user?.id) : undefined;
+        const given = typeof p?.name === "string" ? p.name.trim().slice(0, 80) : "";
+        const name = ch.name || members || given || known?.name || peer?.name || "Message privé";
         places.chat = { id, name, guildId: "" };
         const last = parsed[parsed.length - 1];
         rememberDm({
           id,
           name,
-          icon: ch.type === DM ? peer?.icon : undefined,
+          icon: group ? undefined : peer?.icon,
           lastAt: last?.timestamp ?? Date.now(),
-          preview: last ? messagePreview(last) : undefined,
+          preview: last ? (group ? `${last.author} : ${messagePreview(last)}` : messagePreview(last)) : undefined,
           unread: 0,
+          group,
         });
       } else {
         const { type, ...place } = await placeFor(conn, id);
         if (type !== undefined && type !== GUILD_TEXT && type !== GUILD_ANNOUNCEMENT) throw new ModuleError("ce n'est pas un salon textuel");
         places.chat = place;
+        rememberGuild(place.guildId);
       }
     }
     await savePlaces();

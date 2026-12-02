@@ -503,6 +503,8 @@ export interface DmPlace {
   lastAt: number;
   preview?: string;
   unread: number;
+  /** Group DM (several people). */
+  group?: boolean;
 }
 
 export interface PlacesFile {
@@ -512,11 +514,20 @@ export interface PlacesFile {
   chat: Place | null;
   /** Server ids shown in the server column, in order. */
   pinnedGuilds: string[];
+  /** Servers recently visited (voice or text channel), most recent first: the server column. */
+  recentGuilds: string[];
   /** Known DMs, most recent first. */
   dms: DmPlace[];
 }
 
 export const MAX_RECENTS = 8;
+export const MAX_RECENT_GUILDS = 8;
+
+/** Moves a server to the front of the recent servers. */
+export function pushRecentGuild(recent: string[], guildId: string | undefined): string[] {
+  if (!isSnowflake(guildId) || recent[0] === guildId) return recent;
+  return [guildId, ...recent.filter((g) => g !== guildId)].slice(0, MAX_RECENT_GUILDS);
+}
 export const MAX_DMS = 40;
 export const MAX_PINNED_GUILDS = 100;
 
@@ -532,7 +543,24 @@ function parseDm(v: unknown): DmPlace | undefined {
     lastAt: typeof p.lastAt === "number" && Number.isFinite(p.lastAt) ? p.lastAt : 0,
     preview: typeof p.preview === "string" ? p.preview.slice(0, 200) : undefined,
     unread: clamp(p.unread, 0, 99) ?? 0,
+    group: p.group === true || undefined,
   };
+}
+
+/**
+ * Name of a group DM that has none, like Discord shows it: the other members' names
+ * ("Lix, OcR"), three at most then "+N".
+ */
+export function groupName(members: { id: string; name: string }[], selfId?: string): string | undefined {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const m of members) {
+    if (m.id === selfId || seen.has(m.id) || !m.name) continue;
+    seen.add(m.id);
+    names.push(m.name);
+  }
+  if (!names.length) return undefined;
+  return names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
 }
 
 /**
@@ -541,19 +569,22 @@ function parseDm(v: unknown): DmPlace | undefined {
  */
 export function upsertDm(
   dms: DmPlace[],
-  update: { id: string; name?: string; icon?: string; lastAt?: number; preview?: string; unread?: number | "+1" },
+  update: { id: string; name?: string; icon?: string; lastAt?: number; preview?: string; unread?: number | "+1"; group?: boolean },
 ): DmPlace[] {
   const old = dms.find((d) => d.id === update.id);
   const name = update.name?.trim().slice(0, 80) || old?.name;
   if (!name) return dms;
   const unread = update.unread === "+1" ? Math.min(99, (old?.unread ?? 0) + 1) : (update.unread ?? old?.unread ?? 0);
+  const group = update.group ?? old?.group;
   const next: DmPlace = {
     id: update.id,
     name,
-    icon: isAvatarPath(update.icon) ? update.icon : old?.icon,
+    // A group has no single face: never one member's avatar.
+    icon: group ? undefined : isAvatarPath(update.icon) ? update.icon : old?.icon,
     lastAt: Math.max(update.lastAt ?? 0, old?.lastAt ?? 0),
     preview: update.preview !== undefined ? clip(update.preview, 200) : old?.preview,
     unread,
+    group: group || undefined,
   };
   return [next, ...dms.filter((d) => d.id !== update.id)].sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_DMS);
 }
@@ -598,11 +629,17 @@ export function parsePlaces(raw: unknown): PlacesFile {
     .filter((d): d is DmPlace => !!d && !dmSeen.has(d.id) && !!dmSeen.add(d.id))
     .sort((a, b) => b.lastAt - a.lastAt)
     .slice(0, MAX_DMS);
+  const recents = list(v.recents).slice(0, MAX_RECENTS);
+  // Older files have no recentGuilds: start from the recent voice channels' servers.
+  const recentGuilds = [
+    ...new Set((Array.isArray(v.recentGuilds) ? v.recentGuilds : recents.map((p) => p.guildId)).filter(isSnowflake)),
+  ].slice(0, MAX_RECENT_GUILDS);
   return {
     favorites: list(v.favorites),
-    recents: list(v.recents).slice(0, MAX_RECENTS),
+    recents,
     chat: parsePlace(v.chat, true) ?? null,
     pinnedGuilds: pinned,
+    recentGuilds,
     dms,
   };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { DiscordDm, DiscordGuild, DiscordGuildChannels, DiscordPlaces, DiscordState, DiscordVoiceChannelInfo } from "@raidtech/protocol";
 import { HUB_HTTP } from "../../hub.ts";
-import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PinIcon, StarIcon } from "../../icons.tsx";
+import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
 import { ago } from "./extras.tsx";
 import { Avatar, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
 import { useDms } from "./store.ts";
@@ -54,7 +54,7 @@ function PinButton({ guildId, pinned, label }: { guildId: string; pinned: boolea
     <button
       class={`dc-pin${pinned ? " on" : ""}${label ? " labeled" : ""}`}
       aria-pressed={pinned}
-      aria-label={pinned ? "Détacher de la colonne" : "Épingler dans la colonne"}
+      aria-label={pinned ? "Détacher du haut du menu" : "Épingler en haut du menu"}
       onClick={(e) => {
         e.stopPropagation();
         call("pin-guild", { guildId, value: !pinned }).catch(ignore);
@@ -66,7 +66,7 @@ function PinButton({ guildId, pinned, label }: { guildId: string; pinned: boolea
   );
 }
 
-/** Every server, as big tiles: tap to open, pin to keep it in the column. */
+/** Every server, as big tiles: tap to open, pin to keep it at the top. */
 function ServersMenu(props: { guilds?: DiscordGuild[]; pinned: string[]; onPick(id: string): void; onClose(): void }) {
   const pinned = props.guilds?.filter((g) => props.pinned.includes(g.id)) ?? [];
   const others = props.guilds?.filter((g) => !props.pinned.includes(g.id)) ?? [];
@@ -84,7 +84,8 @@ function ServersMenu(props: { guilds?: DiscordGuild[]; pinned: string[]; onPick(
       ) : (
         <>
           <p class="dc-side-hint">
-            Touche l'épingle d'un serveur pour le garder dans la colonne de gauche. Sans serveur épinglé, la colonne les montre tous.
+            La colonne de gauche montre tes serveurs récents (ceux où tu as rejoint un salon ou ouvert un chat). Touche l'épingle d'un
+            serveur pour le garder en haut de ce menu.
           </p>
           {pinned.length > 0 && (
             <section>
@@ -102,20 +103,20 @@ function ServersMenu(props: { guilds?: DiscordGuild[]; pinned: string[]; onPick(
   );
 }
 
-/** Column of servers: favorites, DMs, the server menu, then the pinned servers (all of them if none is pinned). */
+/** Column of servers: favorites, DMs, the server menu, then the recent servers. */
 function ServerColumn(props: {
   guilds?: DiscordGuild[];
-  pinned: string[];
+  recent: string[];
   selected: string;
   currentGuildId?: string;
   dmUnread: number;
   onSelect(id: string): void;
   onMenu(): void;
 }) {
-  const { guilds, pinned } = props;
-  let shown = pinned.length ? pinned.map((id) => guilds?.find((g) => g.id === id)).filter((g) => g !== undefined) : (guilds ?? []);
-  // The open server and the one we are talking in stay reachable even when not pinned.
-  for (const id of [props.selected, props.currentGuildId]) {
+  const { guilds, recent } = props;
+  let shown = recent.map((id) => guilds?.find((g) => g.id === id)).filter((g) => g !== undefined);
+  // The open server and the one we are talking in stay reachable even when not recent yet.
+  for (const id of [props.currentGuildId, props.selected]) {
     const g = id && !shown.some((s) => s.id === id) ? guilds?.find((x) => x.id === id) : undefined;
     if (g) shown = [...shown, g];
   }
@@ -141,7 +142,7 @@ function ServerColumn(props: {
       {shown.map((g) => (
         <button
           key={g.id}
-          class={`dc-server${props.selected === g.id ? " active" : ""}${props.currentGuildId === g.id ? " current" : ""}${pinned.length && !pinned.includes(g.id) ? " temp" : ""}`}
+          class={`dc-server${props.selected === g.id ? " active" : ""}${props.currentGuildId === g.id ? " current" : ""}${!recent.includes(g.id) ? " temp" : ""}`}
           onClick={() => props.onSelect(g.id)}
           aria-label={g.name}
         >
@@ -220,7 +221,13 @@ function DmList({ dms, state, onRead }: { dms?: DiscordDm[]; state: DiscordState
               role="button"
               onClick={() => call("chat", { channelId: d.id, name: d.name }, 10_000).then(onRead, ignore)}
             >
-              <Avatar src={d.icon} name={d.name} />
+              {d.group ? (
+                <span class="dc-avatar dc-avatar-group">
+                  <PeopleIcon />
+                </span>
+              ) : (
+                <Avatar src={d.icon} name={d.name} />
+              )}
               <span class="dc-dm-text">
                 <strong>{d.name}</strong>
                 {d.preview && <small>{d.preview}</small>}
@@ -342,7 +349,7 @@ export function ChannelsView(props: {
     <div class="dc-channels">
       <ServerColumn
         guilds={props.guilds}
-        pinned={pinned}
+        recent={state.recentGuilds ?? []}
         selected={selected}
         currentGuildId={state.channel?.guildId}
         dmUnread={dms?.reduce((n, d) => n + d.unread, 0) ?? 0}

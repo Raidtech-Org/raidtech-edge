@@ -6,6 +6,8 @@ import {
   IMAGE_ROUTE_RE,
   amplitudeToPerceptual,
   dmPeer,
+  groupName,
+  pushRecentGuild,
   perceptualToAmplitude,
   upsertDm,
   MAX_RECENTS,
@@ -326,7 +328,7 @@ test("places: parsing, dedupe and recents", () => {
   assert.deepEqual(parsed.favorites.map((f) => f.id), [ids[0]]);
   assert.equal(parsed.recents.length, 3);
   assert.equal(parsed.chat?.id, ids[1]);
-  assert.deepEqual(parsePlaces(null), { favorites: [], recents: [], chat: null, pinnedGuilds: [], dms: [] });
+  assert.deepEqual(parsePlaces(null), { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [] });
   const recents = pushRecent(parsed.recents, p(ids[2]!));
   assert.deepEqual(recents.map((r) => r.id), [ids[2], ids[0], ids[1]]);
   let many = parsed.recents;
@@ -402,4 +404,39 @@ test("system messages read like the Discord client", () => {
   assert.equal(toMessage({ ...base, type: 6 })!.message.system?.kind, "pin");
   assert.equal(toMessage({ ...base, type: 0, content: "salut" })!.message.system, undefined);
   assert.equal(toMessage({ ...base, type: 19, content: "re" })!.message.system, undefined);
+});
+
+test("group DMs are named after the other members and never take one member's avatar", () => {
+  const me = "100000000000000001";
+  const a = "100000000000000002";
+  const b = "100000000000000003";
+  assert.equal(groupName([{ id: me, name: "Moi" }, { id: a, name: "Lix" }, { id: b, name: "OcR" }, { id: a, name: "Lix" }], me), "Lix, OcR");
+  assert.equal(groupName([{ id: me, name: "Moi" }], me), undefined);
+  const many = ["A", "B", "C", "D", "E"].map((n, i) => ({ id: `20000000000000000${i}`, name: n }));
+  assert.equal(groupName(many), "A, B, C +2");
+  const icon = "/m/discord/avatars/100000000000000002/0123456789abcdef0123456789abcdef.png";
+  let dms = upsertDm([], { id: ID, name: "Lix", icon, lastAt: 1 });
+  assert.equal(dms[0]!.icon, icon);
+  dms = upsertDm(dms, { id: ID, name: "Lix, OcR", group: true, lastAt: 2 });
+  assert.equal(dms[0]!.icon, undefined);
+  assert.equal(dms[0]!.group, true);
+  // A later notification (title = sender) does not turn it back into a 1:1 DM.
+  dms = upsertDm(dms, { id: ID, icon, lastAt: 3, unread: "+1" });
+  assert.deepEqual([dms[0]!.name, dms[0]!.icon, dms[0]!.group, dms[0]!.unread], ["Lix, OcR", undefined, true, 1]);
+  assert.equal(parsePlaces({ dms }).dms[0]!.group, true);
+});
+
+test("recent servers: most recent first, capped, migrated from recent channels", () => {
+  const g = (i: number) => `30000000000000000${i}`;
+  let recent: string[] = [];
+  for (let i = 0; i < 10; i++) recent = pushRecentGuild(recent, g(i));
+  assert.equal(recent.length, 8);
+  assert.equal(recent[0], g(9));
+  const same = pushRecentGuild(recent, g(9));
+  assert.equal(same, recent);
+  assert.deepEqual(pushRecentGuild(recent, g(5)).slice(0, 2), [g(5), g(9)]);
+  assert.equal(pushRecentGuild(recent, "nope"), recent);
+  const old = parsePlaces({ recents: [{ id: ID, name: "Général", guildId: g(1) }] });
+  assert.deepEqual(old.recentGuilds, [g(1)]);
+  assert.deepEqual(parsePlaces({ recentGuilds: [g(2), g(2), "x"] }).recentGuilds, [g(2)]);
 });

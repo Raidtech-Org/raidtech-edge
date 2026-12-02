@@ -13,7 +13,8 @@ import {
 } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { loadPref } from "../../hooks.ts";
-import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { useDms } from "./store.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
 
@@ -28,6 +29,13 @@ export function useDiscordCall() {
 }
 
 const ignore = () => {};
+
+/** Interface sizes offered in the settings (CSS zoom of the whole module). */
+export const SCALES = [
+  [1, "Normale"],
+  [1.25, "Grande"],
+  [1.5, "Très grande"],
+] as const;
 
 export function Avatar({ src, name, class: cls = "" }: { src?: string; name: string; class?: string }) {
   return src ? (
@@ -96,10 +104,26 @@ function Switch(props: { label: string; hint?: string; on: boolean; onToggle(): 
   );
 }
 
-export function AudioSheet({ state, onClose, streamer, onStreamer }: { state: DiscordState; onClose(): void; streamer: boolean; onStreamer(v: boolean): void }) {
+export function AudioSheet(props: {
+  state: DiscordState;
+  onClose(): void;
+  streamer: boolean;
+  onStreamer(v: boolean): void;
+  scale: number;
+  onScale(v: number): void;
+}) {
+  const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
   return (
     <Sheet title="Réglages" onClose={onClose} wide>
+      <h4 class="dc-cat">Taille de l'interface</h4>
+      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
+        {SCALES.map(([s, label]) => (
+          <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <Slider
         variant="bar"
         label="Micro"
@@ -376,6 +400,8 @@ export function Chat({ state, messages, big, onBig }: { state: DiscordState; mes
   const [image, setImage] = useState<string | null>(null);
   const last = messages[messages.length - 1]?.id;
   const chat = state.chat;
+  const dms = useDms();
+  const group = chat?.kind === "dm" && !!dms?.find((d) => d.id === chat.id)?.group;
 
   useEffect(() => {
     const el = list.current;
@@ -388,7 +414,7 @@ export function Chat({ state, messages, big, onBig }: { state: DiscordState; mes
   return (
     <div class="dc-chat">
       <header class="dc-chat-head">
-        {chat?.kind === "text" ? <HashIcon /> : chat?.kind === "dm" ? <span class="dc-at">@</span> : <HeadphonesIcon />}
+        {chat?.kind === "text" ? <HashIcon /> : group ? <PeopleIcon /> : chat?.kind === "dm" ? <span class="dc-at">@</span> : <HeadphonesIcon />}
         <span>
           <strong>{chat ? (chat.kind === "voice" ? `Chat · ${chat.name}` : chat.name) : "Chat"}</strong>
           {chat?.guild && <small>{chat.guild}</small>}
@@ -418,7 +444,12 @@ export function Chat({ state, messages, big, onBig }: { state: DiscordState; mes
           })
         )}
       </div>
-      {chat && <Composer chatId={chat.id} label={chat.kind === "voice" ? "le chat du salon" : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`} />}
+      {chat && (
+        <Composer
+          chatId={chat.id}
+          label={chat.kind === "voice" ? "le chat du salon" : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
+        />
+      )}
       {image && (
         <div class="dc-lightbox" onClick={() => setImage(null)}>
           <img src={HUB_HTTP + image} alt="" draggable={false} />

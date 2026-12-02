@@ -6,7 +6,7 @@ import { ChannelsIcon, ChatIcon, HeadphonesIcon, HeadsetIcon, PeopleIcon } from 
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
-import { AudioSheet, Chat, FavoriteButton, useDiscordCall } from "./parts.tsx";
+import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { dismissPopup, useDiscord, usePlaces } from "./store.ts";
 import "./discord.css";
 
@@ -71,17 +71,20 @@ function NotReady({ state }: { state: DiscordState }) {
   }
 }
 
-/** True when the module is wide enough for a separate chat card. */
-function useWide(min = 1300) {
+/** True when the module is wide enough for a separate chat card (in zoomed CSS pixels). */
+function useWide(min: number, scale: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWide(e!.contentRect.width >= min));
+    // offsetWidth is in the element's own (zoomed) pixels, whatever the browser's ResizeObserver does.
+    const check = () => setWide(el.offsetWidth >= min);
+    const ro = new ResizeObserver(check);
     ro.observe(el);
+    check();
     return () => ro.disconnect();
-  }, []);
+  }, [scale]);
   return [ref, wide] as const;
 }
 
@@ -89,6 +92,8 @@ type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | null;
 type Tab = "call" | "channels" | "chat";
 
 const STREAMER = "discord.streamer";
+const SCALE = "discord.scale";
+const DEFAULT_SCALE = 1.25;
 
 /**
  * Touch-first layout (inspired by Flow / Sidekick for Discord): a column of big keys,
@@ -98,6 +103,10 @@ function Ready({ state }: { state: DiscordState }) {
   const { messages, notifications, popups } = useDiscord();
   const call = useDiscordCall();
   const [streamer, setStreamer] = useState(() => loadPref(STREAMER, false));
+  const [scale, setScale] = useState(() => {
+    const v = loadPref<number>(SCALE, DEFAULT_SCALE);
+    return SCALES.some(([s]) => s === v) ? v : DEFAULT_SCALE;
+  });
   const ch = state.channel;
   const places = usePlaces(ch?.id);
   const guilds = useGuilds();
@@ -111,7 +120,7 @@ function Ready({ state }: { state: DiscordState }) {
     if (ch?.guildId) setSelected(ch.guildId);
   }, [ch?.id]);
 
-  const [root, wide] = useWide();
+  const [root, wide] = useWide(1300, scale);
   const close = () => setSheet(null);
   const openAudio = () => setSheet({ kind: "audio" });
   const hasChat = !!state.chat;
@@ -131,7 +140,12 @@ function Ready({ state }: { state: DiscordState }) {
   };
 
   return (
-    <div class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}`} data-tab={mainTab} ref={root}>
+    <div
+      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}`}
+      data-tab={mainTab}
+      ref={root}
+      style={scale !== 1 ? { zoom: scale } : undefined}
+    >
       <ControlColumn state={state} onSettings={openAudio} onSounds={() => setSheet({ kind: "sounds" })} />
 
       {showBig && (
@@ -217,6 +231,11 @@ function Ready({ state }: { state: DiscordState }) {
           onStreamer={(v) => {
             setStreamer(v);
             savePref(STREAMER, v);
+          }}
+          scale={scale}
+          onScale={(v) => {
+            setScale(v);
+            savePref(SCALE, v);
           }}
         />
       )}

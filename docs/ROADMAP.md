@@ -13,7 +13,8 @@
 - [ ] Mesurer les 8 layouts, ajuster le CSS
 - [x] Hub : icône de barre des tâches (menu, état de connexion), démarrage avec Windows, lancement sans console, journal fichier
 - [x] Interface servie par le hub : mises à jour sans réimport, rechargement automatique
-- [ ] Hub : exécutable unique (Node SEA) + installateur, pour ne plus dépendre de Node/pnpm
+- [x] Hub : exécutable unique (Node SEA) qui s'installe lui-même (par utilisateur, démarrage avec Windows, désinstallation), redémarrage automatique en cas de plantage
+- [ ] Hub : icône et informations de version dans l'exe, signature de code
 - [ ] Page de config du lanceur (ajout d'applis depuis le PC, glisser-déposer)
 
 ## v0.3 — Module Discord
@@ -26,6 +27,7 @@
 - [x] Favoris / récents, chat (images, liens, réponses, réactions), salon textuel épinglé
 - [x] Interface façon Discord : barre des serveurs, liste des salons, appel, chat, contrôles
 - [x] Caméra, partage d'écran, soundboard, périphériques audio, notifications, appel entrant, envoi de messages
+- [x] Interface tactile agrandie (taille réglable : normale / grande / très grande), messages privés et groupes, serveurs récents dans la colonne, menu de tous les serveurs (épinglés en haut), streams, messages système, chat en grand
 - [ ] Valider sur l'appareil : envoi, notifications, appel entrant, caméra / partage
 
 ## Ensuite (idées)
