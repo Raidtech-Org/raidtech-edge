@@ -6,6 +6,7 @@ import { HUB_PORT } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
 import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
 import type { HubModule } from "./module.ts";
+import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
 import { createUiModule } from "./modules/ui/index.ts";
@@ -61,6 +62,7 @@ async function main() {
     createUiModule(uiDir),
     createLauncherModule(),
     createSystemModule(),
+    createDiscordModule(),
     ...(await loadExternalModules(path.join(home, "modules"), log)),
   ];
 
@@ -107,6 +109,8 @@ async function main() {
       switch (cmd) {
         case "edit-launcher":
           return open("notepad.exe", path.join(home, "modules-data", "launcher", "launcher.json"));
+        case "edit-discord":
+          return open("notepad.exe", path.join(home, "modules-data", "discord", "discord.json"));
         case "open-folder":
           return open("explorer.exe", home);
         case "open-logs":

@@ -106,3 +106,64 @@ export interface SystemStats {
   uptime: number; // seconds
   hostname: string;
 }
+
+// --- discord --------------------------------------------------------------
+// Talks to the local Discord client over its RPC named pipe, with the user's own
+// Discord developer application (see docs/DISCORD.md).
+// action "state"     -> DiscordState
+// action "authorize" -> null        (starts the OAuth prompt inside Discord; progress comes as "state" events)
+// action "mute"      (DiscordTogglePayload) -> null
+// action "deafen"    (DiscordTogglePayload) -> null
+// event  "state"     -> DiscordState
+// Avatars are proxied by the hub: GET /m/discord/avatars/<userId>/<hash>.png
+export const DISCORD_ID = "discord";
+
+export type DiscordStatus =
+  /** discord.json has no clientId/clientSecret yet. */
+  | "unconfigured"
+  /** The Discord desktop app is not running (no RPC pipe). */
+  | "offline"
+  | "connecting"
+  /** Connected to Discord but no valid token: the user must tap "Autoriser". */
+  | "unauthorized"
+  /** OAuth prompt shown inside Discord, waiting for the user. */
+  | "authorizing"
+  | "ready"
+  | "error";
+
+export interface DiscordVoiceUser {
+  id: string;
+  name: string;
+  /** Hub URL path of the avatar, if the user has one. */
+  avatar?: string;
+  speaking: boolean;
+  /** Muted (self or by the server). */
+  mute: boolean;
+  /** Deafened (self or by the server). */
+  deaf: boolean;
+}
+
+export interface DiscordChannel {
+  id: string;
+  name: string;
+  guild?: string;
+  users: DiscordVoiceUser[];
+}
+
+export interface DiscordState {
+  status: DiscordStatus;
+  /** Human-readable detail for "error" (and sometimes "unauthorized"). */
+  message?: string;
+  /** The signed-in Discord user, once ready. */
+  user?: { id: string; name: string; avatar?: string };
+  /** Own microphone / audio state, once ready. */
+  mute: boolean;
+  deaf: boolean;
+  /** Current voice channel, or null when not in one. */
+  channel: DiscordChannel | null;
+}
+
+export interface DiscordTogglePayload {
+  /** Omit to toggle. */
+  value?: boolean;
+}

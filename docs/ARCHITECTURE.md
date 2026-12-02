@@ -31,7 +31,7 @@ apps/
     dev/preview.html aperçu aux tailles de l'Edge (dev uniquement)
   hub/               compagnon PC (Node.js ≥ 24, TypeScript exécuté nativement)
     src/server.ts    HTTP + WebSocket, routage vers les modules, contrôle d'Origin
-    src/modules/     modules intégrés (ui, launcher, system)
+    src/modules/     modules intégrés (ui, launcher, system, discord)
     src/tray/        icône de barre des tâches : tray.ps1 (WinForms) piloté en JSON via stdin/stdout
     src/autostart.ts « Démarrer avec Windows » (clé HKCU\…\Run → conhost.exe --headless node main.ts)
 packages/

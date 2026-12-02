@@ -374,6 +374,193 @@ code {
   text-overflow: ellipsis;
 }
 
+/* ---------- discord ---------- */
+
+.discord {
+  --speak: #23a55a;
+  --danger: #ef4444;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--pad);
+  height: 100%;
+}
+
+.dc-channel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pad);
+  min-width: 0;
+  min-height: 0;
+}
+.dc-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.dc-header strong {
+  font-size: clamp(18px, 7cqh, 40px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-header span {
+  color: var(--muted);
+  font-size: clamp(12px, 3.6cqh, 20px);
+  white-space: nowrap;
+}
+
+.dc-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(80px, 22cqh, 170px), 1fr));
+  gap: var(--pad);
+  align-content: start;
+  overflow: auto;
+}
+.dc-member {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dc-member-pic {
+  position: relative;
+  width: 78%;
+  aspect-ratio: 1;
+}
+.dc-avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 3px transparent;
+  transition: box-shadow 0.12s;
+}
+.dc-avatar-letter {
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface-2));
+  font-size: clamp(20px, 8cqh, 54px);
+  font-weight: 700;
+}
+.dc-member.speaking .dc-avatar {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--speak), 0 0 24px color-mix(in srgb, var(--speak) 55%, transparent);
+}
+.dc-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  aspect-ratio: 1;
+  padding: 5%;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.dc-badge svg {
+  width: 100%;
+  height: 100%;
+}
+.dc-member-name {
+  max-width: 100%;
+  font-size: clamp(12px, 3.4cqh, 20px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-member.speaking .dc-member-name {
+  color: var(--speak);
+}
+
+.dc-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--pad);
+}
+.dc-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: clamp(88px, 30cqh, 200px);
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: clamp(12px, 3.4cqh, 20px);
+  transition: transform 0.1s, background 0.15s, border-color 0.15s;
+}
+.dc-toggle svg {
+  width: 42%;
+}
+.dc-toggle:active {
+  transform: scale(0.95);
+}
+.dc-toggle.on {
+  color: #fff;
+  background: color-mix(in srgb, var(--danger) 30%, var(--surface));
+  border-color: var(--danger);
+}
+
+.dc-message {
+  gap: 12px;
+}
+.dc-steps {
+  margin: 4px 0 0;
+  padding-left: 1.4em;
+  max-width: 60ch;
+  text-align: left;
+  color: var(--muted);
+  font-size: clamp(12px, 3.4cqmin, 18px);
+  line-height: 1.6;
+}
+.dc-steps strong {
+  color: var(--text);
+  font-size: inherit;
+}
+.dc-cta {
+  margin-top: 8px;
+  padding: 16px 32px;
+  min-height: 64px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: clamp(14px, 4cqmin, 22px);
+  font-weight: 600;
+  transition: transform 0.1s, opacity 0.15s;
+}
+.dc-cta:active {
+  transform: scale(0.96);
+}
+.dc-cta:disabled {
+  opacity: 0.5;
+}
+
+@container (aspect-ratio < 1) {
+  .discord {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .dc-controls {
+    flex-direction: row;
+  }
+  .dc-toggle {
+    width: auto;
+    flex: 1;
+    aspect-ratio: auto;
+    min-height: 72px;
+    max-height: 22cqh;
+  }
+  .dc-toggle svg {
+    width: clamp(24px, 8cqw, 48px);
+  }
+}
+
 /* ---------- system ---------- */
 
 .system {

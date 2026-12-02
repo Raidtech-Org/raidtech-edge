@@ -17,9 +17,12 @@
 - [ ] Page de config du lanceur (ajout d'applis depuis le PC, glisser-déposer)
 
 ## v0.3 — Module Discord
-- [ ] Connexion au RPC local de Discord (application Discord développeur, OAuth local)
-- [ ] Salon vocal courant, qui parle, Mute / Deafen
-- [ ] Vérifier les conditions de Discord pour les scopes vocaux en diffusion publique
+- [x] Connexion au RPC local de Discord (application Discord développeur, OAuth local) — voir [DISCORD.md](DISCORD.md)
+- [x] Salon vocal courant, qui parle, Mute / Deafen
+- [x] Conditions de Discord : scopes vocaux RPC réservés au propriétaire de l'appli + testeurs → chaque utilisateur crée son application
+- [x] Valider de bout en bout avec une vraie application (autorisation, salon, qui parle, mute/deafen)
+- [x] Hub : le menu de l'icône de barre des tâches restait figé (lecture stdin bloquante dans tray.ps1)
+- [ ] Quitter le salon, volume par participant, liste des salons pour rejoindre
 
 ## Ensuite (idées)
 - Médias (lecture en cours, contrôles), mixeur de volume par application

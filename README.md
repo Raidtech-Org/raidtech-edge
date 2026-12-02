@@ -30,6 +30,7 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [d
 |---|---|
 | Accueil | Horloge, date, mini-stats, raccourcis vers les modules |
 | Applications | Grille d'applis à lancer d'un tap (icônes Windows extraites automatiquement) |
+| Discord | Salon vocal courant, qui parle, couper micro / son ([configuration](docs/DISCORD.md)) |
 | Système | CPU, RAM, nom de la machine, uptime |
 
 ## Installation (utilisateur)
@@ -44,7 +45,7 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [d
    ```powershell
    pnpm hub:bg
    ```
-   Clic droit sur l'icône : modifier les applications, ouvrir le dossier de config, voir les journaux,
+   Clic droit sur l'icône : modifier les applications, configurer Discord, ouvrir le dossier de config, voir les journaux,
    **Démarrer avec Windows**, quitter. Le point de l'icône passe au vert quand le widget est connecté.
 3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
 4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.

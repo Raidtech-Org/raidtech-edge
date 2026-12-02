@@ -1,7 +1,7 @@
 # Raidtech Edge Hub - system tray icon.
 # Driven by the hub through stdin/stdout, one JSON object per line:
 #   hub  -> tray : {"labels":{...}}  once, then {"tooltip":"...","status":"...","online":true,"autostart":false}
-#   tray -> hub  : a command name per line (edit-launcher, open-folder, open-logs, toggle-autostart, quit)
+#   tray -> hub  : a command name per line (edit-launcher, edit-discord, open-folder, open-logs, toggle-autostart, quit)
 # The tray exits by itself when stdin closes (hub stopped). ASCII only: labels come from the hub.
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -44,6 +44,8 @@ $statusItem = New-Object System.Windows.Forms.ToolStripMenuItem "Raidtech Edge H
 $statusItem.Enabled = $false
 $editItem = New-Object System.Windows.Forms.ToolStripMenuItem "Edit apps"
 $editItem.add_Click({ Send-Command "edit-launcher" })
+$discordItem = New-Object System.Windows.Forms.ToolStripMenuItem "Discord settings"
+$discordItem.add_Click({ Send-Command "edit-discord" })
 $folderItem = New-Object System.Windows.Forms.ToolStripMenuItem "Open folder"
 $folderItem.add_Click({ Send-Command "open-folder" })
 $logsItem = New-Object System.Windows.Forms.ToolStripMenuItem "Logs"
@@ -56,6 +58,7 @@ $quitItem.add_Click({ Send-Command "quit" })
 [void]$menu.Items.Add($statusItem)
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 [void]$menu.Items.Add($editItem)
+[void]$menu.Items.Add($discordItem)
 [void]$menu.Items.Add($folderItem)
 [void]$menu.Items.Add($logsItem)
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
@@ -69,6 +72,7 @@ $tray.Visible = $true
 function Update-Tray($msg) {
   if ($msg.labels) {
     $editItem.Text = $msg.labels.edit
+    $discordItem.Text = $msg.labels.discord
     $folderItem.Text = $msg.labels.folder
     $logsItem.Text = $msg.labels.logs
     $autoItem.Text = $msg.labels.autostart
@@ -85,7 +89,10 @@ function Update-Tray($msg) {
   if ($null -ne $msg.autostart) { $autoItem.Checked = [bool]$msg.autostart }
 }
 
-$script:pending = [Console]::In.ReadLineAsync()
+# Not [Console]::In.ReadLineAsync(): on Windows PowerShell it is synchronous and would freeze
+# the UI thread (no menu) until the hub sends its next line. A StreamReader reads truly async.
+$stdin = New-Object System.IO.StreamReader ([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding $false))
+$script:pending = $stdin.ReadLineAsync()
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 150
 $timer.add_Tick({
@@ -100,7 +107,7 @@ $timer.add_Tick({
       return
     }
     try { Update-Tray ($line | ConvertFrom-Json) } catch { }
-    $script:pending = [Console]::In.ReadLineAsync()
+    $script:pending = $stdin.ReadLineAsync()
   }
 })
 $timer.Start()

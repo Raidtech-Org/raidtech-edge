@@ -28,6 +28,30 @@ export const PulseIcon = () => (
   </Svg>
 );
 
+export const HeadsetIcon = () => (
+  <Svg>
+    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+    <rect x="3" y="14" width="4.5" height="6.5" rx="1.8" />
+    <rect x="16.5" y="14" width="4.5" height="6.5" rx="1.8" />
+  </Svg>
+);
+
+export const MicIcon = ({ off }: { off?: boolean }) => (
+  <Svg>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+export const HeadphonesIcon = ({ off }: { off?: boolean }) => (
+  <Svg>
+    <path d="M4 17v-5a8 8 0 0 1 16 0v5" />
+    <path d="M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5V15ZM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5V15Z" />
+    {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
 export const PlugIcon = () => (
   <Svg>
     <path d="M9 3v5M15 3v5" />

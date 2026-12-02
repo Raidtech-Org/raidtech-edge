@@ -3,7 +3,7 @@ import path from "node:path";
 import readline from "node:readline";
 import type { Logger } from "../log.ts";
 
-export type TrayCommand = "edit-launcher" | "open-folder" | "open-logs" | "toggle-autostart" | "quit";
+export type TrayCommand = "edit-launcher" | "edit-discord" | "open-folder" | "open-logs" | "toggle-autostart" | "quit";
 
 export interface TrayState {
   online: boolean;
@@ -19,6 +19,7 @@ export interface Tray {
 
 const LABELS = {
   edit: "Modifier les applications…",
+  discord: "Configurer Discord…",
   folder: "Ouvrir le dossier de configuration",
   logs: "Voir les journaux",
   autostart: "Démarrer avec Windows",
