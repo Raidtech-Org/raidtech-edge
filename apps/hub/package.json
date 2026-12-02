@@ -9,6 +9,7 @@
     "start": "node src/main.ts",
     "background": "node src/background.ts",
     "dev": "node --watch src/main.ts",
+    "exe": "node build-exe.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/**/*.test.ts\""
   },
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/ws": "^8.18.1",
+    "esbuild": "0.25.12",
     "typescript": "^5.9.3"
   }
 }

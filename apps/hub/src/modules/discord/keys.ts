@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import path from "node:path";
 import readline from "node:readline";
+import { resourcePath } from "../../runtime.ts";
 
 type Pending = { resolve: () => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
 
@@ -36,7 +36,7 @@ export class DiscordKeyboard {
 
   private ensure(): ChildProcess {
     if (this.child) return this.child;
-    const script = path.join(import.meta.dirname, "keys.ps1");
+    const script = resourcePath("keys.ps1");
     const child = spawn(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden", "-File", script],

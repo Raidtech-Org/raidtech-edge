@@ -35,20 +35,20 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [d
 
 ## Installation (utilisateur)
 
-1. Installe [Node.js](https://nodejs.org) 24 ou plus récent et [pnpm](https://pnpm.io).
-2. Récupère le projet puis :
-   ```powershell
-   pnpm install
-   pnpm hub
-   ```
-   Une icône apparaît dans la barre des tâches (zone de notification). Pour le lancer **sans fenêtre de console** :
-   ```powershell
-   pnpm hub:bg
-   ```
-   Clic droit sur l'icône : modifier les applications, configurer Discord, ouvrir le dossier de config, voir les journaux,
-   **Démarrer avec Windows**, quitter. Le point de l'icône passe au vert quand le widget est connecté.
+1. Lance **`RaidtechEdgeHub.exe`** (rien d'autre à installer, pas besoin de Node.js ni de droits administrateur).
+   Il s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, s'ajoute au menu Démarrer et
+   **démarre avec Windows**, puis tourne en arrière-plan. Pour mettre à jour : lance simplement le nouveau `.exe`.
+   Pour le retirer : Paramètres Windows → Applications → **Raidtech Edge Hub** → Désinstaller (tes réglages sont gardés).
+   - S'il plante, il redémarre tout seul (journaux : `%APPDATA%\RaidtechEdge\hub.log`).
+   - L'exe n'est pas signé : Windows SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
+   - `RaidtechEdgeHub.exe --portable` le lance là où il est, sans rien installer.
+2. Une icône apparaît dans la zone de notification. Clic droit : modifier les applications, configurer Discord, ouvrir le
+   dossier de config, voir les journaux, **Démarrer avec Windows**, quitter. Le point passe au vert quand le widget est connecté.
 3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
 4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.
+
+Construire l'exe depuis le code : `pnpm install` puis `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe`
+(Node.js 25.5+ requis pour construire, il est embarqué dans l'exe).
 
 ### Mises à jour
 
@@ -75,6 +75,7 @@ Au premier démarrage, le hub crée
 ```powershell
 pnpm hub     # lance le hub dans ce terminal (+ icône de barre des tâches ; --no-tray pour s'en passer)
 pnpm hub:bg  # lance le hub en arrière-plan, sans console (journaux : %APPDATA%\RaidtechEdge\hub.log)
+pnpm hub:exe # construit apps/hub/dist/RaidtechEdgeHub.exe (hub + UI embarqués, installeur intégré)
 pnpm dev     # reconstruit l'UI à chaque sauvegarde → l'Edge se recharge ; aperçu : http://localhost:5173/widget/preview.html
 pnpm test    # tests du hub
 pnpm typecheck

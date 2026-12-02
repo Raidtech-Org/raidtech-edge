@@ -1,0 +1,154 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { HUB_PORT } from "@raidtech/protocol";
+import { isAutostartEnabled, setAutostart } from "./autostart.ts";
+import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
+import type { HubModule } from "./module.ts";
+import { createDiscordModule } from "./modules/discord/index.ts";
+import { createLauncherModule } from "./modules/launcher/index.ts";
+import { createSystemModule } from "./modules/system/index.ts";
+import { createUiModule } from "./modules/ui/index.ts";
+import { dataDir } from "./paths.ts";
+import { isExe, uiDir } from "./runtime.ts";
+import { startHub } from "./server.ts";
+import { startTray, type TrayCommand } from "./tray/index.ts";
+import { VERSION } from "./version.ts";
+
+/** Exit code when another hub already listens on the port (the supervisor must not restart). */
+export const EXIT_ALREADY_RUNNING = 3;
+
+/** Imports a third-party module file. The executable cannot import() files: it requires them (ESM works too). */
+async function loadFile(entry: string): Promise<{ default?: unknown }> {
+  if (isExe()) return createRequire(entry)(entry);
+  return import(pathToFileURL(entry).href);
+}
+
+/**
+ * Third-party modules: <dataDir>/modules/<name>/index.js (or .mjs), default export = HubModule
+ * or a factory returning one. They run with the hub's privileges: only install code you trust.
+ */
+async function loadExternalModules(dir: string, log: Logger): Promise<HubModule[]> {
+  if (!fs.existsSync(dir)) return [];
+  const found: HubModule[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    const entry = ["index.js", "index.mjs"].map((f) => path.join(dir, name, f)).find((f) => fs.existsSync(f));
+    if (!entry) continue;
+    try {
+      const mod = await loadFile(entry);
+      const value = typeof mod.default === "function" ? await mod.default() : mod.default;
+      if (value?.info?.id && typeof value.handle === "function") {
+        found.push(value as HubModule);
+        log.info(`external module found: ${name}`);
+      } else {
+        log.warn(`${entry}: default export is not a HubModule`);
+      }
+    } catch (err) {
+      log.error(`cannot load external module ${entry}:`, err);
+    }
+  }
+  return found;
+}
+
+/** Open a file or folder for the user, detached from the hub. */
+function open(program: string, target: string) {
+  spawn(program, [target], { detached: true, stdio: "ignore" }).unref();
+}
+
+export interface RunOptions {
+  /** No tray icon (tests, headless). */
+  noTray?: boolean;
+  /** Just installed or updated: say so with a Windows notification. */
+  installed?: "install" | "update";
+}
+
+export async function runHub(opts: RunOptions = {}) {
+  const home = dataDir();
+  fs.mkdirSync(home, { recursive: true });
+  const logFile = path.join(home, "hub.log");
+  const log = createLogger("hub", isExe() ? [fileSink(logFile)] : [consoleSink, fileSink(logFile)]);
+  log.info(`Raidtech Edge Hub v${VERSION}${isExe() ? ` (${process.execPath})` : ""} — data: ${home}`);
+
+  const modules: HubModule[] = [
+    createUiModule(uiDir()),
+    createLauncherModule(),
+    createSystemModule(),
+    createDiscordModule(),
+    ...(await loadExternalModules(path.join(home, "modules"), log)),
+  ];
+
+  let tray: ReturnType<typeof startTray>;
+  let autostart = false;
+  const describe = (clients: number) => ({
+    online: clients > 0,
+    status: clients > 0 ? `Connecté · ${clients} widget${clients > 1 ? "s" : ""}` : "En attente du widget…",
+    tooltip: `Raidtech Edge Hub · ${clients > 0 ? "connecté" : "en attente"}`,
+  });
+
+  let hub;
+  try {
+    hub = await startHub({
+      port: HUB_PORT,
+      version: VERSION,
+      dataDir: home,
+      modules,
+      log,
+      onClientsChanged: (n) => tray?.update(describe(n)),
+    });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
+      log.error(`port ${HUB_PORT} already in use: is another Raidtech Edge Hub already running?`);
+      process.exit(EXIT_ALREADY_RUNNING);
+    }
+    throw err;
+  }
+
+  let stopping = false;
+  const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
+    log.info("shutting down…");
+    tray?.close();
+    await hub.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+
+  if (opts.noTray) return;
+  const onCommand = async (cmd: TrayCommand) => {
+    switch (cmd) {
+      case "edit-launcher":
+        return open("notepad.exe", path.join(home, "modules-data", "launcher", "launcher.json"));
+      case "edit-discord":
+        return open("notepad.exe", path.join(home, "modules-data", "discord", "discord.json"));
+      case "open-folder":
+        return open("explorer.exe", home);
+      case "open-logs":
+        return open("notepad.exe", logFile);
+      case "toggle-autostart":
+        try {
+          await setAutostart(!autostart);
+          autostart = await isAutostartEnabled();
+          log.info(`start with Windows: ${autostart ? "on" : "off"}`);
+          tray?.update({ autostart });
+        } catch (err) {
+          log.error("cannot change autostart:", err);
+        }
+        return;
+      case "quit":
+        return shutdown();
+    }
+  };
+  tray = startTray(onCommand, log);
+  autostart = await isAutostartEnabled();
+  tray?.update({ ...describe(0), autostart });
+  if (opts.installed) {
+    tray?.notify(
+      opts.installed === "update" ? `Raidtech Edge Hub ${VERSION} installé` : "Raidtech Edge Hub est installé",
+      "Il tourne en arrière-plan (icône ici) et démarre avec Windows. Clic droit pour les réglages.",
+    );
+  }
+}

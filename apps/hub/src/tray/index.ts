@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import path from "node:path";
 import readline from "node:readline";
 import type { Logger } from "../log.ts";
+import { resourcePath } from "../runtime.ts";
 
 export type TrayCommand = "edit-launcher" | "edit-discord" | "open-folder" | "open-logs" | "toggle-autostart" | "quit";
 
@@ -14,6 +14,8 @@ export interface TrayState {
 
 export interface Tray {
   update(state: Partial<TrayState>): void;
+  /** A Windows notification from the tray icon. */
+  notify(title: string, text: string): void;
   close(): void;
 }
 
@@ -32,7 +34,7 @@ const LABELS = {
  */
 export function startTray(onCommand: (cmd: TrayCommand) => void, log: Logger): Tray | undefined {
   if (process.platform !== "win32") return undefined;
-  const script = path.join(import.meta.dirname, "tray.ps1");
+  const script = resourcePath("tray.ps1");
   let child: ChildProcess | undefined = spawn(
     "powershell.exe",
     ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden", "-File", script],
@@ -58,6 +60,7 @@ export function startTray(onCommand: (cmd: TrayCommand) => void, log: Logger): T
 
   return {
     update: (state) => send(state),
+    notify: (title, text) => send({ balloon: { title, text } }),
     close() {
       const c = child;
       child = undefined;

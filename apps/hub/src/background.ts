@@ -13,4 +13,5 @@ spawn(process.execPath, [path.join(import.meta.dirname, "main.ts")], {
   stdio: "ignore",
   windowsHide: true,
 }).unref();
+// (The executable does not use this: it supervises itself, see exe.ts.)
 console.log("Raidtech Edge Hub démarré en arrière-plan (icône dans la barre des tâches).");

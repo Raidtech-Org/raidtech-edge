@@ -87,6 +87,7 @@ function Update-Tray($msg) {
   }
   if ($null -ne $msg.online) { $tray.Icon = $icons[[bool]$msg.online] }
   if ($null -ne $msg.autostart) { $autoItem.Checked = [bool]$msg.autostart }
+  if ($msg.balloon) { $tray.ShowBalloonTip(6000, [string]$msg.balloon.title, [string]$msg.balloon.text, [System.Windows.Forms.ToolTipIcon]::Info) }
 }
 
 # Not [Console]::In.ReadLineAsync(): on Windows PowerShell it is synchronous and would freeze
