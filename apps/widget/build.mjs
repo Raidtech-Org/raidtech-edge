@@ -1,25 +1,31 @@
-// Builds the iCUE widget into dist/widget (the folder `icuewidget package` turns into a .icuewidget).
+// Builds two things:
+//   dist/widget  the iCUE widget = a tiny loader (packaged once into a .icuewidget)
+//   dist/ui      the real UI bundle (app.js/app.css), served to the loader by Raidtech Hub
+//
 //   node build.mjs        production build
-//   node build.mjs --dev  watch + local server with a XENEON EDGE size preview at http://localhost:5173/preview.html
+//   node build.mjs --dev  watch dist/ui (the hub reloads the XENEON EDGE on every change)
+//                         + preview page at http://localhost:5173/widget/preview.html
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const out = path.join(root, "dist", "widget");
+const dist = path.join(root, "dist");
+const widgetOut = path.join(dist, "widget");
+const uiOut = path.join(dist, "ui");
 const dev = process.argv.includes("--dev");
 
-fs.rmSync(out, { recursive: true, force: true });
-fs.cpSync(path.join(root, "static"), out, { recursive: true });
-if (dev) fs.copyFileSync(path.join(root, "dev", "preview.html"), path.join(out, "preview.html"));
+for (const dir of [widgetOut, uiOut]) fs.rmSync(dir, { recursive: true, force: true });
+fs.cpSync(path.join(root, "static"), widgetOut, { recursive: true });
+if (dev) fs.copyFileSync(path.join(root, "dev", "preview.html"), path.join(widgetOut, "preview.html"));
 
 /** @type {esbuild.BuildOptions} */
 const options = {
-  entryPoints: { "scripts/app": path.join(root, "src", "main.tsx") },
-  outdir: out,
+  entryPoints: { app: path.join(root, "src", "main.tsx") },
+  outdir: uiOut,
   bundle: true,
-  // iCUE loads <script src> as a classic script and validates it with vm.Script: no ES modules.
+  // Loaded through a classic <script> tag by the loader.
   format: "iife",
   // iCUE widget runtime is QtWebEngine 6.9 (Chromium 130).
   target: "chrome130",
@@ -35,8 +41,8 @@ const options = {
 if (dev) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
-  const { port } = await ctx.serve({ servedir: out, port: 5173, host: "localhost" });
-  console.log(`\n  Preview: http://localhost:${port}/preview.html\n`);
+  const { port } = await ctx.serve({ servedir: dist, port: 5173, host: "localhost" });
+  console.log(`\n  Preview: http://localhost:${port}/widget/preview.html  (needs "pnpm hub" running)\n`);
 } else {
   await esbuild.build(options);
 }

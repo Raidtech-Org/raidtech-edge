@@ -6,6 +6,7 @@ import { createLogger, type Logger } from "./log.ts";
 import type { HubModule } from "./module.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
+import { createUiModule } from "./modules/ui/index.ts";
 import { dataDir } from "./paths.ts";
 import { startHub } from "./server.ts";
 
@@ -43,7 +44,11 @@ async function main() {
   fs.mkdirSync(home, { recursive: true });
   log.info(`Raidtech Hub v${VERSION} — data: ${home}`);
 
+  // Widget UI bundle: RAIDTECH_UI_DIR, else the widget build output of this repo.
+  const uiDir = process.env.RAIDTECH_UI_DIR ?? path.resolve(import.meta.dirname, "../../widget/dist/ui");
+
   const modules: HubModule[] = [
+    createUiModule(uiDir),
     createLauncherModule(),
     createSystemModule(),
     ...(await loadExternalModules(path.join(home, "modules"), log)),

@@ -44,6 +44,10 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [d
 3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
 4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.
 
+### Mises à jour
+
+Le widget importé dans iCUE n'est qu'un **chargeur** : l'interface (`app.js`, `app.css`) est servie par le hub. Pour mettre à jour l'écran, il suffit de reconstruire (`pnpm build`, ou `pnpm dev` qui reconstruit à chaque sauvegarde) : le hub détecte le changement et l'Edge se recharge tout seul. Il ne faut réimporter le `.icuewidget` que si `apps/widget/static/` change (manifest, permissions, réglages iCUE).
+
 ### Configurer le lanceur
 
 Au premier démarrage, le hub crée
@@ -64,7 +68,7 @@ Au premier démarrage, le hub crée
 
 ```powershell
 pnpm hub     # lance le hub
-pnpm dev     # widget en mode dev : http://localhost:5173/preview.html (aperçu aux tailles de l'Edge)
+pnpm dev     # reconstruit l'UI à chaque sauvegarde → l'Edge se recharge ; aperçu : http://localhost:5173/widget/preview.html
 pnpm test    # tests du hub
 pnpm typecheck
 pnpm package # construit et empaquette le .icuewidget (CLI officiel icuewidget-cli)

@@ -14,12 +14,14 @@ declare global {
     accentColor?: string;
     backgroundColor?: string;
     iCUE?: { isPreview?: boolean; iCUELanguage?: string };
+    /** Last settings received by the loader before this bundle was loaded. */
+    __raidtechSettings?: Settings;
   }
 }
 
 const COLOR_RE = /^#[0-9a-f]{3,8}$|^rgba?\(/i;
 
-export function applySettings(settings: Settings = {}) {
+export function applySettings(settings: Settings = window.__raidtechSettings ?? {}) {
   const pick = (key: keyof Settings) => {
     const v = settings[key] ?? window[key];
     return typeof v === "string" && COLOR_RE.test(v) ? v : undefined;

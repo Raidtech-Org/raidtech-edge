@@ -9,19 +9,29 @@ D'où :
 - **Un seul widget** qui contient toutes les vues (navigation interne).
 - **Un compagnon PC** (le hub) qui expose des modules via `ws://localhost:47821`. C'est aussi le modèle des widgets Discord du marketplace (« bridge » local).
 
+## Chargeur + interface servie par le hub
+
+Le `.icuewidget` ne contient que `static/` : un `index.html` qui déclare les réglages iCUE et charge
+`http://localhost:47821/m/ui/app.js` et `app.css`. Le bundle est produit dans `apps/widget/dist/ui` et servi
+par le module hub `ui` (dossier modifiable avec `RAIDTECH_UI_DIR`). Quand ce dossier change, le hub envoie
+l'événement `ui/changed` et chaque widget fait `location.reload()`.
+
+Conséquences : mise à jour de l'interface sans réimport, et rechargement en direct sur l'Edge pendant le dev.
+Si le hub est absent, le chargeur affiche « Raidtech Hub non connecté » et réessaie toutes les 3 s.
+
 ## Arborescence
 
 ```
 apps/
   widget/            widget iCUE (Preact + esbuild)
-    static/          index.html, manifest.json, translation.json, icône (copiés tels quels)
+    static/          le chargeur iCUE : index.html, manifest.json, translation.json, icône
     src/shell/       dock, navigation, toasts, écran « hub absent »
     src/modules/     une vue par module + registry.ts
     src/hub.ts       client WebSocket (reconnexion auto, requêtes avec timeout, événements)
     dev/preview.html aperçu aux tailles de l'Edge (dev uniquement)
   hub/               compagnon PC (Node.js ≥ 24, TypeScript exécuté nativement)
     src/server.ts    HTTP + WebSocket, routage vers les modules, contrôle d'Origin
-    src/modules/     modules intégrés (launcher, system)
+    src/modules/     modules intégrés (ui, launcher, system)
 packages/
   protocol/          types et constantes partagés
 ```
@@ -43,6 +53,7 @@ Ressources HTTP : `GET /health`, et `GET /m/<module>/...` routé vers `HubModule
 
 - `index.html` : le `<head>` est parsé en **XML strict** (balises vides auto-fermées `<meta ... />`). Le `<title>` est obligatoire.
 - Les scripts sont chargés en script classique : bundle en **IIFE**, cible Chromium 130.
+- Pas de `<style>` inline dans le `<head>` (le CLI le signale) : CSS du chargeur dans `static/styles/loader.css`.
 - Chaque hôte réseau doit être déclaré dans `manifest.permissions` ; pour localhost le port est obligatoire → port **fixe** 47821.
 - `icuewidget validate` vérifie tout ça ; `pnpm --filter @raidtech/widget validate`.
 

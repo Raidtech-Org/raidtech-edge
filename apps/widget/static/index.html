@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>tr('Raidtech Edge')</title>
   <link rel="icon" href="resources/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="scripts/app.css" />
   <meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#e8ecf4'" />
   <meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#7c5cff'" />
   <meta name="x-icue-property" content="backgroundColor" data-label="tr('Background')" data-type="color" data-default="'#0b0d12'" />
@@ -17,18 +16,46 @@
     }
   ]
   </script>
+  <link rel="stylesheet" href="styles/loader.css" />
 </head>
 <body>
-  <div id="app"></div>
-  <script src="scripts/app.js"></script>
+  <!--
+    This widget is only a loader: the UI itself (app.js / app.css) is served by Raidtech Hub
+    on localhost, so UI updates reach the XENEON EDGE without re-importing the widget.
+  -->
+  <div id="app">
+    <div id="boot">
+      <strong>Raidtech Hub non connecté</strong>
+      <span>Lance Raidtech Hub sur ton PC. La connexion se fera toute seule.</span>
+    </div>
+  </div>
   <script>
     icueEvents = {
-      onICUEInitialized: function (payload) { window.raidtechApplySettings(payload && payload.settings); },
-      onDataUpdated: function (payload) { window.raidtechApplySettings(payload && payload.settings); },
+      onICUEInitialized: function (payload) {
+        window.__raidtechSettings = payload && payload.settings;
+        if (window.raidtechApplySettings) window.raidtechApplySettings(window.__raidtechSettings);
+      },
+      onDataUpdated: function (payload) {
+        window.__raidtechSettings = payload && payload.settings;
+        if (window.raidtechApplySettings) window.raidtechApplySettings(window.__raidtechSettings);
+      },
     };
-    if (typeof iCUE_initialized !== "undefined" && iCUE_initialized) {
-      window.raidtechApplySettings();
-    }
+
+    (function boot() {
+      var stamp = Date.now();
+      var css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "http://localhost:47821/m/ui/app.css?t=" + stamp;
+      document.head.appendChild(css);
+      var script = document.createElement("script");
+      script.src = "http://localhost:47821/m/ui/app.js?t=" + stamp;
+      script.onerror = function () {
+        script.remove();
+        css.remove();
+        setTimeout(boot, 3000);
+      };
+      document.body.appendChild(script);
+    })();
   </script>
 </body>
 </html>

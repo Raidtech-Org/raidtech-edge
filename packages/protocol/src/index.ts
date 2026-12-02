@@ -69,6 +69,12 @@ export function isRequest(value: unknown): value is RequestMessage {
 // both sides stay in sync. Third-party modules can define their own types.
 // ---------------------------------------------------------------------------
 
+// --- ui -------------------------------------------------------------------
+// Serves the widget UI bundle over HTTP at /m/ui/app.js and /m/ui/app.css.
+// action "version" -> { version: number }
+// event  "changed" -> { version: number }   (bundle rebuilt: widgets reload)
+export const UI_ID = "ui";
+
 // --- launcher -------------------------------------------------------------
 // action "list"   -> LauncherItem[]
 // action "launch" (LauncherLaunchPayload) -> null
