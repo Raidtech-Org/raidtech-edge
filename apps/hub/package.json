@@ -1,8 +1,8 @@
 {
-  "name": "@raidtech/hub",
+  "name": "@raidtech/edge-hub",
   "version": "0.1.0",
   "private": true,
-  "description": "Raidtech Hub: local PC companion for the Raidtech Edge widget (WebSocket on localhost, pluggable modules).",
+  "description": "Raidtech Edge Hub: local PC companion for the Raidtech Edge widget (WebSocket on localhost, pluggable modules).",
   "type": "module",
   "license": "MIT",
   "scripts": {

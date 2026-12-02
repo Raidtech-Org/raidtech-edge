@@ -21,29 +21,26 @@ const TYPES: Record<string, string> = {
  * so a new UI version reaches the XENEON EDGE without re-importing the widget:
  * when files change, every connected widget receives "changed" and reloads.
  */
-export function createUiModule(uiDir: string): HubModule {
+/** Files whose change triggers a widget reload. */
+const WATCHED = ["app.js", "app.css"];
+
+export function createUiModule(uiDir: string, pollMs = 500): HubModule {
   let ctx: ModuleContext;
-  let watcher: fs.FSWatcher | undefined;
   let timer: NodeJS.Timeout | undefined;
   let version = Date.now();
   const root = path.resolve(uiDir);
+  const watched = WATCHED.map((f) => path.join(root, f));
 
-  const watch = () => {
-    if (watcher || !fs.existsSync(root)) return;
-    watcher = fs.watch(root, { recursive: true }, () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        version = Date.now();
-        ctx.log.info("UI updated, reloading widgets");
-        ctx.broadcast("changed", { version });
-      }, 400);
-    });
-    watcher.on("error", () => {
-      // Directory deleted during a rebuild: re-arm the watcher shortly.
-      watcher?.close();
-      watcher = undefined;
-      setTimeout(watch, 1000);
-    });
+  // Stat polling (fs.watchFile) instead of fs.watch: it survives the folder being
+  // deleted/recreated by a rebuild, which silently kills fs.watch on Windows.
+  const onChange = (curr: fs.Stats, prev: fs.Stats) => {
+    if (curr.mtimeMs === prev.mtimeMs || curr.mtimeMs === 0) return; // unchanged or deleted
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      version = Date.now();
+      ctx.log.info("UI updated, reloading widgets");
+      ctx.broadcast("changed", { version });
+    }, 300);
   };
 
   return {
@@ -53,19 +50,11 @@ export function createUiModule(uiDir: string): HubModule {
       ctx = context;
       if (!fs.existsSync(root)) ctx.log.warn(`UI folder not found: ${root} (run "pnpm build")`);
       else ctx.log.info(`serving UI from ${root}`);
-      watch();
-      // The folder may appear later (first build): retry until it exists.
-      if (!watcher) {
-        const retry = setInterval(() => {
-          watch();
-          if (watcher) clearInterval(retry);
-        }, 2000);
-        retry.unref();
-      }
+      for (const file of watched) fs.watchFile(file, { interval: pollMs, persistent: false }, onChange);
     },
 
     stop() {
-      watcher?.close();
+      for (const file of watched) fs.unwatchFile(file, onChange);
       clearTimeout(timer);
     },
 

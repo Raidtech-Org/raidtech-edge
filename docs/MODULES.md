@@ -50,7 +50,7 @@ Dans `registry.ts` :
 { id: "hello", name: "Hello", icon: SomeIcon, hubModule: "hello", View: HelloView }
 ```
 
-Avec `hubModule`, le shell affiche automatiquement un écran « lance Raidtech Hub » tant que le module n'est pas disponible.
+Avec `hubModule`, le shell affiche automatiquement un écran « lance Raidtech Edge Hub » tant que le module n'est pas disponible.
 
 ## Bonnes pratiques
 

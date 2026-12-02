@@ -19,7 +19,7 @@ before(async () => {
   fs.mkdirSync(uiDir);
   fs.writeFileSync(path.join(uiDir, "app.js"), "console.log(1)");
   fs.writeFileSync(path.join(tmp, "secret.js"), "nope");
-  hub = await startHub({ port: 0, host: "127.0.0.1", version: "test", dataDir: tmp, modules: [createUiModule(uiDir)], log: silentLogger });
+  hub = await startHub({ port: 0, host: "127.0.0.1", version: "test", dataDir: tmp, modules: [createUiModule(uiDir, 50)], log: silentLogger });
 });
 
 after(async () => {

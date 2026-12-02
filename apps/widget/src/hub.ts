@@ -1,7 +1,7 @@
 import type { HubToWidget, ModuleInfo, RequestMessage } from "@raidtech/protocol";
 
 /**
- * Connection to the Raidtech Hub running on the PC.
+ * Connection to the Raidtech Edge Hub running on the PC.
  * The URL is written literally (not built from HUB_PORT) because the iCUE CLI audits
  * WebSocket/fetch literals against the manifest's url permissions.
  */

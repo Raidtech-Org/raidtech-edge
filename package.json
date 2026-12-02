@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "hub": "pnpm --filter @raidtech/hub start",
+    "hub": "pnpm --filter @raidtech/edge-hub start",
     "dev": "pnpm --filter @raidtech/widget dev",
     "build": "pnpm --filter @raidtech/widget build",
     "package": "pnpm --filter @raidtech/widget package",

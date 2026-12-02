@@ -42,7 +42,7 @@ async function main() {
   const log = createLogger();
   const home = dataDir();
   fs.mkdirSync(home, { recursive: true });
-  log.info(`Raidtech Hub v${VERSION} — data: ${home}`);
+  log.info(`Raidtech Edge Hub v${VERSION} — data: ${home}`);
 
   // Widget UI bundle: RAIDTECH_UI_DIR, else the widget build output of this repo.
   const uiDir = process.env.RAIDTECH_UI_DIR ?? path.resolve(import.meta.dirname, "../../widget/dist/ui");
@@ -59,7 +59,7 @@ async function main() {
     hub = await startHub({ port: HUB_PORT, version: VERSION, dataDir: home, modules, log });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
-      log.error(`port ${HUB_PORT} already in use: is another Raidtech Hub already running?`);
+      log.error(`port ${HUB_PORT} already in use: is another Raidtech Edge Hub already running?`);
       process.exit(1);
     }
     throw err;

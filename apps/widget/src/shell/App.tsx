@@ -18,11 +18,11 @@ function HubMissing({ name }: { name: string }) {
       <span class="hub-missing-icon">
         <PlugIcon />
       </span>
-      <strong>{status === "online" ? `Module « ${name} » indisponible` : "Raidtech Hub non connecté"}</strong>
+      <strong>{status === "online" ? `Module « ${name} » indisponible` : "Raidtech Edge Hub non connecté"}</strong>
       <p>
         {status === "online"
-          ? "Mets à jour Raidtech Hub sur ton PC pour activer ce module."
-          : "Lance Raidtech Hub sur ton PC. La connexion se fera toute seule."}
+          ? "Mets à jour Raidtech Edge Hub sur ton PC pour activer ce module."
+          : "Lance Raidtech Edge Hub sur ton PC. La connexion se fera toute seule."}
       </p>
     </div>
   );

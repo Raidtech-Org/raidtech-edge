@@ -1,6 +1,6 @@
 # Raidtech Edge
 
-Écosystème **gratuit et open source** pour l'écran tactile **CORSAIR XENEON EDGE** : un seul widget iCUE qui sert de « super app » (accueil, lanceur d'applications, stats PC…) et un petit compagnon PC, **Raidtech Hub**, qui fait ce qu'un widget ne peut pas faire seul (lancer des programmes, parler à Discord, lire le système…).
+Écosystème **gratuit et open source** pour l'écran tactile **CORSAIR XENEON EDGE** : un seul widget iCUE qui sert de « super app » (accueil, lanceur d'applications, stats PC…) et un petit compagnon PC, **Raidtech Edge Hub**, qui fait ce qu'un widget ne peut pas faire seul (lancer des programmes, parler à Discord, lire le système…).
 
 Tout est **modulaire** : chaque fonctionnalité est un module qu'on ajoute sans toucher au reste.
 
@@ -10,7 +10,7 @@ Tout est **modulaire** : chaque fonctionnalité est un module qu'on ajoute sans 
 
 ```
 ┌──────────── XENEON EDGE (iCUE) ────────────┐        ┌──────────── PC ────────────┐
-│  Widget « Raidtech Edge »                  │        │  Raidtech Hub (Node.js)    │
+│  Widget « Raidtech Edge »                  │        │  Raidtech Edge Hub         │
 │  ┌──────┐ ┌──────────────────────────────┐ │  WS    │  ┌──────────────────────┐  │
 │  │ Dock │ │ Vue du module actif          │◄├────────┤► │ Modules : launcher,  │  │
 │  └──────┘ └──────────────────────────────┘ │ :47821 │  │ system, (discord…)   │  │
@@ -19,7 +19,7 @@ Tout est **modulaire** : chaque fonctionnalité est un module qu'on ajoute sans 
 ```
 
 - Le **widget** (`apps/widget`) est une page web (Preact) qui tourne dans iCUE. Il affiche et envoie les actions.
-- Le **hub** (`apps/hub`) écoute uniquement sur `localhost:47821` (WebSocket + HTTP pour les icônes).
+- **Raidtech Edge Hub** (`apps/hub`, l'app PC, appelée « le hub » dans la doc) écoute uniquement sur `localhost:47821` (WebSocket + HTTP pour les icônes).
 - Le **protocole** (`packages/protocol`) définit les messages échangés.
 
 Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [docs/MODULES.md](docs/MODULES.md) · Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md)

@@ -2,7 +2,7 @@
   "author": "Raidtech",
   "id": "com.raidtech.edge",
   "name": "Raidtech Edge",
-  "description": "Modular touch hub for XENEON EDGE: app launcher, PC stats and more, powered by the free Raidtech Hub companion.",
+  "description": "Modular touch hub for XENEON EDGE: app launcher, PC stats and more, powered by the free Raidtech Edge Hub companion.",
   "version": "0.2.0",
   "preview_icon": "resources/icon.svg",
   "min_app_version": "5.47",

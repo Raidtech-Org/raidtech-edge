@@ -17,7 +17,7 @@ par le module hub `ui` (dossier modifiable avec `RAIDTECH_UI_DIR`). Quand ce dos
 l'événement `ui/changed` et chaque widget fait `location.reload()`.
 
 Conséquences : mise à jour de l'interface sans réimport, et rechargement en direct sur l'Edge pendant le dev.
-Si le hub est absent, le chargeur affiche « Raidtech Hub non connecté » et réessaie toutes les 3 s.
+Si le hub est absent, le chargeur affiche « Raidtech Edge Hub non connecté » et réessaie toutes les 3 s.
 
 ## Arborescence
 

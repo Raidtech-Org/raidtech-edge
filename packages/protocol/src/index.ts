@@ -1,5 +1,5 @@
 /**
- * Wire protocol between the XENEON EDGE widget and the Raidtech Hub (PC companion).
+ * Wire protocol between the XENEON EDGE widget and the Raidtech Edge Hub (PC companion).
  *
  * Transport: one WebSocket on ws://localhost:HUB_PORT, JSON text frames.
  * The same port also serves a few HTTP resources (e.g. launcher icons).
