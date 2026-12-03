@@ -1,15 +1,22 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { DiscordChannel, DiscordVoiceUser } from "@raidtech/protocol";
+import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
-import { HangUpIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
+import { CloseIcon, HangUpIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
+import { STREAMER } from "./DiscordView.tsx";
 import { useHold } from "./extras.tsx";
+import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { useDiscord } from "./store.ts";
+import { dismissPopup, requestOpen, useDiscord } from "./store.ts";
 import "./island.css";
 
 const ignore = () => {};
 /** Faces shown before "+N". */
 const MAX_FACES = 5;
+/** How long the island stays big when someone joins or leaves. */
+const EVENT_MS = 3500;
 
 function Face({ src, name, speaking }: { src?: string; name: string; speaking?: boolean }) {
   return (
@@ -19,12 +26,40 @@ function Face({ src, name, speaking }: { src?: string; name: string; speaking?: 
   );
 }
 
+type VoiceEvent = { key: number; kind: "join" | "leave"; user: DiscordVoiceUser };
+
+/** Someone else joined or left our voice channel (not when we switch channel). */
+function useVoiceEvent(ch: DiscordChannel | null | undefined) {
+  const prev = useRef<{ id?: string; users: Map<string, DiscordVoiceUser> }>({ users: new Map() });
+  const [evt, setEvt] = useState<VoiceEvent | null>(null);
+  useEffect(() => {
+    const p = prev.current;
+    const now = new Map((ch?.users ?? []).map((u) => [u.id, u]));    if (ch && p.id === ch.id) {
+      const joined = [...now.values()].find((u) => !u.self && !p.users.has(u.id));
+      const left = [...p.users.values()].find((u) => !u.self && !now.has(u.id));
+      if (joined) setEvt({ key: Date.now(), kind: "join", user: joined });
+      else if (left) setEvt({ key: Date.now(), kind: "leave", user: left });
+    } else if (!ch) {
+      setEvt(null);
+    }
+    prev.current = { id: ch?.id, users: now };
+  }, [ch]);
+  useEffect(() => {
+    if (!evt) return;
+    const t = setTimeout(() => setEvt(null), EVENT_MS);
+    return () => clearTimeout(t);
+  }, [evt]);
+  return evt;
+}
+
 /**
- * The Discord call while another module is on screen: faces only (no names), green ring on
- * whoever speaks, mic and hang up (hold). An incoming call shows the caller with Answer / Decline.
+ * Discord while another module is on screen. By priority: an incoming call (Answer / Decline),
+ * a DM or mention for a few seconds (tap: read it in Discord), someone joining / leaving the call
+ * (the island grows for a moment), else the call itself: faces only (no names), green ring on
+ * whoever speaks, mic and hang up (hold).
  */
 export function DiscordIsland({ onOpen }: { onOpen(): void }) {
-  const { state } = useDiscord();
+  const { state, popups } = useDiscord();
   const call = useDiscordCall();
   const { toast } = useNav();
   const leave = useHold({
@@ -32,6 +67,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
     onTap: () => toast(tr("Hold to hang up", "Maintiens pour raccrocher")),
     onHoldStart: () => call("leave").catch(ignore),
   });
+  const evt = useVoiceEvent(state?.status === "ready" ? state.channel : null);
   if (state?.status !== "ready") return null;
 
   const ring = state.ringing;
@@ -52,12 +88,53 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
     );
   }
 
+  const msg = popups[popups.length - 1];
+  if (msg) {
+    const { author, place } = splitTitle(msg.title);
+    return (
+      <div key={`msg-${msg.id}`} class={`island wide message${loadPref(STREAMER, false) ? " streamer" : ""}`} role="status">
+        <button
+          class="isl-msg"
+          onClick={() => {
+            requestOpen(msg);
+            onOpen();
+          }}
+        >
+          <Face src={msg.icon} name={msg.title} />
+          <span class="isl-msg-text">
+            <strong>
+              {author}
+              {place && <em> · {place}</em>}
+              {popups.length > 1 && <span class="isl-count">{popups.length}</span>}
+            </strong>
+            <small>{msg.body || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message"))}</small>
+          </span>
+        </button>
+        <button class="isl-btn" onClick={() => popups.forEach((p) => dismissPopup(p.id))} aria-label={tr("Close", "Fermer")}>
+          <CloseIcon />
+        </button>
+      </div>
+    );
+  }
+
   const ch = state.channel;
   if (!ch) return null;
+
+  if (evt) {
+    return (
+      <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}`} onClick={onOpen} role="status">
+        <span class="isl-faces">
+          <Face src={evt.user.avatar} name={evt.user.name} />
+        </span>
+        <span class="isl-evt-text">{evt.kind === "join" ? tr("joined", "a rejoint") : tr("left", "a quitté")}</span>
+      </button>
+    );
+  }
+
   const faces = ch.users.slice(0, MAX_FACES);
   const more = ch.users.length - faces.length;
   return (
-    <div key="call" class={`island${ch.users.some((u) => u.speaking && !u.mute && !u.deaf) ? " live" : ""}`}>
+    <div key="call" class="island">
       <button class="isl-faces" onClick={onOpen} aria-label={tr(`${ch.users.length} in ${ch.name}: open Discord`, `${ch.users.length} dans ${ch.name} : ouvrir Discord`)}>
         {faces.map((u) => (
           <Face key={u.id} src={u.avatar} name={u.name} speaking={u.speaking && !u.mute && !u.deaf} />

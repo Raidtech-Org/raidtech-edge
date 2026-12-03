@@ -42,6 +42,20 @@ export function dismissPopup(id: string) {
   emit();
 }
 
+/** A notification tapped outside the module (island): the Discord view opens it when it shows up. */
+let openRequest: DiscordNotification | undefined;
+
+export function requestOpen(n: DiscordNotification) {
+  openRequest = n;
+  dismissPopup(n.id);
+}
+
+export function takeOpenRequest() {
+  const n = openRequest;
+  openRequest = undefined;
+  return n;
+}
+
 /**
  * The conversation is on screen: its pop-ups close and the hub clears its notifications
  * (only asked when there is something to clear).

@@ -8,7 +8,7 @@ import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
-import { dismissPopup, markSeen, useDiscord, usePlaces } from "./store.ts";
+import { dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useAnimations, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
@@ -114,7 +114,7 @@ function useWide(min: number, scale: number) {
 type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "members"; channelId: string } | null;
 type Tab = "call" | "channels" | "chat";
 
-const STREAMER = "discord.streamer";
+export const STREAMER = "discord.streamer";
 const SCALE = "discord.scale";
 const DEFAULT_SCALE = 1.25;
 
@@ -173,6 +173,12 @@ function Ready({ state }: { state: DiscordState }) {
     setSheet(null);
     call("chat", { channelId: n.channelId, name: n.direct ? n.title : undefined }, 10_000).then(() => setTab("chat"), () => {});
   };
+
+  // Tapped in the island on another module.
+  useEffect(() => {
+    const n = takeOpenRequest();
+    if (n) openNotification(n);
+  }, []);
 
   return (
     <div

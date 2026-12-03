@@ -61,7 +61,9 @@ still shows it unread (RPC cannot mark messages as read).
 
 While you are in a voice channel and another module is on screen, a small black pill at the top shows the faces of the
 people in the call (green ring: speaking), a mic key and hang up (hold). Tap the faces to open Discord. An incoming call
-shows there too, with Answer / Decline.
+shows there too, with Answer / Decline. It grows for a moment when someone joins or leaves the channel (their face,
+"joined" / "left"), and shows DMs and mentions for a few seconds (tap: the conversation opens in the Discord module;
+streamer mode blurs the text).
 
 ## How it works
 
