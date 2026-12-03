@@ -1,7 +1,6 @@
 # Raidtech Edge — Discord control panel and touch hub for the CORSAIR XENEON EDGE
 
-> [!WARNING]
-> **Work in progress.** Raidtech Edge is still being developed and is **not finished**.
+> ⚠️ **Work in progress.** Raidtech Edge is still being developed and is **not finished**.
 > For now, **only the Discord module is functional**; the other modules (Home, Apps, System) are early previews
 > and may change or not work as expected. Feedback and bug reports are welcome in the
 > [issues](https://github.com/raidoudou/raidtech-edge/issues).
