@@ -201,6 +201,7 @@ export interface SystemStats {
 // action "queue-remove" (MediaQueuePayload with index and id) -> MediaQueue (YouTube Music)
 // action "playlists"    (MediaQueuePayload) -> MediaPlaylists  (Spotify: the user's playlists)
 // action "playlist-play" (MediaPlaylistPlayPayload) -> null   (Spotify Premium)
+// action "settings"     (Partial<MediaSettings>: what to change, or nothing) -> MediaSettingsState
 // event  "state"    -> MediaState        (pushed on every change while a widget is connected)
 // event  "audio"    -> MediaAudioState
 // Artwork and app icons are served by the hub under /m/media/. High-definition artwork comes from the
@@ -275,6 +276,25 @@ export interface MediaPlaylists {
 export interface MediaPlaylistPlayPayload {
   session?: string;
   id: string;
+}
+
+/**
+ * How the hub reads YouTube Music's volume. null: follow what YouTube Music has (its plugins' own switch);
+ * true / false: the user's choice.
+ */
+export interface MediaSettings {
+  /** "Precise volume" plugin: its saved value is the bar's own number. */
+  ytmPreciseVolume: boolean | null;
+  /** "Exponential volume" plugin: YouTube Music then reports its volume after a curve (bar 50 -> 20). */
+  ytmExponentialVolume: boolean | null;
+}
+
+export interface MediaSettingsState {
+  settings: MediaSettings;
+  /** What the hub uses now. */
+  effective: { ytmPreciseVolume: boolean; ytmExponentialVolume: boolean };
+  /** The plugins as YouTube Music has them; undefined: its config could not be read. */
+  detected?: { ytmPreciseVolume: boolean; ytmExponentialVolume: boolean };
 }
 
 export type MediaStatus = "playing" | "paused" | "stopped" | "changing" | "opened" | "closed";

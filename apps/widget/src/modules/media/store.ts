@@ -8,6 +8,8 @@ import {
   type MediaQueue,
   type MediaRepeat,
   type MediaSession,
+  type MediaSettings,
+  type MediaSettingsState,
   type MediaState,
   type MediaVolumePayload,
 } from "@raidtech/protocol";
@@ -141,6 +143,8 @@ export const playQueueItem = (session: string, index: number, id: string) => hub
 export const removeQueueItem = (session: string, index: number, id: string) => hub.request<MediaQueue>(MEDIA_ID, "queue-remove", { session, index, id }, 15_000);
 export const getPlaylists = (session: string) => hub.request<MediaPlaylists>(MEDIA_ID, "playlists", { session }, 15_000);
 export const playPlaylist = (session: string, id: string) => hub.request(MEDIA_ID, "playlist-play", { session, id }, 15_000);
+/** Reads the media settings; with a change, saves it first. */
+export const mediaSettings = (change?: Partial<MediaSettings>) => hub.request<MediaSettingsState>(MEDIA_ID, "settings", change ?? {});
 
 /** 83000 -> "1:23", 3723000 -> "1:02:03". */
 export function formatTime(ms: number): string {

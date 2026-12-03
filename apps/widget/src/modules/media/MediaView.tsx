@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaPlaylists, type MediaQueue, type MediaSession } from "@raidtech/protocol";
+import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaPlaylists, type MediaQueue, type MediaSession, type MediaSettings, type MediaSettingsState } from "@raidtech/protocol";
 import { loadPref, savePref } from "../../hooks.ts";
 import { hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import {
   CloseIcon,
+  GearIcon,
   LyricsIcon,
   MediaIcon,
   NextIcon,
@@ -28,6 +29,7 @@ import {
   getQueue,
   HUB_HTTP,
   isPlaying,
+  mediaSettings,
   playPlaylist,
   playQueueItem,
   positionOf,
@@ -41,7 +43,7 @@ import {
 } from "./store.ts";
 import "./media.css";
 
-type Panel = "lyrics" | "mixer" | "sources" | "link" | "queue";
+type Panel = "lyrics" | "mixer" | "sources" | "link" | "queue" | "settings";
 
 const url = (p: string | undefined) => (p ? HUB_HTTP + p : undefined);
 
@@ -626,6 +628,74 @@ function PlayerVolume({ session, onLink }: { session: MediaSession | undefined; 
   );
 }
 
+// ---------------------------------------------------------------- settings
+
+type CompatKey = keyof MediaSettings;
+
+/** How the hub reads YouTube Music's volume: compatibility with its volume plugins. */
+function SettingsPanel({ session }: { session: MediaSession | undefined }) {
+  const run = useRun();
+  const [s, setS] = useState<MediaSettingsState | undefined>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    mediaSettings().then(setS, () => setFailed(true));
+  }, []);
+  if (failed) return <div class="empty">{tr("Update Raidtech Edge Hub on the PC to change these settings.", "Mets à jour Raidtech Edge Hub sur le PC pour changer ces réglages.")}</div>;
+  if (!s) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
+
+  // Turning a switch back to what YouTube Music has returns to "follow YouTube Music".
+  const flip = (key: CompatKey) => {
+    const next = !s.effective[key];
+    const value = s.detected && s.detected[key] === next ? null : next;
+    run(mediaSettings({ [key]: value }).then(setS));
+  };
+  const row = (key: CompatKey, label: string, what: string) => {
+    const inApp = s.detected?.[key];
+    const status =
+      inApp === undefined
+        ? tr("YouTube Music's settings were not found on the PC.", "Réglages de YouTube Music introuvables sur le PC.")
+        : s.settings[key] === null
+          ? inApp
+            ? tr("On in YouTube Music: followed.", "Activé dans YouTube Music : suivi.")
+            : tr("Off in YouTube Music: followed.", "Désactivé dans YouTube Music : suivi.")
+          : inApp
+            ? tr("Set here: YouTube Music has it on.", "Réglé ici : YouTube Music l'a activé.")
+            : tr("Set here: YouTube Music has it off.", "Réglé ici : YouTube Music l'a désactivé.");
+    const on = s.effective[key];
+    return (
+      <button class="media-switch-row" role="switch" aria-checked={on} onClick={() => flip(key)}>
+        <span class="media-switch-text">
+          <strong>{label}</strong>
+          <small>{what}</small>
+          <small class={s.settings[key] === null ? "" : "forced"}>{status}</small>
+        </span>
+        <span class={`media-switch${on ? " on" : ""}`} />
+      </button>
+    );
+  };
+  const ytmVolume = session?.link?.app === "ytm" ? session.appVolume : undefined;
+  return (
+    <div class="media-settings">
+      <h3>YouTube Music</h3>
+      {row(
+        "ytmPreciseVolume",
+        tr("“Precise volume” plugin", "Plugin « Volume précis »"),
+        tr("Reads the exact number of YouTube Music's volume bar.", "Lit le chiffre exact de la barre de volume de YouTube Music."),
+      )}
+      {row(
+        "ytmExponentialVolume",
+        tr("“Exponential volume” plugin", "Plugin « Volume exponentiel »"),
+        tr("YouTube Music then reports a lower volume (bar at 50 → 20): the Edge turns it back into the bar's number.", "YouTube Music donne alors un volume plus bas (barre à 50 → 20) : l'Edge le remet au chiffre de la barre."),
+      )}
+      {ytmVolume && (
+        <p class="media-settings-now">
+          {tr("Volume read now:", "Volume lu maintenant :")} <strong>{ytmVolume.mute ? tr("muted", "coupé") : `${Math.round(ytmVolume.volume)} %`}</strong>
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- view
 
 const PANEL_TITLES: Record<Panel, () => string> = {
@@ -634,6 +704,7 @@ const PANEL_TITLES: Record<Panel, () => string> = {
   sources: () => tr("Players", "Lecteurs"),
   link: () => tr("Player volume", "Volume du lecteur"),
   queue: () => tr("Queue", "File d'attente"),
+  settings: () => tr("Settings", "Paramètres"),
 };
 
 export function MediaView() {
@@ -675,13 +746,22 @@ export function MediaView() {
         </div>
 
         <div class="media-main">
-          {session ? (
-            <>
+          <div class="media-top">
+            {session ? (
               <button class={`media-source${others ? " more" : ""}`} onClick={() => toggle("sources")}>
                 <AppIcon src={session.icon} name={session.app} />
                 <span>{session.app}</span>
                 {others && <span class="media-source-count">{state!.sessions.length}</span>}
               </button>
+            ) : (
+              <span />
+            )}
+            <button class={`media-gear${shownPanel === "settings" ? " on" : ""}`} aria-label={PANEL_TITLES.settings()} onClick={() => toggle("settings")}>
+              <GearIcon />
+            </button>
+          </div>
+          {session ? (
+            <>
               <div class="media-title">{session.title || tr("Unknown title", "Titre inconnu")}</div>
               <div class="media-artist">{[session.artist, session.album].filter(Boolean).join(" · ") || " "}</div>
               <SeekBar session={session} />
@@ -729,6 +809,7 @@ export function MediaView() {
               {sidePanel === "sources" && <Sources onPicked={() => setPanel(null)} />}
               {sidePanel === "link" && session?.link && <LinkPanel session={session} />}
               {sidePanel === "queue" && session?.link && <QueuePanel session={session} onLink={() => setPanel("link")} />}
+              {sidePanel === "settings" && <SettingsPanel session={session} />}
             </div>
           </aside>
         )}

@@ -104,10 +104,40 @@
   max-width: 1800px;
 }
 
+/* Player's top line: the player's name, and the settings on the right. */
+.media-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.media-gear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(48px, 10cqh, 72px);
+  height: clamp(48px, 10cqh, 72px);
+  border-radius: 50%;
+  color: rgb(255 255 255 / 0.7);
+}
+.media-gear svg {
+  width: 56%;
+  height: 56%;
+}
+.media-gear.on {
+  background: var(--media-accent);
+  color: #0b0d12;
+}
+.media-gear:active {
+  background: rgb(255 255 255 / 0.14);
+}
+
 .media-source {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
+  min-width: 0;
   gap: 10px;
   max-width: 100%;
   min-height: 48px;
@@ -552,6 +582,91 @@
   font-size: clamp(16px, 4cqh, 24px);
 }
 
+/* settings */
+.media-settings {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 14px 22px;
+}
+.media-settings h3 {
+  margin: 4px 8px 2px;
+  color: var(--muted);
+  font-size: clamp(15px, 3.6cqh, 22px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.media-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: clamp(84px, 18cqh, 140px);
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.05);
+  text-align: left;
+}
+.media-switch-row:active {
+  background: rgb(255 255 255 / 0.12);
+}
+.media-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.media-switch-text strong {
+  font-size: clamp(18px, 4.6cqh, 30px);
+}
+.media-switch-text small {
+  color: var(--muted);
+  font-size: clamp(14px, 3.4cqh, 21px);
+  line-height: 1.35;
+}
+.media-switch-text small.forced {
+  color: var(--media-accent);
+}
+.media-switch {
+  position: relative;
+  flex: none;
+  width: clamp(60px, 12cqh, 88px);
+  height: clamp(36px, 7cqh, 52px);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.22);
+  transition: background 0.15s;
+}
+.media-switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(clamp(36px, 7cqh, 52px) - 8px);
+  height: calc(clamp(36px, 7cqh, 52px) - 8px);
+  border-radius: 50%;
+  background: #fff;
+  transition: transform calc(var(--t, 1) * 0.25s) ease-out;
+}
+.media-switch.on {
+  background: var(--media-accent);
+}
+.media-switch.on::after {
+  transform: translateX(calc(clamp(60px, 12cqh, 88px) - clamp(36px, 7cqh, 52px)));
+}
+.media-settings-now {
+  margin: 6px 8px 0;
+  color: var(--muted);
+  font-size: clamp(15px, 3.6cqh, 22px);
+}
+.media-settings-now strong {
+  color: var(--text);
+}
+
 /* lyrics */
 .media-lyrics,
 .media-sources {
@@ -969,7 +1084,8 @@
   .media-inner {
     grid-template-columns: minmax(0, 1fr);
   }
-  .media-source {
+  /* The player's name and the settings: open them from a bigger slot. */
+  .media-top {
     display: none;
   }
   .media-time {

@@ -18,6 +18,8 @@ import {
   type MediaRepeat,
   type MediaSelectPayload,
   type MediaSession,
+  type MediaSettings,
+  type MediaSettingsState,
   type MediaState,
   type MediaVolumePayload,
 } from "@raidtech/protocol";
@@ -266,6 +268,52 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
     return state;
   }
 
+  // ---- settings ----
+  const settingsFile = () => path.join(ctx.dir, "settings.json");
+
+  function loadSettings(): MediaSettings {
+    const out: MediaSettings = { ytmPreciseVolume: null, ytmExponentialVolume: null };
+    try {
+      const raw = JSON.parse(fs.readFileSync(settingsFile(), "utf8")) as Partial<MediaSettings>;
+      for (const k of ["ytmPreciseVolume", "ytmExponentialVolume"] as const) if (typeof raw[k] === "boolean") out[k] = raw[k];
+    } catch {
+      /* none yet */
+    }
+    return out;
+  }
+
+  function settingsState(): MediaSettingsState {
+    const use = ytm.effective();
+    const found = ytm.detected();
+    return {
+      settings: { ytmPreciseVolume: ytm.compat.precise, ytmExponentialVolume: ytm.compat.exponential },
+      effective: { ytmPreciseVolume: use.precise, ytmExponentialVolume: use.exponential },
+      ...(found ? { detected: { ytmPreciseVolume: found.precise, ytmExponentialVolume: found.exponential } } : {}),
+    };
+  }
+
+  async function changeSettings(payload: Partial<MediaSettings> | undefined): Promise<MediaSettingsState> {
+    if (payload && typeof payload === "object") {
+      const next = { precise: ytm.compat.precise, exponential: ytm.compat.exponential };
+      const keys = { ytmPreciseVolume: "precise", ytmExponentialVolume: "exponential" } as const;
+      let changed = false;
+      for (const [k, field] of Object.entries(keys) as [keyof MediaSettings, "precise" | "exponential"][]) {
+        if (!(k in payload)) continue;
+        const v = payload[k];
+        if (v !== null && typeof v !== "boolean") throw new ModuleError(tr("Invalid setting", "Réglage invalide"));
+        next[field] = v;
+        changed = true;
+      }
+      if (changed) {
+        ytm.setCompat(next);
+        const saved: MediaSettings = { ytmPreciseVolume: next.precise, ytmExponentialVolume: next.exponential };
+        await fsp.writeFile(settingsFile(), JSON.stringify(saved, null, 2), "utf8");
+        await refreshLink();
+      }
+    }
+    return settingsState();
+  }
+
   async function connect(payload: Partial<MediaConnectPayload> | undefined) {
     const s = sessionOf(payload?.session);
     if (isYtm(s.id)) {
@@ -484,6 +532,8 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
       fs.mkdirSync(iconDir, { recursive: true });
       backend = opts.backend ? opts.backend(artDir, ctx) : new MediaHelper(artDir, (line) => ctx.log.warn(`media.ps1: ${line}`));
       ytm = new YtmClient(ctx.dir, { fetch: opts.fetch, configFile: opts.ytmConfig });
+      const saved = loadSettings();
+      ytm.setCompat({ precise: saved.ytmPreciseVolume, exponential: saved.ytmExponentialVolume });
       spotify = new SpotifyClient(ctx.dir, { fetch: opts.fetch, openUrl: opts.openUrl ?? openInBrowser });
       thumbs = new ThumbRegistry(opts.fetch);
       art = new ArtResolver({
@@ -546,6 +596,8 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
           return getPlaylists(payload as Partial<MediaQueuePayload> | undefined);
         case "playlist-play":
           return playPlaylist(payload as Partial<MediaPlaylistPlayPayload> | undefined);
+        case "settings":
+          return changeSettings(payload as Partial<MediaSettings> | undefined);
         default:
           throw new ModuleError(tr(`Unknown action "${action}"`, `Action inconnue « ${action} »`));
       }

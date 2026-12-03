@@ -19,6 +19,20 @@ Tap it to see what to do. Until then, the bar controls the PC's volume.
 The hub keeps the access it was given in
 `%APPDATA%\RaidtechEdge\modules-data\media\youtube-music.json`. Delete that file to unlink.
 
+### Volume plugins
+
+YouTube Music's **Precise volume** and **Exponential volume** plugins change the number its API
+reports, so the hub adjusts for them:
+
+- **Precise volume** saves the bar's exact value: the Edge shows it. It saves a move only when it
+  is more than 4 away from the last saved value, so the Edge keeps a smaller change it made itself.
+- **Exponential volume** makes the API report a lower volume (bar 50 → 20, 75 → 47): without
+  Precise volume, the Edge turns that number back into the bar's value (less exact at low volume).
+
+By default the hub follows what YouTube Music has turned on. To force one either way, tap the gear
+at the top right of the Media module. Turning a switch back to what YouTube Music has returns it to
+"followed". The choice is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.
+
 ## Spotify
 
 Spotify only lets an app change its volume through its Web API. That takes a free "developer app" of your

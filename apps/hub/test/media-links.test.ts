@@ -3,13 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import type { MediaState } from "@raidtech/protocol";
+import type { MediaSettingsState, MediaState } from "@raidtech/protocol";
 import { silentLogger } from "../src/log.ts";
 import type { ModuleContext } from "../src/module.ts";
 import { ArtResolver, deezerCover, downloadArt } from "../src/modules/media/artwork.ts";
 import { createMediaModule } from "../src/modules/media/index.ts";
 import { isSpotify, REDIRECT_URI, SpotifyClient } from "../src/modules/media/spotify.ts";
-import { biggerArt, isYtm, readPluginConfig, YtmClient } from "../src/modules/media/ytm.ts";
+import { barFromExponential, biggerArt, isYtm, readPluginConfig, YtmClient } from "../src/modules/media/ytm.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-links-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -31,8 +31,8 @@ const fakeFetch = (route: Route) => (async (input: string | URL, init?: RequestI
 test("YouTube Music: session id, plugin config and bigger artwork", () => {
   assert.equal(isYtm("com.github.th-ch.youtube-music"), true);
   assert.equal(isYtm("Spotify.exe"), false);
-  assert.deepEqual(readPluginConfig(ytmConfig({ enabled: true, port: 1234, authStrategy: "NONE" })), { enabled: true, port: 1234, auth: "NONE" });
-  assert.deepEqual(readPluginConfig(ytmConfig(undefined)), { enabled: false, port: 26538, auth: "AUTH_AT_FIRST" });
+  assert.deepEqual(readPluginConfig(ytmConfig({ enabled: true, port: 1234, authStrategy: "NONE" })), { enabled: true, port: 1234, auth: "NONE", precise: false, exponential: false });
+  assert.deepEqual(readPluginConfig(ytmConfig(undefined)), { enabled: false, port: 26538, auth: "AUTH_AT_FIRST", precise: false, exponential: false });
   assert.equal(readPluginConfig(path.join(tmp, "missing.json")), undefined);
   assert.equal(biggerArt("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"), "https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj");
   assert.equal(biggerArt("https://i.ytimg.com/vi/x/maxresdefault.jpg"), "https://i.ytimg.com/vi/x/maxresdefault.jpg");
@@ -99,19 +99,131 @@ test("YouTube Music: a plugin that always says 0 keeps the volume the Edge set",
   assert.match(c.link.message!, /restart YouTube Music/);
 });
 
-test("YouTube Music: with Exponential volume, the bar's value comes from Precise volume", async () => {
-  // Bar at 50 with the cube curve: the API says 20, Precise volume saved 50.
+/** A fake YouTube Music: its config file (plugins) and API (the volume it reports). */
+function ytmSetup(plugins: { precise?: boolean; saved?: number; exponential?: boolean }) {
   const file = path.join(dir(), "config.json");
-  const write = (saved: number) =>
-    fs.writeFileSync(file, JSON.stringify({ plugins: { "api-server": { enabled: true, authStrategy: "NONE" }, "precise-volume": { enabled: true, savedVolume: saved }, "exponential-volume": { enabled: true } } }));
-  write(50);
-  assert.equal(readPluginConfig(file)!.barVolume, 50);
-  const c = new YtmClient(dir(), { configFile: file, fetch: fakeFetch(() => Response.json({ state: 20, isMuted: false })) });
+  const api = { volume: 0, mute: false, posted: [] as number[] };
+  const write = (p: typeof plugins) =>
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        plugins: {
+          "api-server": { enabled: true, authStrategy: "NONE" },
+          "precise-volume": { enabled: !!p.precise, ...(p.saved !== undefined ? { savedVolume: p.saved } : {}) },
+          "exponential-volume": { enabled: !!p.exponential },
+        },
+      }),
+    );
+  write(plugins);
+  const fetchImpl = fakeFetch((url, init) => {
+    if (init?.method === "POST") {
+      api.posted.push(JSON.parse(String(init.body)).volume);
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ state: api.volume, isMuted: api.mute });
+  });
+  const c = new YtmClient(dir(), { configFile: file, fetch: fetchImpl });
+  assert.equal(readPluginConfig(file)!.savedVolume, plugins.saved);
+  return { c, api, write: (p: typeof plugins) => write({ ...plugins, ...p }) };
+}
+
+test("YouTube Music: the Exponential volume curve turned back into the bar's value", () => {
+  // Measured on YouTube Music: bar -> API.
+  const measured: [number, number][] = [[0, 0], [10, 2], [25, 6], [50, 20], [75, 47], [90, 74], [100, 100]];
+  for (const [bar, api] of measured) assert.equal(barFromExponential(api), bar, `API ${api}`);
+  assert.equal(barFromExponential(22), 52);
+  assert.equal(barFromExponential(150), 100);
+});
+
+test("YouTube Music: Precise + Exponential volume, the bar's value comes from Precise volume", async (t) => {
+  const { c, api, write } = ytmSetup({ precise: true, saved: 50, exponential: true });
+  api.volume = 20;
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
   await c.refresh();
   assert.deepEqual(c.volume, { volume: 50, mute: false });
-  write(75);
+  // Moved in YouTube Music: saved value and API change.
+  write({ saved: 75 });
+  api.volume = 47;
   await c.refresh();
   assert.equal(c.volume!.volume, 75);
+  // Set from the Edge, 2 away: Precise volume does not save it (it saves moves of more than 4).
+  await c.setVolume(77);
+  assert.deepEqual(api.posted, [77]);
+  api.volume = 50;
+  await c.refresh();
+  assert.equal(c.volume!.volume, 77);
+  t.mock.timers.tick(5000);
+  await c.refresh();
+  assert.equal(c.volume!.volume, 77, "stays at what the Edge set, not the old saved 75");
+  // A small move in YouTube Music: only the API changes; read after its file had time to be written.
+  api.volume = 55;
+  await c.refresh();
+  assert.equal(c.volume!.volume, 77, "waits for Precise volume's file");
+  t.mock.timers.tick(3000);
+  await c.refresh();
+  assert.equal(c.volume!.volume, 80);
+  // Its mouse wheel: the API says the bar's value without the curve, the file follows 1 s later.
+  api.volume = 81;
+  await c.refresh();
+  assert.equal(c.volume!.volume, 80, "not 91 from the curve");
+  write({ saved: 81 });
+  await c.refresh();
+  assert.equal(c.volume!.volume, 81);
+});
+
+test("YouTube Music: Exponential volume alone, the API's value goes back through the curve", async (t) => {
+  const { c, api } = ytmSetup({ exponential: true });
+  api.volume = 20;
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  await c.refresh();
+  assert.equal(c.volume!.volume, 50);
+  api.volume = 47;
+  await c.refresh();
+  assert.equal(c.volume!.volume, 75);
+  // Set from the Edge: kept exactly (the curve is coarse at low volume).
+  await c.setVolume(12);
+  api.volume = 3;
+  t.mock.timers.tick(5000);
+  await c.refresh();
+  assert.equal(c.volume!.volume, 12);
+});
+
+test("YouTube Music: Precise volume alone, and no plugin", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const p = ytmSetup({ precise: true, saved: 40 });
+  p.api.volume = 40;
+  await p.c.refresh();
+  assert.equal(p.c.volume!.volume, 40);
+  p.write({ saved: 60 });
+  p.api.volume = 60;
+  await p.c.refresh();
+  assert.equal(p.c.volume!.volume, 60);
+
+  const none = ytmSetup({});
+  none.api.volume = 35;
+  await none.c.refresh();
+  assert.equal(none.c.volume!.volume, 35);
+  none.api.volume = 36;
+  await none.c.refresh();
+  assert.equal(none.c.volume!.volume, 36);
+});
+
+test("YouTube Music: compatibility turned off or on by hand", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  // Both plugins on in YouTube Music, both ignored: the API's raw value.
+  const a = ytmSetup({ precise: true, saved: 50, exponential: true });
+  a.api.volume = 20;
+  a.c.setCompat({ precise: false, exponential: false });
+  assert.deepEqual(a.c.effective(), { precise: false, exponential: false });
+  assert.deepEqual(a.c.detected(), { precise: true, exponential: true });
+  await a.c.refresh();
+  assert.equal(a.c.volume!.volume, 20);
+  // Exponential on by hand although YouTube Music's switch is off.
+  const b = ytmSetup({});
+  b.api.volume = 20;
+  b.c.setCompat({ precise: null, exponential: true });
+  await b.c.refresh();
+  assert.equal(b.c.volume!.volume, 50);
 });
 
 test("YouTube Music: refused in its dialog", async () => {
@@ -320,4 +432,19 @@ test("module: YouTube Music's own volume and its HD artwork on the session", asy
   assert.equal(ytmVolume, 80);
   assert.equal(after.sessions[0]!.appVolume!.volume, 80);
   await assert.rejects(() => Promise.resolve(mod.handle("app-volume", { volume: "loud" })) as Promise<unknown>, /Invalid volume/);
+
+  // Settings: follow YouTube Music (no volume plugin), then turn Exponential volume on by hand.
+  const first = (await mod.handle("settings", undefined)) as MediaSettingsState;
+  assert.deepEqual(first, {
+    settings: { ytmPreciseVolume: null, ytmExponentialVolume: null },
+    effective: { ytmPreciseVolume: false, ytmExponentialVolume: false },
+    detected: { ytmPreciseVolume: false, ytmExponentialVolume: false },
+  });
+  const set = (await mod.handle("settings", { ytmExponentialVolume: true })) as MediaSettingsState;
+  assert.equal(set.settings.ytmExponentialVolume, true);
+  assert.equal(set.effective.ytmExponentialVolume, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ctx.dir, "settings.json"), "utf8")), { ytmPreciseVolume: null, ytmExponentialVolume: true });
+  await assert.rejects(() => Promise.resolve(mod.handle("settings", { ytmPreciseVolume: "yes" })) as Promise<unknown>, /Invalid setting/);
+  const back = (await mod.handle("settings", { ytmExponentialVolume: null })) as MediaSettingsState;
+  assert.equal(back.effective.ytmExponentialVolume, false);
 });

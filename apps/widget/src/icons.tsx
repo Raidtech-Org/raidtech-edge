@@ -129,6 +129,14 @@ export const SlidersIcon = () => (
   </Svg>
 );
 
+export const GearIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.85 1.85M16.65 16.65l1.85 1.85M5.5 18.5l1.85-1.85M16.65 7.35l1.85-1.85" />
+    <circle cx="12" cy="12" r="6.6" />
+  </Svg>
+);
+
 export const ChatIcon = () => (
   <Svg>
     <path d="M4 5.5h16v10H9l-5 4v-14Z" />

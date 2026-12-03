@@ -12,19 +12,24 @@ export const isYtm = (sessionId: string) => /^com\.github\.th-ch\.youtube-music$
 const CLIENT_ID = "raidtech-edge-hub";
 const DEFAULT_PORT = 26538;
 
-interface PluginConfig {
+export interface PluginConfig {
   enabled: boolean;
   port: number;
   /** "NONE": no token needed. */
   auth: string;
+  /** The "Precise volume" plugin is on. */
+  precise: boolean;
   /**
-   * The volume bar's value saved by the "Precise volume" plugin. With "Exponential volume" on, the API
-   * reports the volume after its curve (bar 50 -> 20), so this is the number the user sees.
+   * The volume bar's value saved by "Precise volume": the number the user sees in YouTube Music, even
+   * with "Exponential volume" on. It saves a move of the bar only when it is more than 4 away from the
+   * saved value (its own wheel and arrow keys always save).
    */
-  barVolume?: number;
+  savedVolume?: number;
+  /** The "Exponential volume" plugin is on: the API reports the volume after a curve (bar 50 -> 20). */
+  exponential: boolean;
 }
 
-/** The "API Server" plugin's settings, from YouTube Music's own config file. */
+/** The "API Server" plugin's settings and the volume plugins, from YouTube Music's own config file. */
 export function readPluginConfig(configFile: string): PluginConfig | undefined {
   try {
     type Plugin = { enabled?: boolean; port?: number; authStrategy?: string; savedVolume?: number };
@@ -36,13 +41,44 @@ export function readPluginConfig(configFile: string): PluginConfig | undefined {
       enabled: !!p?.enabled,
       port: Number.isInteger(p?.port) && p!.port! > 0 && p!.port! < 65536 ? p!.port! : DEFAULT_PORT,
       auth: p?.authStrategy ?? "AUTH_AT_FIRST",
+      precise: !!precise?.enabled,
+      exponential: !!cfg.plugins?.["exponential-volume"]?.enabled,
     };
-    if (precise?.enabled && typeof saved === "number" && Number.isFinite(saved)) out.barVolume = Math.round(Math.max(0, Math.min(100, saved)));
+    if (typeof saved === "number" && Number.isFinite(saved)) out.savedVolume = Math.round(Math.max(0, Math.min(100, saved)));
     return out;
   } catch {
     return undefined;
   }
 }
+
+/**
+ * YouTube Music's bar -> the volume its API reports with "Exponential volume" on, measured on
+ * YouTube Music 3.x (setting the bar through the API, reading it back).
+ */
+const EXPONENTIAL_CURVE: readonly (readonly [bar: number, api: number])[] = [
+  [0, 0], [5, 1], [10, 2], [15, 3], [20, 5], [25, 6], [30, 8], [40, 13], [50, 20],
+  [60, 29], [70, 40], [75, 47], [80, 55], [90, 74], [95, 86], [100, 100],
+];
+
+/** The bar's value for a volume the API reported with "Exponential volume" on. */
+export function barFromExponential(api: number): number {
+  if (api <= 0) return 0;
+  for (let i = 1; i < EXPONENTIAL_CURVE.length; i++) {
+    const [b0, a0] = EXPONENTIAL_CURVE[i - 1]!;
+    const [b1, a1] = EXPONENTIAL_CURVE[i]!;
+    if (api <= a1) return Math.round(b0 + ((api - a0) / (a1 - a0)) * (b1 - b0));
+  }
+  return 100;
+}
+
+/** null: follow YouTube Music's own plugin switch. */
+export interface YtmCompat {
+  precise: boolean | null;
+  exponential: boolean | null;
+}
+
+/** How long a volume set from the Edge wins over what YouTube Music reports (its file is written after 1 s). */
+const HOLD_MS = 2500;
 
 /** A bigger version of a YouTube Music artwork URL (lh3 images carry their size in the URL). */
 export function biggerArt(url: string): string {
@@ -68,8 +104,17 @@ export class YtmClient {
   private lastError = "";
   link: MediaLink = { app: "ytm", status: "off" };
   volume?: { volume: number; mute: boolean };
-  /** What the hub set last: shown while YouTube Music does not report its own volume. */
-  private mine?: { volume: number; mute: boolean; at: number };
+  /** Compatibility with the volume plugins (the user's choice, null: follow YouTube Music). */
+  compat: YtmCompat = { precise: null, exponential: null };
+  /** What the hub set last. */
+  private mine?: { volume: number; mute: boolean; at: number; read?: boolean };
+  /** The last API volume and saved bar value read: a change tells who moved the volume. */
+  private lastApi?: number;
+  private lastSaved?: number;
+  /** When the API's volume changed without a new saved value. */
+  private apiMovedAt?: number;
+  /** The API reported a real volume once: its cache is filled. */
+  private apiSeen = false;
 
   constructor(dir: string, opts: { configFile?: string; fetch?: typeof fetch } = {}) {
     this.tokenFile = path.join(dir, "youtube-music.json");
@@ -83,7 +128,24 @@ export class YtmClient {
   }
 
   private plugin(): PluginConfig {
-    return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST" };
+    return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST", precise: false, exponential: false };
+  }
+
+  /** The volume plugins as YouTube Music has them; undefined if its config cannot be read. */
+  detected(): { precise: boolean; exponential: boolean } | undefined {
+    const p = readPluginConfig(this.configFile);
+    return p && { precise: p.precise, exponential: p.exponential };
+  }
+
+  /** New compatibility settings: the next read starts afresh. */
+  setCompat(compat: YtmCompat) {
+    this.compat = { ...compat };
+    this.lastApi = this.lastSaved = this.apiMovedAt = this.mine = undefined;
+  }
+
+  /** What the hub uses: the user's choice, else YouTube Music's own switch. */
+  effective(plugin = this.plugin()): { precise: boolean; exponential: boolean } {
+    return { precise: this.compat.precise ?? plugin.precise, exponential: this.compat.exponential ?? plugin.exponential };
   }
 
   private async call(method: "GET" | "POST" | "PATCH" | "DELETE", route: string, body?: unknown, timeoutMs = 3000): Promise<Response> {
@@ -120,33 +182,70 @@ export class YtmClient {
       const v = (await res.json()) as { state?: number; isMuted?: boolean };
       const reported = { volume: Math.round(Math.max(0, Math.min(100, Number(v.state) || 0))), mute: !!v.isMuted };
       this.lastError = "";
+      this.volume = this.barVolume(plugin, reported);
       // The plugin answers {0, not muted} until YouTube Music tells it the volume, which it does only
       // when its player starts: with the plugin turned on later, it says 0 whatever the real volume.
-      // "Precise volume" saves the bar's own value: right even with "Exponential volume" on.
-      // Just after a change from the Edge, its file may not be written yet: keep what we set.
-      if (plugin.barVolume !== undefined) {
-        const recent = this.mine && Date.now() - this.mine.at < 3000 ? this.mine : undefined;
-        this.volume = { volume: recent ? recent.volume : plugin.barVolume, mute: recent ? recent.mute : reported.mute };
-        this.set("ready");
-        return;
-      }
-      const unknown = reported.volume === 0 && !reported.mute;
-      if (!unknown) this.mine = undefined;
       const mine = this.mine;
-      if (unknown && mine) {
-        this.volume = { volume: mine.volume, mute: mine.mute };
-        // Still 0 well after we changed it: YouTube Music does not report it.
-        const stale = mine.volume > 0 && Date.now() - mine.at > 3000;
-        this.set("ready", stale ? tr("YouTube Music does not report its volume: restart YouTube Music", "YouTube Music ne donne pas son volume : redémarre YouTube Music") : undefined);
-      } else {
-        this.volume = reported;
-        this.set("ready");
-      }
+      const stuck = !this.apiSeen && !!mine && mine.volume > 0 && Date.now() - mine.at > 3000 && this.lastSaved === undefined;
+      this.set("ready", stuck ? tr("YouTube Music does not report its volume: restart YouTube Music", "YouTube Music ne donne pas son volume : redémarre YouTube Music") : undefined);
     } catch (err) {
       // Plugin enabled but nothing answers: YouTube Music was just started, or the port changed.
       this.lastError = (err as Error).message;
       this.set("error", tr("YouTube Music's API Server does not answer", "L'API Server de YouTube Music ne répond pas"));
     }
+  }
+
+  /**
+   * The number YouTube Music's bar shows. Its API reports the player's volume: the bar's value, or
+   * with "Exponential volume" the bar after a curve. "Precise volume" saves the bar's own value, but
+   * not a move of 4 or less. So: a new saved value wins; else a new API value (a small move in
+   * YouTube Music) is turned back into the bar's value; else the last known value stays, which keeps
+   * what the Edge set exactly.
+   */
+  private barVolume(plugin: PluginConfig, reported: { volume: number; mute: boolean }): { volume: number; mute: boolean } {
+    const now = Date.now();
+    const use = this.effective(plugin);
+    const saved = use.precise ? plugin.savedVolume : undefined;
+    const api = reported.volume;
+    if (api > 0 || reported.mute) this.apiSeen = true;
+    const fromApi = use.exponential ? barFromExponential(api) : api;
+    const known = this.volume?.volume;
+    // The first read after a set is always ours, however late it comes.
+    const mine = this.mine && (now - this.mine.at < HOLD_MS || !this.mine.read) ? this.mine : undefined;
+    if (mine) mine.read = true;
+    // A 0 from a plugin whose cache was never filled is not a move.
+    const apiMoved = api !== this.lastApi && this.apiSeen;
+    let volume: number;
+    if (mine) {
+      // Just set from the Edge: YouTube Music is still catching up.
+      volume = mine.volume;
+      this.lastApi = api;
+      this.apiMovedAt = undefined;
+    } else if (saved !== undefined && saved !== this.lastSaved) {
+      volume = saved;
+      this.lastApi = api;
+      this.apiMovedAt = undefined;
+    } else if (apiMoved && saved !== undefined) {
+      // "Precise volume" writes its file 1 s after a move, and its wheel and arrow keys make the API
+      // report the bar's value without the curve: wait for the file before trusting the API.
+      this.apiMovedAt ??= now;
+      if (now - this.apiMovedAt >= HOLD_MS) {
+        volume = fromApi;
+        this.lastApi = api;
+        this.apiMovedAt = undefined;
+      } else {
+        volume = known ?? saved;
+      }
+    } else if (apiMoved) {
+      volume = fromApi;
+      this.lastApi = api;
+    } else {
+      volume = known ?? saved ?? fromApi;
+      this.lastApi ??= api;
+      this.apiMovedAt = undefined;
+    }
+    this.lastSaved = saved;
+    return { volume, mute: mine ? mine.mute : reported.mute };
   }
 
   /** Asks YouTube Music for a token: it shows an "allow" dialog on the PC. */
