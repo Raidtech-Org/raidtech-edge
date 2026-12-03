@@ -65,6 +65,8 @@ export interface IconJob {
 
 /** Stable cache key for an icon source (changes when the file changes). */
 export async function iconKey(src: string): Promise<string | undefined> {
+  // Installed apps (shell:AppsFolder\…) are not files: the shell resolves their icon.
+  if (/^shell:/i.test(src)) return crypto.createHash("sha1").update(`${src.toLowerCase()}|${ICON_SIZE}`).digest("hex");
   try {
     const st = await fs.stat(src);
     return crypto.createHash("sha1").update(`${src}|${st.mtimeMs}|${ICON_SIZE}`).digest("hex");

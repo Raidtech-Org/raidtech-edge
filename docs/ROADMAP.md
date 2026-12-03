@@ -15,7 +15,7 @@
 - [x] Interface served by the hub: updates without re-import, automatic reload
 - [x] Hub: single executable (Node SEA) that installs itself (per user, start with Windows, uninstall), automatic restart after a crash
 - [ ] Hub: icon and version info in the exe, code signing
-- [ ] Launcher settings page (add apps from the PC, drag and drop)
+- [x] Launcher: add apps from the PC (Start menu, with their icons), drag and drop, favorites, opened app brought to the front
 
 ## v0.3 — Discord module
 - [x] Connection to Discord's local RPC (Discord developer application, local OAuth) — see [DISCORD.md](DISCORD.md)

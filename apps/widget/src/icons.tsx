@@ -224,6 +224,33 @@ export const EyeOffIcon = () => (
   </Svg>
 );
 
+export const PlusIcon = () => (
+  <Svg>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const CheckIcon = () => (
+  <Svg>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Svg>
+);
+
+/** Four arrows: rearrange. */
+export const ArrangeIcon = () => (
+  <Svg>
+    <path d="M12 3v18M3 12h18" />
+    <path d="m9.5 5.5 2.5-2.5 2.5 2.5M9.5 18.5l2.5 2.5 2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5" />
+  </Svg>
+);
+
+export const SearchIcon = () => (
+  <Svg>
+    <circle cx="10.5" cy="10.5" r="6" />
+    <path d="m15 15 5 5" />
+  </Svg>
+);
+
 export const PlugIcon = () => (
   <Svg>
     <path d="M9 3v5M15 3v5" />

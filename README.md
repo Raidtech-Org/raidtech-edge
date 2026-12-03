@@ -102,18 +102,28 @@ Publishing a version: bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub
 
 ### Launcher setup
 
-On first start, the hub creates `%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`. Edit it: the widget updates by itself.
+From the Edge, in **Apps**:
+
+- **Add**: lists the apps of the PC's Start menu (Store apps included) with their icons; tap to add, tap again to remove.
+- **Arrange** (or hold a tile): drag the tiles to reorder them, ★ to put an app in the favorites (shown first), ✕ to remove it.
+- An app opened from the Edge comes to the front of the PC, even when it was already open.
+
+Everything is saved in `%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`, which can also be edited by hand
+(the widget updates by itself):
 
 ```json
 {
   "items": [
-    { "id": "discord", "label": "Discord", "target": "discord://", "icon": "%LOCALAPPDATA%\\Discord\\app.ico", "color": "#5865f2" },
-    { "id": "game", "label": "My game", "target": "D:\\Games\\Game\\game.exe", "args": ["-fullscreen"] }
+    { "id": "discord", "label": "Discord", "target": "shell:AppsFolder\\com.squirrel.Discord.Discord", "favorite": true },
+    { "id": "game", "label": "My game", "target": "D:\\Games\\Game\\game.exe", "args": ["-fullscreen"], "color": "#e11d48" }
   ]
 }
 ```
 
-`target` accepts an `.exe`, a `.lnk` shortcut, a folder, a file or a URI (`steam://…`, `ms-settings:`…). `%VAR%` variables are expanded.
+`target` accepts an installed app (`shell:AppsFolder\<AppUserModelID>`, what the Edge adds), an `.exe`, a `.lnk` shortcut,
+a folder, a file or a URI (`steam://…`, `ms-settings:`…). `%VAR%` variables are expanded. The icon comes from `icon`, else
+from the target, the program the URI opens, or the Start menu app of the same name. `process` (e.g. `"Discord"`) helps
+bring an already open app to the front.
 
 ## Development
 
@@ -152,7 +162,8 @@ XENEON EDGE and does not need a Stream Deck.
 
 - The hub only listens on loopback (`127.0.0.1` / `::1`).
 - WebSocket connections from a website (any `http(s)://…` Origin other than `localhost`) are refused.
-- The widget can only launch the entries of your `launcher.json`, by id: it never sends a path.
+- The widget can only launch the entries of your `launcher.json`, by id, and only add apps of the Start menu listed by the
+  hub itself: it never sends a path or a command.
 - Hub updates are only downloaded from this repository's GitHub releases, and their size and SHA-256 are checked.
 - Third-party modules (`%APPDATA%\RaidtechEdge\modules\`) run with the hub's rights: only install code you trust.
 

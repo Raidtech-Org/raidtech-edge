@@ -27,6 +27,7 @@ export const resourcesDir = () => path.join(exeDir(), "resources");
 const DEV_FILES: Record<string, string> = {
   "tray.ps1": "tray/tray.ps1",
   "keys.ps1": "modules/discord/keys.ps1",
+  "front.ps1": "modules/launcher/front.ps1",
 };
 
 /** A helper script shipped with the hub (tray.ps1, keys.ps1). */

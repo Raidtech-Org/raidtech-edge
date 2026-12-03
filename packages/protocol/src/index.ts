@@ -119,22 +119,56 @@ export interface HubUpdateState {
 }
 
 // --- launcher -------------------------------------------------------------
-// action "list"   -> LauncherItem[]
-// action "launch" (LauncherLaunchPayload) -> null
-// event  "changed" -> LauncherItem[]   (config file edited on disk)
+// action "list"     -> LauncherItem[]   (in the user's order)
+// action "launch"   (LauncherLaunchPayload) -> null   (starts the app, then brings its window to the front)
+// action "catalog"  -> LauncherCatalogApp[]   (apps of the PC's Start menu, that can be added; slow the first time)
+// action "add"      (LauncherAddPayload) -> LauncherItem[]
+// action "remove"   (LauncherLaunchPayload) -> LauncherItem[]
+// action "favorite" (LauncherFavoritePayload) -> LauncherItem[]
+// action "arrange"  (LauncherArrangePayload) -> LauncherItem[]   (new order and favorites, after a drag)
+// event  "changed"  -> LauncherItem[]   (config changed, from the Edge or edited on disk)
 export const LAUNCHER_ID = "launcher";
 
 export interface LauncherItem {
   id: string;
   label: string;
-  /** Icon URL path on the hub HTTP server (e.g. "/icons/launcher/<id>.png"), if any. */
+  /** Icon URL path on the hub HTTP server (e.g. "/m/launcher/icons/<key>.png"), if any. */
   icon?: string;
   /** Optional accent color for the tile (CSS color). */
   color?: string;
+  /** Shown in the favorites, before the other apps. */
+  favorite?: boolean;
 }
 
 export interface LauncherLaunchPayload {
   id: string;
+}
+
+/** An app installed on the PC (Start menu), offered in the "add" picker. */
+export interface LauncherCatalogApp {
+  /** Windows AppUserModelID (or path) of the app, as given by the Start menu. */
+  appId: string;
+  name: string;
+  icon?: string;
+  /** Id of the launcher item that opens this app, when it is already added. */
+  itemId?: string;
+}
+
+export interface LauncherAddPayload {
+  /** An appId from "catalog": the widget never sends paths or commands. */
+  appId: string;
+  favorite?: boolean;
+}
+
+export interface LauncherFavoritePayload {
+  id: string;
+  /** Omit to toggle. */
+  value?: boolean;
+}
+
+export interface LauncherArrangePayload {
+  /** Every item, in the new order (items missing from the list keep their place at the end). */
+  items: { id: string; favorite: boolean }[];
 }
 
 // --- system ---------------------------------------------------------------
