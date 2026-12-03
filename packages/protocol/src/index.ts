@@ -279,13 +279,16 @@ export interface MediaPlaylistPlayPayload {
 }
 
 /**
- * How the hub reads YouTube Music's volume. null: follow what YouTube Music has (its plugins' own switch);
- * true / false: the user's choice.
+ * How the hub reads YouTube Music's volume. null: follow what YouTube Music has; true / false: the
+ * user's choice.
  */
 export interface MediaSettings {
   /** "Precise volume" plugin: its saved value is the bar's own number. */
   ytmPreciseVolume: boolean | null;
-  /** "Exponential volume" plugin: YouTube Music then reports its volume after a curve (bar 50 -> 20). */
+  /**
+   * YouTube Music's exponential volume (a YouTube Music feature, not the "Exponential volume"
+   * plugin): its bar sets the player through a curve (bar 65 -> 34), the API reports the player.
+   */
   ytmExponentialVolume: boolean | null;
 }
 
@@ -293,8 +296,11 @@ export interface MediaSettingsState {
   settings: MediaSettings;
   /** What the hub uses now. */
   effective: { ytmPreciseVolume: boolean; ytmExponentialVolume: boolean };
-  /** The plugins as YouTube Music has them; undefined: its config could not be read. */
-  detected?: { ytmPreciseVolume: boolean; ytmExponentialVolume: boolean };
+  /**
+   * What YouTube Music has: the plugin from its config (undefined: unreadable), the curve as measured
+   * when the Edge last set the volume (undefined: not measured yet).
+   */
+  detected: { ytmPreciseVolume?: boolean; ytmExponentialVolume?: boolean };
 }
 
 export type MediaStatus = "playing" | "paused" | "stopped" | "changing" | "opened" | "closed";

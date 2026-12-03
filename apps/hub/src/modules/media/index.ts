@@ -288,7 +288,10 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
     return {
       settings: { ytmPreciseVolume: ytm.compat.precise, ytmExponentialVolume: ytm.compat.exponential },
       effective: { ytmPreciseVolume: use.precise, ytmExponentialVolume: use.exponential },
-      ...(found ? { detected: { ytmPreciseVolume: found.precise, ytmExponentialVolume: found.exponential } } : {}),
+      detected: {
+        ...(found.precise !== undefined ? { ytmPreciseVolume: found.precise } : {}),
+        ...(found.exponential !== undefined ? { ytmExponentialVolume: found.exponential } : {}),
+      },
     };
   }
 

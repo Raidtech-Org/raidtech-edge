@@ -19,24 +19,30 @@ Tap it to see what to do. Until then, the bar controls the PC's volume.
 The hub keeps the access it was given in
 `%APPDATA%\RaidtechEdge\modules-data\media\youtube-music.json`. Delete that file to unlink.
 
-### Volume plugins
+### Volume: what the Edge shows
 
-YouTube Music's **Precise volume** and **Exponential volume** plugins change the number its API
-reports, so the hub adjusts for them:
+The Edge shows the number of YouTube Music's volume bar and moves that bar. Two things make that
+less simple than it looks:
 
-- **Precise volume** saves the bar's exact value: the Edge shows it. It saves a move only when it
-  is more than 4 away from the last saved value, so the Edge keeps a smaller change it made itself.
-- **Exponential volume** makes the API report a lower volume (bar 50 → 20, 75 → 47): without
-  Precise volume, the Edge turns that number back into the bar's value (less exact at low volume).
+- **YouTube Music's exponential volume** (a feature of YouTube Music itself, on for most accounts,
+  not the "Exponential volume" plugin): its bar sets the player through a curve, bar 65 → player 34,
+  and the API reports the player's number. The hub turns it back into the bar's with YouTube
+  Music's own formula (exact from 50 up, ±1 below, since the API rounds). It measures whether your
+  account has the curve the first time you set the volume from the Edge.
+- **The Precise volume plugin** saves the bar's exact number: when it is on, the Edge shows that.
+  It saves a move only when it is more than 4 away from the last saved value, so the Edge keeps a
+  smaller change it made itself. It is also the only reliable source: YouTube Music's API sometimes
+  stops following the volume (it watches the first player of the session, which some tracks replace).
 
-With both plugins on, YouTube Music itself gets out of step: its bar (moved by hand or from the
-Edge) sets the volume through the Exponential curve, while Precise volume's mouse wheel starts from
-the volume after the curve (bar at 65, one notch down: 33). The Edge can only move the bar, so it
-cannot avoid this; turning off Exponential volume in YouTube Music does.
+Precise volume does not know YouTube Music's curve: once the bar moves (by hand or from the Edge),
+its mouse wheel and arrow keys start again from the player's number (bar at 65, one notch down: 33).
+The Edge can only move the bar, so it cannot avoid this. Turning off Precise volume avoids it
+(YouTube Music's own wheel then moves the bar 10 at a time), at the cost of the API's less reliable
+number.
 
-By default the hub follows what YouTube Music has turned on. To force one either way, tap the gear
-at the top right of the Media module. Turning a switch back to what YouTube Music has returns it to
-"followed". The choice is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.
+By default the hub follows YouTube Music. To force either one, tap the gear at the top right of the
+Media module; turning a switch back to what YouTube Music has returns it to "followed". The choice
+is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.
 
 ## Spotify
 

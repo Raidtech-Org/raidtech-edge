@@ -116,8 +116,8 @@
   flex: none;
   width: calc(var(--media-row) * 1.2);
   height: var(--media-row);
-  backdrop-filter: blur(8px);
-  animation: enter 0.2s ease-out;
+  /* Drawn like the other panel buttons: no backdrop blur or entry animation, which made it flicker
+     over the moving background in iCUE. */
 }
 
 .media-source {

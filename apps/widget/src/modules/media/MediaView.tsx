@@ -643,24 +643,30 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
   if (failed) return <div class="empty">{tr("Update Raidtech Edge Hub on the PC to change these settings.", "Mets à jour Raidtech Edge Hub sur le PC pour changer ces réglages.")}</div>;
   if (!s) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
 
+  // What "follow YouTube Music" gives: the plugin's switch; the curve as measured, assumed on until then.
+  const auto = (key: CompatKey) => s.detected[key] ?? (key === "ytmExponentialVolume" ? true : undefined);
   // Turning a switch back to what YouTube Music has returns to "follow YouTube Music".
   const flip = (key: CompatKey) => {
     const next = !s.effective[key];
-    const value = s.detected && s.detected[key] === next ? null : next;
-    run(mediaSettings({ [key]: value }).then(setS));
+    run(mediaSettings({ [key]: auto(key) === next ? null : next }).then(setS));
+  };
+  const statusOf = (key: CompatKey): string => {
+    const inApp = s.detected[key];
+    const followed = s.settings[key] === null;
+    if (key === "ytmExponentialVolume") {
+      if (inApp === undefined)
+        return followed
+          ? tr("Not measured yet, assumed on: it is measured when you set the volume from the Edge.", "Pas encore mesurée, supposée active : elle se mesure quand tu règles le volume depuis l'Edge.")
+          : tr("Set here (not measured yet).", "Réglé ici (pas encore mesurée).");
+      if (followed) return inApp ? tr("Measured: on for your account.", "Mesurée : active sur ton compte.") : tr("Measured: off for your account.", "Mesurée : inactive sur ton compte.");
+      return inApp ? tr("Set here: measured on for your account.", "Réglé ici : mesurée active sur ton compte.") : tr("Set here: measured off for your account.", "Réglé ici : mesurée inactive sur ton compte.");
+    }
+    if (inApp === undefined) return tr("YouTube Music's settings were not found on the PC.", "Réglages de YouTube Music introuvables sur le PC.");
+    if (followed) return inApp ? tr("On in YouTube Music: followed.", "Activé dans YouTube Music : suivi.") : tr("Off in YouTube Music: followed.", "Désactivé dans YouTube Music : suivi.");
+    return inApp ? tr("Set here: YouTube Music has it on.", "Réglé ici : YouTube Music l'a activé.") : tr("Set here: YouTube Music has it off.", "Réglé ici : YouTube Music l'a désactivé.");
   };
   const row = (key: CompatKey, label: string, what: string) => {
-    const inApp = s.detected?.[key];
-    const status =
-      inApp === undefined
-        ? tr("YouTube Music's settings were not found on the PC.", "Réglages de YouTube Music introuvables sur le PC.")
-        : s.settings[key] === null
-          ? inApp
-            ? tr("On in YouTube Music: followed.", "Activé dans YouTube Music : suivi.")
-            : tr("Off in YouTube Music: followed.", "Désactivé dans YouTube Music : suivi.")
-          : inApp
-            ? tr("Set here: YouTube Music has it on.", "Réglé ici : YouTube Music l'a activé.")
-            : tr("Set here: YouTube Music has it off.", "Réglé ici : YouTube Music l'a désactivé.");
+    const status = statusOf(key);
     const on = s.effective[key];
     return (
       <button class="media-switch-row" role="switch" aria-checked={on} onClick={() => flip(key)}>
@@ -684,14 +690,17 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
       )}
       {row(
         "ytmExponentialVolume",
-        tr("“Exponential volume” plugin", "Plugin « Volume exponentiel »"),
-        tr("YouTube Music then reports a lower volume (bar at 50 → 20): the Edge turns it back into the bar's number.", "YouTube Music donne alors un volume plus bas (barre à 50 → 20) : l'Edge le remet au chiffre de la barre."),
+        tr("YouTube Music's exponential volume", "Volume exponentiel de YouTube Music"),
+        tr(
+          "YouTube Music sets the sound on a curve (bar at 65 → player at 34) and reports the player's number: the Edge turns it back into the bar's. A YouTube Music feature, not the “Exponential volume” plugin.",
+          "YouTube Music règle le son sur une courbe (barre à 65 → lecteur à 34) et donne le chiffre du lecteur : l'Edge le remet au chiffre de la barre. C'est YouTube Music lui-même, pas le plugin « Volume exponentiel ».",
+        ),
       )}
       {s.effective.ytmPreciseVolume && s.effective.ytmExponentialVolume && (
         <p class="media-settings-note">
           {tr(
-            "With both plugins, YouTube Music itself is out of step: once its bar is moved (by hand or from the Edge), its mouse wheel starts again from a lower volume (bar at 65, one notch down: 33). Turning off “Exponential volume” in YouTube Music avoids it.",
-            "Avec les deux plugins, YouTube Music lui-même se décale : une fois sa barre bougée (à la main ou depuis l'Edge), sa molette repart d'un volume plus bas (barre à 65, un cran vers le bas : 33). Désactiver « Volume exponentiel » dans YouTube Music l'évite.",
+            "“Precise volume” does not know this curve: after the bar moves (by hand or from the Edge), its mouse wheel and arrow keys start again from the player's number (bar at 65, one notch down: 33). The Edge can only move the bar, so it cannot avoid it. Turning off “Precise volume” in YouTube Music does: its wheel then moves the bar 10 at a time.",
+            "« Volume précis » ne connaît pas cette courbe : une fois la barre bougée (à la main ou depuis l'Edge), sa molette et ses flèches repartent du chiffre du lecteur (barre à 65, un cran vers le bas : 33). L'Edge ne peut que bouger la barre, il ne peut pas l'éviter. Désactiver « Volume précis » dans YouTube Music l'évite : sa molette bouge alors la barre de 10 en 10.",
           )}
         </p>
       )}
