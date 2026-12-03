@@ -1,12 +1,31 @@
-# Raidtech Edge
+# Raidtech Edge — Discord control panel and touch hub for the CORSAIR XENEON EDGE
 
-A **free and open-source** ecosystem for the **CORSAIR XENEON EDGE** touchscreen: a single iCUE widget that works as a "super app" (home, app launcher, Discord, PC stats…) and a small PC companion, **Raidtech Edge Hub**, which does what a widget cannot do on its own (launch programs, talk to Discord, read the system…).
+> [!WARNING]
+> **Work in progress.** Raidtech Edge is still being developed and is **not finished**.
+> For now, **only the Discord module is functional**; the other modules (Home, Apps, System) are early previews
+> and may change or not work as expected. Feedback and bug reports are welcome in the
+> [issues](https://github.com/raidoudou/raidtech-edge/issues).
+
+**Raidtech Edge** is a **free and open-source iCUE widget** for the **CORSAIR XENEON EDGE** 14.5" touchscreen. It turns
+the Edge into a **Discord control panel** — voice channel, who is speaking, mute / deafen, channels, chat, direct
+messages, soundboard, notifications — controlled by touch, like a Stream Deck for Discord. A small Windows companion app,
+**Raidtech Edge Hub**, does what an iCUE widget cannot do on its own (talk to the Discord app, launch programs, read the system).
 
 Everything is **modular**: each feature is a module you add without touching the rest.
 
 The interface is in **English** by default; **French** is available as an option (see [Language](#language)).
 
 > Independent project, not affiliated with CORSAIR, Elgato or Discord.
+
+## Features (Discord module)
+
+- **Voice**: current voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
+- **Channels**: favorite and recent voice channels, every server and its channels with who is inside, join with one tap
+- **Chat**: voice channel chat or any text channel, images, GIFs, replies, reactions, send messages and quick replies
+- **Direct messages** and group DMs, **incoming call** banner (answer / ignore), mention and DM **notifications**
+- **Soundboard**, camera, screen share, microphone / output device, noise suppression, echo cancellation
+- **Streamer mode** (blurs messages and names), themes, adjustable interface size for the touchscreen
+- Works through Discord's official local RPC with your own Discord application: no token grabbing, no self-bot ([setup](docs/DISCORD.md))
 
 ## How it works
 
@@ -28,16 +47,20 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Writing a module: [docs
 
 ## Modules
 
-| Module | What it does |
-|---|---|
-| Home | Clock, date, mini stats, shortcuts to the modules |
-| Apps | Grid of apps to launch with one tap (Windows icons extracted automatically) |
-| Discord | Voice channel, who is speaking, mute / deafen, channels, chat, DMs, soundboard, notifications… ([setup](docs/DISCORD.md)) |
-| System | CPU, RAM, computer name, uptime |
+| Module | Status | What it does |
+|---|---|---|
+| Discord | ✅ Functional | Voice channel, who is speaking, mute / deafen, channels, chat, DMs, soundboard, notifications… ([setup](docs/DISCORD.md)) |
+| Home | 🚧 Preview | Clock, date, mini stats, shortcuts to the modules |
+| Apps | 🚧 Preview | Grid of apps to launch with one tap (Windows icons extracted automatically) |
+| System | 🚧 Preview | CPU, RAM, computer name, uptime |
+
+More modules are planned (media controls, volume mixer, temperatures, OBS…): see the [roadmap](docs/ROADMAP.md).
 
 ## Installation
 
-1. Run **`RaidtechEdgeHub.exe`** (nothing else to install: no Node.js, no administrator rights).
+Requirements: Windows 10/11, CORSAIR iCUE 5.47+, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module.
+
+1. Download **`RaidtechEdgeHub.exe`** from the [latest release](https://github.com/raidoudou/raidtech-edge/releases/latest) and run it (nothing else to install: no Node.js, no administrator rights).
    It installs itself for your account in `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, adds itself to the Start menu,
    **starts with Windows**, then runs in the background. To update by hand, just run the new `.exe`.
    To remove it: Windows Settings → Apps → **Raidtech Edge Hub** → Uninstall (your settings are kept).
@@ -109,6 +132,22 @@ The official CLI is installed with `npm install -g icuewidget-cli`.
 
 Interface texts are written in both languages where they are used: `tr("English", "Français")` (widget: `apps/widget/src/i18n.ts`,
 hub: `apps/hub/src/i18n.ts`).
+
+## FAQ
+
+**Can I control Discord from the CORSAIR XENEON EDGE?**
+Yes: that is what the Discord module does. Mute / deafen, join voice channels, read and send messages, play soundboard
+sounds and answer calls from the Edge's touchscreen.
+
+**Is it free?** Yes, free and open source (MIT license), with no account or subscription.
+
+**Does it break Discord's terms of service?** No. It only uses Discord's official local RPC, with a Discord application
+you create yourself. It never reads your account token and never runs as a self-bot.
+
+**Does it work with the iCUE Discord widget or the Stream Deck?** It is independent: it is its own iCUE widget for the
+XENEON EDGE and does not need a Stream Deck.
+
+**Is it finished?** Not yet: see the warning at the top. Only the Discord module is functional for now.
 
 ## Security
 

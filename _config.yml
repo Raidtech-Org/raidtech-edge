@@ -1,0 +1,26 @@
+# GitHub Pages site (https://raidoudou.github.io/raidtech-edge/): the README is the home page.
+title: Raidtech Edge — Discord control panel for the CORSAIR XENEON EDGE
+description: >-
+  Free, open-source iCUE widget that turns the CORSAIR XENEON EDGE touchscreen into a Discord control panel:
+  mute / deafen, voice channels, chat, direct messages, soundboard and notifications. Work in progress.
+url: https://raidoudou.github.io
+baseurl: /raidtech-edge
+lang: en
+author: Raidtech
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+exclude:
+  - apps/
+  - packages/
+  - node_modules/
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - tsconfig.base.json
+  - LICENSE
