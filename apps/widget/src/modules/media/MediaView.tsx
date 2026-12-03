@@ -332,14 +332,25 @@ function LinkPanel({ session }: { session: MediaSession }) {
 /** Under the player: the player's own volume once linked, else the PC's volume. */
 function PlayerVolume({ session, onLink }: { session: MediaSession | undefined; onLink(): void }) {
   const audio = useAudio();
+  const warn = !!session?.link && (session.link.status !== "ready" || !!session.link.message);
   if (session?.appVolume) {
     const id = session.id;
-    return <VolumeRow level={session.appVolume} label={session.app} icon={session.icon} name={session.app} set={(c) => setAppVolume(id, c)} />;
+    const row = <VolumeRow level={session.appVolume} label={session.app} icon={session.icon} name={session.app} set={(c) => setAppVolume(id, c)} />;
+    if (!warn) return row;
+    return (
+      <div class="media-volume-wrap">
+        <button class="media-link-chip" onClick={onLink} aria-label={session.link!.message ?? session.app}>
+          <AppIcon src={session.icon} name={session.app} />
+          <span class="media-link-dot" />
+        </button>
+        {row}
+      </div>
+    );
   }
   return (
     <div class="media-volume-wrap">
-      {session?.link && session.link.status !== "ready" && (
-        <button class={`media-link-chip ${session.link.status}`} onClick={onLink} aria-label={tr(`Link ${session.app}`, `Relier ${session.app}`)}>
+      {warn && (
+        <button class={`media-link-chip ${session!.link!.status}`} onClick={onLink} aria-label={tr(`Link ${session.app}`, `Relier ${session.app}`)}>
           <AppIcon src={session.icon} name={session.app} />
           <span class="media-link-dot" />
         </button>

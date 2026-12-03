@@ -57,6 +57,8 @@ export class YtmClient {
   private lastError = "";
   link: MediaLink = { app: "ytm", status: "off" };
   volume?: { volume: number; mute: boolean };
+  /** What the hub set last: shown while YouTube Music does not report its own volume. */
+  private mine?: { volume: number; mute: boolean; at: number };
 
   constructor(dir: string, opts: { configFile?: string; fetch?: typeof fetch } = {}) {
     this.tokenFile = path.join(dir, "youtube-music.json");
@@ -105,9 +107,22 @@ export class YtmClient {
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const v = (await res.json()) as { state?: number; isMuted?: boolean };
-      this.volume = { volume: Math.round(Math.max(0, Math.min(100, Number(v.state) || 0))), mute: !!v.isMuted };
+      const reported = { volume: Math.round(Math.max(0, Math.min(100, Number(v.state) || 0))), mute: !!v.isMuted };
       this.lastError = "";
-      this.set("ready");
+      // The plugin answers {0, not muted} until YouTube Music tells it the volume, which it does only
+      // when its player starts: with the plugin turned on later, it says 0 whatever the real volume.
+      const unknown = reported.volume === 0 && !reported.mute;
+      if (!unknown) this.mine = undefined;
+      const mine = this.mine;
+      if (unknown && mine) {
+        this.volume = { volume: mine.volume, mute: mine.mute };
+        // Still 0 well after we changed it: YouTube Music does not report it.
+        const stale = mine.volume > 0 && Date.now() - mine.at > 3000;
+        this.set("ready", stale ? tr("YouTube Music does not report its volume: restart YouTube Music", "YouTube Music ne donne pas son volume : redémarre YouTube Music") : undefined);
+      } else {
+        this.volume = reported;
+        this.set("ready");
+      }
     } catch (err) {
       // Plugin enabled but nothing answers: YouTube Music was just started, or the port changed.
       this.lastError = (err as Error).message;
@@ -157,6 +172,7 @@ export class YtmClient {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       this.volume.mute = mute;
     }
+    if (this.volume) this.mine = { ...this.volume, at: Date.now() };
   }
 
   /** The current song, with its full-size artwork URL. */

@@ -81,6 +81,24 @@ test("YouTube Music: plugin off, then allow, volume and mute", async () => {
   assert.equal(again.link.status, "ready");
 });
 
+test("YouTube Music: a plugin that always says 0 keeps the volume the Edge set", async (t) => {
+  // Plugin turned on after YouTube Music started: its volume cache stays empty, GET says {0, false}.
+  const fetchImpl = fakeFetch((url) => (url.pathname === "/api/v1/volume" ? Response.json({ state: 0, isMuted: false }) : new Response(null, { status: 204 })));
+  const c = new YtmClient(dir(), { configFile: ytmConfig({ enabled: true, authStrategy: "NONE" }), fetch: fetchImpl });
+  await c.refresh();
+  assert.deepEqual(c.volume, { volume: 0, mute: false });
+  await c.setVolume(60);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await c.refresh();
+  assert.deepEqual(c.volume, { volume: 60, mute: false }, "the bar does not jump back to 0");
+  assert.equal(c.link.message, undefined);
+  t.mock.timers.tick(5000);
+  await c.refresh();
+  assert.equal(c.volume!.volume, 60);
+  assert.equal(c.link.status, "ready");
+  assert.match(c.link.message!, /restart YouTube Music/);
+});
+
 test("YouTube Music: refused in its dialog", async () => {
   const c = new YtmClient(dir(), { configFile: ytmConfig({ enabled: true }), fetch: fakeFetch(() => new Response(null, { status: 403 })) });
   await c.connect();
