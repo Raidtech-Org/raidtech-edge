@@ -22,10 +22,26 @@
   --dc-red: #da373c;
   --dc-yellow: #f0b232;
   --dc-link: #00a8fc;
+  /* Page behind the cards, floating panels (popover, popups, call banner), chat well. */
+  --dc-page:
+    radial-gradient(120% 90% at 85% -10%, color-mix(in srgb, var(--dc-blurple) 22%, transparent), transparent 55%),
+    radial-gradient(90% 80% at -10% 110%, color-mix(in srgb, var(--dc-blurple) 12%, transparent), transparent 60%),
+    #111214;
+  --dc-float: #111214;
+  --dc-well: rgb(0 0 0 / 0.18);
+  --dc-soft: rgb(255 255 255 / 0.03);
+  --dc-shadow: rgb(0 0 0 / 0.35);
+  /* A key that is "on" (camera, screen share): light on dark themes. */
+  --dc-on-bg: #fff;
+  --dc-on-fg: #111214;
+  /* Text on an accent-tinted background (mentions, own reactions, pinned). */
+  --dc-accent-text: color-mix(in srgb, var(--dc-blurple) 35%, #fff);
   --gap: clamp(10px, 1.8cqh, 16px);
   --tap: 64px;
   --speak: var(--dc-green);
   --danger: var(--dc-red);
+  /* Animation speed: 1, or 0 with animations off (each animation then shows its end at once). */
+  --t: 1;
 
   /* Fill the whole stage (over its padding), with our own padding. Absolute, not negative
      margins: those are zoomed too and made the stage scroll a few pixels under the finger. */
@@ -37,10 +53,8 @@
   padding: var(--gap);
   overflow: hidden;
   overscroll-behavior: none;
-  background:
-    radial-gradient(120% 90% at 85% -10%, rgb(88 101 242 / 0.22), transparent 55%),
-    radial-gradient(90% 80% at -10% 110%, rgb(88 101 242 / 0.12), transparent 60%),
-    #111214;
+  isolation: isolate;
+  background: var(--dc-page);
   color: var(--dc-text);
   font-family: "gg sans", "Noto Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
@@ -107,7 +121,7 @@
   border-radius: 22px;
   border: 1px solid var(--dc-line);
   background: var(--dc-card);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  box-shadow: 0 10px 30px var(--dc-shadow);
   overflow: hidden;
 }
 .dc-card[hidden] {
@@ -153,13 +167,13 @@
   box-shadow: 0 0 24px rgb(218 55 60 / 0.35);
 }
 .dc-key.on {
-  background: #fff;
-  color: #111214;
+  background: var(--dc-on-bg);
+  color: var(--dc-on-fg);
 }
 .dc-key.leave {
   background: rgb(218 55 60 / 0.16);
   border-color: rgb(218 55 60 / 0.4);
-  color: #ff6b6f;
+  color: var(--dc-leave, #ff6b6f);
 }
 .dc-key.leave.holding {
   animation: key-hold 0.7s linear forwards;
@@ -532,7 +546,7 @@
   background: var(--dc-red);
   box-shadow: 0 0 0 4px var(--dc-bg1), 0 2px 10px rgb(0 0 0 / 0.5);
   color: #fff;
-  animation: flag-in 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
+  animation: flag-in calc(var(--t) * 0.3s) cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
 }
 @keyframes flag-in {
   from {
@@ -603,9 +617,9 @@
   overflow: auto;
   padding: 16px;
   border-radius: 20px;
-  background: #111214;
+  background: var(--dc-float);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
-  animation: enter 0.15s ease-out;
+  animation: dc-pop-in calc(var(--t) * 0.22s) cubic-bezier(0.2, 1.3, 0.5, 1) backwards;
   --bar-fill: var(--dc-green);
   --bar-rest: var(--dc-bg3);
 }
@@ -847,8 +861,8 @@
   color: var(--dc-blurple);
 }
 .dc-pin.labeled.on {
-  background: rgb(88 101 242 / 0.2);
-  color: #c9cdfb;
+  background: color-mix(in srgb, var(--dc-blurple) 20%, transparent);
+  color: var(--dc-accent-text);
 }
 .dc-pin:active {
   background: var(--dc-hover);
@@ -1230,7 +1244,7 @@
   margin: 0 8px;
   padding: 10px 0 14px;
   border-radius: 16px;
-  background: rgb(0 0 0 / 0.18);
+  background: var(--dc-well);
   overflow-y: auto;
   -webkit-user-select: text;
   user-select: text;
@@ -1319,8 +1333,8 @@
 .dc-mention {
   padding: 0 2px;
   border-radius: 3px;
-  background: rgb(88 101 242 / 0.3);
-  color: #c9cdfb;
+  background: color-mix(in srgb, var(--dc-blurple) 30%, transparent);
+  color: var(--dc-accent-text);
   font-weight: 500;
 }
 .dc-emoji {
@@ -1341,7 +1355,7 @@
   margin: 14px 16px 0;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.03);
+  background: var(--dc-soft);
   color: var(--dc-muted);
   font-size: 16px;
 }
@@ -1482,7 +1496,7 @@
 }
 .dc-reaction.me {
   border-color: var(--dc-blurple);
-  background: rgb(88 101 242 / 0.15);
+  background: color-mix(in srgb, var(--dc-blurple) 15%, transparent);
 }
 .dc-reaction b {
   color: var(--dc-muted);
@@ -1490,7 +1504,7 @@
   font-weight: 600;
 }
 .dc-reaction.me b {
-  color: #c9cdfb;
+  color: var(--dc-accent-text);
 }
 /* Full-screen picture: covers the whole widget, whole image always visible. */
 .dc-lightbox {
@@ -1591,15 +1605,15 @@
   width: min(92%, 600px);
   padding: 8px 8px 8px 12px;
   border-radius: 48px;
-  background: #111214;
+  background: var(--dc-float);
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.6), 0 0 0 2px var(--dc-green);
   transform: translateX(-50%);
-  animation: ring-in 0.25s ease-out;
+  animation: ring-in calc(var(--t) * 0.4s) cubic-bezier(0.2, 1.4, 0.5, 1) backwards;
 }
 @keyframes ring-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 12px);
+    transform: translate(-50%, 40px) scale(0.9);
   }
 }
 .dc-ring-text {
@@ -1667,14 +1681,14 @@
   min-height: 76px;
   padding: 10px 8px 10px 12px;
   border-radius: 18px;
-  background: #111214;
+  background: var(--dc-float);
   text-align: left;
   cursor: pointer;
 }
 .dc-popup {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
   border: 1px solid var(--dc-line);
-  animation: enter 0.2s ease-out;
+  animation: dc-slide-up calc(var(--t) * 0.35s) cubic-bezier(0.2, 1.3, 0.5, 1) backwards;
 }
 .dc-popup-text {
   display: grid;
@@ -1827,7 +1841,10 @@
   place-items: center;
   padding: 16px;
   background: rgb(0 0 0 / 0.65);
-  animation: enter 0.15s ease-out;
+  animation: dc-fade calc(var(--t) * 0.2s) ease-out backwards;
+}
+.dc-sheet-backdrop > .dc-sheet {
+  animation: dc-sheet-in calc(var(--t) * 0.3s) cubic-bezier(0.2, 1.2, 0.5, 1) backwards;
 }
 .dc-sheet {
   display: flex;
@@ -1871,6 +1888,10 @@
   border-radius: 20px;
   background: var(--dc-bg1);
   overflow: auto;
+}
+/* Never squeeze the rows: the column scrolls instead. */
+.dc-settings-col > * {
+  flex-shrink: 0;
 }
 .dc-settings-col:empty {
   display: none;
@@ -2030,7 +2051,7 @@
   height: 30px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.15s;
+  transition: transform calc(var(--t) * 0.3s) cubic-bezier(0.3, 1.6, 0.6, 1);
 }
 .dc-switch.on {
   background: var(--dc-green);
@@ -2368,4 +2389,494 @@
 }
 .dc-member-call svg {
   width: 20px;
+}
+
+/* ======================================================================
+   Themes: each one only redefines the --dc-* colors (and adds a decor layer).
+   ====================================================================== */
+
+.discord[data-theme="light"] {
+  --dc-bg0: #e3e5e8;
+  --dc-bg1: #f2f3f5;
+  --dc-bg2: #ffffff;
+  --dc-bg3: #e8eaed;
+  --dc-card: rgb(255 255 255 / 0.92);
+  --dc-hover: #e3e5e8;
+  --dc-active: #d4d7dc;
+  --dc-line: rgb(0 0 0 / 0.08);
+  --dc-text: #313338;
+  --dc-head: #060607;
+  --dc-muted: #5c5e66;
+  --dc-faint: #80848e;
+  --dc-green: #248046;
+  --dc-yellow: #c27c0e;
+  --dc-link: #006ce7;
+  --dc-page:
+    radial-gradient(120% 90% at 85% -10%, color-mix(in srgb, var(--dc-blurple) 16%, transparent), transparent 55%),
+    radial-gradient(90% 80% at -10% 110%, color-mix(in srgb, var(--dc-blurple) 10%, transparent), transparent 60%),
+    #e6e8ec;
+  --dc-float: #ffffff;
+  --dc-well: rgb(0 0 0 / 0.035);
+  --dc-soft: rgb(0 0 0 / 0.035);
+  --dc-shadow: rgb(30 31 34 / 0.12);
+  --dc-on-bg: #1e1f22;
+  --dc-on-fg: #fff;
+  --dc-accent-text: color-mix(in srgb, var(--dc-blurple) 80%, #000);
+  --dc-leave: var(--dc-red);
+  color-scheme: light;
+}
+/* White labels on the volume bars need a darker unfilled part. */
+.discord[data-theme="light"] .dc-sheet,
+.discord[data-theme="light"] .dc-pop {
+  --bar-rest: #a9aeb6;
+}
+.discord[data-theme="light"] .dc-sheet-backdrop {
+  background: rgb(30 31 34 / 0.4);
+}
+.discord[data-theme="light"] .dc-popup,
+.discord[data-theme="light"] .dc-pop,
+.discord[data-theme="light"] .dc-ring {
+  box-shadow: 0 10px 30px rgb(30 31 34 / 0.2);
+}
+.discord[data-theme="light"] .dc-ring {
+  box-shadow: 0 10px 30px rgb(30 31 34 / 0.2), 0 0 0 2px var(--dc-green);
+}
+
+/* AMOLED: true black everywhere (pixels off on OLED), thin outlines to separate the cards. */
+.discord[data-theme="amoled"] {
+  --dc-bg0: #000;
+  --dc-bg1: #09090a;
+  --dc-bg2: #0e0e10;
+  --dc-bg3: #19191c;
+  --dc-card: #000;
+  --dc-hover: #16161a;
+  --dc-active: #212126;
+  --dc-line: rgb(255 255 255 / 0.1);
+  --dc-page: #000;
+  --dc-float: #0b0b0d;
+  --dc-well: #000;
+  --dc-soft: rgb(255 255 255 / 0.04);
+  --dc-shadow: transparent;
+}
+
+/* Sakura: pink night, cherry petals drifting behind the cards. */
+.discord[data-theme="sakura"] {
+  --dc-bg0: #170e16;
+  --dc-bg1: #261924;
+  --dc-bg2: #2e1f2c;
+  --dc-bg3: #3e2a3a;
+  --dc-card: rgb(38 25 36 / 0.9);
+  --dc-hover: #382536;
+  --dc-active: #4a3047;
+  --dc-line: rgb(255 170 210 / 0.12);
+  --dc-text: #f2dbe7;
+  --dc-head: #fff1f7;
+  --dc-muted: #c49db3;
+  --dc-faint: #9a7a8d;
+  --dc-blurple: #ff6fae;
+  --dc-link: #ff9fcf;
+  --dc-page:
+    radial-gradient(110% 90% at 90% -10%, rgb(255 111 174 / 0.28), transparent 55%),
+    radial-gradient(90% 80% at -10% 110%, rgb(170 120 255 / 0.2), transparent 60%),
+    #130b12;
+  --dc-float: #1d121b;
+  --dc-accent-text: #ffc4de;
+}
+.discord[data-theme="sakura"]::after {
+  content: "";
+  position: absolute;
+  inset: -880px 0 0 -440px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(9px 5px at 40px 60px, rgb(255 183 213 / 0.7), transparent),
+    radial-gradient(6px 4px at 190px 150px, rgb(255 205 226 / 0.55), transparent),
+    radial-gradient(8px 5px at 330px 40px, rgb(255 160 200 / 0.6), transparent),
+    radial-gradient(5px 3px at 110px 290px, rgb(255 220 235 / 0.5), transparent),
+    radial-gradient(10px 6px at 280px 330px, rgb(255 170 205 / 0.55), transparent),
+    radial-gradient(6px 4px at 400px 220px, rgb(255 200 225 / 0.5), transparent);
+  background-size: 440px 440px;
+  animation: petals calc(var(--t) * 40s) linear infinite;
+}
+@keyframes petals {
+  to {
+    transform: translate(440px, 880px);
+  }
+}
+
+/* Néon: synthwave night, glowing outlines, a grid scrolling at the bottom. */
+.discord[data-theme="neon"] {
+  --dc-bg0: #07051a;
+  --dc-bg1: #110c2c;
+  --dc-bg2: #161036;
+  --dc-bg3: #231a4c;
+  --dc-card: rgb(17 12 44 / 0.88);
+  --dc-hover: #1f1745;
+  --dc-active: #2b215e;
+  --dc-line: rgb(0 229 255 / 0.18);
+  --dc-text: #dfe4ff;
+  --dc-head: #ffffff;
+  --dc-muted: #9b9fd6;
+  --dc-faint: #6f72a8;
+  --dc-blurple: #b14aff;
+  --dc-green: #2bf59a;
+  --dc-link: #00e5ff;
+  --dc-page:
+    radial-gradient(100% 80% at 90% -10%, rgb(255 46 196 / 0.3), transparent 55%),
+    radial-gradient(90% 70% at 0% 110%, rgb(0 229 255 / 0.2), transparent 60%),
+    #07051a;
+  --dc-float: #0d0924;
+  --dc-shadow: rgb(0 229 255 / 0.08);
+  --dc-accent-text: #e8c6ff;
+}
+.discord[data-theme="neon"] .dc-card,
+.discord[data-theme="neon"] .dc-key:not(.holding, .danger) {
+  box-shadow: 0 0 22px rgb(0 229 255 / 0.08), inset 0 0 0 1px rgb(0 229 255 / 0.06);
+}
+.discord[data-theme="neon"] .dc-key.danger {
+  box-shadow: 0 0 26px rgb(255 46 96 / 0.55);
+}
+.discord[data-theme="neon"] .dc-seg button.on,
+.discord[data-theme="neon"] .dc-join,
+.discord[data-theme="neon"] .dc-send:not(:disabled) {
+  box-shadow: 0 0 18px rgb(177 74 255 / 0.6);
+}
+.discord[data-theme="neon"] .dc-head-title strong,
+.discord[data-theme="neon"] .dc-channels-title {
+  text-shadow: 0 0 14px rgb(0 229 255 / 0.45);
+}
+.discord[data-theme="neon"]::after {
+  content: "";
+  position: absolute;
+  left: -60%;
+  right: -60%;
+  bottom: -30%;
+  height: 80%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 229 255 / 0.22) 0 2px, transparent 2px 90px),
+    repeating-linear-gradient(0deg, rgb(255 46 196 / 0.22) 0 2px, transparent 2px 90px);
+  transform-origin: 50% 100%;
+  transform: perspective(600px) rotateX(62deg);
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 80%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 80%);
+  animation: neon-grid calc(var(--t) * 3s) linear infinite;
+}
+@keyframes neon-grid {
+  to {
+    transform: perspective(600px) rotateX(62deg) translateY(90px);
+  }
+}
+
+/* Océan: deep teal, soft light moving slowly like under water. */
+.discord[data-theme="ocean"] {
+  --dc-bg0: #03101a;
+  --dc-bg1: #0a1c27;
+  --dc-bg2: #0d222f;
+  --dc-bg3: #15313f;
+  --dc-card: rgb(10 28 39 / 0.9);
+  --dc-hover: #12303f;
+  --dc-active: #1a3c4e;
+  --dc-line: rgb(45 212 191 / 0.12);
+  --dc-text: #d4ecef;
+  --dc-head: #effdfb;
+  --dc-muted: #8db3ba;
+  --dc-faint: #688d95;
+  --dc-blurple: #0f9f91;
+  --dc-link: #5eead4;
+  --dc-page:
+    radial-gradient(110% 90% at 80% -10%, rgb(45 212 191 / 0.2), transparent 55%),
+    radial-gradient(90% 80% at -10% 110%, rgb(56 130 246 / 0.2), transparent 60%),
+    #03101a;
+  --dc-float: #071822;
+  --dc-accent-text: #a7f3e8;
+}
+.discord[data-theme="ocean"]::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(30% 40% at 30% 40%, rgb(94 234 212 / 0.1), transparent 70%),
+    radial-gradient(25% 35% at 70% 70%, rgb(56 189 248 / 0.1), transparent 70%);
+  animation: ocean-drift calc(var(--t) * 18s) ease-in-out infinite alternate;
+}
+@keyframes ocean-drift {
+  to {
+    transform: translate(6%, -5%) scale(1.15) rotate(6deg);
+  }
+}
+
+/* Theme switch: colors fade instead of jumping. */
+.dc-card,
+.dc-key,
+.dc-seg,
+.dc-vcard,
+.dc-tcard,
+.dc-dm {
+  transition-property: background-color, border-color, color, box-shadow, transform, filter;
+  transition-duration: calc(var(--t) * 0.35s), calc(var(--t) * 0.35s), calc(var(--t) * 0.35s), calc(var(--t) * 0.2s), 0.1s, 0.1s;
+}
+
+/* ---------- theme picker (settings) ---------- */
+
+.dc-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.dc-theme {
+  display: grid;
+  gap: 8px;
+  min-height: 92px;
+  padding: 8px 8px 10px;
+  border-radius: 16px;
+  background: var(--dc-bg2);
+  color: var(--dc-muted);
+  font-size: 15px;
+  font-weight: 500;
+  transition: box-shadow 0.2s, color 0.2s, transform 0.1s;
+}
+.dc-theme:active {
+  transform: scale(0.95);
+}
+.dc-theme-swatch {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--dc-line);
+  background:
+    radial-gradient(circle at 78% 50%, var(--s2) 0 9px, transparent 10px),
+    linear-gradient(135deg, var(--s0) 0 45%, var(--s1) 45%);
+}
+.dc-theme.on {
+  color: var(--dc-head);
+  box-shadow: inset 0 0 0 2px var(--dc-blurple);
+}
+.dc-theme.on .dc-theme-swatch {
+  animation: dc-icon-pop calc(var(--t) * 0.4s) ease-out backwards;
+}
+
+/* ======================================================================
+   Animations. Durations are multiplied by --t: 0 with "Animations" off.
+   Entrance animations use fill "backwards" only, so they never hold a
+   transform after they end (the drag & drop and :active scale keep working).
+   ====================================================================== */
+
+.discord.calm {
+  --t: 0;
+}
+
+@keyframes dc-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes dc-swap {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes dc-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes dc-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.96);
+  }
+}
+@keyframes dc-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+  }
+}
+@keyframes dc-person-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes dc-icon-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+}
+@keyframes dc-shake {
+  20% {
+    transform: rotate(-14deg) scale(1.1);
+  }
+  45% {
+    transform: rotate(12deg) scale(1.1);
+  }
+  70% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes dc-live {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Tab switch (call / channels / chat): the new content slides in. */
+.dc-main-body > * {
+  animation: dc-swap calc(var(--t) * 0.3s) cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+/* Lists: cards rise one after the other. */
+.dc-vcard,
+.dc-tcard,
+.dc-dm,
+.dc-stile,
+.dc-member,
+.dc-sound,
+.dc-inbox-group,
+.dc-choice {
+  --i: 0;
+  animation: dc-rise calc(var(--t) * 0.35s) cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation-delay: calc(var(--t) * var(--i) * 30ms);
+}
+.dc-server {
+  --i: 0;
+  animation: dc-pop-in calc(var(--t) * 0.3s) cubic-bezier(0.2, 1.3, 0.5, 1) backwards;
+  animation-delay: calc(var(--t) * var(--i) * 25ms);
+}
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(2) { --i: 1; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(3) { --i: 2; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(4) { --i: 3; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(5) { --i: 4; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(6) { --i: 5; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(7) { --i: 6; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(8) { --i: 7; }
+:is(.dc-vcard, .dc-tcard, .dc-dm, .dc-stile, .dc-member, .dc-sound, .dc-inbox-group, .dc-choice, .dc-server):nth-child(n + 9) { --i: 8; }
+
+/* Call: people pop in when they join; the keys' icons bounce when their state changes. */
+.dc-person {
+  animation: dc-person-in calc(var(--t) * 0.45s) cubic-bezier(0.2, 1.4, 0.5, 1) backwards;
+}
+.dc-key.on svg,
+.dc-seg button.on svg,
+.dc-star.on svg,
+.dc-pin.on svg,
+.dc-sound-fav.on svg {
+  animation: dc-icon-pop calc(var(--t) * 0.4s) ease-out backwards;
+}
+.dc-key.danger svg {
+  animation: dc-shake calc(var(--t) * 0.5s) ease-out backwards;
+}
+.dc-seg button {
+  transition: background-color calc(var(--t) * 0.25s), color calc(var(--t) * 0.25s);
+}
+
+/* Chat: the newest message slides up. */
+.dc-msg:last-child,
+.dc-sysmsg:last-child {
+  animation: dc-rise calc(var(--t) * 0.35s) cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.dc-reaction {
+  animation: dc-pop-in calc(var(--t) * 0.3s) cubic-bezier(0.2, 1.4, 0.5, 1) backwards;
+}
+
+/* Counters pop when they appear (keyed per value by Preact only when they mount). */
+.dc-badge-count,
+.dc-server-badge,
+.dc-dm-count,
+.dc-inbox-count {
+  animation: dc-pop-in calc(var(--t) * 0.35s) cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
+}
+
+/* Call timer: a small blinking "live" dot. */
+.dc-timer::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 8px 2px 0;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  animation: dc-live calc(var(--t) * 1.6s) ease-in-out infinite;
+}
+
+/* ======================================================================
+   Reactive ambiance: a glow layer behind the cards follows the call.
+   green: someone speaks (stronger when it's you) · red: mic / sound cut ·
+   pulsing accent: a call is ringing.
+   ====================================================================== */
+
+@property --r-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+.discord.reactive {
+  --r-color: transparent;
+  transition: --r-color calc(var(--t) * 0.5s) ease;
+}
+.discord.reactive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 70% at 50% 115%, var(--r-color), transparent 70%),
+    radial-gradient(45% 60% at 0% 50%, var(--r-color), transparent 70%),
+    radial-gradient(45% 60% at 100% 50%, var(--r-color), transparent 70%);
+}
+.discord.reactive.r-call {
+  --r-color: color-mix(in srgb, var(--dc-blurple) 12%, transparent);
+}
+.discord.reactive.r-speaking {
+  --r-color: rgb(35 165 90 / 0.24);
+}
+.discord.reactive.r-speaking::before {
+  animation: r-breathe calc(var(--t) * 1.4s) ease-in-out infinite;
+}
+.discord.reactive.r-self {
+  --r-color: rgb(35 165 90 / 0.38);
+}
+/* Mic / sound cut wins over speaking: you must see you can't be heard. */
+.discord.reactive.r-mute {
+  --r-color: rgb(218 55 60 / 0.24);
+}
+.discord.reactive.r-deaf {
+  --r-color: rgb(218 55 60 / 0.36);
+}
+.discord.reactive.r-mute::before,
+.discord.reactive.r-deaf::before {
+  animation: none;
+}
+.discord.reactive.r-ringing {
+  --r-color: color-mix(in srgb, var(--dc-blurple) 45%, transparent);
+}
+.discord.reactive.r-ringing::before {
+  animation: r-breathe calc(var(--t) * 0.9s) ease-in-out infinite;
+}
+@keyframes r-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* The cards themselves take a faint tint of the ambiance. */
+.discord.reactive.r-speaking .dc-main,
+.discord.reactive.r-mute .dc-main,
+.discord.reactive.r-deaf .dc-main {
+  border-color: var(--r-color);
 }

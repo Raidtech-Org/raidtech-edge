@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordState } from "@raidtech/protocol";
 import { loadPref, savePref, useCompact } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
-import { ChannelsIcon, ChatIcon, HeadphonesIcon, HeadsetIcon, PeopleIcon } from "../../icons.tsx";
+import { ChannelsIcon, ChatIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { dismissPopup, useDiscord, usePlaces } from "./store.ts";
+import { reactiveClasses, useAnimations, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
 function Message({ title, text, children }: { title: string; text?: string; children?: preact.ComponentChildren }) {
   return (
     <div class="hub-missing dc-message">
       <span class="hub-missing-icon">
-        <HeadsetIcon />
+        <DiscordIcon />
       </span>
       <strong>{title}</strong>
       {text && <p>{text}</p>}
@@ -104,6 +105,9 @@ function Ready({ state }: { state: DiscordState }) {
   const call = useDiscordCall();
   const [streamer, setStreamer] = useState(() => loadPref(STREAMER, false));
   const [compact] = useCompact();
+  const [theme] = useTheme();
+  const [reactive] = useReactive();
+  const [animations] = useAnimations();
   const [scale, setScale] = useState(() => {
     const v = loadPref<number>(SCALE, DEFAULT_SCALE);
     return SCALES.some(([s]) => s === v) ? v : DEFAULT_SCALE;
@@ -143,8 +147,9 @@ function Ready({ state }: { state: DiscordState }) {
 
   return (
     <div
-      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}${compact ? " compact" : ""}`}
+      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}${compact ? " compact" : ""}${animations ? "" : " calm"}${reactive ? ` ${reactiveClasses(state)}` : ""}`}
       data-tab={mainTab}
+      data-theme={theme}
       ref={root}
       style={scale !== 1 ? { zoom: scale } : undefined}
     >

@@ -15,6 +15,7 @@ import { HUB_HTTP, hub } from "../../hub.ts";
 import { loadPref } from "../../hooks.ts";
 import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
 import { useDms } from "./store.ts";
+import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
 
@@ -112,6 +113,48 @@ function Switch(props: { label: string; hint?: string; on: boolean; onToggle(): 
   );
 }
 
+/** Settings column: interface size, theme, reactive background, animations. */
+function AppearanceColumn(props: { scale: number; onScale(v: number): void }) {
+  const [theme, setTheme] = useTheme();
+  const [reactive, setReactive] = useReactive();
+  const [animations, setAnimations] = useAnimations();
+  return (
+    <section class="dc-settings-col">
+      <h4 class="dc-cat">Apparence</h4>
+      <div class="dc-themes" role="radiogroup" aria-label="Thème">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={theme === t.id}
+            class={`dc-theme${theme === t.id ? " on" : ""}`}
+            onClick={() => setTheme(t.id)}
+            style={{ "--s0": t.swatch[0], "--s1": t.swatch[1], "--s2": t.swatch[2] }}
+          >
+            <span class="dc-theme-swatch" />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+      <Switch
+        label="Ambiance réactive"
+        hint="Le fond s'anime quand on parle, devient rouge micro ou son coupé, pulse quand on t'appelle."
+        on={reactive}
+        onToggle={() => setReactive(!reactive)}
+      />
+      <Switch label="Animations" hint="À couper si l'Edge rame." on={animations} onToggle={() => setAnimations(!animations)} />
+      <span class="dc-field-label">Taille de l'interface</span>
+      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
+        {SCALES.map(([s, label]) => (
+          <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function AudioSheet(props: {
   state: DiscordState;
   onClose(): void;
@@ -165,15 +208,8 @@ export function AudioSheet(props: {
           </button>
         ))}
       </div>
-      <h4 class="dc-cat">Taille de l'interface</h4>
-      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
-        {SCALES.map(([s, label]) => (
-          <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
-            {label}
-          </button>
-        ))}
-      </div>
       </section>
+      <AppearanceColumn scale={props.scale} onScale={props.onScale} />
       <section class="dc-settings-col">
         <DevicePicker label="Micro" devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
       </section>

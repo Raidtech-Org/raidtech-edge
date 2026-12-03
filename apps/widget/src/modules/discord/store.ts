@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
 import { hub } from "../../hub.ts";
+import { HeadphonesIcon, MicIcon } from "../../icons.tsx";
+import type { ModuleAlert } from "../types.ts";
 
 /**
  * Discord state shared by the view, the dock badge and the home card:
@@ -147,9 +149,17 @@ export function useDms() {
   return dms;
 }
 
-/** Red dot on the dock / home card while the mic or the sound is cut. */
-export function useDiscordAlert(): boolean {
+const DeafIcon = () => HeadphonesIcon({ off: true });
+const MuteIcon = () => MicIcon({ off: true });
+
+/**
+ * Red badge on the dock / home card: with the headset or mic icon while the sound or the mic
+ * is cut; a plain dot for a call ringing or unread DMs/mentions.
+ */
+export function useDiscordAlert(): ModuleAlert {
   const { state } = useDiscord();
-  // Mic/sound cut, a call ringing, or unread DMs/mentions.
-  return state?.status === "ready" && (state.mute || state.deaf || !!state.ringing || state.unread > 0);
+  if (state?.status !== "ready") return false;
+  if (state.deaf) return { icon: DeafIcon, key: "deaf", label: "Son coupé" };
+  if (state.mute) return { icon: MuteIcon, key: "mute", label: "Micro coupé" };
+  return !!state.ringing || state.unread > 0;
 }

@@ -42,7 +42,7 @@ const options = {
 if (dev) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
-  const { port } = await ctx.serve({ servedir: dist, port: 5173, host: "localhost" });
+  const { port } = await ctx.serve({ servedir: dist, port: Number(process.env.PORT) || 5173, host: "localhost" });
   console.log(`\n  Preview: http://localhost:${port}/widget/preview.html  (needs "pnpm hub" running)\n`);
 } else {
   await esbuild.build(options);

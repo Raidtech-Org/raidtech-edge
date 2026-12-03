@@ -122,6 +122,33 @@ code {
   border-radius: 50%;
   background: #ef4444;
   box-shadow: 0 0 0 3px var(--surface), 0 0 10px #ef4444;
+  animation: alert-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+/* Red badge with an icon (Discord: mic or sound cut): bigger than the dot, icon in white. */
+.alert-dot.with-icon {
+  top: -22%;
+  right: -26%;
+  display: grid;
+  place-items: center;
+  width: 58%;
+  min-width: 18px;
+  max-width: 28px;
+  color: #fff;
+}
+.dock-btn .alert-dot.with-icon svg,
+.alert-dot.with-icon svg {
+  width: 70%;
+  height: 70%;
+  stroke-width: 2.6;
+}
+.module-card-icon .alert-dot.with-icon {
+  max-width: 40px;
+}
+@keyframes alert-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
 }
 .module-card-icon {
   position: relative;
