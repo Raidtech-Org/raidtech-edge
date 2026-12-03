@@ -16,18 +16,28 @@ interface PluginConfig {
   port: number;
   /** "NONE": no token needed. */
   auth: string;
+  /**
+   * The volume bar's value saved by the "Precise volume" plugin. With "Exponential volume" on, the API
+   * reports the volume after its curve (bar 50 -> 20), so this is the number the user sees.
+   */
+  barVolume?: number;
 }
 
 /** The "API Server" plugin's settings, from YouTube Music's own config file. */
 export function readPluginConfig(configFile: string): PluginConfig | undefined {
   try {
-    const cfg = JSON.parse(fs.readFileSync(configFile, "utf8")) as { plugins?: Record<string, { enabled?: boolean; port?: number; authStrategy?: string }> };
+    type Plugin = { enabled?: boolean; port?: number; authStrategy?: string; savedVolume?: number };
+    const cfg = JSON.parse(fs.readFileSync(configFile, "utf8")) as { plugins?: Record<string, Plugin> };
     const p = cfg.plugins?.["api-server"];
-    return {
+    const precise = cfg.plugins?.["precise-volume"];
+    const saved = precise?.savedVolume;
+    const out: PluginConfig = {
       enabled: !!p?.enabled,
       port: Number.isInteger(p?.port) && p!.port! > 0 && p!.port! < 65536 ? p!.port! : DEFAULT_PORT,
       auth: p?.authStrategy ?? "AUTH_AT_FIRST",
     };
+    if (precise?.enabled && typeof saved === "number" && Number.isFinite(saved)) out.barVolume = Math.round(Math.max(0, Math.min(100, saved)));
+    return out;
   } catch {
     return undefined;
   }
@@ -111,6 +121,14 @@ export class YtmClient {
       this.lastError = "";
       // The plugin answers {0, not muted} until YouTube Music tells it the volume, which it does only
       // when its player starts: with the plugin turned on later, it says 0 whatever the real volume.
+      // "Precise volume" saves the bar's own value: right even with "Exponential volume" on.
+      // Just after a change from the Edge, its file may not be written yet: keep what we set.
+      if (plugin.barVolume !== undefined) {
+        const recent = this.mine && Date.now() - this.mine.at < 3000 ? this.mine : undefined;
+        this.volume = { volume: recent ? recent.volume : plugin.barVolume, mute: recent ? recent.mute : reported.mute };
+        this.set("ready");
+        return;
+      }
       const unknown = reported.volume === 0 && !reported.mute;
       if (!unknown) this.mine = undefined;
       const mine = this.mine;

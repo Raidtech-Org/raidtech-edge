@@ -99,6 +99,21 @@ test("YouTube Music: a plugin that always says 0 keeps the volume the Edge set",
   assert.match(c.link.message!, /restart YouTube Music/);
 });
 
+test("YouTube Music: with Exponential volume, the bar's value comes from Precise volume", async () => {
+  // Bar at 50 with the cube curve: the API says 20, Precise volume saved 50.
+  const file = path.join(dir(), "config.json");
+  const write = (saved: number) =>
+    fs.writeFileSync(file, JSON.stringify({ plugins: { "api-server": { enabled: true, authStrategy: "NONE" }, "precise-volume": { enabled: true, savedVolume: saved }, "exponential-volume": { enabled: true } } }));
+  write(50);
+  assert.equal(readPluginConfig(file)!.barVolume, 50);
+  const c = new YtmClient(dir(), { configFile: file, fetch: fakeFetch(() => Response.json({ state: 20, isMuted: false })) });
+  await c.refresh();
+  assert.deepEqual(c.volume, { volume: 50, mute: false });
+  write(75);
+  await c.refresh();
+  assert.equal(c.volume!.volume, 75);
+});
+
 test("YouTube Music: refused in its dialog", async () => {
   const c = new YtmClient(dir(), { configFile: ytmConfig({ enabled: true }), fetch: fakeFetch(() => new Response(null, { status: 403 })) });
   await c.connect();
