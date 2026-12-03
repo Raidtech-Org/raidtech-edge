@@ -4,6 +4,7 @@ import { hub } from "../hub.ts";
 import { PlugIcon } from "../icons.tsx";
 import { modules } from "../modules/registry.ts";
 import { AlertDot } from "./AlertDot.tsx";
+import { DockFooter } from "./HubStatus.tsx";
 import { NavContext, type Nav } from "./nav.ts";
 
 interface Toast {
@@ -67,7 +68,7 @@ export function App() {
               <span class="dock-label">{m.name}</span>
             </button>
           ))}
-          <span class={`hub-dot ${status}`} title={`Hub : ${status}`} />
+          <DockFooter />
         </nav>
         <main class="stage" key={active.id}>
           {available ? <active.View /> : <HubMissing name={active.name} />}

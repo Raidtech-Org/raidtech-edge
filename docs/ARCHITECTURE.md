@@ -17,6 +17,12 @@ par le module hub `ui` (dossier modifiable avec `RAIDTECH_UI_DIR`). Quand ce dos
 l'événement `ui/changed` et chaque widget fait `location.reload()`.
 
 Conséquences : mise à jour de l'interface sans réimport, et rechargement en direct sur l'Edge pendant le dev.
+
+Le module `update` met à jour le hub lui-même depuis les releases GitHub du dépôt (asset `RaidtechEdgeHub.exe`,
+URL limitée à `github.com/raidoudou/raidtech-edge/releases/download/`, taille et SHA-256 vérifiées). Il lance l'exe
+téléchargé via `Start-Process` (hors de l'arbre de processus du hub, pour survivre au `taskkill /T` de l'installation),
+qui arrête l'ancien hub, se copie et démarre la nouvelle version. Quand un widget reçoit un `hello` avec un
+`hubVersion` différent de celui qu'il connaissait, il fait `location.reload()` pour charger l'interface du nouveau hub.
 Si le hub est absent, le chargeur affiche « Raidtech Edge Hub non connecté » et réessaie toutes les 3 s.
 
 ## Arborescence
@@ -31,7 +37,7 @@ apps/
     dev/preview.html aperçu aux tailles de l'Edge (dev uniquement)
   hub/               compagnon PC (Node.js ≥ 24, TypeScript exécuté nativement)
     src/server.ts    HTTP + WebSocket, routage vers les modules, contrôle d'Origin
-    src/modules/     modules intégrés (ui, launcher, system, discord)
+    src/modules/     modules intégrés (ui, update, launcher, system, discord)
     src/tray/        icône de barre des tâches : tray.ps1 (WinForms) piloté en JSON via stdin/stdout
     src/autostart.ts « Démarrer avec Windows » (clé HKCU\…\Run → conhost.exe --headless node main.ts)
 packages/

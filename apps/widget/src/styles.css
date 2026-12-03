@@ -166,12 +166,154 @@ code {
     display: block;
   }
 }
-.hub-dot {
+/* Bottom of the dock: time + Raidtech Edge Hub status, side by side (one touch target). */
+.dock-foot {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(var(--dock) - 12px);
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  transition: background 0.15s, transform 0.1s;
+}
+.dock-foot.open,
+.dock-foot:active {
+  background: var(--surface-2);
+}
+.dock-foot:active {
+  transform: scale(0.96);
+}
+.dock-time {
+  font-size: clamp(13px, 3.4cqmin, 22px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.hub-dot {
+  position: relative;
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
   background: #f59e0b;
+}
+/* Update available / in progress: small accent ring around the status dot. */
+.hub-dot-badge {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  animation: hub-badge 1.6s ease-in-out infinite;
+}
+@keyframes hub-badge {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.5;
+  }
+}
+
+/* Raidtech Edge Hub panel (version, updates), opened from the dock footer. */
+.hub-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 0.35);
+  animation: fade-in 0.15s ease-out;
+}
+.hub-panel {
+  position: absolute;
+  left: calc(var(--dock) + 10px);
+  bottom: var(--pad);
+  display: grid;
+  gap: 14px;
+  width: min(380px, calc(100% - var(--dock) - 20px));
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+  animation: enter 0.18s ease-out;
+}
+.hub-panel-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.hub-panel-head strong {
+  display: block;
+  font-size: 18px;
+}
+.hub-panel-head small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.hub-panel-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.hub-panel-close svg {
+  width: 22px;
+  height: 22px;
+}
+.hub-panel-line {
+  margin: 0;
+  font-size: 15px;
+}
+.hub-panel-line.error {
+  color: #f87171;
+}
+.hub-panel-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hub-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.hub-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.hub-panel-actions {
+  display: grid;
+  gap: 8px;
+}
+.hub-panel-btn {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+.hub-panel-btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.hub-panel-btn:disabled {
+  opacity: 0.5;
+}
+.hub-panel-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 .hub-dot.online {
   background: #22c55e;
@@ -219,8 +361,16 @@ code {
     border-right: 0;
     border-top: 1px solid var(--line);
   }
-  .hub-dot {
+  .dock-foot {
     margin: 0 0 0 auto;
+    width: auto;
+    padding: 6px 12px;
+  }
+  .hub-panel {
+    left: auto;
+    right: var(--pad);
+    bottom: calc(var(--dock) + 10px);
+    width: min(380px, calc(100% - 2 * var(--pad)));
   }
 }
 

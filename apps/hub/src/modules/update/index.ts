@@ -1,0 +1,238 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { UPDATE_ID, type HubUpdateState } from "@raidtech/protocol";
+import type { HubModule, ModuleContext } from "../../module.ts";
+import { ModuleError } from "../../module.ts";
+
+/** Public repository whose GitHub releases carry RaidtechEdgeHub.exe. */
+export const REPO = "raidoudou/raidtech-edge";
+const LATEST_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+const ASSET_NAME = "raidtechedgehub.exe";
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const FIRST_CHECK_MS = 15_000;
+/** If the hub is still alive this long after starting the installer, something went wrong. */
+const INSTALL_TIMEOUT_MS = 90_000;
+
+export interface UpdateOptions {
+  current: string;
+  /** Whether this copy can replace itself; otherwise `reason` says why. */
+  canInstall: boolean;
+  reason?: string;
+  /** Starts the downloaded installer, detached from the hub (it stops the hub, installs, restarts). */
+  launch(file: string): Promise<boolean>;
+  /** Where downloads go. Default: %TEMP%\RaidtechEdgeHub-update. */
+  downloadDir?: string;
+  fetch?: typeof fetch;
+  /** Automatic checks (start + every 6 h). Default true. */
+  autoCheck?: boolean;
+}
+
+interface Release {
+  version: string;
+  asset?: { url: string; size: number; sha256?: string };
+}
+
+/** "v1.10.2" -> [1, 10, 2]; anything after the numbers (-beta…) is ignored. */
+export function parseVersion(v: string): number[] {
+  const m = /^v?(\d+(?:\.\d+)*)/.exec(v.trim());
+  return m ? m[1]!.split(".").map(Number) : [];
+}
+
+export function isNewer(candidate: string, current: string): boolean {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  if (!a.length) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+/** Only accept a download from this repository's releases on github.com. */
+export function isTrustedAssetUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "github.com" && u.pathname.startsWith(`/${REPO}/releases/download/`);
+  } catch {
+    return false;
+  }
+}
+
+export function createUpdateModule(opts: UpdateOptions): HubModule {
+  const doFetch = opts.fetch ?? fetch;
+  const dir = opts.downloadDir ?? path.join(os.tmpdir(), "RaidtechEdgeHub-update");
+  let ctx: ModuleContext | undefined;
+  let release: Release | undefined;
+  let timers: NodeJS.Timeout[] = [];
+  let busy = false;
+  const state: HubUpdateState = {
+    current: opts.current,
+    available: false,
+    canInstall: opts.canInstall,
+    reason: opts.reason,
+    phase: "idle",
+  };
+
+  const set = (patch: Partial<HubUpdateState>) => {
+    Object.assign(state, patch);
+    if (state.phase !== "downloading") delete state.progress;
+    if (state.phase !== "error") delete state.message;
+    ctx?.broadcast("state", state);
+  };
+
+  const headers = { "User-Agent": `RaidtechEdgeHub/${opts.current}`, Accept: "application/vnd.github+json" };
+
+  async function fetchLatest(): Promise<Release | undefined> {
+    const res = await doFetch(LATEST_URL, { headers, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 404) return undefined; // nothing published yet
+    if (!res.ok) throw new Error(`GitHub a répondu ${res.status}`);
+    const data = (await res.json()) as {
+      tag_name?: string;
+      assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string | null }[];
+    };
+    if (!data.tag_name) throw new Error("Réponse GitHub inattendue");
+    const a = data.assets?.find((x) => x.name?.toLowerCase() === ASSET_NAME);
+    const sha256 = a?.digest?.startsWith("sha256:") ? a.digest.slice(7).toLowerCase() : undefined;
+    return {
+      version: data.tag_name.replace(/^v/i, ""),
+      asset: a?.browser_download_url ? { url: a.browser_download_url, size: a.size ?? 0, sha256 } : undefined,
+    };
+  }
+
+  async function check(manual: boolean) {
+    if (busy) return state;
+    busy = true;
+    if (manual) set({ phase: "checking" });
+    try {
+      release = await fetchLatest();
+      const latest = release?.version;
+      const available = !!latest && isNewer(latest, opts.current);
+      if (available) ctx?.log.info(`update available: ${latest}`);
+      set({ phase: "idle", latest, available, checkedAt: Date.now() });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      ctx?.log.warn(`update check failed: ${message}`);
+      // A failed background check stays quiet; a check asked from the Edge shows the error.
+      set(manual ? { phase: "error", message: `Vérification impossible : ${message}` } : { phase: "idle" });
+    } finally {
+      busy = false;
+    }
+    return state;
+  }
+
+  async function download(asset: NonNullable<Release["asset"]>, version: string): Promise<string> {
+    if (!isTrustedAssetUrl(asset.url)) throw new Error("Adresse de téléchargement refusée");
+    const res = await doFetch(asset.url, { headers: { "User-Agent": headers["User-Agent"] }, signal: AbortSignal.timeout(10 * 60_000) });
+    if (!res.ok || !res.body) throw new Error(`téléchargement refusé (${res.status})`);
+    const total = asset.size || Number(res.headers.get("content-length")) || 0;
+
+    fs.mkdirSync(dir, { recursive: true });
+    const versionDir = path.join(dir, version.replace(/[^\w.-]/g, "_"));
+    fs.mkdirSync(versionDir, { recursive: true });
+    const file = path.join(versionDir, "RaidtechEdgeHub.exe");
+    const part = `${file}.part`;
+    const out = fs.createWriteStream(part);
+    const hash = createHash("sha256");
+    let received = 0;
+    let lastPct = -1;
+    try {
+      const reader = res.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        hash.update(value);
+        received += value.length;
+        if (!out.write(value)) await new Promise<void>((r) => out.once("drain", () => r()));
+        const pct = total ? Math.floor((received / total) * 100) : 0;
+        if (pct !== lastPct && pct % 5 === 0) {
+          lastPct = pct;
+          set({ phase: "downloading", progress: Math.min(1, pct / 100) });
+        }
+      }
+    } finally {
+      await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
+    }
+
+    try {
+      if (asset.size && received !== asset.size) throw new Error("fichier incomplet");
+      if (asset.sha256 && hash.digest("hex") !== asset.sha256) throw new Error("empreinte SHA-256 différente");
+      const head = Buffer.alloc(2);
+      const fd = fs.openSync(part, "r");
+      fs.readSync(fd, head, 0, 2, 0);
+      fs.closeSync(fd);
+      if (head.toString("latin1") !== "MZ") throw new Error("ce n'est pas un programme Windows");
+    } catch (err) {
+      fs.rmSync(part, { force: true });
+      throw err;
+    }
+    fs.renameSync(part, file);
+    return file;
+  }
+
+  /** Never throws: progress and errors are reported through the state. */
+  async function install() {
+    busy = true;
+    try {
+      if (!release?.asset || !state.available) {
+        release = await fetchLatest();
+        const latest = release?.version;
+        set({ latest, available: !!latest && isNewer(latest, opts.current), checkedAt: Date.now() });
+      }
+      if (!release || !state.available) throw new Error("Raidtech Edge Hub est déjà à jour");
+      if (!release.asset) throw new Error(`la version ${release.version} ne contient pas RaidtechEdgeHub.exe`);
+
+      set({ phase: "downloading", progress: 0 });
+      const file = await download(release.asset, release.version);
+      ctx?.log.info(`update ${release.version} downloaded to ${file}, starting the installer`);
+      set({ phase: "installing" });
+      if (!(await opts.launch(file))) throw new Error("impossible de lancer l'installation");
+      // The installer stops this hub and starts the new one. Still here after a while: it failed.
+      timers.push(
+        setTimeout(() => {
+          if (state.phase === "installing") set({ phase: "error", message: "L'installation ne s'est pas faite (voir hub.log)" });
+        }, INSTALL_TIMEOUT_MS),
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      ctx?.log.warn(`update failed: ${message}`);
+      set({ phase: "error", message: `Mise à jour impossible : ${message}` });
+    } finally {
+      busy = false;
+    }
+  }
+
+  return {
+    info: { id: UPDATE_ID, name: "Mises à jour", version: "0.1.0" },
+
+    start(context) {
+      ctx = context;
+      if (opts.autoCheck === false) return;
+      const auto = () => void check(false);
+      timers.push(setTimeout(auto, FIRST_CHECK_MS), setInterval(auto, CHECK_EVERY_MS));
+    },
+
+    stop() {
+      for (const t of timers) clearTimeout(t);
+      timers = [];
+    },
+
+    async handle(action) {
+      switch (action) {
+        case "state":
+          return state;
+        case "check":
+          return check(true);
+        case "install":
+          if (!opts.canInstall) throw new ModuleError(opts.reason ?? "Mise à jour automatique indisponible");
+          if (busy || state.phase === "installing") throw new ModuleError("Une mise à jour est déjà en cours");
+          void install(); // long: progress and errors arrive as "state" events
+          return null;
+        default:
+          throw new ModuleError(`unknown action "${action}"`);
+      }
+    },
+  };
+}

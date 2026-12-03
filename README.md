@@ -54,6 +54,16 @@ Construire l'exe depuis le code : `pnpm install` puis `pnpm hub:exe` → `apps/h
 
 Le widget importé dans iCUE n'est qu'un **chargeur** : l'interface (`app.js`, `app.css`) est servie par le hub. Pour mettre à jour l'écran, il suffit de reconstruire (`pnpm build`, ou `pnpm dev` qui reconstruit à chaque sauvegarde) : le hub détecte le changement et l'Edge se recharge tout seul. Il ne faut réimporter le `.icuewidget` que si `apps/widget/static/` change (manifest, permissions, réglages iCUE).
 
+**Mettre à jour Raidtech Edge Hub depuis l'Edge** : en bas du dock, l'heure est affichée à côté du point de statut du hub.
+Touche-les pour ouvrir le panneau du hub (version, connexion) : « Rechercher une mise à jour » interroge la dernière
+[release GitHub](https://github.com/raidoudou/raidtech-edge/releases) ; s'il y a plus récent, « Mettre à jour » télécharge
+`RaidtechEdgeHub.exe`, vérifie son empreinte SHA-256, l'installe et redémarre le hub, puis l'Edge se recharge tout seul sur
+la nouvelle interface. Le hub vérifie aussi tout seul (au démarrage puis toutes les 6 h) : un anneau autour du point signale
+une version disponible. Fonctionne avec la copie installée ; en mode dev (`pnpm hub`) ou `--portable`, seule la vérification est possible.
+
+Publier une version : monter `VERSION` dans `apps/hub/src/version.ts`, `pnpm hub:exe`, puis créer une release GitHub avec le
+tag `vX.Y.Z` et le fichier `apps/hub/dist/RaidtechEdgeHub.exe` en pièce jointe (nom exact).
+
 ### Configurer le lanceur
 
 Au premier démarrage, le hub crée

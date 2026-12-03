@@ -37,6 +37,17 @@ class HubClient {
         return;
       }
       if (msg.t === "hello") {
+        // The hub restarted with another version (update): this UI came from the old one,
+        // reload to get the new bundle it serves.
+        if (this.hubVersion && msg.hubVersion !== this.hubVersion) {
+          try {
+            sessionStorage.setItem("raidtech:updated-from", this.hubVersion);
+          } catch {
+            /* ignore */
+          }
+          location.reload();
+          return;
+        }
         this.retry = 0;
         this.modules = msg.modules;
         this.hubVersion = msg.hubVersion;

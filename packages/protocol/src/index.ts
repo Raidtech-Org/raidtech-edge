@@ -75,6 +75,37 @@ export function isRequest(value: unknown): value is RequestMessage {
 // event  "changed" -> { version: number }   (bundle rebuilt: widgets reload)
 export const UI_ID = "ui";
 
+// --- update ---------------------------------------------------------------
+// Updates Raidtech Edge Hub itself from the GitHub releases of the project.
+// action "state"   -> HubUpdateState
+// action "check"   -> HubUpdateState   (asks GitHub for the latest release)
+// action "install" -> null             (downloads and runs the new exe; progress comes as "state" events,
+//                                       then the hub restarts and widgets reload on the new hubVersion)
+// event  "state"   -> HubUpdateState
+export const UPDATE_ID = "update";
+
+export type HubUpdatePhase = "idle" | "checking" | "downloading" | "installing" | "error";
+
+export interface HubUpdateState {
+  /** Running version. */
+  current: string;
+  /** Latest published version, once checked. */
+  latest?: string;
+  /** A newer version is published. */
+  available: boolean;
+  /** This copy can update itself (installed executable; not dev / portable). */
+  canInstall: boolean;
+  /** Why it cannot, when canInstall is false. */
+  reason?: string;
+  phase: HubUpdatePhase;
+  /** Download progress 0..1 while downloading. */
+  progress?: number;
+  /** Error detail when phase is "error". */
+  message?: string;
+  /** Epoch ms of the last successful check. */
+  checkedAt?: number;
+}
+
 // --- launcher -------------------------------------------------------------
 // action "list"   -> LauncherItem[]
 // action "launch" (LauncherLaunchPayload) -> null

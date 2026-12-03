@@ -50,6 +50,17 @@ export function messageBox(text: string, title = APP_NAME, error = false) {
   ).unref();
 }
 
+/**
+ * Starts a program that must outlive this process and its supervisor. PowerShell starts it and exits
+ * at once, so it is not in our process tree: `taskkill /T` (stopOtherInstances) leaves it alone.
+ */
+export function launchDetached(file: string, args: string[] = []) {
+  return powershell(
+    "Start-Process -FilePath $env:RT_EXE" + (args.length ? " -ArgumentList $env:RT_ARGS" : ""),
+    { RT_EXE: file, RT_ARGS: args.join(" ") },
+  );
+}
+
 /** Stops every other running RaidtechEdgeHub.exe (supervisor and hub), so the exe can be replaced. */
 export async function stopOtherInstances() {
   await run("taskkill.exe", ["/F", "/T", "/IM", EXE_NAME, "/FI", `PID ne ${process.pid}`]);

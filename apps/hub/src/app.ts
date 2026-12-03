@@ -11,6 +11,8 @@ import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
 import { createUiModule } from "./modules/ui/index.ts";
+import { createUpdateModule } from "./modules/update/index.ts";
+import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
 import { isExe, uiDir } from "./runtime.ts";
 import { startHub } from "./server.ts";
@@ -76,6 +78,14 @@ export async function runHub(opts: RunOptions = {}) {
     createLauncherModule(),
     createSystemModule(),
     createDiscordModule(),
+    createUpdateModule({
+      current: VERSION,
+      canInstall: isExe() && isInstalledCopy(),
+      reason: !isExe()
+        ? "Mode développement : mets à jour avec git pull"
+        : "Version portable : télécharge le nouvel exe sur GitHub",
+      launch: (file) => launchDetached(file),
+    }),
     ...(await loadExternalModules(path.join(home, "modules"), log)),
   ];
 
