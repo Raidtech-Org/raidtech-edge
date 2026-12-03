@@ -9,6 +9,7 @@ import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
 import type { HubModule } from "./module.ts";
 import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
+import { createMediaModule } from "./modules/media/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
 import { createUiModule } from "./modules/ui/index.ts";
 import { createUpdateModule } from "./modules/update/index.ts";
@@ -80,6 +81,7 @@ export async function runHub(opts: RunOptions = {}) {
     createLauncherModule(),
     createSystemModule(),
     createDiscordModule(),
+    createMediaModule(),
     createUpdateModule({
       current: VERSION,
       canInstall: isExe() && isInstalledCopy(),

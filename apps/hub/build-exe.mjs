@@ -4,7 +4,7 @@
 //
 // 1. builds the widget UI (apps/widget/dist/ui), embedded so the exe serves it to the XENEON EDGE
 // 2. bundles the hub (src/exe.ts) into one CommonJS file with esbuild
-// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, keys.ps1, front.ps1, UI)
+// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, keys.ps1, front.ps1, media.ps1, UI)
 // 4. marks the exe as a GUI program, so it never opens a console window
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
@@ -47,6 +47,7 @@ const assets = {
   "tray.ps1": path.join(root, "src", "tray", "tray.ps1"),
   "keys.ps1": path.join(root, "src", "modules", "discord", "keys.ps1"),
   "front.ps1": path.join(root, "src", "modules", "launcher", "front.ps1"),
+  "media.ps1": path.join(root, "src", "modules", "media", "media.ps1"),
 };
 const uiDir = path.join(widget, "dist", "ui");
 for (const f of fs.readdirSync(uiDir)) if (!f.endsWith(".map")) assets[`ui/${f}`] = path.join(uiDir, f);

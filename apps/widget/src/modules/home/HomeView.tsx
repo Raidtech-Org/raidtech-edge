@@ -2,6 +2,7 @@ import { useNow } from "../../hooks.ts";
 import { locale } from "../../i18n.ts";
 import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
+import { NowPlayingCard } from "../media/MusicView.tsx";
 import { useSystemStats } from "../system/SystemView.tsx";
 import { modules } from "../registry.ts";
 
@@ -22,6 +23,7 @@ export function HomeView() {
             <span class="chip">RAM {Math.round((stats.memUsed / stats.memTotal) * 100)}%</span>
           </div>
         )}
+        <NowPlayingCard />
       </div>
       <div class="home-modules">
         {shortcuts.map((m) => (

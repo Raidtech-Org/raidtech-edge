@@ -49,11 +49,12 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Writing a module: [docs
 | Module | Status | What it does |
 |---|---|---|
 | Discord | ✅ Functional | Voice channel, who is speaking, mute / deafen, channels, chat, DMs, soundboard, notifications… ([setup](docs/DISCORD.md)) |
-| Home | 🚧 Preview | Clock, date, mini stats, shortcuts to the modules |
+| Music | 🧪 New | What plays on the PC (Spotify, YouTube Music, a browser tab, VLC… any app in Windows' media overlay): artwork, play / pause, next, seek, shuffle / repeat, synced lyrics ([lrclib.net](https://lrclib.net), only when you open them), volume mixer per app |
+| Home | 🚧 Preview | Clock, date, mini stats, now playing, shortcuts to the modules |
 | Apps | 🚧 Preview | Grid of apps to launch with one tap (Windows icons extracted automatically) |
 | System | 🚧 Preview | CPU, RAM, computer name, uptime |
 
-More modules are planned (media controls, volume mixer, temperatures, OBS…): see the [roadmap](docs/ROADMAP.md).
+More modules are planned (temperatures, OBS…): see the [roadmap](docs/ROADMAP.md).
 
 ## Installation
 

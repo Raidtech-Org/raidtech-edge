@@ -258,3 +258,92 @@ export const PlugIcon = () => (
     <path d="M12 17v4" />
   </Svg>
 );
+
+export const MusicIcon = () => (
+  <Svg>
+    <path d="M9 18V5.5l11-2V16" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+    <path d="M9 9.5l11-2" />
+  </Svg>
+);
+
+/** Filled transport icons (play, pause, next, previous). */
+const Fill = ({ children }: { children: preact.ComponentChildren }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+export const PlayIcon = () => (
+  <Fill>
+    <path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2Z" />
+  </Fill>
+);
+
+export const PauseIcon = () => (
+  <Fill>
+    <rect x="6" y="4.5" width="4.2" height="15" rx="1.4" />
+    <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" />
+  </Fill>
+);
+
+export const NextIcon = () => (
+  <Fill>
+    <path d="M5 6.2v11.6a1 1 0 0 0 1.55.83L15 13v4.8a1 1 0 0 0 1 1h1.5a1 1 0 0 0 1-1V6.2a1 1 0 0 0-1-1H16a1 1 0 0 0-1 1V11L6.55 5.37A1 1 0 0 0 5 6.2Z" />
+  </Fill>
+);
+
+export const PrevIcon = () => (
+  <Fill>
+    <path d="M19 6.2v11.6a1 1 0 0 1-1.55.83L9 13v4.8a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1V6.2a1 1 0 0 1 1-1H8a1 1 0 0 1 1 1V11l8.45-5.63A1 1 0 0 1 19 6.2Z" />
+  </Fill>
+);
+
+export const ShuffleIcon = () => (
+  <Svg>
+    <path d="M3 7h3.5c2.5 0 3.7 1.3 5 4.5S14 17 16.5 17H21" />
+    <path d="M3 17h3.5c1.6 0 2.7-.6 3.6-1.8M13.9 8.8C14.8 7.6 15 7 16.5 7H21" />
+    <path d="m18 4 3 3-3 3M18 14l3 3-3 3" />
+  </Svg>
+);
+
+export const RepeatIcon = ({ one }: { one?: boolean }) => (
+  <Svg>
+    <path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20" />
+    <path d="m17 3 3 3-3 3" />
+    <path d="M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4" />
+    <path d="m7 21-3-3 3-3" />
+    {one && <path d="M11.2 10.5 12.5 9.8V14.2" stroke-width="1.6" />}
+  </Svg>
+);
+
+export const VolumeIcon = ({ level = 2, off }: { level?: 0 | 1 | 2; off?: boolean }) => (
+  <Svg>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+    {off ? (
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    ) : (
+      <>
+        {level >= 1 && <path d="M15.5 9a4 4 0 0 1 0 6" />}
+        {level >= 2 && <path d="M18 6.5a7.5 7.5 0 0 1 0 11" />}
+      </>
+    )}
+  </Svg>
+);
+
+export const LyricsIcon = () => (
+  <Svg>
+    <path d="M4 6h10M4 10.5h10M4 15h6" />
+    <path d="M17 18.5V8.5l4-1" />
+    <circle cx="15.3" cy="18.5" r="1.8" />
+  </Svg>
+);
+
+export const SourcesIcon = () => (
+  <Svg>
+    <rect x="3" y="4" width="18" height="13" rx="2.5" />
+    <path d="M8 21h8" />
+    <path d="M10.5 8.5v5l4-2.5-4-2.5Z" fill="currentColor" />
+  </Svg>
+);

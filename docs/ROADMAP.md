@@ -36,7 +36,16 @@
 - [x] English by default, French option (tray menu and hub panel)
 - [ ] GitHub Actions: build the exe and the `.icuewidget` on each release
 
+## v0.5 — Music module
+- [x] Now playing from Windows' media sessions (any player: Spotify, YouTube Music, browsers, VLC…): artwork, accent color, position
+- [x] Play / pause, next / previous, seek, shuffle / repeat, choice of the player when several are open
+- [x] Volume mixer: master volume and per-app volume / mute (Core Audio)
+- [x] Synced lyrics (lrclib.net, looked up only when the lyrics panel is open)
+- [x] Now playing card on the home screen
+- [ ] Validate on the device (touch on the seek bar and the volume sliders)
+- [ ] Output device switch (speakers / headset)
+
 ## Later (ideas)
-- Media (now playing, controls), per-app volume mixer
+- Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)
-- OBS, Spotify, weather, timers
+- OBS, weather, timers

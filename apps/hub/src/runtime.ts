@@ -28,6 +28,7 @@ const DEV_FILES: Record<string, string> = {
   "tray.ps1": "tray/tray.ps1",
   "keys.ps1": "modules/discord/keys.ps1",
   "front.ps1": "modules/launcher/front.ps1",
+  "media.ps1": "modules/media/media.ps1",
 };
 
 /** A helper script shipped with the hub (tray.ps1, keys.ps1). */

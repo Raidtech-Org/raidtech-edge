@@ -184,6 +184,119 @@ export interface SystemStats {
   hostname: string;
 }
 
+// --- media ----------------------------------------------------------------
+// What is playing on the PC (any app that shows in Windows' media overlay: Spotify, YouTube Music,
+// a browser tab, VLC…) and the volume mixer. The widget only ever sends session ids / app keys the hub listed.
+// action "state"    -> MediaState
+// action "control"  (MediaControlPayload) -> MediaState   (play/pause, next, seek…)
+// action "select"   (MediaSelectPayload) -> MediaState    (which session the Edge controls; null: follow Windows)
+// action "audio"    -> MediaAudioState                    (master volume and per-app volumes)
+// action "volume"   (MediaVolumePayload) -> MediaAudioState
+// action "lyrics"   (MediaLyricsPayload) -> MediaLyrics    (looked up on lrclib.net, only when asked)
+// event  "state"    -> MediaState        (pushed on every change while a widget is connected)
+// event  "audio"    -> MediaAudioState
+// Artwork and app icons are served by the hub under /m/media/.
+export const MEDIA_ID = "media";
+
+export type MediaStatus = "playing" | "paused" | "stopped" | "changing" | "opened" | "closed";
+export type MediaRepeat = "none" | "track" | "list";
+
+export interface MediaSession {
+  /** Windows' id of the app (AppUserModelID), e.g. "Spotify.exe". */
+  id: string;
+  /** App name, e.g. "Spotify". */
+  app: string;
+  /** Hub URL of the app's icon. */
+  icon?: string;
+  title: string;
+  artist: string;
+  album: string;
+  /** Hub URL of the artwork. */
+  art?: string;
+  /** Accent color taken from the artwork (CSS color). */
+  color?: string;
+  status: MediaStatus;
+  /** Track length in ms (0: unknown, e.g. some browser videos). */
+  duration: number;
+  /** Position in ms at `positionAt` (epoch ms): add the time since then while playing. */
+  position: number;
+  positionAt: number;
+  /** Unknown when the app does not say. */
+  shuffle?: boolean;
+  repeat?: MediaRepeat;
+  /** What the app accepts right now. */
+  can: { play: boolean; pause: boolean; next: boolean; previous: boolean; seek: boolean; shuffle: boolean; repeat: boolean };
+  /** Key of the same app in the volume mixer (MediaAudioApp.key), when found. */
+  audio?: string;
+}
+
+export interface MediaState {
+  /** Every app with a media session, the controlled one included. */
+  sessions: MediaSession[];
+  /** Id of the session the Edge controls, or null when nothing plays. */
+  current: string | null;
+  /** The user picked `current` on the Edge (otherwise it follows Windows). */
+  pinned: boolean;
+}
+
+export type MediaControlAction = "toggle" | "play" | "pause" | "next" | "previous" | "seek" | "shuffle" | "repeat";
+
+export interface MediaControlPayload {
+  /** Defaults to the current session. */
+  session?: string;
+  action: MediaControlAction;
+  /** seek: position in ms; shuffle: boolean; repeat: MediaRepeat. */
+  value?: number | boolean | MediaRepeat;
+}
+
+export interface MediaSelectPayload {
+  session: string | null;
+}
+
+export interface MediaAudioApp {
+  /** Process name ("spotify"), or "system" for Windows' sounds. */
+  key: string;
+  name: string;
+  icon?: string;
+  /** 0..100 */
+  volume: number;
+  mute: boolean;
+  /** Making sound right now (or recently). */
+  active: boolean;
+}
+
+export interface MediaAudioState {
+  /** Name of the default output (e.g. "Speakers"). */
+  device?: string;
+  /** Master volume 0..100. */
+  volume: number;
+  mute: boolean;
+  apps: MediaAudioApp[];
+}
+
+export interface MediaVolumePayload {
+  /** "master" or a MediaAudioApp key. */
+  target: string;
+  /** 0..100 */
+  volume?: number;
+  mute?: boolean;
+}
+
+export interface MediaLyricsPayload {
+  /** Defaults to the current session. */
+  session?: string;
+}
+
+export interface MediaLyrics {
+  /** "artist|title": the track these lyrics belong to. */
+  key: string;
+  found: boolean;
+  instrumental?: boolean;
+  /** Time-synced lines (ms), when available. */
+  synced?: { time: number; text: string }[];
+  plain?: string;
+}
+
 // --- discord --------------------------------------------------------------
 // Talks to the local Discord client over its RPC named pipe, with the user's own
 // Discord developer application (see docs/DISCORD.md).
