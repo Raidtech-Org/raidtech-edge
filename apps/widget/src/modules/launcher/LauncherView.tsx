@@ -24,6 +24,10 @@ interface Press {
   offX: number;
   offY: number;
   dragging: boolean;
+  /** The long press fired (rearrange mode on, drag about to start). */
+  held?: boolean;
+  /** The finger moved before the long press: it scrolls the view. */
+  scrolling?: boolean;
   /** What the finger was over at the last move (see `under`); undefined right after the drag starts. */
   lastOver?: string;
   /** Order when the press started: nothing is sent if it did not change. */
@@ -206,15 +210,28 @@ export function LauncherView() {
     const p: Press = { id: item.id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, offX: 0, offY: 0, dragging: false, startOrder: orderKey(itemsRef.current) };
     press.current = p;
 
+    const stage = rootRef.current?.closest<HTMLElement>(".stage");
+    const scroll0 = stage?.scrollTop ?? 0;
+
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== p.pointerId) return;
       p.x = ev.clientX;
       p.y = ev.clientY;
+      if (p.scrolling) {
+        if (stage) stage.scrollTop = scroll0 - (ev.clientY - p.y0);
+        return;
+      }
       if (!p.dragging) {
         const dist = Math.hypot(ev.clientX - p.x0, ev.clientY - p.y0);
+        if (p.held) return; // long press done: the drag starts in a moment
         if (!editingRef.current) {
-          // Moving before the long press: the user is scrolling.
-          if (dist > 10) finish(false);
+          // Moving before the long press: the user is scrolling the view. Tiles have touch-action: none
+          // (otherwise Chromium cancels the touch as soon as it moves after a long press), so we scroll it.
+          if (dist > 10) {
+            clearTimeout(p.timer);
+            p.scrolling = true;
+            swallowClick.current = true;
+          }
           return;
         }
         if (dist < 6) return;
@@ -226,15 +243,17 @@ export function LauncherView() {
       autoScroll(ev.clientY);
     };
     const up = (ev: PointerEvent) => ev.pointerId === p.pointerId && finish(ev.type === "pointerup");
-    // Once dragging, the page must not scroll under the finger (that would cancel the gesture).
-    const touchMove = (ev: TouchEvent) => p.dragging && ev.cancelable && ev.preventDefault();
 
     const finish = (dropped: boolean) => {
       clearTimeout(p.timer);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      window.removeEventListener("touchmove", touchMove);
+      try {
+        rootRef.current?.releasePointerCapture(p.pointerId);
+      } catch {
+        /* not captured */
+      }
       if (press.current === p) press.current = null;
       if (!p.dragging) return;
       swallowClick.current = dropped;
@@ -248,19 +267,49 @@ export function LauncherView() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
-    window.addEventListener("touchmove", touchMove, { passive: false });
 
-    if (!editingRef.current) {
+    if (editingRef.current) {
+      capture(p);
+    } else {
       // Long press: rearrange mode, and the tile follows the finger right away.
       p.timer = window.setTimeout(() => {
         if (press.current !== p) return;
+        p.held = true;
         swallowClick.current = true;
+        capture(p);
         setEditing(true);
-        // The layout changes in rearrange mode (favorites zone): wait for it before measuring the tile.
-        requestAnimationFrame(() => requestAnimationFrame(() => press.current === p && startDrag(p, p.x, p.y)));
+        // The layout changes in rearrange mode (favorites zone): measure the tile once it is rendered.
+        window.setTimeout(() => press.current === p && startDrag(p, p.x, p.y), 30);
       }, LONG_PRESS_MS);
     }
   };
+
+  /**
+   * The finger's events go to the launcher itself, which never moves: the touched tile is moved
+   * (or recreated in the other group) while dragging, and a touch whose target left the page
+   * never gets its "up" (the tile stayed stuck under the finger).
+   */
+  const capture = (p: Press) => {
+    try {
+      rootRef.current?.setPointerCapture(p.pointerId);
+    } catch {
+      /* pointer already gone */
+    }
+  };
+
+  // Once a tile is held, the view must not scroll under the finger: Chromium decides that at the
+  // start of the touch, so the (non-passive) listener has to be there before any touch begins.
+  const hasRoot = items !== null;
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const block = (ev: TouchEvent) => {
+      const p = press.current;
+      if (p && (p.held || p.dragging || editingRef.current) && ev.cancelable) ev.preventDefault();
+    };
+    root.addEventListener("touchmove", block, { passive: false });
+    return () => root.removeEventListener("touchmove", block);
+  }, [hasRoot]);
 
   const onClick = (item: LauncherItem) => {
     if (swallowClick.current) {

@@ -792,6 +792,9 @@ code {
   overflow: hidden;
   cursor: pointer;
   -webkit-touch-callout: none;
+  /* The launcher handles the finger itself (tap, long press, drag, and scrolling the view):
+     with a native pan allowed, Chromium cancels the touch when it moves after a long press. */
+  touch-action: none;
 }
 .tile:active {
   transform: scale(0.95);
@@ -799,7 +802,6 @@ code {
 
 /* Rearrange mode: tiles can be dragged (no scrolling from them), with favorite / remove keys. */
 .launcher.editing .tile {
-  touch-action: none;
   cursor: grab;
   animation: tile-wiggle 0.5s ease-in-out infinite alternate;
 }
