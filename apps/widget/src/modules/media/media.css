@@ -586,6 +586,11 @@
   gap: 8px;
   padding: 4px 14px 22px;
 }
+/* A scrolling column: its rows keep their height (a set min-height would let them shrink under their text). */
+.media-settings > *,
+.media-link-panel > * {
+  flex-shrink: 0;
+}
 .media-settings h3 {
   margin: 4px 8px 2px;
   color: var(--muted);
@@ -659,6 +664,20 @@
   color: rgb(255 255 255 / 0.85);
   font-size: clamp(14px, 3.4cqh, 21px);
   line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.media-settings-note strong {
+  color: #fbbf24;
+  font-size: 1.1em;
+}
+.media-settings-note p {
+  margin: 0;
+  color: inherit;
+}
+.media-link-panel .media-settings-note {
+  margin: 0;
 }
 .media-settings-now {
   margin: 6px 8px 0;

@@ -219,7 +219,14 @@ export interface MediaLink {
    */
   status: "ready" | "off" | "unconfigured" | "unauthorized" | "connecting" | "error";
   message?: string;
+  /**
+   * YouTube Music's volume plugins that break the volume set from the Edge, to turn off in YouTube
+   * Music: "precise-volume" (with YouTube Music's own curve), "exponential-volume".
+   */
+  plugins?: YtmVolumePlugin[];
 }
+
+export type YtmVolumePlugin = "precise-volume" | "exponential-volume";
 
 export interface MediaAppVolumePayload {
   session?: string;

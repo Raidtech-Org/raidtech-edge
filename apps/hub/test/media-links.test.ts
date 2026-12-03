@@ -31,8 +31,8 @@ const fakeFetch = (route: Route) => (async (input: string | URL, init?: RequestI
 test("YouTube Music: session id, plugin config and bigger artwork", () => {
   assert.equal(isYtm("com.github.th-ch.youtube-music"), true);
   assert.equal(isYtm("Spotify.exe"), false);
-  assert.deepEqual(readPluginConfig(ytmConfig({ enabled: true, port: 1234, authStrategy: "NONE" })), { enabled: true, port: 1234, auth: "NONE", precise: false });
-  assert.deepEqual(readPluginConfig(ytmConfig(undefined)), { enabled: false, port: 26538, auth: "AUTH_AT_FIRST", precise: false });
+  assert.deepEqual(readPluginConfig(ytmConfig({ enabled: true, port: 1234, authStrategy: "NONE" })), { enabled: true, port: 1234, auth: "NONE", precise: false, exponentialPlugin: false });
+  assert.deepEqual(readPluginConfig(ytmConfig(undefined)), { enabled: false, port: 26538, auth: "AUTH_AT_FIRST", precise: false, exponentialPlugin: false });
   assert.equal(readPluginConfig(path.join(tmp, "missing.json")), undefined);
   assert.equal(biggerArt("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"), "https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj");
   assert.equal(biggerArt("https://i.ytimg.com/vi/x/maxresdefault.jpg"), "https://i.ytimg.com/vi/x/maxresdefault.jpg");
@@ -101,7 +101,7 @@ test("YouTube Music: a plugin that always says 0 keeps the volume the Edge set",
 });
 
 /** A fake YouTube Music: its config file (plugins) and API (the volume it reports). */
-function ytmSetup(plugins: { precise?: boolean; saved?: number }) {
+function ytmSetup(plugins: { precise?: boolean; saved?: number; expo?: boolean }) {
   const file = path.join(dir(), "config.json");
   const api = { volume: 0, mute: false, posted: [] as number[] };
   const write = (p: typeof plugins) =>
@@ -111,6 +111,7 @@ function ytmSetup(plugins: { precise?: boolean; saved?: number }) {
         plugins: {
           "api-server": { enabled: true, authStrategy: "NONE" },
           "precise-volume": { enabled: !!p.precise, ...(p.saved !== undefined ? { savedVolume: p.saved } : {}) },
+          "exponential-volume": { enabled: !!p.expo },
         },
       }),
     );
@@ -126,6 +127,27 @@ function ytmSetup(plugins: { precise?: boolean; saved?: number }) {
   assert.equal(readPluginConfig(file)!.savedVolume, plugins.saved);
   return { c, api, write: (p: typeof plugins) => write({ ...plugins, ...p }) };
 }
+
+test("YouTube Music: the volume plugins to turn off are on the link", async () => {
+  const none = ytmSetup({});
+  await none.c.refresh();
+  assert.equal(none.c.link.status, "ready");
+  assert.equal(none.c.link.plugins, undefined);
+
+  const both = ytmSetup({ precise: true, saved: 50, expo: true });
+  await both.c.refresh();
+  assert.deepEqual(both.c.link.plugins, ["precise-volume", "exponential-volume"]);
+
+  // Without YouTube Music's own curve (measured), "Precise volume" is fine.
+  const flat = ytmSetup({ precise: true, saved: 50 });
+  await flat.c.refresh();
+  assert.deepEqual(flat.c.link.plugins, ["precise-volume"], "curve assumed on until measured");
+  await flat.c.setVolume(60);
+  flat.api.volume = 60;
+  await flat.c.refresh();
+  assert.equal(flat.c.detected().exponential, false);
+  assert.equal(flat.c.link.plugins, undefined);
+});
 
 test("YouTube Music: its exponential volume curve, both ways", () => {
   // Measured on YouTube Music: bar set through the API -> volume the API reports.

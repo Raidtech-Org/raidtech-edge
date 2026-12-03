@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaPlaylists, type MediaQueue, type MediaSession, type MediaSettings, type MediaSettingsState } from "@raidtech/protocol";
+import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaPlaylists, type MediaQueue, type MediaSession, type MediaSettings, type MediaSettingsState, type YtmVolumePlugin } from "@raidtech/protocol";
 import { loadPref, savePref } from "../../hooks.ts";
 import { hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
@@ -536,6 +536,40 @@ function QueuePanel({ session, onLink }: { session: MediaSession; onLink(): void
 
 const GUIDE = "github.com/raidoudou/raidtech-edge/blob/main/docs/PLAYERS.md";
 
+/** YouTube Music's volume plugins that break the Edge's volume: what they do, and to turn them off. */
+function VolumePluginsWarning({ plugins }: { plugins: YtmVolumePlugin[] }) {
+  const precise = plugins.includes("precise-volume");
+  const expo = plugins.includes("exponential-volume");
+  const names = [precise && tr("“Precise Volume”", "« Volume précis »"), expo && tr("“Exponential Volume”", "« Volume exponentiel »")].filter(Boolean).join(tr(" and ", " et "));
+  return (
+    <div class="media-settings-note">
+      <strong>{tr(`Turn off ${names} in YouTube Music`, `Désactive ${names} dans YouTube Music`)}</strong>
+      {precise && (
+        <p>
+          {tr(
+            "“Precise Volume” does not know YouTube Music's volume curve: after the volume is set from the Edge, its mouse wheel and arrow keys start again from another number (bar at 65, one notch down: 33).",
+            "« Volume précis » ne connaît pas la courbe de volume de YouTube Music : après un réglage depuis l'Edge, sa molette et ses flèches repartent d'un autre chiffre (barre à 65, un cran vers le bas : 33).",
+          )}
+        </p>
+      )}
+      {expo && (
+        <p>
+          {tr(
+            "“Exponential Volume” adds a second curve on top of YouTube Music's own: the sound no longer matches the number (65 % sounds like 4 %).",
+            "« Volume exponentiel » ajoute une seconde courbe à celle de YouTube Music : le son ne suit plus le chiffre (65 % sonne comme 4 %).",
+          )}
+        </p>
+      )}
+      <p>
+        {tr(
+          "The Edge cannot work around them. In YouTube Music: Plugins menu, untick them, then restart YouTube Music.",
+          "L'Edge ne peut pas les contourner. Dans YouTube Music : menu Plugins, décoche-les, puis redémarre YouTube Music.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 /** What to do so the volume bar controls the player itself (YouTube Music, Spotify). */
 function LinkPanel({ session }: { session: MediaSession }) {
   const run = useRun();
@@ -588,6 +622,7 @@ function LinkPanel({ session }: { session: MediaSession }) {
       </div>
       {link.message && link.status !== "error" && <p class="media-link-msg">{link.message}</p>}
       <p>{text}</p>
+      {link.plugins?.length ? <VolumePluginsWarning plugins={link.plugins} /> : null}
       {action && (
         <button class="media-link-btn" onClick={connect}>
           {action}
@@ -600,7 +635,7 @@ function LinkPanel({ session }: { session: MediaSession }) {
 /** Under the player: the player's own volume once linked, else the PC's volume. */
 function PlayerVolume({ session, onLink }: { session: MediaSession | undefined; onLink(): void }) {
   const audio = useAudio();
-  const warn = !!session?.link && (session.link.status !== "ready" || !!session.link.message);
+  const warn = !!session?.link && (session.link.status !== "ready" || !!session.link.message || !!session.link.plugins?.length);
   if (session?.appVolume) {
     const id = session.id;
     const row = <VolumeRow level={session.appVolume} label={session.app} icon={session.icon} name={session.app} set={(c) => setAppVolume(id, c)} />;
@@ -696,14 +731,7 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
           "YouTube Music règle le son sur une courbe (barre à 65 → lecteur à 34) et donne le chiffre du lecteur : l'Edge le remet au chiffre de la barre. C'est YouTube Music lui-même, pas le plugin « Volume exponentiel ».",
         ),
       )}
-      {s.effective.ytmPreciseVolume && s.effective.ytmExponentialVolume && (
-        <p class="media-settings-note">
-          {tr(
-            "“Precise volume” does not know this curve: after the bar moves (by hand or from the Edge), its mouse wheel and arrow keys start again from the player's number (bar at 65, one notch down: 33). The Edge can only move the bar, so it cannot avoid it. Turning off “Precise volume” in YouTube Music does: its wheel then moves the bar 10 at a time.",
-            "« Volume précis » ne connaît pas cette courbe : une fois la barre bougée (à la main ou depuis l'Edge), sa molette et ses flèches repartent du chiffre du lecteur (barre à 65, un cran vers le bas : 33). L'Edge ne peut que bouger la barre, il ne peut pas l'éviter. Désactiver « Volume précis » dans YouTube Music l'évite : sa molette bouge alors la barre de 10 en 10.",
-          )}
-        </p>
-      )}
+      {session?.link?.app === "ytm" && session.link.plugins?.length ? <VolumePluginsWarning plugins={session.link.plugins} /> : null}
       {ytmVolume && (
         <p class="media-settings-now">
           {tr("Volume read now:", "Volume lu maintenant :")} <strong>{ytmVolume.mute ? tr("muted", "coupé") : `${Math.round(ytmVolume.volume)} %`}</strong>

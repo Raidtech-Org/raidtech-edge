@@ -40,6 +40,14 @@ The Edge can only move the bar, so it cannot avoid this. Turning off Precise vol
 (YouTube Music's own wheel then moves the bar 10 at a time), at the cost of the API's less reliable
 number.
 
+**The Exponential volume plugin** cubes the sound under every number, on top of YouTube Music's own
+curve: bar 65 → player 34 → sound about 4 %. The numbers stay the same, so nothing in the API can
+undo it, and the sound no longer follows the bar.
+
+So when Precise volume (with the curve) or Exponential volume is on, the Edge shows an orange dot
+on the volume bar; tapping it says which to turn off: in YouTube Music, Plugins menu, untick them,
+then restart YouTube Music.
+
 By default the hub follows YouTube Music. To force either one, tap the gear at the top right of the
 Media module; turning a switch back to what YouTube Music has returns it to "followed". The choice
 is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.

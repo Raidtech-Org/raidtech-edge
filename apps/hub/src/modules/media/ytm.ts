@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import type { MediaLink } from "@raidtech/protocol";
+import type { MediaLink, YtmVolumePlugin } from "@raidtech/protocol";
 import { tr } from "../../i18n.ts";
 import { parseYtmQueue, type RawQueueItem } from "./queue.ts";
 
@@ -19,6 +19,11 @@ export interface PluginConfig {
   auth: string;
   /** The "Precise volume" plugin is on. */
   precise: boolean;
+  /**
+   * The "Exponential volume" plugin is on: it cubes the sound under every number (bar 65 -> player 34
+   * -> sound 4 %), on top of YouTube Music's own curve, and nothing in the API can undo it.
+   */
+  exponentialPlugin: boolean;
   /**
    * The volume bar's value saved by "Precise volume": the number the user sees in YouTube Music. It
    * saves a move of the bar only when it is more than 4 away from the saved value (its own wheel and
@@ -40,6 +45,7 @@ export function readPluginConfig(configFile: string): PluginConfig | undefined {
       port: Number.isInteger(p?.port) && p!.port! > 0 && p!.port! < 65536 ? p!.port! : DEFAULT_PORT,
       auth: p?.authStrategy ?? "AUTH_AT_FIRST",
       precise: !!precise?.enabled,
+      exponentialPlugin: !!cfg.plugins?.["exponential-volume"]?.enabled,
     };
     if (typeof saved === "number" && Number.isFinite(saved)) out.savedVolume = Math.round(Math.max(0, Math.min(100, saved)));
     return out;
@@ -122,7 +128,7 @@ export class YtmClient {
   }
 
   private plugin(): PluginConfig {
-    return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST", precise: false };
+    return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST", precise: false, exponentialPlugin: false };
   }
 
   /**
@@ -157,9 +163,22 @@ export class YtmClient {
     });
   }
 
-  private set(status: MediaLink["status"], message?: string) {
+  private set(status: MediaLink["status"], message?: string, plugins?: YtmVolumePlugin[]) {
     this.link = message ? { app: "ytm", status, message } : { app: "ytm", status };
+    if (plugins?.length) this.link.plugins = plugins;
     if (status !== "ready") this.volume = undefined;
+  }
+
+  /**
+   * The volume plugins to turn off in YouTube Music. "Precise volume" only with YouTube Music's own
+   * curve (its wheel and arrows then start from the player's number: bar 65, one notch down, 33);
+   * "Exponential volume" always (the sound no longer follows the number).
+   */
+  volumePlugins(plugin = this.plugin()): YtmVolumePlugin[] {
+    const out: YtmVolumePlugin[] = [];
+    if (plugin.precise && (this.curve ?? true)) out.push("precise-volume");
+    if (plugin.exponentialPlugin) out.push("exponential-volume");
+    return out;
   }
 
   /** Reads the player's volume; updates `link` and `volume`. */
@@ -183,7 +202,11 @@ export class YtmClient {
       // when its player starts: with the plugin turned on later, it says 0 whatever the real volume.
       const mine = this.mine;
       const stuck = !this.apiSeen && !!mine && mine.volume > 0 && Date.now() - mine.at > 3000 && this.lastSaved === undefined;
-      this.set("ready", stuck ? tr("YouTube Music does not report its volume: restart YouTube Music", "YouTube Music ne donne pas son volume : redémarre YouTube Music") : undefined);
+      this.set(
+        "ready",
+        stuck ? tr("YouTube Music does not report its volume: restart YouTube Music", "YouTube Music ne donne pas son volume : redémarre YouTube Music") : undefined,
+        this.volumePlugins(plugin),
+      );
     } catch (err) {
       // Plugin enabled but nothing answers: YouTube Music was just started, or the port changed.
       this.lastError = (err as Error).message;
