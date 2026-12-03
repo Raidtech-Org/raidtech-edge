@@ -14,6 +14,7 @@ import {
   processHints,
   uriScheme,
   usefulStartApps,
+  windowClasses,
   type LauncherEntry,
 } from "../src/modules/launcher/config.ts";
 
@@ -88,6 +89,9 @@ test("processHints and appUserModelId", () => {
   assert.equal(appUserModelId(e("shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")), "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
   assert.equal(appUserModelId(e("shell:AppsFolder\\{GUID}\\Steam\\Steam.exe")), undefined);
   assert.equal(appUserModelId(e("discord://")), undefined);
+  assert.deepEqual(windowClasses(e("%WINDIR%\\explorer.exe")), ["CabinetWClass"]);
+  assert.deepEqual(windowClasses(e("shell:AppsFolder\\Microsoft.Windows.Explorer")), ["CabinetWClass"]);
+  assert.deepEqual(windowClasses(e("shell:AppsFolder\\com.squirrel.Discord.Discord")), []);
 });
 
 test("makeId", () => {

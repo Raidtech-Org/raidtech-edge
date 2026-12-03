@@ -1,11 +1,14 @@
 # Raidtech Edge Hub - brings an app the launcher just opened to the front.
 # The hub runs in the background and the Edge's touch focuses iCUE, so Windows refuses to give
 # the focus to the app: it opens behind the current window (or only flashes in the taskbar).
-#   hub -> helper : {"id":1,"snap":true}                              note the windows open now
-#                   {"id":2,"raise":true,"hints":["Discord"],"aumid":"...","ms":8000}
-#   helper -> hub : {"id":1,"ok":true} or {"id":2,"ok":false,"error":"..."}
-# "raise" waits for the app's window: a window that was not there at "snap" time, or a window of
-# one of the `hints` processes / with that AppUserModelID (app already open), then puts it in front.
+#   hub -> helper : {"id":1,"focus":true,"hints":["Discord"],"aumid":"...","classes":[]}
+#                   {"id":2,"snap":true}                              note the windows open now
+#                   {"id":3,"raise":true,"hints":["Discord"],"aumid":"...","classes":[],"ms":8000}
+#   helper -> hub : {"id":1,"ok":true} or {"id":1,"ok":false,"error":"..."}
+# "focus": the app is already open (a window of one of the `hints` processes, with that
+# AppUserModelID or of one of those window `classes`): put it in front, the hub then does not launch it.
+# "raise" waits for the app's window after a launch: a window that was not there at "snap" time,
+# or one of the app's windows, then puts it in front.
 # ASCII only.
 
 Add-Type @"
@@ -80,6 +83,29 @@ public static class RtFront {
     return list;
   }
 
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process, ref uint length, System.Text.StringBuilder id);
+
+  // AppUserModelID of the window's process (packaged desktop apps: their windows often carry none).
+  public static string ProcessAumid(IntPtr h) {
+    uint pid;
+    GetWindowThreadProcessId(h, out pid);
+    IntPtr p = OpenProcess(0x1000 /* QUERY_LIMITED_INFORMATION */, false, pid);
+    if (p == IntPtr.Zero) return null;
+    try {
+      uint len = 512;
+      var sb = new System.Text.StringBuilder((int)len);
+      return GetApplicationUserModelId(p, ref len, sb) == 0 ? sb.ToString() : null;
+    } finally { CloseHandle(p); }
+  }
+
+  public static string ClassName(IntPtr h) {
+    var cls = new System.Text.StringBuilder(128);
+    GetClassName(h, cls, 128);
+    return cls.ToString();
+  }
+
   public static string ProcessName(IntPtr h) {
     uint pid;
     GetWindowThreadProcessId(h, out pid);
@@ -121,13 +147,26 @@ function Set-Front([IntPtr]$h) {
   return ([RtFront]::GetForegroundWindow() -eq $h)
 }
 
-function Test-Ours([IntPtr]$h, [string[]]$hints, [string]$aumid) {
+function Test-Ours([IntPtr]$h, [string[]]$hints, [string]$aumid, [string[]]$classes) {
+  if ($classes.Count -gt 0 -and $classes -contains [RtFront]::ClassName($h)) { return $true }
   if ($hints.Count -gt 0 -and $hints -contains [RtFront]::ProcessName($h)) { return $true }
-  if ($aumid -and ([RtFront]::Aumid($h) -eq $aumid)) { return $true }
+  if ($aumid -and (([RtFront]::Aumid($h) -eq $aumid) -or ([RtFront]::ProcessAumid($h) -eq $aumid))) { return $true }
   return $false
 }
 
-function Invoke-Raise([string[]]$hints, [string]$aumid, [int]$ms) {
+# Already open: its frontmost window (restored if minimized) comes in front.
+function Invoke-Focus([string[]]$hints, [string]$aumid, [string[]]$classes) {
+  if ($hints.Count -eq 0 -and -not $aumid -and $classes.Count -eq 0) { throw "not open" }
+  foreach ($h in [RtFront]::AppWindows()) {
+    if (Test-Ours $h $hints $aumid $classes) {
+      if (Set-Front $h) { return }
+      throw "cannot bring it to the front"
+    }
+  }
+  throw "not open"
+}
+
+function Invoke-Raise([string[]]$hints, [string]$aumid, [string[]]$classes, [int]$ms) {
   $start = [DateTime]::UtcNow
   $snapFront = $script:snapFront
   while ((([DateTime]::UtcNow) - $start).TotalMilliseconds -lt $ms) {
@@ -142,7 +181,7 @@ function Invoke-Raise([string[]]$hints, [string]$aumid, [int]$ms) {
     #    Waits a little first, so a new window of an app that has several (Explorer) wins.
     if ($elapsed -gt 700) {
       foreach ($h in $windows) {
-        if ((Test-Ours $h $hints $aumid) -and (Set-Front $h)) { return }
+        if ((Test-Ours $h $hints $aumid $classes) -and (Set-Front $h)) { return }
       }
     }
     # 3. Something else than what was in front at launch time took the focus by itself: done.
@@ -165,9 +204,11 @@ while ($true) {
       foreach ($h in [RtFront]::AppWindows()) { $script:before[[long]$h] = $true }
       $script:snapFront = [RtFront]::GetForegroundWindow()
     }
-    elseif ($msg.raise) {
+    elseif ($msg.raise -or $msg.focus) {
       $hints = @($msg.hints | Where-Object { $_ })
-      Invoke-Raise $hints ([string]$msg.aumid) ([int]$msg.ms)
+      $classes = @($msg.classes | Where-Object { $_ })
+      if ($msg.focus) { Invoke-Focus $hints ([string]$msg.aumid) $classes }
+      else { Invoke-Raise $hints ([string]$msg.aumid) $classes ([int]$msg.ms) }
     }
     $out = @{ id = $id; ok = $true }
   } catch {

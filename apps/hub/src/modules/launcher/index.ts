@@ -27,11 +27,12 @@ import {
   processHints,
   uriScheme,
   usefulStartApps,
+  windowClasses,
   withFavorite,
   type LauncherEntry,
   type StartApp,
 } from "./config.ts";
-import { FrontHelper } from "./front.ts";
+import { FrontHelper, type WindowMatch } from "./front.ts";
 import { extractIcons, iconKey } from "./icons.ts";
 import { listStartApps, uriHandlerFile } from "./windows.ts";
 
@@ -166,9 +167,27 @@ export function createLauncherModule(): HubModule {
     return entry;
   }
 
+  /** How to recognize the item's windows. Items opened by URI or path (calculator:, discord://) also like the Start menu app of the same name. */
+  function windowMatch(entry: LauncherEntry): WindowMatch {
+    const app = classifyTarget(entry.target) === "app" ? undefined : findStartApp(startApps, entry.label);
+    const alias = app && { ...entry, target: APPS_FOLDER + app.appId };
+    return {
+      hints: [...new Set([...processHints(entry), ...(alias ? processHints(alias) : [])])],
+      aumid: appUserModelId(entry) ?? (alias && appUserModelId(alias)) ?? "",
+      classes: windowClasses(entry),
+    };
+  }
+
   async function launch(entry: LauncherEntry) {
     const target = expandEnv(entry.target);
     const kind = classifyTarget(target);
+    const match = windowMatch(entry);
+    // Already open: just bring its window to the front, never a second instance.
+    const focus = await front.focus(match).catch(() => "closed" as const);
+    if (focus !== "closed") {
+      ctx.log.info(focus === "focused" ? `${entry.id} already open: brought to the front` : `${entry.id} already open, but Windows refused the focus`);
+      return;
+    }
     // Note the windows open now, so the app's new window is recognized afterwards.
     await front.snap().catch(() => {});
     const child =
@@ -187,12 +206,8 @@ export function createLauncherModule(): HubModule {
     child.unref();
     ctx.log.info(`launched ${entry.id} (${kind}: ${target})`);
     // Started from the background (and the Edge's touch focuses iCUE): Windows would leave it behind.
-    // Items opened by URI or path (calculator:, discord://) are recognized like the Start menu app of the same name.
-    const app = kind === "app" ? undefined : findStartApp(startApps, entry.label);
-    const alias = app && { ...entry, target: APPS_FOLDER + app.appId };
-    const hints = [...new Set([...processHints(entry), ...(alias ? processHints(alias) : [])])];
     front
-      .raise(hints, appUserModelId(entry) ?? (alias && appUserModelId(alias)))
+      .raise(match)
       .catch((err: Error) => ctx.log.info(`could not bring ${entry.id} to the front: ${err.message}`));
   }
 

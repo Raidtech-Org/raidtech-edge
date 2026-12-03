@@ -125,6 +125,13 @@ export function processHints(entry: LauncherEntry): string[] {
   return [...hints];
 }
 
+/** Window classes of this item's windows, when the process alone cannot tell (File Explorer runs in the shell's process). */
+export function windowClasses(entry: LauncherEntry): string[] {
+  const t = entry.target.toLowerCase();
+  const explorer = /(^|\\)explorer\.exe$/.test(t) || t === (APPS_FOLDER + "Microsoft.Windows.Explorer").toLowerCase();
+  return explorer ? ["CabinetWClass"] : [];
+}
+
 /** Packaged (Store) apps: their windows carry this AppUserModelID. */
 export function appUserModelId(entry: LauncherEntry): string | undefined {
   if (classifyTarget(entry.target) !== "app") return undefined;

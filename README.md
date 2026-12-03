@@ -106,7 +106,8 @@ From the Edge, in **Apps**:
 
 - **Add**: lists the apps of the PC's Start menu (Store apps included) with their icons; tap to add, tap again to remove.
 - **Arrange** (or hold a tile): drag the tiles to reorder them, ★ to put an app in the favorites (shown first), ✕ to remove it.
-- An app opened from the Edge comes to the front of the PC, even when it was already open.
+- An app opened from the Edge comes to the front of the PC; if it is already open, its window is just brought to the
+  front (restored if minimized) instead of being opened a second time.
 
 Everything is saved in `%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`, which can also be edited by hand
 (the widget updates by itself):

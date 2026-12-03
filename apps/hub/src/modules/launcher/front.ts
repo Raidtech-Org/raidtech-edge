@@ -2,7 +2,17 @@ import { spawn, type ChildProcess } from "node:child_process";
 import readline from "node:readline";
 import { resourcePath } from "../../runtime.ts";
 
-type Pending = { resolve: () => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
+/** How to recognize an app's windows. */
+export interface WindowMatch {
+  /** Process names (without .exe). */
+  hints: string[];
+  /** AppUserModelID set on its windows (Store apps, some desktop apps). */
+  aumid: string;
+  /** Window classes (File Explorer: CabinetWClass). */
+  classes: string[];
+}
+
+type Pending ={ resolve: () => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
 
 /**
  * Brings the apps the launcher opens to the front, through front.ps1 (a long-lived PowerShell,
@@ -13,14 +23,26 @@ export class FrontHelper {
   private seq = 0;
   private pending = new Map<number, Pending>();
 
+  /**
+   * If the app is already open, puts its window in front (restored if minimized) instead of launching it again.
+   * "focused": done; "closed": no window of it (launch it); "failed": open but Windows refused (do not launch twice).
+   */
+  focus(match: WindowMatch): Promise<"focused" | "closed" | "failed"> {
+    if (process.platform !== "win32") return Promise.resolve("closed");
+    return this.run({ focus: true, ...match }, 5000).then(
+      () => "focused" as const,
+      (err: Error) => (/not open/.test(err.message) ? ("closed" as const) : ("failed" as const)),
+    );
+  }
+
   /** Notes the windows open now: the next `raise` looks for a new one. Call right before launching. */
   snap(): Promise<void> {
     return this.run({ snap: true }, 3000);
   }
 
-  /** Waits for the app's window (new, or of one of these processes / AppUserModelID) and puts it in front. */
-  raise(hints: string[], aumid: string | undefined, ms = 8000): Promise<void> {
-    return this.run({ raise: true, hints, aumid: aumid ?? "", ms }, ms + 3000);
+  /** Waits for the app's window (new, or one of its own) and puts it in front. */
+  raise(match: WindowMatch, ms = 8000): Promise<void> {
+    return this.run({ raise: true, ...match, ms }, ms + 3000);
   }
 
   /** Starts PowerShell ahead of time, so the first launch is not slower. */
