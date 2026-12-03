@@ -176,6 +176,8 @@ function setup() {
       close() {},
     }),
     extract: async () => [],
+    ytmConfig: path.join(tmp, "no-ytm.json"),
+    openUrl: () => {},
     fetch: (async () => Response.json({ syncedLyrics: "[00:01.00] la", plainLyrics: "la" })) as typeof fetch,
   });
   const ctx: ModuleContext = {

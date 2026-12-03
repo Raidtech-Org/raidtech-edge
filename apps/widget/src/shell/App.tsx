@@ -39,7 +39,8 @@ export function App() {
   const status = useHubStatus();
   const lang = useLang();
   const [current, setCurrent] = useState(() => {
-    const saved = loadPref("module", "home");
+    let saved = loadPref("module", "home");
+    if (saved === "music") saved = "media"; // renamed in 0.6
     return modules.some((m) => m.id === saved) ? saved : "home";
   });
   const [toasts, setToasts] = useState<Toast[]>([]);

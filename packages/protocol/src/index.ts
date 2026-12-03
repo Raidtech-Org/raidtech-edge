@@ -193,10 +193,38 @@ export interface SystemStats {
 // action "audio"    -> MediaAudioState                    (master volume and per-app volumes)
 // action "volume"   (MediaVolumePayload) -> MediaAudioState
 // action "lyrics"   (MediaLyricsPayload) -> MediaLyrics    (looked up on lrclib.net, only when asked)
+// action "app-volume" (MediaAppVolumePayload) -> MediaState (the player's own volume: YouTube Music, Spotify)
+// action "connect"  (MediaConnectPayload) -> null          (links the hub to the player: YouTube Music asks to
+//                                                           allow it, Spotify opens its sign-in page on the PC)
 // event  "state"    -> MediaState        (pushed on every change while a widget is connected)
 // event  "audio"    -> MediaAudioState
-// Artwork and app icons are served by the hub under /m/media/.
+// Artwork and app icons are served by the hub under /m/media/. High-definition artwork comes from the
+// player when it gives one (YouTube Music, Spotify), else from Deezer's public search.
 export const MEDIA_ID = "media";
+
+/** Players the hub can talk to directly (their own volume, high-definition artwork). */
+export type MediaLinkApp = "ytm" | "spotify";
+
+export interface MediaLink {
+  app: MediaLinkApp;
+  /**
+   * ready: linked; off: YouTube Music's "API Server" plugin is disabled; unconfigured: spotify.json has
+   * no clientId; unauthorized: "connect" needed; error: see message (e.g. Spotify Premium required).
+   */
+  status: "ready" | "off" | "unconfigured" | "unauthorized" | "connecting" | "error";
+  message?: string;
+}
+
+export interface MediaAppVolumePayload {
+  session?: string;
+  /** 0..100 */
+  volume?: number;
+  mute?: boolean;
+}
+
+export interface MediaConnectPayload {
+  session?: string;
+}
 
 export type MediaStatus = "playing" | "paused" | "stopped" | "changing" | "opened" | "closed";
 export type MediaRepeat = "none" | "track" | "list";
@@ -228,6 +256,10 @@ export interface MediaSession {
   can: { play: boolean; pause: boolean; next: boolean; previous: boolean; seek: boolean; shuffle: boolean; repeat: boolean };
   /** Key of the same app in the volume mixer (MediaAudioApp.key), when found. */
   audio?: string;
+  /** The player's own link with the hub, for players that have one. */
+  link?: MediaLink;
+  /** The player's own volume (its volume bar, not Windows' mixer), when linked. */
+  appVolume?: { volume: number; mute: boolean };
 }
 
 export interface MediaState {

@@ -268,6 +268,15 @@ export const MusicIcon = () => (
   </Svg>
 );
 
+/** Media module: a screen with a play button and a note (music, videos). */
+export const MediaIcon = () => (
+  <Svg>
+    <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+    <path d="M10 7.8v5.4l4.6-2.7Z" />
+    <path d="M8 21h8" />
+  </Svg>
+);
+
 /** Filled transport icons (play, pause, next, previous). */
 const Fill = ({ children }: { children: preact.ComponentChildren }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

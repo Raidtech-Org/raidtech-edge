@@ -1,7 +1,7 @@
 # Raidtech Edge Hub - system tray icon.
 # Driven by the hub through stdin/stdout, one JSON object per line:
 #   hub  -> tray : {"labels":{...}} (again when the language changes), {"tooltip":"...","status":"...","online":true,"autostart":false,"lang":"en"}
-#   tray -> hub  : a command name per line (edit-launcher, edit-discord, open-folder, open-logs, toggle-autostart, lang-en, lang-fr, quit)
+#   tray -> hub  : a command name per line (edit-launcher, edit-discord, edit-spotify, open-folder, open-logs, toggle-autostart, lang-en, lang-fr, quit)
 # The tray exits by itself when stdin closes (hub stopped). ASCII only: labels come from the hub.
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -46,6 +46,8 @@ $editItem = New-Object System.Windows.Forms.ToolStripMenuItem "Edit apps"
 $editItem.add_Click({ Send-Command "edit-launcher" })
 $discordItem = New-Object System.Windows.Forms.ToolStripMenuItem "Discord settings"
 $discordItem.add_Click({ Send-Command "edit-discord" })
+$spotifyItem = New-Object System.Windows.Forms.ToolStripMenuItem "Spotify settings"
+$spotifyItem.add_Click({ Send-Command "edit-spotify" })
 $folderItem = New-Object System.Windows.Forms.ToolStripMenuItem "Open folder"
 $folderItem.add_Click({ Send-Command "open-folder" })
 $logsItem = New-Object System.Windows.Forms.ToolStripMenuItem "Logs"
@@ -66,6 +68,7 @@ $quitItem.add_Click({ Send-Command "quit" })
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 [void]$menu.Items.Add($editItem)
 [void]$menu.Items.Add($discordItem)
+[void]$menu.Items.Add($spotifyItem)
 [void]$menu.Items.Add($folderItem)
 [void]$menu.Items.Add($logsItem)
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
@@ -81,6 +84,7 @@ function Update-Tray($msg) {
   if ($msg.labels) {
     $editItem.Text = $msg.labels.edit
     $discordItem.Text = $msg.labels.discord
+    $spotifyItem.Text = $msg.labels.spotify
     $folderItem.Text = $msg.labels.folder
     $logsItem.Text = $msg.labels.logs
     $autoItem.Text = $msg.labels.autostart

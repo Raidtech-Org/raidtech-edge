@@ -4,6 +4,7 @@
 #                   {"id":2,"cmd":"control","session":"Spotify.exe","action":"next","value":null}
 #                   {"id":3,"cmd":"audio"}
 #                   {"id":4,"cmd":"set-volume","target":"master"|"<app key>","volume":0.5,"mute":true}
+#                   {"id":5,"cmd":"color","file":"<sha1>.jpg"}  (average color of a downloaded artwork)
 #   helper -> hub : {"id":1,"ok":true,"data":{...}} or {"id":1,"ok":false,"error":"..."}
 # Artwork is written to the folder given as first argument (<sha1>.png|jpg), with its average color.
 # ASCII only.
@@ -533,6 +534,12 @@ while ($true) {
       "control" { Invoke-Control ([string]$msg.session) ([string]$msg.action) $msg.value; $null }
       "audio" { Get-Audio }
       "set-volume" { Set-Volume ([string]$msg.target) $msg.volume $msg.mute; $null }
+      "color" {
+        # Accent color of an artwork the hub downloaded (a file name in the art folder only).
+        $name = [string]$msg.file
+        if ($name -notmatch '^[a-f0-9]{40}\.(png|jpg)$') { throw "bad file" }
+        [RtArt]::Color([System.IO.File]::ReadAllBytes((Join-Path $ArtDir $name)))
+      }
       default { throw "unknown command" }
     }
     $out = @{ id = $id; ok = $true; data = $data }

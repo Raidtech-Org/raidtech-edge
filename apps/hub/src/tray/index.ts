@@ -7,6 +7,7 @@ import { resourcePath } from "../runtime.ts";
 export type TrayCommand =
   | "edit-launcher"
   | "edit-discord"
+  | "edit-spotify"
   | "open-folder"
   | "open-logs"
   | "toggle-autostart"
@@ -33,6 +34,7 @@ export interface Tray {
 const labels = () => ({
   edit: tr("Edit apps…", "Modifier les applications…"),
   discord: tr("Discord settings…", "Configurer Discord…"),
+  spotify: tr("Spotify settings…", "Configurer Spotify…"),
   folder: tr("Open the settings folder", "Ouvrir le dossier de configuration"),
   logs: tr("View logs", "Voir les journaux"),
   autostart: tr("Start with Windows", "Démarrer avec Windows"),

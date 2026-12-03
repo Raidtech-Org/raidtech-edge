@@ -1,15 +1,19 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import {
   MEDIA_ID,
+  type MediaAppVolumePayload,
   type MediaAudioState,
+  type MediaConnectPayload,
   type MediaControlAction,
   type MediaControlPayload,
   type MediaLyrics,
   type MediaLyricsPayload,
   type MediaRepeat,
   type MediaSelectPayload,
+  type MediaSession,
   type MediaState,
   type MediaVolumePayload,
 } from "@raidtech/protocol";
@@ -17,12 +21,18 @@ import { tr } from "../../i18n.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
 import { extractIcons, iconKey } from "../launcher/icons.ts";
-import { toAudio, toState, type RawAudio, type RawState } from "./convert.ts";
+import { ArtResolver, deezerCover } from "./artwork.ts";
+import { simplify, toAudio, toState, type RawAudio, type RawState } from "./convert.ts";
 import { MediaHelper, type MediaBackend } from "./helper.ts";
-import { fetchLyrics, lyricsKey } from "./lyrics.ts";
+import { cleanTitle, fetchLyrics, lyricsKey } from "./lyrics.ts";
+import { isSpotify, SpotifyClient } from "./spotify.ts";
+import { isYtm, YtmClient } from "./ytm.ts";
 
 const STATE_MS = 1000;
 const AUDIO_MS = 2000;
+/** How often the linked player's own state (volume) is read: YouTube Music is local, Spotify is online. */
+const YTM_MS = 1000;
+const SPOTIFY_MS = 3000;
 /** Artwork files kept on disk (the newest). */
 const ART_KEEP = 300;
 const LYRICS_CACHE = 100;
@@ -38,7 +48,24 @@ export interface MediaModuleOptions {
   fetch?: typeof fetch;
   /** Replaces the icon extractor (tests). */
   extract?: typeof extractIcons;
+  /** YouTube Music's config file (tests). */
+  ytmConfig?: string;
+  /** Opens a URL in the PC's browser (Spotify sign-in). */
+  openUrl?: (url: string) => void;
 }
+
+/** Opens a web page in the PC's default browser. */
+function openInBrowser(url: string) {
+  spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
+}
+
+const trackKey = (s: Pick<MediaSession, "id" | "title" | "artist" | "album">) => `${s.id}|${s.title}|${s.artist}|${s.album}`;
+/** Same song, loosely (players clean titles differently). */
+const sameTitle = (a: string | undefined, b: string) => {
+  const x = simplify(cleanTitle(a ?? ""));
+  const y = simplify(cleanTitle(b));
+  return !!x && !!y && (x.includes(y) || y.includes(x));
+};
 
 export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
   let ctx: ModuleContext;
@@ -57,6 +84,12 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
   let lastError = "";
   const lyrics = new Map<string, MediaLyrics>();
   const lyricsJobs = new Map<string, Promise<MediaLyrics>>();
+  let ytm: YtmClient;
+  let spotify: SpotifyClient;
+  let art: ArtResolver;
+  let linkTimer: NodeJS.Timeout | undefined;
+  let linkBusy = false;
+  let lastSpotify = 0;
 
   // ---- app icons (same extractor as the launcher) ----
   /** icon source -> hub URL, or null while extracting / when it failed. */
@@ -101,7 +134,71 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
 
   // ---- state ----
   function convertState(): MediaState {
-    return toState(rawState, pinned, { iconUrl, artBase: `/m/${MEDIA_ID}/art/`, audioApps: rawAudio.apps ?? [], now: Date.now() });
+    const s = toState(rawState, pinned, { iconUrl, artBase: `/m/${MEDIA_ID}/art/`, audioApps: rawAudio.apps ?? [], now: Date.now() });
+    s.sessions = s.sessions.map(decorate);
+    return s;
+  }
+
+  /** Adds what the player itself gives (its volume, link status) and the high-definition artwork. */
+  function decorate(s: MediaSession): MediaSession {
+    const out = { ...s };
+    const client = isYtm(s.id) ? ytm : isSpotify(s.id) ? spotify : undefined;
+    if (client) {
+      out.link = client.link;
+      const v = client.volume;
+      if (v && client.link.status === "ready") out.appVolume = { ...v };
+    }
+    const hd = s.title ? art.get(trackKey(s)) : undefined;
+    if (hd) {
+      out.art = `/m/${MEDIA_ID}/art/${hd.file}`;
+      if (hd.color) out.color = hd.color;
+    }
+    return out;
+  }
+
+  /** Looks for the current track's high-definition artwork (once per track). */
+  function lookupArt() {
+    const s = state.sessions.find((x) => x.id === state.current);
+    if (!s?.title) return;
+    const key = trackKey(s);
+    const track = { title: s.title, artist: s.artist, album: s.album, duration: s.duration };
+    art.lookup(key, async () => {
+      const own: (string | undefined)[] = [];
+      if (isYtm(s.id)) {
+        const song = await ytm.song();
+        if (song && sameTitle(song.title, s.title)) own.push(song.imageSrc ?? undefined);
+      } else if (isSpotify(s.id) && spotify.player?.image && sameTitle(spotify.player.title, s.title)) {
+        own.push(spotify.player.image);
+      }
+      if (own.some(Boolean)) return own;
+      return [await deezerCover(track, opts.fetch).catch(() => undefined)];
+    });
+  }
+
+  /** Reads the linked player (YouTube Music, Spotify) of the current session. */
+  async function refreshLink() {
+    const s = state.sessions.find((x) => x.id === state.current);
+    if (!s || linkBusy) return;
+    linkBusy = true;
+    const client = isYtm(s.id) ? ytm : spotify;
+    const wasReady = client.link.status === "ready";
+    try {
+      if (isYtm(s.id)) await ytm.refresh();
+      else if (isSpotify(s.id) && Date.now() - lastSpotify >= SPOTIFY_MS - 100) {
+        lastSpotify = Date.now();
+        await spotify.refresh();
+      } else return;
+    } catch (err) {
+      failed("player link", err);
+    } finally {
+      linkBusy = false;
+    }
+    // Just linked: the player's own image may now replace a web search that found nothing.
+    if (!wasReady && client.link.status === "ready" && s.title) {
+      art.forget(trackKey(s));
+      lookupArt();
+    }
+    publishState();
   }
 
   function publishState() {
@@ -135,7 +232,42 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
       failed("media state", err);
     }
     publishState();
+    lookupArt();
     return state;
+  }
+
+  async function appVolume(payload: Partial<MediaAppVolumePayload> | undefined): Promise<MediaState> {
+    const s = sessionOf(payload?.session);
+    const client = isYtm(s.id) ? ytm : isSpotify(s.id) ? spotify : undefined;
+    if (!client || client.link.status !== "ready") throw new ModuleError(tr(`${s.app} is not linked`, `${s.app} n'est pas relié`));
+    const v = payload?.volume;
+    const m = payload?.mute;
+    if ((v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) || (m !== undefined && typeof m !== "boolean")) {
+      throw new ModuleError(tr("Invalid volume", "Volume invalide"));
+    }
+    try {
+      await client.setVolume(v === undefined ? undefined : Math.max(0, Math.min(100, v)), m);
+    } catch (err) {
+      ctx.log.info(`volume of ${s.app}: ${(err as Error).message}`);
+      publishState();
+      throw new ModuleError(client.link.message ?? tr(`${s.app} did not accept the volume`, `${s.app} n'a pas accepté le volume`));
+    }
+    publishState();
+    return state;
+  }
+
+  async function connect(payload: Partial<MediaConnectPayload> | undefined) {
+    const s = sessionOf(payload?.session);
+    if (isYtm(s.id)) {
+      // Waits for the user's answer in YouTube Music's dialog: answer the widget now.
+      void ytm.connect().then(publishState);
+    } else if (isSpotify(s.id)) {
+      spotify.connect();
+    } else {
+      throw new ModuleError(tr(`${s.app} cannot be linked`, `${s.app} ne peut pas être relié`));
+    }
+    publishState();
+    return null;
   }
 
   async function pollAudio() {
@@ -236,7 +368,8 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
   function stopTimers() {
     clearInterval(stateTimer);
     clearInterval(audioTimer);
-    stateTimer = audioTimer = undefined;
+    clearInterval(linkTimer);
+    stateTimer = audioTimer = linkTimer = undefined;
   }
 
   return {
@@ -249,6 +382,14 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
       fs.mkdirSync(artDir, { recursive: true });
       fs.mkdirSync(iconDir, { recursive: true });
       backend = opts.backend ? opts.backend(artDir, ctx) : new MediaHelper(artDir, (line) => ctx.log.warn(`media.ps1: ${line}`));
+      ytm = new YtmClient(ctx.dir, { fetch: opts.fetch, configFile: opts.ytmConfig });
+      spotify = new SpotifyClient(ctx.dir, { fetch: opts.fetch, openUrl: opts.openUrl ?? openInBrowser });
+      art = new ArtResolver({
+        dir: artDir,
+        fetch: opts.fetch,
+        colorOf: (file) => backend.request<string | null>({ cmd: "color", file }).then((c) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined)),
+        onFound: () => publishState(),
+      });
       void pruneArt();
     },
 
@@ -264,6 +405,7 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
         void pollState().then(() => pollAudio());
         stateTimer = setInterval(() => void pollState(), STATE_MS);
         audioTimer = setInterval(() => void pollAudio(), AUDIO_MS);
+        linkTimer = setInterval(() => void refreshLink(), YTM_MS);
       } else if (count === 0) {
         stopTimers();
       }
@@ -288,19 +430,33 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
           return volume(payload as Partial<MediaVolumePayload> | undefined);
         case "lyrics":
           return getLyrics(payload as Partial<MediaLyricsPayload> | undefined);
+        case "app-volume":
+          return appVolume(payload as Partial<MediaAppVolumePayload> | undefined);
+        case "connect":
+          return connect(payload as Partial<MediaConnectPayload> | undefined);
         default:
           throw new ModuleError(tr(`Unknown action "${action}"`, `Action inconnue « ${action} »`));
       }
     },
 
-    async http(subPath, _req, res) {
-      const art = ART_ROUTE_RE.exec(subPath);
-      const icon = art ? undefined : ICON_ROUTE_RE.exec(subPath);
-      if (!art && !icon) return false;
-      const file = art ? path.join(artDir, art[1]!) : path.join(iconDir, `${icon![1]}.png`);
+    async http(subPath, req, res) {
+      if (subPath.startsWith("/spotify/callback")) {
+        const text = await spotify.callback(new URL(req.url ?? "/", "http://127.0.0.1").searchParams);
+        publishState();
+        const safe = text.replace(/[<>&]/g, "");
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(
+          `<!doctype html><meta charset="utf-8"><title>Raidtech Edge</title><body style="font:20px system-ui;background:#0b0d12;color:#e8ecf4;display:grid;place-items:center;height:90vh"><p>${safe}</p>`,
+        );
+        return true;
+      }
+      const artMatch = ART_ROUTE_RE.exec(subPath);
+      const icon = artMatch ? undefined : ICON_ROUTE_RE.exec(subPath);
+      if (!artMatch && !icon) return false;
+      const file = artMatch ? path.join(artDir, artMatch[1]!) : path.join(iconDir, `${icon![1]}.png`);
       try {
         const data = await fsp.readFile(file);
-        const type = art && art[2] === "jpg" ? "image/jpeg" : "image/png";
+        const type = artMatch && artMatch[2] === "jpg" ? "image/jpeg" : "image/png";
         // Names are content hashes: they never change.
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=31536000, immutable" });
         res.end(data);

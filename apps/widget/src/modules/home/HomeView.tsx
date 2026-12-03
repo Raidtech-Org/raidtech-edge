@@ -2,7 +2,7 @@ import { useNow } from "../../hooks.ts";
 import { locale } from "../../i18n.ts";
 import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
-import { NowPlayingCard } from "../media/MusicView.tsx";
+import { NowPlayingCard } from "../media/MediaView.tsx";
 import { useSystemStats } from "../system/SystemView.tsx";
 import { modules } from "../registry.ts";
 

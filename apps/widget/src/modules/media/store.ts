@@ -13,7 +13,7 @@ import { useNow } from "../../hooks.ts";
 import { hub } from "../../hub.ts";
 
 /**
- * Media state shared by the music view and the home card: one copy, updated by the hub's
+ * Media state shared by the media view and the home card: one copy, updated by the hub's
  * events and by the answers to our own commands (fresher than waiting for the next event).
  */
 let media: MediaState | undefined;
@@ -112,6 +112,25 @@ export function setVolume(target: string, change: Omit<MediaVolumePayload, "targ
     setAudio(a);
     return a;
   });
+}
+
+/** The player's own volume (YouTube Music, Spotify once linked), not the Windows mixer's. */
+export function setAppVolume(session: string, change: { volume?: number; mute?: boolean }): Promise<MediaState> {
+  if (media) {
+    setMedia({
+      ...media,
+      sessions: media.sessions.map((s) => (s.id === session && s.appVolume ? { ...s, appVolume: { ...s.appVolume, ...change } } : s)),
+    });
+  }
+  return hub.request<MediaState>(MEDIA_ID, "app-volume", { session, ...change }).then((s) => {
+    setMedia(s);
+    return s;
+  });
+}
+
+/** Links the player: YouTube Music shows an "allow" dialog, Spotify opens its sign-in in the PC's browser. */
+export function connectPlayer(session: string): Promise<unknown> {
+  return hub.request(MEDIA_ID, "connect", { session }, 10_000);
 }
 
 /** 83000 -> "1:23", 3723000 -> "1:02:03". */

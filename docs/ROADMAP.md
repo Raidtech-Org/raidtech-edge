@@ -45,6 +45,12 @@
 - [ ] Validate on the device (touch on the seek bar and the volume sliders)
 - [ ] Output device switch (speakers / headset)
 
+## v0.6 — Media module
+- [x] "Music" becomes "Media" (videos too)
+- [x] Full-size artwork: from the player (YouTube Music, Spotify), else a Deezer search on the same track
+- [x] Volume bar controls the player itself: YouTube Music (API Server plugin) and Spotify (Web API, Premium); PC volume otherwise
+- [ ] Validate on the device with YouTube Music and Spotify linked
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)

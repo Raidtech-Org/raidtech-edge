@@ -1,0 +1,178 @@
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+import type { MediaLink } from "@raidtech/protocol";
+import { tr } from "../../i18n.ts";
+
+/** Windows media session id of YouTube Music (th-ch/youtube-music, "Pear Desktop"). */
+export const isYtm = (sessionId: string) => /^com\.github\.th-ch\.youtube-music$/i.test(sessionId);
+
+/** Name the hub asks YouTube Music to allow (shown in its dialog). */
+const CLIENT_ID = "raidtech-edge-hub";
+const DEFAULT_PORT = 26538;
+
+interface PluginConfig {
+  enabled: boolean;
+  port: number;
+  /** "NONE": no token needed. */
+  auth: string;
+}
+
+/** The "API Server" plugin's settings, from YouTube Music's own config file. */
+export function readPluginConfig(configFile: string): PluginConfig | undefined {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configFile, "utf8")) as { plugins?: Record<string, { enabled?: boolean; port?: number; authStrategy?: string }> };
+    const p = cfg.plugins?.["api-server"];
+    return {
+      enabled: !!p?.enabled,
+      port: Number.isInteger(p?.port) && p!.port! > 0 && p!.port! < 65536 ? p!.port! : DEFAULT_PORT,
+      auth: p?.authStrategy ?? "AUTH_AT_FIRST",
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** A bigger version of a YouTube Music artwork URL (lh3 images carry their size in the URL). */
+export function biggerArt(url: string): string {
+  return url.replace(/=w\d+-h\d+(-[a-z0-9-]*)?$/i, "=w1200-h1200-l90-rj").replace(/=s\d+(-[a-z0-9-]*)?$/i, "=s1200");
+}
+
+export interface YtmSong {
+  title: string;
+  artist: string;
+  imageSrc?: string | null;
+}
+
+/**
+ * YouTube Music's local API ("API Server" plugin): its own volume and the song's full-size artwork.
+ * The user enables the plugin in YouTube Music, then allows the hub once in the dialog it shows.
+ */
+export class YtmClient {
+  private token?: string;
+  private tokenFile: string;
+  private configFile: string;
+  private fetchImpl: typeof fetch;
+  private connecting = false;
+  private lastError = "";
+  link: MediaLink = { app: "ytm", status: "off" };
+  volume?: { volume: number; mute: boolean };
+
+  constructor(dir: string, opts: { configFile?: string; fetch?: typeof fetch } = {}) {
+    this.tokenFile = path.join(dir, "youtube-music.json");
+    this.configFile = opts.configFile ?? path.join(process.env.APPDATA ?? "", "YouTube Music", "config.json");
+    this.fetchImpl = opts.fetch ?? fetch;
+    try {
+      this.token = (JSON.parse(fs.readFileSync(this.tokenFile, "utf8")) as { token?: string }).token;
+    } catch {
+      /* not linked yet */
+    }
+  }
+
+  private plugin(): PluginConfig {
+    return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST" };
+  }
+
+  private async call(method: "GET" | "POST", route: string, body?: unknown, timeoutMs = 3000): Promise<Response> {
+    const { port } = this.plugin();
+    const headers: Record<string, string> = {};
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return this.fetchImpl(`http://127.0.0.1:${port}${route}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  }
+
+  private set(status: MediaLink["status"], message?: string) {
+    this.link = message ? { app: "ytm", status, message } : { app: "ytm", status };
+    if (status !== "ready") this.volume = undefined;
+  }
+
+  /** Reads the player's volume; updates `link` and `volume`. */
+  async refresh(): Promise<void> {
+    if (this.connecting) return;
+    const plugin = this.plugin();
+    if (!plugin.enabled) return this.set("off");
+    if (!this.token && plugin.auth !== "NONE") return this.set("unauthorized");
+    try {
+      const res = await this.call("GET", "/api/v1/volume");
+      if (res.status === 401) {
+        this.token = undefined;
+        return this.set("unauthorized");
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const v = (await res.json()) as { state?: number; isMuted?: boolean };
+      this.volume = { volume: Math.round(Math.max(0, Math.min(100, Number(v.state) || 0))), mute: !!v.isMuted };
+      this.lastError = "";
+      this.set("ready");
+    } catch (err) {
+      // Plugin enabled but nothing answers: YouTube Music was just started, or the port changed.
+      this.lastError = (err as Error).message;
+      this.set("error", tr("YouTube Music's API Server does not answer", "L'API Server de YouTube Music ne répond pas"));
+    }
+  }
+
+  /** Asks YouTube Music for a token: it shows an "allow" dialog on the PC. */
+  async connect(): Promise<void> {
+    const plugin = this.plugin();
+    if (!plugin.enabled) {
+      this.set("off");
+      return;
+    }
+    this.connecting = true;
+    this.set("connecting");
+    try {
+      const res = await this.call("POST", `/auth/${CLIENT_ID}`, undefined, 120_000);
+      if (res.status === 403) {
+        this.set("unauthorized", tr("Refused in YouTube Music", "Refusé dans YouTube Music"));
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { accessToken } = (await res.json()) as { accessToken?: string };
+      if (!accessToken) throw new Error("no token");
+      this.token = accessToken;
+      await fsp.writeFile(this.tokenFile, JSON.stringify({ token: accessToken }), "utf8");
+    } catch (err) {
+      this.lastError = (err as Error).message;
+      this.set("error", tr("YouTube Music did not answer", "YouTube Music n'a pas répondu"));
+      return;
+    } finally {
+      this.connecting = false;
+    }
+    await this.refresh();
+  }
+
+  async setVolume(volume?: number, mute?: boolean): Promise<void> {
+    if (this.link.status !== "ready") throw new Error("not linked");
+    if (volume !== undefined) {
+      const res = await this.call("POST", "/api/v1/volume", { volume: Math.round(Math.max(0, Math.min(100, volume))) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (this.volume) this.volume.volume = Math.round(volume);
+    }
+    if (mute !== undefined && this.volume && mute !== this.volume.mute) {
+      const res = await this.call("POST", "/api/v1/toggle-mute");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      this.volume.mute = mute;
+    }
+  }
+
+  /** The current song, with its full-size artwork URL. */
+  async song(): Promise<YtmSong | undefined> {
+    if (this.link.status !== "ready") return undefined;
+    try {
+      const res = await this.call("GET", "/api/v1/song");
+      if (res.status !== 200) return undefined;
+      const s = (await res.json()) as YtmSong;
+      return { title: s.title ?? "", artist: s.artist ?? "", imageSrc: s.imageSrc ? biggerArt(s.imageSrc) : null };
+    } catch {
+      return undefined;
+    }
+  }
+
+  get error() {
+    return this.lastError;
+  }
+}

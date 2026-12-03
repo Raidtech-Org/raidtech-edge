@@ -146,6 +146,8 @@ export async function runHub(opts: RunOptions = {}) {
         return open("notepad.exe", path.join(home, "modules-data", "launcher", "launcher.json"));
       case "edit-discord":
         return open("notepad.exe", path.join(home, "modules-data", "discord", "discord.json"));
+      case "edit-spotify":
+        return open("notepad.exe", path.join(home, "modules-data", "media", "spotify.json"));
       case "open-folder":
         return open("explorer.exe", home);
       case "open-logs":

@@ -1,0 +1,490 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaSession } from "@raidtech/protocol";
+import { loadPref, savePref } from "../../hooks.ts";
+import { hub } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
+import {
+  CloseIcon,
+  LyricsIcon,
+  MediaIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PrevIcon,
+  RepeatIcon,
+  ShuffleIcon,
+  SlidersIcon,
+  SourcesIcon,
+  VolumeIcon,
+} from "../../icons.tsx";
+import { Slider } from "../../shell/Slider.tsx";
+import { useNav } from "../../shell/nav.ts";
+import { connectPlayer, control, formatTime, HUB_HTTP, isPlaying, positionOf, select, setAppVolume, setVolume, useAudio, useMedia, usePosition } from "./store.ts";
+import "./media.css";
+
+type Panel = "lyrics" | "mixer" | "sources" | "link";
+
+const url = (p: string | undefined) => (p ? HUB_HTTP + p : undefined);
+
+/** Commands answer with an error toast when the app refuses. */
+function useRun() {
+  const { toast } = useNav();
+  return (p: Promise<unknown>) => p.catch((e: Error) => toast(e.message, "error"));
+}
+
+function AppIcon({ src, name }: { src?: string; name: string }) {
+  return src ? <img class="media-app-icon" src={url(src)} alt="" /> : <span class="media-app-icon letter">{name.slice(0, 1).toUpperCase()}</span>;
+}
+
+// ---------------------------------------------------------------- seek bar
+
+function SeekBar({ session }: { session: MediaSession }) {
+  const run = useRun();
+  const live = usePosition(session);
+  const [drag, setDrag] = useState<number | null>(null);
+  /** After a seek, show the target until the app reports its new position. */
+  const [held, setHeld] = useState<{ value: number; at: number } | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const { duration } = session;
+  const canSeek = session.can.seek && duration > 0;
+
+  const now = Date.now();
+  let shown = live;
+  if (drag !== null) shown = drag;
+  else if (held && now - held.at < 2500) {
+    const expected = held.value + (isPlaying(session) ? now - held.at : 0);
+    if (Math.abs(live - expected) > 1500) shown = expected;
+  }
+  const pct = duration > 0 ? Math.min(100, (shown / duration) * 100) : 0;
+
+  const at = (clientX: number) => {
+    const r = bar.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * duration;
+  };
+
+  const down = (e: PointerEvent) => {
+    if (!canSeek) return;
+    bar.current!.setPointerCapture(e.pointerId);
+    setDrag(at(e.clientX));
+  };
+  const move = (e: PointerEvent) => drag !== null && setDrag(at(e.clientX));
+  const up = (e: PointerEvent) => {
+    if (drag === null) return;
+    const v = at(e.clientX);
+    setDrag(null);
+    setHeld({ value: v, at: Date.now() });
+    void run(control("seek", Math.round(v), session.id));
+  };
+
+  return (
+    <div class={`media-seek${canSeek ? "" : " fixed"}${drag !== null ? " dragging" : ""}`}>
+      <span class="media-time">{formatTime(shown)}</span>
+      <div class="media-seek-bar" ref={bar} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
+        <div class="media-seek-track">
+          <div class="media-seek-fill" style={{ width: `${pct}%` }} />
+        </div>
+        {canSeek && <div class="media-seek-thumb" style={{ left: `${pct}%` }} />}
+      </div>
+      <span class="media-time">{duration > 0 ? formatTime(duration) : "–:––"}</span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- controls
+
+function Controls({ session }: { session: MediaSession }) {
+  const run = useRun();
+  const playing = isPlaying(session);
+  const { can } = session;
+  const nextRepeat = session.repeat === "none" || !session.repeat ? "list" : session.repeat === "list" ? "track" : "none";
+  return (
+    <div class="media-controls">
+      <button
+        class={`media-btn small${session.shuffle ? " on" : ""}`}
+        disabled={!can.shuffle}
+        aria-label={tr("Shuffle", "Lecture aléatoire")}
+        onClick={() => run(control("shuffle", !session.shuffle, session.id))}
+      >
+        <ShuffleIcon />
+      </button>
+      <button class="media-btn" disabled={!can.previous} aria-label={tr("Previous", "Précédent")} onClick={() => run(control("previous", undefined, session.id))}>
+        <PrevIcon />
+      </button>
+      <button
+        class="media-btn play"
+        disabled={playing ? !can.pause : !can.play}
+        aria-label={playing ? tr("Pause", "Pause") : tr("Play", "Lecture")}
+        onClick={() => run(control("toggle", undefined, session.id))}
+      >
+        {playing ? <PauseIcon /> : <PlayIcon />}
+      </button>
+      <button class="media-btn" disabled={!can.next} aria-label={tr("Next", "Suivant")} onClick={() => run(control("next", undefined, session.id))}>
+        <NextIcon />
+      </button>
+      <button
+        class={`media-btn small${session.repeat && session.repeat !== "none" ? " on" : ""}`}
+        disabled={!can.repeat}
+        aria-label={tr("Repeat", "Répéter")}
+        onClick={() => run(control("repeat", nextRepeat, session.id))}
+      >
+        <RepeatIcon one={session.repeat === "track"} />
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- volume
+
+const volumeLevel = (v: number) => (v === 0 ? 0 : v < 50 ? 1 : 2);
+
+interface Level {
+  volume: number;
+  mute: boolean;
+}
+
+/** A volume bar with its mute button; `set` changes the volume of whatever it controls. */
+function VolumeRow({ level, label, icon, name, set }: { level: Level; label: string; icon?: string; name?: string; set(change: Partial<Level>): Promise<unknown> }) {
+  const run = useRun();
+  return (
+    <div class={`media-volume${level.mute ? " muted" : ""}`}>
+      <button class={`media-mute${level.mute ? " on" : ""}`} aria-label={level.mute ? tr("Unmute", "Rétablir le son") : tr("Mute", "Couper le son")} onClick={() => run(set({ mute: !level.mute }))}>
+        {name === undefined ? <VolumeIcon off={level.mute} level={volumeLevel(level.volume)} /> : <AppIcon src={icon} name={name} />}
+        {name !== undefined && level.mute && (
+          <span class="media-mute-badge">
+            <VolumeIcon off />
+          </span>
+        )}
+      </button>
+      <Slider variant="bar" label={label} value={level.volume} min={0} max={100} format={(v) => `${Math.round(v)} %`} onChange={(v) => void run(set({ volume: v, ...(level.mute && { mute: false }) }))} />
+    </div>
+  );
+}
+
+const mixerRow = (key: string) => (change: Partial<Level>) => setVolume(key, change);
+
+function Mixer() {
+  const audio = useAudio();
+  if (!audio) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
+  return (
+    <div class="media-mixer">
+      <VolumeRow level={audio} label={audio.device ?? tr("Volume", "Volume")} set={mixerRow("master")} />
+      <div class="media-mixer-apps">
+        {audio.apps.map((a: MediaAudioApp) => (
+          <VolumeRow key={a.key} level={a} label={a.name} icon={a.icon} name={a.name} set={mixerRow(a.key)} />
+        ))}
+        {audio.apps.length === 0 && <div class="empty">{tr("No app is playing sound", "Aucune application ne joue de son")}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- lyrics
+
+function Lyrics({ session }: { session: MediaSession }) {
+  const [lyrics, setLyrics] = useState<MediaLyrics | null>(null);
+  const [error, setError] = useState("");
+  const key = `${session.artist}|${session.title}`;
+  const pos = usePosition(session, 200);
+  const list = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLyrics(null);
+    setError("");
+    if (!session.title) return;
+    let alive = true;
+    hub.request<MediaLyrics>(MEDIA_ID, "lyrics", { session: session.id }, 15_000).then(
+      (l) => alive && setLyrics(l),
+      (e: Error) => alive && setError(e.message),
+    );
+    return () => void (alive = false);
+  }, [key]);
+
+  // A little ahead: the line lights up as it is sung.
+  const lines = lyrics?.key === key ? lyrics.synced : undefined;
+  let active = -1;
+  if (lines) for (let i = 0; i < lines.length && lines[i]!.time <= pos + 300; i++) active = i;
+
+  useEffect(() => {
+    const box = list.current;
+    const el = box?.querySelector<HTMLElement>(".media-lyric.active");
+    if (!box || !el) return;
+    box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2, behavior: "smooth" });
+  }, [active]);
+
+  if (error) return <div class="empty">{error}</div>;
+  if (!lyrics || lyrics.key !== key) return <div class="empty">{tr("Looking for the lyrics…", "Recherche des paroles…")}</div>;
+  if (lyrics.instrumental && !lyrics.plain && !lines) return <div class="empty">{tr("Instrumental", "Instrumental")}</div>;
+  if (!lyrics.found) return <div class="empty">{tr("No lyrics found for this track", "Pas de paroles trouvées pour ce titre")}</div>;
+  if (lines) {
+    return (
+      <div class="media-lyrics synced" ref={list}>
+        {lines.map((l, i) => (
+          <button
+            key={i}
+            class={`media-lyric${i === active ? " active" : i < active ? " past" : ""}`}
+            onClick={() => session.can.seek && control("seek", l.time, session.id).catch(() => {})}
+          >
+            {l.text || "♪"}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return <div class="media-lyrics plain">{lyrics.plain}</div>;
+}
+
+// ---------------------------------------------------------------- sources
+
+function Sources({ onPicked }: { onPicked(): void }) {
+  const run = useRun();
+  const { state } = useMedia();
+  if (!state || state.sessions.length === 0) return <div class="empty">{tr("No player open", "Aucun lecteur ouvert")}</div>;
+  return (
+    <div class="media-sources">
+      <button class={`media-source-row${state.pinned ? "" : " on"}`} onClick={() => void run(select(null)).then(onPicked)}>
+        <span class="media-app-icon letter">
+          <SourcesIcon />
+        </span>
+        <span class="media-source-text">
+          <strong>{tr("Automatic", "Automatique")}</strong>
+          <small>{tr("The player Windows shows", "Le lecteur affiché par Windows")}</small>
+        </span>
+      </button>
+      {state.sessions.map((s) => (
+        <button key={s.id} class={`media-source-row${state.pinned && s.id === state.current ? " on" : ""}`} onClick={() => void run(select(s.id)).then(onPicked)}>
+          <AppIcon src={s.icon} name={s.app} />
+          <span class="media-source-text">
+            <strong>{s.app}</strong>
+            <small>{s.title ? `${s.title}${s.artist ? ` · ${s.artist}` : ""}` : tr("Nothing playing", "Rien en lecture")}</small>
+          </span>
+          {isPlaying(s) && <span class="media-eq" aria-label={tr("Playing", "En lecture")}><i /><i /><i /></span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- player link
+
+const GUIDE = "github.com/raidoudou/raidtech-edge/blob/main/docs/PLAYERS.md";
+
+/** What to do so the volume bar controls the player itself (YouTube Music, Spotify). */
+function LinkPanel({ session }: { session: MediaSession }) {
+  const run = useRun();
+  const { toast } = useNav();
+  const link = session.link!;
+  const ytm = link.app === "ytm";
+  const connect = () =>
+    void run(connectPlayer(session.id)).then(() =>
+      toast(ytm ? tr("Allow the Edge in YouTube Music", "Autorise l'Edge dans YouTube Music") : tr("Sign in to Spotify in your PC's browser", "Connecte-toi à Spotify dans le navigateur du PC")),
+    );
+  let text: string;
+  let action: string | undefined;
+  switch (link.status) {
+    case "ready":
+      text = tr(`Linked: the volume bar controls ${session.app}'s own volume.`, `Relié : la barre de volume règle le volume de ${session.app} lui-même.`);
+      break;
+    case "off":
+      text = tr(
+        "In YouTube Music, open Plugins and turn on “API Server”. The volume bar will then control YouTube Music's own volume.",
+        "Dans YouTube Music, ouvre Plugins et active « API Server ». La barre de volume réglera alors le volume de YouTube Music lui-même.",
+      );
+      break;
+    case "unconfigured":
+      text = tr(
+        `Spotify needs a free developer app, made once in a minute. On the PC, right-click the Raidtech Edge Hub icon, then “Spotify settings…”. Steps: ${GUIDE}`,
+        `Spotify demande une app développeur gratuite, à créer une fois en une minute. Sur le PC, clic droit sur l'icône de Raidtech Edge Hub, puis « Configurer Spotify… ». Étapes : ${GUIDE}`,
+      );
+      break;
+    case "connecting":
+      text = ytm
+        ? tr("Answer in YouTube Music: allow “raidtech-edge-hub”.", "Réponds dans YouTube Music : autorise « raidtech-edge-hub ».")
+        : tr("Finish signing in to Spotify in your PC's browser.", "Termine la connexion à Spotify dans le navigateur du PC.");
+      break;
+    case "unauthorized":
+      text = ytm
+        ? tr("Tap Link, then allow the Edge in YouTube Music, on the PC.", "Touche Relier, puis autorise l'Edge dans YouTube Music, sur le PC.")
+        : tr("Tap Link: Spotify's sign-in opens in your PC's browser.", "Touche Relier : la connexion à Spotify s'ouvre dans le navigateur du PC.");
+      action = tr("Link", "Relier");
+      break;
+    default:
+      text = link.message ?? tr("Something went wrong", "Un problème est survenu");
+      action = tr("Try again", "Réessayer");
+  }
+  return (
+    <div class="media-link-panel">
+      <div class="media-link-app">
+        <AppIcon src={session.icon} name={session.app} />
+        <strong>{session.app}</strong>
+        <span class={`media-link-dot ${link.status}`} />
+      </div>
+      {link.message && link.status !== "error" && <p class="media-link-msg">{link.message}</p>}
+      <p>{text}</p>
+      {action && (
+        <button class="media-link-btn" onClick={connect}>
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Under the player: the player's own volume once linked, else the PC's volume. */
+function PlayerVolume({ session, onLink }: { session: MediaSession | undefined; onLink(): void }) {
+  const audio = useAudio();
+  if (session?.appVolume) {
+    const id = session.id;
+    return <VolumeRow level={session.appVolume} label={session.app} icon={session.icon} name={session.app} set={(c) => setAppVolume(id, c)} />;
+  }
+  return (
+    <div class="media-volume-wrap">
+      {session?.link && session.link.status !== "ready" && (
+        <button class={`media-link-chip ${session.link.status}`} onClick={onLink} aria-label={tr(`Link ${session.app}`, `Relier ${session.app}`)}>
+          <AppIcon src={session.icon} name={session.app} />
+          <span class="media-link-dot" />
+        </button>
+      )}
+      {audio ? <VolumeRow level={audio} label={audio.device ?? tr("Volume", "Volume")} set={mixerRow("master")} /> : <span />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- view
+
+const PANEL_TITLES: Record<Panel, () => string> = {
+  lyrics: () => tr("Lyrics", "Paroles"),
+  mixer: () => tr("Volume mixer", "Mélangeur de volume"),
+  sources: () => tr("Players", "Lecteurs"),
+  link: () => tr("Player volume", "Volume du lecteur"),
+};
+
+export function MediaView() {
+  const { state, session } = useMedia();
+  // The open panel is remembered only where it sits beside the player (wide slots); on smaller
+  // ones it covers the player, so the view always opens on the player.
+  const wide = () => {
+    const app = document.getElementById("app");
+    return !!app && app.clientWidth >= 1600 && app.clientWidth > app.clientHeight;
+  };
+  const [panel, setPanelState] = useState<Panel | null>(() => (wide() ? loadPref<Panel | null>("media.panel", null) : null));
+  const setPanel = (p: Panel | null) => {
+    setPanelState(p);
+    if (wide()) savePref("media.panel", p);
+  };
+  const toggle = (p: Panel) => setPanel(panel === p ? null : p);
+  const others = (state?.sessions.length ?? 0) > 1;
+  const shownPanel = (panel === "lyrics" && !session) || (panel === "link" && !session?.link) ? null : panel;
+
+  const art = url(session?.art);
+  return (
+    <div class="media" style={session?.color ? { "--art": session.color } : undefined}>
+      {art && <div class="media-bg" style={{ backgroundImage: `url("${art}")` }} />}
+      <div class={`media-inner${shownPanel ? " with-panel" : ""}`}>
+        <div class="media-art">
+          {art ? (
+            <img src={art} alt="" />
+          ) : (
+            <div class="media-art-empty">{session?.icon ? <img class="media-art-app" src={url(session.icon)} alt="" /> : <MediaIcon />}</div>
+          )}
+        </div>
+
+        <div class="media-main">
+          {session ? (
+            <>
+              <button class={`media-source${others ? " more" : ""}`} onClick={() => toggle("sources")}>
+                <AppIcon src={session.icon} name={session.app} />
+                <span>{session.app}</span>
+                {others && <span class="media-source-count">{state!.sessions.length}</span>}
+              </button>
+              <div class="media-title">{session.title || tr("Unknown title", "Titre inconnu")}</div>
+              <div class="media-artist">{[session.artist, session.album].filter(Boolean).join(" · ") || " "}</div>
+              <SeekBar session={session} />
+              <Controls session={session} />
+            </>
+          ) : (
+            <div class="media-nothing">
+              <strong>{tr("Nothing is playing", "Rien en lecture")}</strong>
+              <span>{tr("Play something on your PC: music, a video, a browser tab…", "Lance quelque chose sur ton PC : de la musique, une vidéo, un onglet du navigateur…")}</span>
+            </div>
+          )}
+
+          <div class="media-bottom">
+            <PlayerVolume session={session} onLink={() => toggle("link")} />
+            <div class="media-tabs">
+              <button class={`media-tab${shownPanel === "lyrics" ? " on" : ""}`} disabled={!session} aria-label={PANEL_TITLES.lyrics()} onClick={() => toggle("lyrics")}>
+                <LyricsIcon />
+              </button>
+              <button class={`media-tab${shownPanel === "mixer" ? " on" : ""}`} aria-label={PANEL_TITLES.mixer()} onClick={() => toggle("mixer")}>
+                <SlidersIcon />
+              </button>
+              <button class={`media-tab${shownPanel === "sources" ? " on" : ""}`} aria-label={PANEL_TITLES.sources()} onClick={() => toggle("sources")}>
+                <SourcesIcon />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {shownPanel && (
+          <aside class="media-panel">
+            <div class="media-panel-head">
+              <strong>{PANEL_TITLES[shownPanel]()}</strong>
+              <button class="media-panel-close" aria-label={tr("Close", "Fermer")} onClick={() => setPanel(null)}>
+                <CloseIcon />
+              </button>
+            </div>
+            <div class="media-panel-body">
+              {shownPanel === "lyrics" && session && <Lyrics session={session} />}
+              {shownPanel === "mixer" && <Mixer />}
+              {shownPanel === "sources" && <Sources onPicked={() => setPanel(null)} />}
+              {shownPanel === "link" && session?.link && <LinkPanel session={session} />}
+            </div>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Small player for the home screen: artwork, title, play/pause and next. Tapping it opens the media view. */
+export function NowPlayingCard() {
+  const { session } = useMedia();
+  const { go } = useNav();
+  const run = useRun();
+  const pos = usePosition(session, 1000);
+  if (!session) return null;
+  const pct = session.duration > 0 ? (positionOf(session) / session.duration) * 100 : 0;
+  return (
+    <div class="now-playing" style={session.color ? { "--art": session.color } : undefined} onClick={() => go("media")}>
+      <div class="now-playing-art">{session.art ? <img src={url(session.art)} alt="" /> : <MediaIcon />}</div>
+      <div class="now-playing-text">
+        <strong>{session.title || session.app}</strong>
+        <span>{session.artist || session.app}</span>
+        <div class="now-playing-bar" data-pos={pos}>
+          <i style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <button
+        class="now-playing-btn"
+        aria-label={isPlaying(session) ? tr("Pause", "Pause") : tr("Play", "Lecture")}
+        onClick={(e) => {
+          e.stopPropagation();
+          void run(control("toggle", undefined, session.id));
+        }}
+      >
+        {isPlaying(session) ? <PauseIcon /> : <PlayIcon />}
+      </button>
+      {session.can.next && (
+        <button
+          class="now-playing-btn"
+          aria-label={tr("Next", "Suivant")}
+          onClick={(e) => {
+            e.stopPropagation();
+            void run(control("next", undefined, session.id));
+          }}
+        >
+          <NextIcon />
+        </button>
+      )}
+    </div>
+  );
+}
