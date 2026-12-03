@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { loadPref, savePref, useHubStatus } from "../hooks.ts";
 import { hub } from "../hub.ts";
+import { tr, useLang } from "../i18n.ts";
 import { PlugIcon } from "../icons.tsx";
 import { modules } from "../modules/registry.ts";
 import { AlertDot } from "./AlertDot.tsx";
@@ -20,11 +21,15 @@ function HubMissing({ name }: { name: string }) {
       <span class="hub-missing-icon">
         <PlugIcon />
       </span>
-      <strong>{status === "online" ? `Module « ${name} » indisponible` : "Raidtech Edge Hub non connecté"}</strong>
+      <strong>
+        {status === "online"
+          ? tr(`“${name}” module unavailable`, `Module « ${name} » indisponible`)
+          : tr("Raidtech Edge Hub not connected", "Raidtech Edge Hub non connecté")}
+      </strong>
       <p>
         {status === "online"
-          ? "Mets à jour Raidtech Edge Hub sur ton PC pour activer ce module."
-          : "Lance Raidtech Edge Hub sur ton PC. La connexion se fera toute seule."}
+          ? tr("Update Raidtech Edge Hub on your PC to enable this module.", "Mets à jour Raidtech Edge Hub sur ton PC pour activer ce module.")
+          : tr("Start Raidtech Edge Hub on your PC. It connects by itself.", "Lance Raidtech Edge Hub sur ton PC. La connexion se fera toute seule.")}
       </p>
     </div>
   );
@@ -32,6 +37,7 @@ function HubMissing({ name }: { name: string }) {
 
 export function App() {
   const status = useHubStatus();
+  const lang = useLang();
   const [current, setCurrent] = useState(() => {
     const saved = loadPref("module", "home");
     return modules.some((m) => m.id === saved) ? saved : "home";
@@ -70,7 +76,7 @@ export function App() {
           ))}
           <DockFooter />
         </nav>
-        <main class="stage" key={active.id}>
+        <main class="stage" key={`${active.id}:${lang}`}>
           {available ? <active.View /> : <HubMissing name={active.name} />}
         </main>
         <div class="toasts">

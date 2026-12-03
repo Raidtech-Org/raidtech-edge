@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { LAUNCHER_ID, type LauncherItem } from "@raidtech/protocol";
 import { useHubStatus } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
 import { useNav } from "../../shell/nav.ts";
 
 export function LauncherView() {
@@ -22,11 +23,13 @@ export function LauncherView() {
     hub.request(LAUNCHER_ID, "launch", { id: item.id }).catch((e: Error) => toast(e.message, "error"));
   };
 
-  if (!items) return <div class="empty">Chargement…</div>;
+  if (!items) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
   if (items.length === 0) {
     return (
       <div class="empty">
-        Aucune application. Ajoute-les dans <code>launcher.json</code> (dossier du hub).
+        {tr("No apps. Add them in ", "Aucune application. Ajoute-les dans ")}
+        <code>launcher.json</code>
+        {tr(" (hub folder).", " (dossier du hub).")}
       </div>
     );
   }

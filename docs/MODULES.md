@@ -1,59 +1,62 @@
-# Créer un module
+# Writing a module
 
-Un module a jusqu'à trois morceaux :
+A module has up to three parts:
 
-1. **Contrat** (optionnel mais conseillé) dans `packages/protocol/src/index.ts` : id, actions, événements, types.
-2. **Partie hub** (si le module a besoin du PC) dans `apps/hub/src/modules/<id>/index.ts`.
-3. **Vue widget** dans `apps/widget/src/modules/<id>/`, enregistrée dans `registry.ts`.
+1. **Contract** (optional but recommended) in `packages/protocol/src/index.ts`: id, actions, events, types.
+2. **Hub part** (if the module needs the PC) in `apps/hub/src/modules/<id>/index.ts`.
+3. **Widget view** in `apps/widget/src/modules/<id>/`, registered in `registry.ts`.
 
-## Partie hub
+## Hub part
 
 ```ts
 import type { HubModule } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
+import { tr } from "../../i18n.ts";
 
 export function createHelloModule(): HubModule {
   let ctx;
   return {
     info: { id: "hello", name: "Hello", version: "0.1.0" },
     start(context) { ctx = context; },                    // ctx.log, ctx.dir, ctx.broadcast(), ctx.clientCount()
-    onClientsChanged(count) { /* démarrer/arrêter un polling */ },
+    onClientsChanged(count) { /* start/stop polling */ },
     handle(action, payload) {
-      if (action === "ping") return { pong: Date.now() };  // valeur renvoyée au widget
-      throw new ModuleError(`unknown action "${action}"`); // erreur renvoyée au widget
+      if (action === "ping") return { pong: Date.now() };  // value sent back to the widget
+      throw new ModuleError(tr(`unknown action "${action}"`, `action inconnue « ${action} »`)); // error sent back to the widget
     },
   };
 }
 ```
 
-Puis ajoute-le dans la liste de `apps/hub/src/main.ts`.
+Then add it to the module list in `apps/hub/src/app.ts`.
 
-### Module externe (sans recompiler le hub)
+### External module (without rebuilding the hub)
 
-Dépose un module ES dans `%APPDATA%\RaidtechEdge\modules\<nom>\index.js` dont l'export par défaut est un `HubModule` (ou une fonction qui en renvoie un). Il est chargé au démarrage du hub.
+Drop an ES module in `%APPDATA%\RaidtechEdge\modules\<name>\index.js` whose default export is a `HubModule` (or a function returning one). It is loaded when the hub starts.
 
-## Vue widget
+## Widget view
 
 ```tsx
 import { hub } from "../../hub.ts";
 import { useHubEvent } from "../../hooks.ts";
+import { tr } from "../../i18n.ts";
 
 export function HelloView() {
   const tick = useHubEvent<number>("hello", "tick");
-  return <button onClick={() => hub.request("hello", "ping")}>Ping ({tick})</button>;
+  return <button onClick={() => hub.request("hello", "ping")}>{tr("Ping", "Ping")} ({tick})</button>;
 }
 ```
 
-Dans `registry.ts` :
+In `registry.ts`:
 
 ```ts
-{ id: "hello", name: "Hello", icon: SomeIcon, hubModule: "hello", View: HelloView }
+{ id: "hello", get name() { return tr("Hello", "Bonjour"); }, icon: SomeIcon, hubModule: "hello", View: HelloView }
 ```
 
-Avec `hubModule`, le shell affiche automatiquement un écran « lance Raidtech Edge Hub » tant que le module n'est pas disponible.
+With `hubModule`, the shell automatically shows a "start Raidtech Edge Hub" screen while the module is unavailable.
 
-## Bonnes pratiques
+## Good practices
 
-- Cibles tactiles ≥ 64 px, retour visuel au tap (`:active`).
-- Tailles en unités de conteneur (`cqh`, `cqw`, `cqmin`) : le widget doit marcher de 360 px à 2560 px, en horizontal et en vertical.
-- Ne jamais faire exécuter au hub une commande ou un chemin venant du widget : le widget envoie des **identifiants**, le hub décide.
+- Touch targets ≥ 64 px, visual feedback on tap (`:active`).
+- Sizes in container units (`cqh`, `cqw`, `cqmin`): the widget must work from 360 px to 2560 px, horizontal and vertical.
+- Never let the hub run a command or a path coming from the widget: the widget sends **ids**, the hub decides.
+- Every text shown to the user goes through `tr("English", "Français")`, on the widget and on the hub (errors and messages sent to the widget).

@@ -9,6 +9,7 @@ import {
   type HelloMessage,
   type ResponseMessage,
 } from "@raidtech/protocol";
+import { getLang } from "./i18n.ts";
 import type { Logger } from "./log.ts";
 import type { HubModule, ModuleContext } from "./module.ts";
 
@@ -153,6 +154,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       protocol: PROTOCOL_VERSION,
       hubVersion: opts.version,
       modules: [...modules.values()].map((m) => m.info),
+      lang: getLang(),
     });
     notifyClients();
 

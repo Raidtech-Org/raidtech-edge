@@ -1,4 +1,5 @@
 import { DISCORD_ID, LAUNCHER_ID, SYSTEM_ID } from "@raidtech/protocol";
+import { tr } from "../i18n.ts";
 import { DiscordIcon, GridIcon, HomeIcon, PulseIcon } from "../icons.tsx";
 import { DiscordView } from "./discord/DiscordView.tsx";
 import { useDiscordAlert } from "./discord/store.ts";
@@ -13,8 +14,8 @@ import type { WidgetModule } from "./types.ts";
  *   2. add an entry here (and a hub module in apps/hub if it needs the PC).
  */
 export const modules: WidgetModule[] = [
-  { id: "home", name: "Accueil", icon: HomeIcon, View: HomeView },
-  { id: "launcher", name: "Applications", icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView },
+  { id: "home", get name() { return tr("Home", "Accueil"); }, icon: HomeIcon, View: HomeView },
+  { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView },
   { id: "discord", name: "Discord", icon: DiscordIcon, hubModule: DISCORD_ID, View: DiscordView, useAlert: useDiscordAlert },
-  { id: "system", name: "Système", icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView },
+  { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView },
 ];

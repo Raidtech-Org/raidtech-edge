@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
 import { hub } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
 import { HeadphonesIcon, MicIcon } from "../../icons.tsx";
 import type { ModuleAlert } from "../types.ts";
 
@@ -159,7 +160,7 @@ const MuteIcon = () => MicIcon({ off: true });
 export function useDiscordAlert(): ModuleAlert {
   const { state } = useDiscord();
   if (state?.status !== "ready") return false;
-  if (state.deaf) return { icon: DeafIcon, key: "deaf", label: "Son coupé" };
-  if (state.mute) return { icon: MuteIcon, key: "mute", label: "Micro coupé" };
+  if (state.deaf) return { icon: DeafIcon, key: "deaf", label: tr("Deafened", "Son coupé") };
+  if (state.mute) return { icon: MuteIcon, key: "mute", label: tr("Muted", "Micro coupé") };
   return !!state.ringing || state.unread > 0;
 }

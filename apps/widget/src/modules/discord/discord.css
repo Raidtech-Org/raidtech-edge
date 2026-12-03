@@ -2504,7 +2504,7 @@
   }
 }
 
-/* Néon: synthwave night, glowing outlines, a grid scrolling at the bottom. */
+/* Neon: synthwave night, glowing outlines, a grid scrolling at the bottom. */
 .discord[data-theme="neon"] {
   --dc-bg0: #07051a;
   --dc-bg1: #110c2c;
@@ -2569,7 +2569,7 @@
   }
 }
 
-/* Océan: deep teal, soft light moving slowly like under water. */
+/* Ocean: deep teal, soft light moving slowly like under water. */
 .discord[data-theme="ocean"] {
   --dc-bg0: #03101a;
   --dc-bg1: #0a1c27;

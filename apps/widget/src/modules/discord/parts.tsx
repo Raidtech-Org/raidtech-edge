@@ -13,6 +13,7 @@ import {
 } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { loadPref } from "../../hooks.ts";
+import { locale, tr } from "../../i18n.ts";
 import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
 import { useDms } from "./store.ts";
 import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
@@ -33,9 +34,9 @@ const ignore = () => {};
 
 /** Interface sizes offered in the settings (CSS zoom of the whole module). */
 export const SCALES = [
-  [1, "Normale"],
-  [1.25, "Grande"],
-  [1.5, "Très grande"],
+  [1, "Normal", "Normale"],
+  [1.25, "Large", "Grande"],
+  [1.5, "Extra large", "Très grande"],
 ] as const;
 
 export function Avatar({ src, name, class: cls = "" }: { src?: string; name: string; class?: string }) {
@@ -68,12 +69,12 @@ export function Sheet(props: {
       <div class={`dc-sheet${props.wide ? " wide" : ""}${props.full ? " full" : ""}`} onClick={(e) => e.stopPropagation()}>
         <header class="dc-sheet-head">
           {props.onBack && (
-            <button class="dc-icon-btn" onClick={props.onBack} aria-label="Retour">
+            <button class="dc-icon-btn" onClick={props.onBack} aria-label={tr("Back", "Retour")}>
               <BackIcon />
             </button>
           )}
           <strong>{props.title}</strong>
-          <button class="dc-icon-btn" onClick={props.onClose} aria-label="Fermer">
+          <button class="dc-icon-btn" onClick={props.onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
         </header>
@@ -120,8 +121,8 @@ function AppearanceColumn(props: { scale: number; onScale(v: number): void }) {
   const [animations, setAnimations] = useAnimations();
   return (
     <section class="dc-settings-col">
-      <h4 class="dc-cat">Apparence</h4>
-      <div class="dc-themes" role="radiogroup" aria-label="Thème">
+      <h4 class="dc-cat">{tr("Appearance", "Apparence")}</h4>
+      <div class="dc-themes" role="radiogroup" aria-label={tr("Theme", "Thème")}>
         {THEMES.map((t) => (
           <button
             key={t.id}
@@ -132,22 +133,25 @@ function AppearanceColumn(props: { scale: number; onScale(v: number): void }) {
             style={{ "--s0": t.swatch[0], "--s1": t.swatch[1], "--s2": t.swatch[2] }}
           >
             <span class="dc-theme-swatch" />
-            <span>{t.label}</span>
+            <span>{tr(t.label, t.labelFr)}</span>
           </button>
         ))}
       </div>
       <Switch
-        label="Ambiance réactive"
-        hint="Le fond s'anime quand on parle, devient rouge micro ou son coupé, pulse quand on t'appelle."
+        label={tr("Reactive ambiance", "Ambiance réactive")}
+        hint={tr(
+          "The background moves when people speak, turns red when muted or deafened, pulses when someone calls you.",
+          "Le fond s'anime quand on parle, devient rouge micro ou son coupé, pulse quand on t'appelle.",
+        )}
         on={reactive}
         onToggle={() => setReactive(!reactive)}
       />
-      <Switch label="Animations" hint="À couper si l'Edge rame." on={animations} onToggle={() => setAnimations(!animations)} />
-      <span class="dc-field-label">Taille de l'interface</span>
-      <div class="dc-segmented" role="radiogroup" aria-label="Taille de l'interface">
-        {SCALES.map(([s, label]) => (
+      <Switch label={tr("Animations", "Animations")} hint={tr("Turn off if the Edge lags.", "À couper si l'Edge rame.")} on={animations} onToggle={() => setAnimations(!animations)} />
+      <span class="dc-field-label">{tr("Interface size", "Taille de l'interface")}</span>
+      <div class="dc-segmented" role="radiogroup" aria-label={tr("Interface size", "Taille de l'interface")}>
+        {SCALES.map(([s, en, fr]) => (
           <button key={s} role="radio" aria-checked={props.scale === s} class={props.scale === s ? "on" : ""} onClick={() => props.onScale(s)}>
-            {label}
+            {tr(en, fr)}
           </button>
         ))}
       </div>
@@ -166,13 +170,13 @@ export function AudioSheet(props: {
   const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
   return (
-    <Sheet title="Réglages" onClose={onClose} full>
+    <Sheet title={tr("Settings", "Réglages")} onClose={onClose} full>
       <div class="dc-settings">
       <section class="dc-settings-col">
       <h4 class="dc-cat">Volume</h4>
       <Slider
         variant="bar"
-        label="Micro"
+        label={tr("Mic", "Micro")}
         value={state.inputVolume}
         min={0}
         max={100}
@@ -181,7 +185,7 @@ export function AudioSheet(props: {
       />
       <Slider
         variant="bar"
-        label="Son"
+        label={tr("Sound", "Son")}
         value={state.outputVolume}
         min={0}
         max={200}
@@ -190,11 +194,11 @@ export function AudioSheet(props: {
         format={(v) => `${v} %`}
         onChange={(v) => call("audio", { outputVolume: v }).catch(ignore)}
       />
-      <div class="dc-segmented" role="radiogroup" aria-label="Mode de saisie">
+      <div class="dc-segmented" role="radiogroup" aria-label={tr("Input mode", "Mode de saisie")}>
         {(
           [
-            ["voice", "Détection de la voix"],
-            ["ptt", "Appuyer pour parler"],
+            ["voice", tr("Voice activity", "Détection de la voix")],
+            ["ptt", tr("Push to talk", "Appuyer pour parler")],
           ] as const
         ).map(([mode, label]) => (
           <button
@@ -211,19 +215,19 @@ export function AudioSheet(props: {
       </section>
       <AppearanceColumn scale={props.scale} onScale={props.onScale} />
       <section class="dc-settings-col">
-        <DevicePicker label="Micro" devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
+        <DevicePicker label={tr("Microphone", "Micro")} devices={state.inputDevices} value={state.inputDevice} onPick={(id) => call("audio", { inputDevice: id }).catch(ignore)} />
       </section>
       <section class="dc-settings-col">
-        <DevicePicker label="Sortie audio" devices={state.outputDevices} value={state.outputDevice} onPick={(id) => call("audio", { outputDevice: id }).catch(ignore)} />
+        <DevicePicker label={tr("Audio output", "Sortie audio")} devices={state.outputDevices} value={state.outputDevice} onPick={(id) => call("audio", { outputDevice: id }).catch(ignore)} />
       </section>
       <section class="dc-settings-col">
       <h4 class="dc-cat">Options</h4>
-      <Switch label="Suppression du bruit" on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
-      <Switch label="Annulation de l'écho" on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
-      <Switch label="Gain automatique" on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
+      <Switch label={tr("Noise suppression", "Suppression du bruit")} on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
+      <Switch label={tr("Echo cancellation", "Annulation de l'écho")} on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
+      <Switch label={tr("Automatic gain", "Gain automatique")} on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
       <Switch
-        label="Mode streamer"
-        hint="Floute les messages et les noms sur l'Edge (utile en live)."
+        label={tr("Streamer mode", "Mode streamer")}
+        hint={tr("Blurs messages and names on the Edge (useful when live).", "Floute les messages et les noms sur l'Edge (utile en live).")}
         on={streamer}
         onToggle={() => onStreamer(!streamer)}
       />
@@ -240,7 +244,7 @@ export function FavoriteButton({ channelId, favorite }: { channelId: string; fav
   return (
     <button
       class={`dc-star${favorite ? " on" : ""}`}
-      aria-label={favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+      aria-label={favorite ? tr("Remove from favorites", "Retirer des favoris") : tr("Add to favorites", "Ajouter aux favoris")}
       aria-pressed={favorite}
       onClick={(e) => {
         e.stopPropagation();
@@ -254,12 +258,12 @@ export function FavoriteButton({ channelId, favorite }: { channelId: string; fav
 
 // --- chat ------------------------------------------------------------------------
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
 function sizeText(bytes: number) {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} Mo`;
+  if (bytes < 1024) return `${bytes} ${tr("B", "o")}`;
+  if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} ${tr("KB", "Ko")}`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} ${tr("MB", "Mo")}`;
 }
 
 function Text({ parts, onLink }: { parts: DiscordTextPart[]; onLink(url: string): void }) {
@@ -312,8 +316,8 @@ function Attachment({ a, onImage, onLink }: { a: DiscordAttachment; onImage(src:
       <span>
         <strong>{a.name}</strong>
         <small>
-          {a.kind === "video" ? "Vidéo · " : ""}
-          {sizeText(a.size)} · ouvrir sur le PC
+          {a.kind === "video" ? tr("Video · ", "Vidéo · ") : ""}
+          {sizeText(a.size)} · {tr("open on the PC", "ouvrir sur le PC")}
         </small>
       </span>
     </button>
@@ -338,7 +342,7 @@ function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: 
           </div>
         )}
         {m.parts.length > 0 && <Text parts={m.parts} onLink={onLink} />}
-        {m.edited && <small class="dc-edited">(modifié)</small>}
+        {m.edited && <small class="dc-edited">{tr("(edited)", "(modifié)")}</small>}
         {m.attachments.map((a, i) => (
           <Attachment key={i} a={a} onImage={onImage} onLink={onLink} />
         ))}
@@ -373,7 +377,7 @@ function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: 
 }
 
 const QUICK = "discord.quickReplies";
-const DEFAULT_QUICK = ["J'arrive !", "2 min", "gg", "Je reviens", "👍"];
+const defaultQuick = () => tr("On my way!|2 min|gg|brb|👍", "J'arrive !|2 min|gg|Je reviens|👍").split("|");
 
 /**
  * Message bar. Discord has no API to send: the hub types the text into the Discord app on the
@@ -384,7 +388,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
   const { toast } = useNav();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [quick] = useState<string[]>(() => loadPref(QUICK, DEFAULT_QUICK));
+  const [quick] = useState<string[]>(() => loadPref(QUICK, defaultQuick()));
 
   const send = (value: string) => {
     const v = value.trim();
@@ -393,7 +397,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
     call("send", { channelId: chatId, text: v }, 20_000)
       .then(() => {
         if (v === text.trim()) setText("");
-        toast("Envoyé via Discord");
+        toast(tr("Sent through Discord", "Envoyé via Discord"));
       }, ignore)
       .finally(() => setBusy(false));
   };
@@ -417,11 +421,11 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
         <input
           value={text}
           maxLength={2000}
-          placeholder={`Envoyer un message dans ${label}`}
+          placeholder={tr(`Message ${label}`, `Envoyer un message dans ${label}`)}
           onInput={(e) => setText(e.currentTarget.value)}
           enterKeyHint="send"
         />
-        <button type="submit" class="dc-send" disabled={busy || !text.trim()} aria-label="Envoyer">
+        <button type="submit" class="dc-send" disabled={busy || !text.trim()} aria-label={tr("Send", "Envoyer")}>
           <SendIcon />
         </button>
       </form>
@@ -441,7 +445,7 @@ const SYSTEM_ICON: Record<NonNullable<DiscordMessage["system"]>["kind"], string>
 function SystemLine({ m }: { m: DiscordMessage }) {
   const s = m.system!;
   return (
-    <div class={`dc-sysmsg ${s.kind}${s.text.startsWith("Appel manqué") ? " missed" : ""}`}>
+    <div class={`dc-sysmsg ${s.kind}${/^(Appel manqué|Missed call)/.test(s.text) ? " missed" : ""}`}>
       <span class="dc-sysmsg-icon">{SYSTEM_ICON[s.kind]}</span>
       <span>{s.text}</span>
       <time>{time(m.timestamp)}</time>
@@ -478,7 +482,7 @@ export function Chat({
   }, [last, chat?.id]);
 
   const openLink = (messageId: string) => (url: string) =>
-    call("open-link", { messageId, url }).then(() => toast("Ouvert sur le PC"), ignore);
+    call("open-link", { messageId, url }).then(() => toast(tr("Opened on the PC", "Ouvert sur le PC")), ignore);
 
   return (
     <div class="dc-chat">
@@ -489,26 +493,28 @@ export function Chat({
           {chat?.guild && <small>{chat.guild}</small>}
         </span>
         {chat?.kind === "dm" && onMembers && (
-          <button class="dc-icon-btn" onClick={() => onMembers(chat.id)} aria-label="Membres">
+          <button class="dc-icon-btn" onClick={() => onMembers(chat.id)} aria-label={tr("Members", "Membres")}>
             <PeopleIcon />
           </button>
         )}
         {chat && chat.kind !== "voice" && (
           <button class="dc-chip" onClick={() => call("chat", { channelId: null }).catch(ignore)}>
-            {state.channel ? "Chat du salon" : "Fermer"}
+            {state.channel ? tr("Channel chat", "Chat du salon") : tr("Close", "Fermer")}
           </button>
         )}
         {chat && onBig && (
-          <button class="dc-icon-btn" onClick={onBig} aria-label={big ? "Réduire le chat" : "Agrandir le chat"} aria-pressed={!!big}>
+          <button class="dc-icon-btn" onClick={onBig} aria-label={big ? tr("Shrink the chat", "Réduire le chat") : tr("Enlarge the chat", "Agrandir le chat")} aria-pressed={!!big}>
             {big ? <ShrinkIcon /> : <ExpandIcon />}
           </button>
         )}
       </header>
       <div class="dc-chat-list" ref={list}>
         {!chat ? (
-          <div class="empty">Rejoins un salon vocal ou choisis un salon textuel dans la liste des salons.</div>
+          <div class="empty">
+            {tr("Join a voice channel or pick a text channel in the channel list.", "Rejoins un salon vocal ou choisis un salon textuel dans la liste des salons.")}
+          </div>
         ) : messages.length === 0 ? (
-          <div class="empty">Aucun message.</div>
+          <div class="empty">{tr("No messages.", "Aucun message.")}</div>
         ) : (
           messages.map((m, i) => {
             if (m.system) return <SystemLine key={m.id} m={m} />;
@@ -521,7 +527,7 @@ export function Chat({
       {chat && (
         <Composer
           chatId={chat.id}
-          label={chat.kind === "voice" ? "le chat du salon" : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
+          label={chat.kind === "voice" ? tr("the channel chat", "le chat du salon") : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
         />
       )}
       {image && (

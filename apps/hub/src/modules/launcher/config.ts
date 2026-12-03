@@ -73,12 +73,12 @@ export function classifyTarget(target: string): TargetKind {
 export function defaultConfig(): LauncherConfig {
   return {
     items: [
-      { id: "explorer", label: "Explorateur", target: "%WINDIR%\\explorer.exe", color: "#f5c542" },
+      { id: "explorer", label: "File Explorer", target: "%WINDIR%\\explorer.exe", color: "#f5c542" },
       { id: "discord", label: "Discord", target: "discord://", icon: "%LOCALAPPDATA%\\Discord\\app.ico", color: "#5865f2" },
       { id: "steam", label: "Steam", target: "steam://open/main", icon: "%ProgramFiles(x86)%\\Steam\\steam.exe", color: "#1b2838" },
       { id: "spotify", label: "Spotify", target: "spotify:", icon: "%APPDATA%\\Spotify\\Spotify.exe", color: "#1db954" },
-      { id: "calc", label: "Calculatrice", target: "calculator:", color: "#6b7280" },
-      { id: "settings", label: "Paramètres", target: "ms-settings:", color: "#0ea5e9" },
+      { id: "calc", label: "Calculator", target: "calculator:", color: "#6b7280" },
+      { id: "settings", label: "Settings", target: "ms-settings:", color: "#0ea5e9" },
     ],
   };
 }

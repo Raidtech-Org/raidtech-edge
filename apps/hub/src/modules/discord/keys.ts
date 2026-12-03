@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import readline from "node:readline";
+import { tr } from "../../i18n.ts";
 import { resourcePath } from "../../runtime.ts";
 
 type Pending = { resolve: () => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
@@ -29,13 +30,13 @@ export class DiscordKeyboard {
   }
 
   private run(cmd: Record<string, unknown>, timeoutMs: number): Promise<void> {
-    if (process.platform !== "win32") return Promise.reject(new Error("disponible uniquement sous Windows"));
+    if (process.platform !== "win32") return Promise.reject(new Error(tr("only available on Windows", "disponible uniquement sous Windows")));
     const child = this.ensure();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error("Discord n'a pas répondu à temps"));
+        reject(new Error(tr("Discord did not answer in time", "Discord n'a pas répondu à temps")));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       child.stdin!.write(JSON.stringify({ id, ...cmd }) + "\n");
@@ -68,7 +69,7 @@ export class DiscordKeyboard {
     child.on("error", (err) => failAll(err));
     child.on("exit", () => {
       if (this.child === child) this.child = undefined;
-      failAll(new Error("assistant clavier arrêté"));
+      failAll(new Error(tr("keyboard helper stopped", "assistant clavier arrêté")));
     });
     readline.createInterface({ input: child.stdout! }).on("line", (line) => {
       let msg: { id?: number; ok?: boolean; error?: string };
@@ -89,7 +90,7 @@ export class DiscordKeyboard {
 }
 
 function friendly(error = ""): string {
-  if (/not found/i.test(error)) return "Fenêtre Discord introuvable : ouvre Discord sur le PC";
-  if (/front|focus/i.test(error)) return "Impossible de passer Discord au premier plan (jeu en administrateur ?)";
-  return error || "envoi impossible";
+  if (/not found/i.test(error)) return tr("Discord window not found: open Discord on the PC", "Fenêtre Discord introuvable : ouvre Discord sur le PC");
+  if (/front|focus/i.test(error)) return tr("Cannot bring Discord to the front (game running as administrator?)", "Impossible de passer Discord au premier plan (jeu en administrateur ?)");
+  return error || tr("cannot send", "envoi impossible");
 }

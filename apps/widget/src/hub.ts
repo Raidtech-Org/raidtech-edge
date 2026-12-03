@@ -1,4 +1,5 @@
-import type { HubToWidget, ModuleInfo, RequestMessage } from "@raidtech/protocol";
+import { UI_ID, type HubToWidget, type ModuleInfo, type RequestMessage, type UiLangPayload } from "@raidtech/protocol";
+import { setLang, tr } from "./i18n.ts";
 
 /**
  * Connection to the Raidtech Edge Hub running on the PC.
@@ -49,6 +50,7 @@ class HubClient {
           return;
         }
         this.retry = 0;
+        setLang(msg.lang);
         this.modules = msg.modules;
         this.hubVersion = msg.hubVersion;
         this.setStatus("online");
@@ -60,6 +62,7 @@ class HubClient {
         if (msg.ok) p.resolve(msg.data);
         else p.reject(new Error(msg.error));
       } else if (msg.t === "evt") {
+        if (msg.module === UI_ID && msg.event === "lang") setLang((msg.payload as UiLangPayload).lang);
         this.listeners.get(`${msg.module}:${msg.event}`)?.forEach((cb) => cb(msg.payload));
       }
     };
@@ -68,7 +71,7 @@ class HubClient {
       this.ws = undefined;
       for (const p of this.pending.values()) {
         clearTimeout(p.timer);
-        p.reject(new Error("Hub déconnecté"));
+        p.reject(new Error(tr("Hub disconnected", "Hub déconnecté")));
       }
       this.pending.clear();
       this.setStatus("offline");
@@ -84,13 +87,13 @@ class HubClient {
 
   request<T = unknown>(module: string, action: string, payload?: unknown, timeoutMs = 5000): Promise<T> {
     const ws = this.ws;
-    if (!ws || this.status !== "online") return Promise.reject(new Error("Hub hors ligne"));
+    if (!ws || this.status !== "online") return Promise.reject(new Error(tr("Hub offline", "Hub hors ligne")));
     const id = ++this.seq;
     const msg: RequestMessage = { t: "req", id, module, action, payload };
     return new Promise<T>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error("Le hub ne répond pas"));
+        reject(new Error(tr("The hub is not responding", "Le hub ne répond pas")));
       }, timeoutMs);
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
       ws.send(JSON.stringify(msg));

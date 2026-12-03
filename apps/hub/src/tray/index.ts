@@ -1,9 +1,18 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import readline from "node:readline";
+import { getLang, tr } from "../i18n.ts";
 import type { Logger } from "../log.ts";
 import { resourcePath } from "../runtime.ts";
 
-export type TrayCommand = "edit-launcher" | "edit-discord" | "open-folder" | "open-logs" | "toggle-autostart" | "quit";
+export type TrayCommand =
+  | "edit-launcher"
+  | "edit-discord"
+  | "open-folder"
+  | "open-logs"
+  | "toggle-autostart"
+  | "lang-en"
+  | "lang-fr"
+  | "quit";
 
 export interface TrayState {
   online: boolean;
@@ -14,19 +23,24 @@ export interface TrayState {
 
 export interface Tray {
   update(state: Partial<TrayState>): void;
+  /** Sends the menu labels again (language changed). */
+  relabel(): void;
   /** A Windows notification from the tray icon. */
   notify(title: string, text: string): void;
   close(): void;
 }
 
-const LABELS = {
-  edit: "Modifier les applications…",
-  discord: "Configurer Discord…",
-  folder: "Ouvrir le dossier de configuration",
-  logs: "Voir les journaux",
-  autostart: "Démarrer avec Windows",
-  quit: "Quitter Raidtech Edge Hub",
-};
+const labels = () => ({
+  edit: tr("Edit apps…", "Modifier les applications…"),
+  discord: tr("Discord settings…", "Configurer Discord…"),
+  folder: tr("Open the settings folder", "Ouvrir le dossier de configuration"),
+  logs: tr("View logs", "Voir les journaux"),
+  autostart: tr("Start with Windows", "Démarrer avec Windows"),
+  language: tr("Language", "Langue"),
+  langEn: "English",
+  langFr: "Français",
+  quit: tr("Quit Raidtech Edge Hub", "Quitter Raidtech Edge Hub"),
+});
 
 /**
  * Windows tray icon, implemented as a small PowerShell/WinForms helper (tray.ps1)
@@ -56,10 +70,11 @@ export function startTray(onCommand: (cmd: TrayCommand) => void, log: Logger): T
     if (cmd) onCommand(cmd);
   });
 
-  send({ labels: LABELS });
+  send({ labels: labels(), lang: getLang() });
 
   return {
     update: (state) => send(state),
+    relabel: () => send({ labels: labels(), lang: getLang() }),
     notify: (title, text) => send({ balloon: { title, text } }),
     close() {
       const c = child;

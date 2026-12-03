@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { EXIT_ALREADY_RUNNING } from "./app.ts";
+import { tr } from "./i18n.ts";
 import { messageBox } from "./install.ts";
 import type { Logger } from "./log.ts";
 
@@ -32,7 +33,12 @@ export function supervise(firstArgs: string[], log: Logger) {
         process.exit(0);
       }
       if (code === EXIT_ALREADY_RUNNING) {
-        messageBox("Raidtech Edge Hub est déjà lancé (icône dans la zone de notification).");
+        messageBox(
+          tr(
+            "Raidtech Edge Hub is already running (icon in the notification area).",
+            "Raidtech Edge Hub est déjà lancé (icône dans la zone de notification).",
+          ),
+        );
         process.exit(0);
       }
       delay = Date.now() - startedAt > STABLE_MS ? MIN_DELAY_MS : Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, delay * 2));

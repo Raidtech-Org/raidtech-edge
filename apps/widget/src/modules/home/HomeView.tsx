@@ -1,4 +1,5 @@
 import { useNow } from "../../hooks.ts";
+import { locale } from "../../i18n.ts";
 import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
 import { useSystemStats } from "../system/SystemView.tsx";
@@ -13,8 +14,8 @@ export function HomeView() {
   return (
     <div class="home">
       <div class="home-clock">
-        <div class="clock">{now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div>
-        <div class="date">{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
+        <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
+        <div class="date">{now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
         {stats && (
           <div class="chips">
             <span class="chip">CPU {Math.round(stats.cpu)}%</span>

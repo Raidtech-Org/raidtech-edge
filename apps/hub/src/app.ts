@@ -14,6 +14,7 @@ import { createUiModule } from "./modules/ui/index.ts";
 import { createUpdateModule } from "./modules/update/index.ts";
 import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
+import { getLang, loadLang, onLangChange, setLang, tr } from "./i18n.ts";
 import { isExe, uiDir } from "./runtime.ts";
 import { startHub } from "./server.ts";
 import { startTray, type TrayCommand } from "./tray/index.ts";
@@ -72,6 +73,7 @@ export async function runHub(opts: RunOptions = {}) {
   const logFile = path.join(home, "hub.log");
   const log = createLogger("hub", isExe() ? [fileSink(logFile)] : [consoleSink, fileSink(logFile)]);
   log.info(`Raidtech Edge Hub v${VERSION}${isExe() ? ` (${process.execPath})` : ""} — data: ${home}`);
+  log.info(`language: ${loadLang(home)}`);
 
   const modules: HubModule[] = [
     createUiModule(uiDir()),
@@ -81,9 +83,10 @@ export async function runHub(opts: RunOptions = {}) {
     createUpdateModule({
       current: VERSION,
       canInstall: isExe() && isInstalledCopy(),
-      reason: !isExe()
-        ? "Mode développement : mets à jour avec git pull"
-        : "Version portable : télécharge le nouvel exe sur GitHub",
+      reason: () =>
+        !isExe()
+          ? tr("Development mode: update with git pull", "Mode développement : mets à jour avec git pull")
+          : tr("Portable copy: download the new exe from GitHub", "Version portable : télécharge le nouvel exe sur GitHub"),
       launch: (file) => launchDetached(file),
     }),
     ...(await loadExternalModules(path.join(home, "modules"), log)),
@@ -91,10 +94,14 @@ export async function runHub(opts: RunOptions = {}) {
 
   let tray: ReturnType<typeof startTray>;
   let autostart = false;
-  const describe = (clients: number) => ({
-    online: clients > 0,
-    status: clients > 0 ? `Connecté · ${clients} widget${clients > 1 ? "s" : ""}` : "En attente du widget…",
-    tooltip: `Raidtech Edge Hub · ${clients > 0 ? "connecté" : "en attente"}`,
+  let clients = 0;
+  const describe = (n: number) => ({
+    online: n > 0,
+    status:
+      n > 0
+        ? tr(`Connected · ${n} widget${n > 1 ? "s" : ""}`, `Connecté · ${n} widget${n > 1 ? "s" : ""}`)
+        : tr("Waiting for the widget…", "En attente du widget…"),
+    tooltip: `Raidtech Edge Hub · ${n > 0 ? tr("connected", "connecté") : tr("waiting", "en attente")}`,
   });
 
   let hub;
@@ -105,7 +112,10 @@ export async function runHub(opts: RunOptions = {}) {
       dataDir: home,
       modules,
       log,
-      onClientsChanged: (n) => tray?.update(describe(n)),
+      onClientsChanged: (n) => {
+        clients = n;
+        tray?.update(describe(n));
+      },
     });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
@@ -148,17 +158,31 @@ export async function runHub(opts: RunOptions = {}) {
           log.error("cannot change autostart:", err);
         }
         return;
+      case "lang-en":
+      case "lang-fr":
+        setLang(cmd === "lang-fr" ? "fr" : "en");
+        return;
       case "quit":
         return shutdown();
     }
   };
   tray = startTray(onCommand, log);
   autostart = await isAutostartEnabled();
-  tray?.update({ ...describe(0), autostart });
+  tray?.update({ ...describe(clients), autostart });
+  onLangChange((lang) => {
+    log.info(`language: ${lang}`);
+    tray?.relabel();
+    tray?.update(describe(clients));
+  });
   if (opts.installed) {
     tray?.notify(
-      opts.installed === "update" ? `Raidtech Edge Hub ${VERSION} installé` : "Raidtech Edge Hub est installé",
-      "Il tourne en arrière-plan (icône ici) et démarre avec Windows. Clic droit pour les réglages.",
+      opts.installed === "update"
+        ? tr(`Raidtech Edge Hub ${VERSION} installed`, `Raidtech Edge Hub ${VERSION} installé`)
+        : tr("Raidtech Edge Hub is installed", "Raidtech Edge Hub est installé"),
+      tr(
+        "It runs in the background (icon here) and starts with Windows. Right-click for settings.",
+        "Il tourne en arrière-plan (icône ici) et démarre avec Windows. Clic droit pour les réglages.",
+      ),
     );
   }
 }

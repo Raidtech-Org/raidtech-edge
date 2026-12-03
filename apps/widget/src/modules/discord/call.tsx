@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordState, DiscordVoiceUser } from "@raidtech/protocol";
 import { useCompact, useNow } from "../../hooks.ts";
 import { CameraIcon, CompactIcon, HangUpIcon, HeadphonesIcon, LiveIcon, MicIcon, ScreenIcon, SlidersIcon, SoundboardIcon } from "../../icons.tsx";
+import { tr } from "../../i18n.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
 import { useHold } from "./extras.tsx";
@@ -117,8 +118,14 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
           <span>
             <strong>{user.name}</strong>
             <small>
-              {user.streaming ? "En direct · " : ""}
-              {user.deaf ? "Son coupé" : user.mute ? "Micro coupé" : user.speaking ? "Parle…" : "Dans le salon"}
+              {user.streaming ? tr("Live · ", "En direct · ") : ""}
+              {user.deaf
+                ? tr("Deafened", "Son coupé")
+                : user.mute
+                  ? tr("Muted", "Micro coupé")
+                  : user.speaking
+                    ? tr("Speaking…", "Parle…")
+                    : tr("In the channel", "Dans le salon")}
             </small>
           </span>
         </div>
@@ -127,13 +134,13 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
             class="dc-watch"
             onClick={() =>
               call("open-in-discord", { channelId: props.channelId }, 10_000).then(() => {
-                toast("Discord est ouvert sur le salon : clique sur le stream pour le regarder");
+                toast(tr("Discord is open on the channel: click the stream to watch it", "Discord est ouvert sur le salon : clique sur le stream pour le regarder"));
                 props.onClose();
               }, ignore)
             }
           >
             <LiveIcon />
-            Regarder le stream sur le PC
+            {tr("Watch the stream on the PC", "Regarder le stream sur le PC")}
           </button>
         )}
         <Slider
@@ -150,10 +157,10 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
         <div class="dc-pop-actions">
           <button class={user.localMute ? "on" : ""} onClick={() => call("user", { userId: user.id, localMute: !user.localMute }).catch(ignore)}>
             <MicIcon off={!user.localMute} />
-            {user.localMute ? "Réactiver" : "Couper pour moi"}
+            {user.localMute ? tr("Unmute", "Réactiver") : tr("Mute for me", "Couper pour moi")}
           </button>
           <button onClick={() => call("user", { userId: user.id, volume: 100 }).catch(ignore)} disabled={user.volume === 100}>
-            Remettre à 100 %
+            {tr("Reset to 100 %", "Remettre à 100 %")}
           </button>
         </div>
       </div>
@@ -195,7 +202,7 @@ export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): voi
           >
             <span class="dc-person-pic">
               <Avatar src={u.avatar} name={u.name} />
-              {(u.streaming || u.video) && <span class="dc-person-live">{u.streaming ? "EN DIRECT" : "CAMÉRA"}</span>}
+              {(u.streaming || u.video) && <span class="dc-person-live">{u.streaming ? tr("LIVE", "EN DIRECT") : tr("CAMERA", "CAMÉRA")}</span>}
               {(u.mute || u.deaf) && <span class="dc-person-flag">{u.deaf ? <HeadphonesIcon off /> : <MicIcon off />}</span>}
               {u.localMute && !u.mute && !u.deaf && (
                 <span class="dc-person-flag local">
@@ -205,7 +212,7 @@ export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): voi
             </span>
             <span class="dc-person-name">
               {u.name}
-              {u.self && <em> (toi)</em>}
+              {u.self && <em> {tr("(you)", "(toi)")}</em>}
             </span>
             {!u.self && u.volume !== 100 && <span class="dc-person-vol">{u.volume} %</span>}
           </button>
@@ -262,50 +269,55 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
   });
   const leave = useHold({
     ms: 700,
-    onTap: () => toast("Maintiens « Quitter » pour raccrocher"),
+    onTap: () => toast(tr("Hold “Leave” to hang up", "Maintiens « Quitter » pour raccrocher")),
     onHoldStart: () => call("leave").catch(ignore),
   });
 
   return (
     <nav class={`dc-keys${inCall ? " in-call" : ""}`}>
-      <Key label={state.mute ? "Micro coupé" : "Micro"} tone={state.mute ? "danger" : undefined} holding={mute.holding} handlers={mute.handlers} pressed={state.mute}>
+      <Key label={state.mute ? tr("Muted", "Micro coupé") : tr("Mic", "Micro")} tone={state.mute ? "danger" : undefined} holding={mute.holding} handlers={mute.handlers} pressed={state.mute}>
         <MicIcon off={state.mute} />
       </Key>
-      <Key label={state.deaf ? "Son coupé" : "Casque"} tone={state.deaf ? "danger" : undefined} onClick={() => call("deafen").catch(ignore)} pressed={state.deaf}>
+      <Key label={state.deaf ? tr("Deafened", "Son coupé") : tr("Headset", "Casque")} tone={state.deaf ? "danger" : undefined} onClick={() => call("deafen").catch(ignore)} pressed={state.deaf}>
         <HeadphonesIcon off={state.deaf} />
       </Key>
       {inCall && (
         <>
-          <Key label="Caméra" tone={state.video ? "on" : undefined} onClick={() => call("video", undefined, 15_000).catch(ignore)} pressed={state.video}>
+          <Key label={tr("Camera", "Caméra")} tone={state.video ? "on" : undefined} onClick={() => call("video", undefined, 15_000).catch(ignore)} pressed={state.video}>
             <CameraIcon off={!state.video} />
           </Key>
           <Key
-            label={state.screenshare ? "Arrêter" : "Partager"}
+            label={state.screenshare ? tr("Stop", "Arrêter") : tr("Share", "Partager")}
             tone={state.screenshare ? "on" : undefined}
-            onClick={() => call("screenshare", undefined, 15_000).then(() => !state.screenshare && toast("Choisis la fenêtre à partager sur le PC"), ignore)}
+            onClick={() =>
+              call("screenshare", undefined, 15_000).then(
+                () => !state.screenshare && toast(tr("Pick the window to share on the PC", "Choisis la fenêtre à partager sur le PC")),
+                ignore,
+              )
+            }
             pressed={state.screenshare}
           >
             <ScreenIcon />
           </Key>
-          <Key label="Sons" onClick={props.onSounds}>
+          <Key label={tr("Sounds", "Sons")} onClick={props.onSounds}>
             <SoundboardIcon />
           </Key>
-          <Key label="Quitter" tone="leave" holding={leave.holding} handlers={leave.handlers}>
+          <Key label={tr("Leave", "Quitter")} tone="leave" holding={leave.holding} handlers={leave.handlers}>
             <HangUpIcon />
           </Key>
         </>
       )}
       <span class="dc-keys-spacer" />
       <div class="dc-keys-foot">
-        <button class="dc-key small" onClick={props.onSettings} aria-label="Réglages">
+        <button class="dc-key small" onClick={props.onSettings} aria-label={tr("Settings", "Réglages")}>
           <SlidersIcon />
-          <span>{state.mode === "ptt" ? "Réglages · PTT" : "Réglages"}</span>
+          <span>{state.mode === "ptt" ? tr("Settings · PTT", "Réglages · PTT") : tr("Settings", "Réglages")}</span>
         </button>
         <button
           class="dc-key small square"
           onClick={() => setCompact(!compact)}
           aria-pressed={compact}
-          aria-label={compact ? "Afficher les textes" : "Icônes seules"}
+          aria-label={compact ? tr("Show labels", "Afficher les textes") : tr("Icons only", "Icônes seules")}
         >
           <CompactIcon collapsed={compact} />
         </button>

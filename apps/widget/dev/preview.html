@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,12 +17,12 @@
 </head>
 <body>
   <div class="bar" id="bar"></div>
-  <small>Tailles approximatives des emplacements XENEON EDGE (écran 2560×720). Les valeurs exactes de chaque layout iCUE restent à mesurer sur l'appareil.</small>
+  <small>Approximate XENEON EDGE slot sizes (2560×720 screen). The exact size of each iCUE layout is still to be measured on the device.</small>
   <div class="frame-wrap" id="wrap"><iframe id="frame" src="index.html"></iframe></div>
   <script>
     const sizes = [
-      ["Plein écran", 2560, 720], ["XL", 1920, 720], ["L", 1280, 720], ["M", 840, 720], ["S", 640, 360],
-      ["Vertical plein", 720, 2560], ["Vertical L", 720, 1280], ["Vertical S", 360, 640],
+      ["Full screen", 2560, 720], ["XL", 1920, 720], ["L", 1280, 720], ["M", 840, 720], ["S", 640, 360],
+      ["Vertical full", 720, 2560], ["Vertical L", 720, 1280], ["Vertical S", 360, 640],
     ];
     const bar = document.getElementById("bar"), frame = document.getElementById("frame"), wrap = document.getElementById("wrap");
     let current = 0, fit = true;
@@ -40,7 +40,7 @@
       bar.append(b);
     });
     const fitLabel = document.createElement("label");
-    fitLabel.innerHTML = '<input type="checkbox" checked /> Ajuster à la fenêtre';
+    fitLabel.innerHTML = '<input type="checkbox" checked /> Fit to window';
     fitLabel.querySelector("input").onchange = (e) => { fit = e.target.checked; apply(); };
     bar.append(fitLabel);
     addEventListener("resize", apply);

@@ -1,37 +1,42 @@
-# Feuille de route
+# Roadmap
 
-## v0.1 (fait)
-- Monorepo pnpm : `widget`, `hub`, `protocol`
-- Hub : WebSocket localhost, routage de modules, contrôle d'Origin, modules externes, tests
-- Widget : shell (dock, navigation, reconnexion, toasts), adaptatif horizontal/vertical
-- Modules : Accueil, Applications (lanceur + icônes Windows 256 px), Système (CPU/RAM)
-- Paquet `.icuewidget` validé par le CLI officiel
+## v0.1 (done)
+- pnpm monorepo: `widget`, `hub`, `protocol`
+- Hub: localhost WebSocket, module routing, Origin check, external modules, tests
+- Widget: shell (dock, navigation, reconnection, toasts), adaptive horizontal/vertical
+- Modules: Home, Apps (launcher + 256 px Windows icons), System (CPU/RAM)
+- `.icuewidget` package validated by the official CLI
 
-## v0.2 — Validation sur l'appareil
-- [x] Installer le widget sur le XENEON EDGE (import OK, connexion hub OK)
-- [x] Vérifier le tactile (lancement d'applis depuis l'écran) et l'Origin envoyé par iCUE (`null`)
-- [ ] Mesurer les 8 layouts, ajuster le CSS
-- [x] Hub : icône de barre des tâches (menu, état de connexion), démarrage avec Windows, lancement sans console, journal fichier
-- [x] Interface servie par le hub : mises à jour sans réimport, rechargement automatique
-- [x] Hub : exécutable unique (Node SEA) qui s'installe lui-même (par utilisateur, démarrage avec Windows, désinstallation), redémarrage automatique en cas de plantage
-- [ ] Hub : icône et informations de version dans l'exe, signature de code
-- [ ] Page de config du lanceur (ajout d'applis depuis le PC, glisser-déposer)
+## v0.2 — Validation on the device
+- [x] Install the widget on the XENEON EDGE (import OK, hub connection OK)
+- [x] Check touch (launching apps from the screen) and the Origin sent by iCUE (`null`)
+- [ ] Measure the 8 layouts, adjust the CSS
+- [x] Hub: tray icon (menu, connection status), start with Windows, no console window, log file
+- [x] Interface served by the hub: updates without re-import, automatic reload
+- [x] Hub: single executable (Node SEA) that installs itself (per user, start with Windows, uninstall), automatic restart after a crash
+- [ ] Hub: icon and version info in the exe, code signing
+- [ ] Launcher settings page (add apps from the PC, drag and drop)
 
-## v0.3 — Module Discord
-- [x] Connexion au RPC local de Discord (application Discord développeur, OAuth local) — voir [DISCORD.md](DISCORD.md)
-- [x] Salon vocal courant, qui parle, Mute / Deafen
-- [x] Conditions de Discord : scopes vocaux RPC réservés au propriétaire de l'appli + testeurs → chaque utilisateur crée son application
-- [x] Valider de bout en bout avec une vraie application (autorisation, salon, qui parle, mute/deafen)
-- [x] Hub : le menu de l'icône de barre des tâches restait figé (lecture stdin bloquante dans tray.ps1)
-- [x] Quitter le salon, volume par participant, liste des salons pour rejoindre
-- [x] Favoris / récents, chat (images, liens, réponses, réactions), salon textuel épinglé
-- [x] Interface façon Discord : barre des serveurs, liste des salons, appel, chat, contrôles
-- [x] Caméra, partage d'écran, soundboard, périphériques audio, notifications, appel entrant, envoi de messages
-- [x] Interface tactile agrandie (taille réglable : normale / grande / très grande), messages privés et groupes, serveurs récents dans la colonne, menu de tous les serveurs (épinglés en haut), streams, messages système, chat en grand
-- [ ] Valider sur l'appareil : envoi, notifications, appel entrant, caméra / partage
+## v0.3 — Discord module
+- [x] Connection to Discord's local RPC (Discord developer application, local OAuth) — see [DISCORD.md](DISCORD.md)
+- [x] Current voice channel, who is speaking, Mute / Deafen
+- [x] Discord terms: RPC voice scopes reserved to the app owner + testers → each user creates their own application
+- [x] End-to-end validation with a real application (authorization, channel, who is speaking, mute/deafen)
+- [x] Hub: the tray menu froze (blocking stdin read in tray.ps1)
+- [x] Leave the channel, per-participant volume, channel list to join
+- [x] Favorites / recent, chat (images, links, replies, reactions), pinned text channel
+- [x] Discord-like interface: server bar, channel list, call, chat, controls
+- [x] Camera, screen share, soundboard, audio devices, notifications, incoming call, sending messages
+- [x] Bigger touch interface (adjustable size: normal / large / extra large), DMs and groups, recent servers in the column, all-servers menu (pinned first), streams, system messages, big chat
+- [ ] Validate on the device: sending, notifications, incoming call, camera / share
 
-## Ensuite (idées)
-- Médias (lecture en cours, contrôles), mixeur de volume par application
-- Températures CPU/GPU (via capteurs iCUE ou LibreHardwareMonitor)
-- OBS, Spotify, météo, minuteurs
-- CI GitHub Actions (tests + paquet `.icuewidget` en release)
+## v0.4 — Hub
+- [x] Time next to the hub status in the dock, hub panel (version, connection)
+- [x] Update Raidtech Edge Hub from the Edge (GitHub releases, SHA-256 check), automatic reload of the Edge
+- [x] English by default, French option (tray menu and hub panel)
+- [ ] GitHub Actions: build the exe and the `.icuewidget` on each release
+
+## Later (ideas)
+- Media (now playing, controls), per-app volume mixer
+- CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)
+- OBS, Spotify, weather, timers

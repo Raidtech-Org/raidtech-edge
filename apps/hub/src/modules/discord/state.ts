@@ -11,6 +11,7 @@ import {
   type DiscordTextPart,
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
+import { tr } from "../../i18n.ts";
 
 export interface DiscordConfig {
   clientId: string;
@@ -50,9 +51,9 @@ export function clamp(value: unknown, min: number, max: number): number | undefi
 
 export function defaultDiscordConfig() {
   return {
-    _aide:
-      "Crée une application sur https://discord.com/developers/applications, copie son Application ID et son Client Secret ci-dessous, " +
-      "et ajoute http://localhost dans OAuth2 > Redirects. Guide complet : docs/DISCORD.md du projet Raidtech Edge.",
+    _help:
+      "Create an application on https://discord.com/developers/applications, copy its Application ID and Client Secret below, " +
+      "and add http://localhost in OAuth2 > Redirects. Full guide: docs/DISCORD.md in the Raidtech Edge project.",
     clientId: "",
     clientSecret: "",
     redirectUri: "http://localhost",
@@ -249,40 +250,44 @@ export function systemText(m: RpcMessage, author: string, selfId?: string): { ki
   const content = (m.content ?? "").trim();
   switch (type) {
     case 1:
-      return { kind: "join", text: `${author} a ajouté ${m.mentions?.[0] ? displayName(m.mentions[0]) : "quelqu'un"} au groupe.` };
+      return { kind: "join", text: (() => {
+          const who = m.mentions?.[0] ? displayName(m.mentions[0]) : undefined;
+          return tr(`${author} added ${who ?? "someone"} to the group.`, `${author} a ajouté ${who ?? "quelqu'un"} au groupe.`);
+        })(),
+      };
     case 2: {
       const removed = m.mentions?.[0];
       return removed && removed.id !== m.author?.id
-        ? { kind: "other", text: `${author} a retiré ${displayName(removed)} du groupe.` }
-        : { kind: "other", text: `${author} a quitté le groupe.` };
+        ? { kind: "other", text: tr(`${author} removed ${displayName(removed)} from the group.`, `${author} a retiré ${displayName(removed)} du groupe.`) }
+        : { kind: "other", text: tr(`${author} left the group.`, `${author} a quitté le groupe.`) };
     }
     case 3: {
       const start = Date.parse(m.timestamp ?? "");
       const end = Date.parse(m.call?.ended_timestamp ?? "");
       const missed = !!selfId && Array.isArray(m.call?.participants) && !m.call.participants.includes(selfId);
-      if (missed) return { kind: "call", text: `Appel manqué de ${author}.` };
-      if (Number.isFinite(start) && Number.isFinite(end)) return { kind: "call", text: `${author} a démarré un appel qui a duré ${minutes(end - start)}.` };
-      return { kind: "call", text: `${author} a démarré un appel.` };
+      if (missed) return { kind: "call", text: tr(`Missed call from ${author}.`, `Appel manqué de ${author}.`) };
+      if (Number.isFinite(start) && Number.isFinite(end)) return { kind: "call", text: tr(`${author} started a call that lasted ${minutes(end - start)}.`, `${author} a démarré un appel qui a duré ${minutes(end - start)}.`) };
+      return { kind: "call", text: tr(`${author} started a call.`, `${author} a démarré un appel.`) };
     }
     case 4:
-      return { kind: "other", text: `${author} a renommé le salon${content ? ` : ${content}` : "."}` };
+      return { kind: "other", text: tr(`${author} renamed the channel${content ? `: ${content}` : "."}`, `${author} a renommé le salon${content ? ` : ${content}` : "."}`) };
     case 5:
-      return { kind: "other", text: `${author} a changé l'icône du groupe.` };
+      return { kind: "other", text: tr(`${author} changed the group icon.`, `${author} a changé l'icône du groupe.`) };
     case 6:
-      return { kind: "pin", text: `${author} a épinglé un message dans ce salon.` };
+      return { kind: "pin", text: tr(`${author} pinned a message to this channel.`, `${author} a épinglé un message dans ce salon.`) };
     case 7:
-      return { kind: "join", text: `${author} vient d'arriver. 👋` };
+      return { kind: "join", text: tr(`${author} just showed up. 👋`, `${author} vient d'arriver. 👋`) };
     case 8:
     case 9:
     case 10:
     case 11:
-      return { kind: "boost", text: `${author} a boosté le serveur !` };
+      return { kind: "boost", text: tr(`${author} boosted the server!`, `${author} a boosté le serveur !`) };
     case 12:
-      return { kind: "other", text: `${author} a ajouté ${content || "un salon"} à ce salon.` };
+      return { kind: "other", text: tr(`${author} added ${content || "a channel"} to this channel.`, `${author} a ajouté ${content || "un salon"} à ce salon.`) };
     case 18:
-      return { kind: "other", text: `${author} a créé un fil${content ? ` : ${content}` : "."}` };
+      return { kind: "other", text: tr(`${author} started a thread${content ? `: ${content}` : "."}`, `${author} a créé un fil${content ? ` : ${content}` : "."}`) };
     default:
-      return content ? undefined : { kind: "other", text: `${author} : message système.` };
+      return content ? undefined : { kind: "other", text: tr(`${author}: system message.`, `${author} : message système.`) };
   }
 }
 
@@ -345,9 +350,9 @@ export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTe
     text(content.slice(at, m.index));
     at = m.index + m[0].length;
     const [whole, userId, , emojiName, emojiId, unix, url] = m;
-    if (userId) parts.push({ t: "mention", v: `@${names.get(userId) ?? "utilisateur"}` });
-    else if (whole.startsWith("<@&")) parts.push({ t: "mention", v: "@rôle" });
-    else if (whole.startsWith("<#")) parts.push({ t: "mention", v: "#salon" });
+    if (userId) parts.push({ t: "mention", v: `@${names.get(userId) ?? tr("user", "utilisateur")}` });
+    else if (whole.startsWith("<@&")) parts.push({ t: "mention", v: tr("@role", "@rôle") });
+    else if (whole.startsWith("<#")) parts.push({ t: "mention", v: tr("#channel", "#salon") });
     else if (emojiId && emojiName) parts.push({ t: "emoji", name: emojiName, src: emojiPath(emojiId)! });
     else if (unix)
       text(new Date(Number(unix) * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
@@ -473,7 +478,7 @@ export function toMessage(
       attachments,
       embeds,
       reactions,
-      reply: ref ? { author: ref.author, text: clip(ref.content || (ref.attachments.length ? "📎 pièce jointe" : ""), 120) ?? "" } : undefined,
+      reply: ref ? { author: ref.author, text: clip(ref.content || (ref.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : ""), 120) ?? "" } : undefined,
       timestamp: Number.isFinite(ts) ? ts : Date.now(),
       edited: !!m.edited_timestamp,
       bot: !!author.bot,
@@ -667,7 +672,7 @@ export function dmPeer(messages: DiscordMessage[], selfId?: string): { name: str
 
 /** One-line preview of a message for the DM list. */
 export function messagePreview(m: DiscordMessage): string {
-  return clip(m.content.replace(/\s+/g, " ").trim() || (m.attachments.length ? "📎 pièce jointe" : m.embeds.length ? "🔗 lien" : ""), 200) ?? "";
+  return clip(m.content.replace(/\s+/g, " ").trim() || (m.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : m.embeds.length ? tr("🔗 link", "🔗 lien") : ""), 200) ?? "";
 }
 
 function parsePlace(v: unknown, allowDirect = false): Place | undefined {
@@ -742,7 +747,7 @@ export function toSound(raw: unknown, guildNames: Map<string, string> = new Map(
     id,
     name,
     guildId,
-    guild: isSnowflake(guildId) ? guildNames.get(guildId) : "Par défaut",
+    guild: isSnowflake(guildId) ? guildNames.get(guildId) : tr("Default", "Par défaut"),
     emoji: typeof emojiName === "string" && !emojiId ? emojiName : undefined,
     emojiSrc: emojiPath(emojiId),
   };

@@ -43,7 +43,7 @@ function setup(fetchImpl: typeof fetch, canInstall = true) {
   const mod = createUpdateModule({
     current: "0.3.0",
     canInstall,
-    reason: "dev",
+    reason: () => "dev",
     fetch: fetchImpl,
     autoCheck: false,
     downloadDir: path.join(tmp, String(Math.random())),

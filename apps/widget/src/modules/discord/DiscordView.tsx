@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordState } from "@raidtech/protocol";
 import { loadPref, savePref, useCompact } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
 import { ChannelsIcon, ChatIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
@@ -30,27 +31,43 @@ function NotReady({ state }: { state: DiscordState }) {
   switch (state.status) {
     case "unconfigured":
       return (
-        <Message title="Discord n'est pas encore configuré" text={state.message}>
+        <Message title={tr("Discord is not set up yet", "Discord n'est pas encore configuré")} text={state.message}>
           <ol class="dc-steps">
             <li>
-              Crée une application sur <code>discord.com/developers</code>
+              {tr("Create an application on ", "Crée une application sur ")}
+              <code>discord.com/developers</code>
             </li>
             <li>
-              Ajoute <code>http://localhost</code> dans OAuth2 › Redirects
+              {tr("Add ", "Ajoute ")}
+              <code>http://localhost</code>
+              {tr(" in OAuth2 › Redirects", " dans OAuth2 › Redirects")}
             </li>
             <li>
-              Clic droit sur l'icône du hub › <strong>Configurer Discord…</strong> et colle l'ID et le secret
+              {tr("Right-click the hub icon › ", "Clic droit sur l'icône du hub › ")}
+              <strong>{tr("Discord settings…", "Configurer Discord…")}</strong>
+              {tr(" and paste the ID and secret", " et colle l'ID et le secret")}
             </li>
           </ol>
         </Message>
       );
     case "offline":
-      return <Message title="Discord n'est pas lancé" text="Ouvre l'application Discord sur le PC : la connexion se fait toute seule." />;
+      return (
+        <Message
+          title={tr("Discord is not running", "Discord n'est pas lancé")}
+          text={tr("Open the Discord app on the PC: it connects by itself.", "Ouvre l'application Discord sur le PC : la connexion se fait toute seule.")}
+        />
+      );
     case "error":
-      return <Message title="Problème avec Discord" text={state.message} />;
+      return <Message title={tr("Problem with Discord", "Problème avec Discord")} text={state.message} />;
     case "unauthorized":
       return (
-        <Message title="Autorise Raidtech Edge" text={state.message ?? "Discord va te demander d'accepter l'accès à ta voix et au chat des salons."}>
+        <Message
+          title={tr("Authorize Raidtech Edge", "Autorise Raidtech Edge")}
+          text={
+            state.message ??
+            tr("Discord will ask you to allow access to your voice and to channel chats.", "Discord va te demander d'accepter l'accès à ta voix et au chat des salons.")
+          }
+        >
           <button
             class="dc-cta"
             disabled={busy}
@@ -61,14 +78,19 @@ function NotReady({ state }: { state: DiscordState }) {
                 .finally(() => setBusy(false));
             }}
           >
-            Autoriser dans Discord
+            {tr("Authorize in Discord", "Autoriser dans Discord")}
           </button>
         </Message>
       );
     case "authorizing":
-      return <Message title="Regarde Discord" text="Accepte la demande d'autorisation dans la fenêtre Discord." />;
+      return (
+        <Message
+          title={tr("Look at Discord", "Regarde Discord")}
+          text={tr("Accept the authorization request in the Discord window.", "Accepte la demande d'autorisation dans la fenêtre Discord.")}
+        />
+      );
     default:
-      return <div class="empty">Connexion à Discord…</div>;
+      return <div class="empty">{tr("Connecting to Discord…", "Connexion à Discord…")}</div>;
   }
 }
 
@@ -177,13 +199,13 @@ function Ready({ state }: { state: DiscordState }) {
             </>
           ) : (
             <span class="dc-head-title">
-              <strong>Pas dans un salon vocal</strong>
-              <small>Choisis un salon pour le rejoindre</small>
+              <strong>{tr("Not in a voice channel", "Pas dans un salon vocal")}</strong>
+              <small>{tr("Pick a channel to join it", "Choisis un salon pour le rejoindre")}</small>
             </span>
           )}
           <span class="dc-head-spacer" />
           {ch && (
-            <span class="dc-count" aria-label={`${ch.users.length} dans le salon`}>
+            <span class="dc-count" aria-label={tr(`${ch.users.length} in the channel`, `${ch.users.length} dans le salon`)}>
               <PeopleIcon />
               {ch.users.length}
             </span>
@@ -192,11 +214,11 @@ function Ready({ state }: { state: DiscordState }) {
           <div class="dc-seg" role="tablist">
             <button role="tab" aria-selected={mainTab === "call"} class={mainTab === "call" ? "on" : ""} onClick={() => setTab("call")}>
               <PeopleIcon />
-              <span>Appel</span>
+              <span>{tr("Call", "Appel")}</span>
             </button>
             <button role="tab" aria-selected={mainTab === "channels"} class={mainTab === "channels" ? "on" : ""} onClick={() => setTab("channels")}>
               <ChannelsIcon />
-              <span>Salons</span>
+              <span>{tr("Channels", "Salons")}</span>
             </button>
             {hasChat && !chatCard && (
               <button role="tab" aria-selected={mainTab === "chat"} class={mainTab === "chat" ? "on" : ""} onClick={() => setTab("chat")}>
@@ -262,6 +284,6 @@ function Ready({ state }: { state: DiscordState }) {
 
 export function DiscordView() {
   const { state } = useDiscord();
-  if (!state) return <div class="empty">Connexion à Discord…</div>;
+  if (!state) return <div class="empty">{tr("Connecting to Discord…", "Connexion à Discord…")}</div>;
   return state.status === "ready" ? <Ready state={state} /> : <NotReady state={state} />;
 }

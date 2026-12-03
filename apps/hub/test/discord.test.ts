@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setLang } from "../src/i18n.ts";
 import { FrameDecoder, OP, encodeFrame } from "../src/modules/discord/ipc.ts";
 import {
   CORE_SCOPES,
@@ -138,7 +139,7 @@ test("voice states map to widget users", () => {
 test("messages: markup becomes readable text", () => {
   assert.equal(
     readableContent(`salut <@${ID}> et <@!1> dans <#2> pour <@&3> <:pog:${ID}> <a:dance:${ID}>`, [{ id: ID, global_name: "Raid" }]),
-    "salut @Raid et @utilisateur dans #salon pour @rôle :pog: :dance:",
+    "salut @Raid et @user dans #channel pour @role :pog: :dance:",
   );
 });
 
@@ -269,7 +270,7 @@ test("soundboard sounds", () => {
     emoji: "📯",
     emojiSrc: undefined,
   });
-  assert.equal(toSound({ soundId: "1", name: "quack", guildId: "DEFAULT" })?.guild, "Par défaut");
+  assert.equal(toSound({ soundId: "1", name: "quack", guildId: "DEFAULT" })?.guild, "Default");
   assert.equal(toSound({ sound_id: "1", name: "x", guild_id: ID, emoji_id: ID, emoji_name: "pog" })?.emojiSrc, `/m/discord/emojis/${ID}.png`);
   assert.equal(toSound({ sound_id: "1", name: "x", guild_id: ID, available: false }), undefined);
   assert.equal(toSound({ sound_id: "../x", name: "x", guild_id: ID }), undefined);
@@ -400,9 +401,15 @@ test("system messages read like the Discord client", () => {
   const author = { id: ID, username: "raid", global_name: "Raid" };
   const base = { id: "999999999999999999", author, timestamp: "2026-01-01T10:00:00Z" };
   const call = toMessage({ ...base, type: 3, call: { participants: [ID], ended_timestamp: "2026-01-01T10:12:00Z" } }, undefined, undefined, ID)!;
-  assert.deepEqual(call.message.system, { kind: "call", text: "Raid a démarré un appel qui a duré 12 min." });
+  assert.deepEqual(call.message.system, { kind: "call", text: "Raid started a call that lasted 12 min." });
   const missed = toMessage({ ...base, type: 3, call: { participants: [ID] } }, undefined, undefined, "111111111111111111")!;
-  assert.equal(missed.message.system?.text, "Appel manqué de Raid.");
+  assert.equal(missed.message.system?.text, "Missed call from Raid.");
+  setLang("fr");
+  try {
+    assert.equal(toMessage({ ...base, type: 3, call: { participants: [ID] } }, undefined, undefined, "111111111111111111")!.message.system?.text, "Appel manqué de Raid.");
+  } finally {
+    setLang("en");
+  }
   assert.equal(toMessage({ ...base, type: 7 })!.message.system?.kind, "join");
   assert.equal(toMessage({ ...base, type: 6 })!.message.system?.kind, "pin");
   assert.equal(toMessage({ ...base, type: 0, content: "salut" })!.message.system, undefined);

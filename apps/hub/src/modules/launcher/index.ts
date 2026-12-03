@@ -80,7 +80,7 @@ export function createLauncherModule(): HubModule {
   }
 
   return {
-    info: { id: LAUNCHER_ID, name: "Lanceur", version: "0.1.0" },
+    info: { id: LAUNCHER_ID, name: "Launcher", version: "0.1.0" },
 
     async start(context) {
       ctx = context;

@@ -22,11 +22,17 @@ export interface ModuleInfo {
   version: string;
 }
 
+/** Interface language, chosen in Raidtech Edge Hub (English by default). */
+export type Lang = "en" | "fr";
+export const LANGS: Lang[] = ["en", "fr"];
+
 export interface HelloMessage {
   t: "hello";
   protocol: number;
   hubVersion: string;
   modules: ModuleInfo[];
+  /** Interface language (absent on hubs older than 0.4.1: English). */
+  lang?: Lang;
 }
 
 export interface RequestMessage<P = unknown> {
@@ -72,8 +78,14 @@ export function isRequest(value: unknown): value is RequestMessage {
 // --- ui -------------------------------------------------------------------
 // Serves the widget UI bundle over HTTP at /m/ui/app.js and /m/ui/app.css.
 // action "version" -> { version: number }
+// action "set-lang" (UiLangPayload) -> null   (interface language, saved by the hub)
 // event  "changed" -> { version: number }   (bundle rebuilt: widgets reload)
+// event  "lang"    -> UiLangPayload          (language changed from the Edge or the tray)
 export const UI_ID = "ui";
+
+export interface UiLangPayload {
+  lang: Lang;
+}
 
 // --- update ---------------------------------------------------------------
 // Updates Raidtech Edge Hub itself from the GitHub releases of the project.
@@ -305,7 +317,7 @@ export interface DiscordSound {
   id: string;
   name: string;
   guildId: string;
-  /** Server name, or "Par défaut" for Discord's default sounds. */
+  /** Server name, or "Default" ("Par défaut" in French) for Discord's default sounds. */
   guild?: string;
   /** Unicode emoji, if any. */
   emoji?: string;

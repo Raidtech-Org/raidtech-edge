@@ -310,6 +310,34 @@ code {
 .hub-panel-btn:active:not(:disabled) {
   transform: scale(0.97);
 }
+.hub-panel-lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--muted);
+}
+.hub-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.hub-seg button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.hub-seg button.on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
 @keyframes fade-in {
   from {
     opacity: 0;

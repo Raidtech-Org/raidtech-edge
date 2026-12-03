@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { runHub } from "./app.ts";
+import { loadLang, tr } from "./i18n.ts";
 import { install, installedExe, isInstalledCopy, messageBox, uninstall } from "./install.ts";
 import { createLogger, fileSink } from "./log.ts";
 import { dataDir } from "./paths.ts";
@@ -30,6 +31,7 @@ async function main() {
   if (args.includes("--worker")) return runHub({ installed: installedFlag });
 
   const log = logger("setup");
+  loadLang(dataDir()); // language of the message boxes below
   if (args.includes("--uninstall")) return uninstall(log);
 
   if (!isInstalledCopy() && !args.includes("--portable")) {
@@ -49,6 +51,10 @@ main().catch((err) => {
   } catch {
     /* nothing more we can do */
   }
-  messageBox(`Raidtech Edge Hub n'a pas pu démarrer :\n${(err as Error).message ?? err}`, undefined, true);
+  messageBox(
+    tr("Raidtech Edge Hub could not start:", "Raidtech Edge Hub n'a pas pu démarrer :") + `\n${(err as Error).message ?? err}`,
+    undefined,
+    true,
+  );
   setTimeout(() => process.exit(1), 500);
 });

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { reg, setAutostart } from "./autostart.ts";
+import { tr } from "./i18n.ts";
 import type { Logger } from "./log.ts";
 import { VERSION } from "./version.ts";
 
@@ -125,5 +126,11 @@ export async function uninstall(log: Logger) {
     windowsHide: true,
     cwd: os.tmpdir(),
   }).unref();
-  messageBox(`${APP_NAME} est désinstallé.\n\nTes réglages (applications, Discord…) restent dans ${path.join(appData(), "RaidtechEdge")}.`);
+  const kept = path.join(appData(), "RaidtechEdge");
+  messageBox(
+    tr(
+      `${APP_NAME} is uninstalled.\n\nYour settings (apps, Discord…) stay in ${kept}.`,
+      `${APP_NAME} est désinstallé.\n\nTes réglages (applications, Discord…) restent dans ${kept}.`,
+    ),
+  );
 }

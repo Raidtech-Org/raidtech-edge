@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -25,10 +25,20 @@
   -->
   <div id="app">
     <div id="boot">
-      <strong>Raidtech Edge Hub non connecté</strong>
-      <span>Lance Raidtech Edge Hub sur ton PC. La connexion se fera toute seule.</span>
+      <strong id="boot-title">Raidtech Edge Hub not connected</strong>
+      <span id="boot-text">Start Raidtech Edge Hub on your PC. It connects by itself.</span>
     </div>
   </div>
+  <script>
+    // Language last chosen in Raidtech Edge Hub (saved by the UI): French placeholder if so.
+    try {
+      if (localStorage.getItem("raidtech:lang") === "fr") {
+        document.documentElement.lang = "fr";
+        document.getElementById("boot-title").textContent = "Raidtech Edge Hub non connecté";
+        document.getElementById("boot-text").textContent = "Lance Raidtech Edge Hub sur ton PC. La connexion se fera toute seule.";
+      }
+    } catch (e) {}
+  </script>
   <script>
     icueEvents = {
       onICUEInitialized: function (payload) {

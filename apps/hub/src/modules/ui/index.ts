@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { UI_ID } from "@raidtech/protocol";
+import { LANGS, UI_ID, type Lang, type UiLangPayload } from "@raidtech/protocol";
+import { getLang, onLangChange, setLang } from "../../i18n.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
 
@@ -27,6 +28,7 @@ const WATCHED = ["app.js", "app.css"];
 export function createUiModule(uiDir: string, pollMs = 500): HubModule {
   let ctx: ModuleContext;
   let timer: NodeJS.Timeout | undefined;
+  let offLang: (() => void) | undefined;
   let version = Date.now();
   const root = path.resolve(uiDir);
   const watched = WATCHED.map((f) => path.join(root, f));
@@ -51,15 +53,25 @@ export function createUiModule(uiDir: string, pollMs = 500): HubModule {
       if (!fs.existsSync(root)) ctx.log.warn(`UI folder not found: ${root} (run "pnpm build")`);
       else ctx.log.info(`serving UI from ${root}`);
       for (const file of watched) fs.watchFile(file, { interval: pollMs, persistent: false }, onChange);
+      // Language changed (here or from the tray): every widget switches at once.
+      offLang = onLangChange((lang) => ctx.broadcast("lang", { lang } satisfies UiLangPayload));
     },
 
     stop() {
       for (const file of watched) fs.unwatchFile(file, onChange);
       clearTimeout(timer);
+      offLang?.();
     },
 
-    handle(action) {
+    handle(action, payload) {
       if (action === "version") return { version };
+      if (action === "lang") return { lang: getLang() };
+      if (action === "set-lang") {
+        const lang = (payload as Partial<UiLangPayload> | undefined)?.lang;
+        if (!LANGS.includes(lang as Lang)) throw new ModuleError("unknown language");
+        setLang(lang as Lang);
+        return null;
+      }
       throw new ModuleError(`unknown action "${action}"`);
     },
 

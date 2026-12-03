@@ -7,12 +7,12 @@ import { useSharedPref } from "../../hooks.ts";
  * (background, card, accent).
  */
 export const THEMES = [
-  { id: "dark", label: "Sombre", swatch: ["#111214", "#2b2d31", "#5865f2"] },
-  { id: "light", label: "Clair", swatch: ["#dfe1e5", "#ffffff", "#5865f2"] },
-  { id: "amoled", label: "AMOLED", swatch: ["#000000", "#0c0c0e", "#5865f2"] },
-  { id: "sakura", label: "Sakura", swatch: ["#130b12", "#2e1f2c", "#ff6fae"] },
-  { id: "neon", label: "Néon", swatch: ["#07051a", "#161036", "#b14aff"] },
-  { id: "ocean", label: "Océan", swatch: ["#03101a", "#0d222f", "#0f9f91"] },
+  { id: "dark", label: "Dark", labelFr: "Sombre", swatch: ["#111214", "#2b2d31", "#5865f2"] },
+  { id: "light", label: "Light", labelFr: "Clair", swatch: ["#dfe1e5", "#ffffff", "#5865f2"] },
+  { id: "amoled", label: "AMOLED", labelFr: "AMOLED", swatch: ["#000000", "#0c0c0e", "#5865f2"] },
+  { id: "sakura", label: "Sakura", labelFr: "Sakura", swatch: ["#130b12", "#2e1f2c", "#ff6fae"] },
+  { id: "neon", label: "Neon", labelFr: "Néon", swatch: ["#07051a", "#161036", "#b14aff"] },
+  { id: "ocean", label: "Ocean", labelFr: "Océan", swatch: ["#03101a", "#0d222f", "#0f9f91"] },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

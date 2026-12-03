@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { UPDATE_ID, type HubUpdateState } from "@raidtech/protocol";
+import { tr } from "../../i18n.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
 
@@ -17,9 +18,9 @@ const INSTALL_TIMEOUT_MS = 90_000;
 
 export interface UpdateOptions {
   current: string;
-  /** Whether this copy can replace itself; otherwise `reason` says why. */
+  /** Whether this copy can replace itself; otherwise `reason` says why (in the current language). */
   canInstall: boolean;
-  reason?: string;
+  reason?(): string;
   /** Starts the downloaded installer, detached from the hub (it stops the hub, installs, restarts). */
   launch(file: string): Promise<boolean>;
   /** Where downloads go. Default: %TEMP%\RaidtechEdgeHub-update. */
@@ -72,12 +73,18 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     current: opts.current,
     available: false,
     canInstall: opts.canInstall,
-    reason: opts.reason,
     phase: "idle",
+  };
+
+  /** The state with texts in the current language. */
+  const current = () => {
+    if (!opts.canInstall) state.reason = opts.reason?.();
+    return state;
   };
 
   const set = (patch: Partial<HubUpdateState>) => {
     Object.assign(state, patch);
+    current();
     if (state.phase !== "downloading") delete state.progress;
     if (state.phase !== "error") delete state.message;
     ctx?.broadcast("state", state);
@@ -88,12 +95,12 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
   async function fetchLatest(): Promise<Release | undefined> {
     const res = await doFetch(LATEST_URL, { headers, signal: AbortSignal.timeout(15_000) });
     if (res.status === 404) return undefined; // nothing published yet
-    if (!res.ok) throw new Error(`GitHub a répondu ${res.status}`);
+    if (!res.ok) throw new Error(tr(`GitHub answered ${res.status}`, `GitHub a répondu ${res.status}`));
     const data = (await res.json()) as {
       tag_name?: string;
       assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string | null }[];
     };
-    if (!data.tag_name) throw new Error("Réponse GitHub inattendue");
+    if (!data.tag_name) throw new Error(tr("Unexpected answer from GitHub", "Réponse GitHub inattendue"));
     const a = data.assets?.find((x) => x.name?.toLowerCase() === ASSET_NAME);
     const sha256 = a?.digest?.startsWith("sha256:") ? a.digest.slice(7).toLowerCase() : undefined;
     return {
@@ -116,7 +123,7 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
       const message = err instanceof Error ? err.message : String(err);
       ctx?.log.warn(`update check failed: ${message}`);
       // A failed background check stays quiet; a check asked from the Edge shows the error.
-      set(manual ? { phase: "error", message: `Vérification impossible : ${message}` } : { phase: "idle" });
+      set(manual ? { phase: "error", message: tr(`Cannot check: ${message}`, `Vérification impossible : ${message}`) } : { phase: "idle" });
     } finally {
       busy = false;
     }
@@ -124,9 +131,9 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
   }
 
   async function download(asset: NonNullable<Release["asset"]>, version: string): Promise<string> {
-    if (!isTrustedAssetUrl(asset.url)) throw new Error("Adresse de téléchargement refusée");
+    if (!isTrustedAssetUrl(asset.url)) throw new Error(tr("Download address refused", "Adresse de téléchargement refusée"));
     const res = await doFetch(asset.url, { headers: { "User-Agent": headers["User-Agent"] }, signal: AbortSignal.timeout(10 * 60_000) });
-    if (!res.ok || !res.body) throw new Error(`téléchargement refusé (${res.status})`);
+    if (!res.ok || !res.body) throw new Error(tr(`download refused (${res.status})`, `téléchargement refusé (${res.status})`));
     const total = asset.size || Number(res.headers.get("content-length")) || 0;
 
     fs.mkdirSync(dir, { recursive: true });
@@ -157,13 +164,13 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     }
 
     try {
-      if (asset.size && received !== asset.size) throw new Error("fichier incomplet");
-      if (asset.sha256 && hash.digest("hex") !== asset.sha256) throw new Error("empreinte SHA-256 différente");
+      if (asset.size && received !== asset.size) throw new Error(tr("incomplete file", "fichier incomplet"));
+      if (asset.sha256 && hash.digest("hex") !== asset.sha256) throw new Error(tr("SHA-256 checksum mismatch", "empreinte SHA-256 différente"));
       const head = Buffer.alloc(2);
       const fd = fs.openSync(part, "r");
       fs.readSync(fd, head, 0, 2, 0);
       fs.closeSync(fd);
-      if (head.toString("latin1") !== "MZ") throw new Error("ce n'est pas un programme Windows");
+      if (head.toString("latin1") !== "MZ") throw new Error(tr("not a Windows program", "ce n'est pas un programme Windows"));
     } catch (err) {
       fs.rmSync(part, { force: true });
       throw err;
@@ -181,31 +188,31 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
         const latest = release?.version;
         set({ latest, available: !!latest && isNewer(latest, opts.current), checkedAt: Date.now() });
       }
-      if (!release || !state.available) throw new Error("Raidtech Edge Hub est déjà à jour");
-      if (!release.asset) throw new Error(`la version ${release.version} ne contient pas RaidtechEdgeHub.exe`);
+      if (!release || !state.available) throw new Error(tr("Raidtech Edge Hub is already up to date", "Raidtech Edge Hub est déjà à jour"));
+      if (!release.asset) throw new Error(tr(`version ${release.version} has no RaidtechEdgeHub.exe`, `la version ${release.version} ne contient pas RaidtechEdgeHub.exe`));
 
       set({ phase: "downloading", progress: 0 });
       const file = await download(release.asset, release.version);
       ctx?.log.info(`update ${release.version} downloaded to ${file}, starting the installer`);
       set({ phase: "installing" });
-      if (!(await opts.launch(file))) throw new Error("impossible de lancer l'installation");
+      if (!(await opts.launch(file))) throw new Error(tr("cannot start the installer", "impossible de lancer l'installation"));
       // The installer stops this hub and starts the new one. Still here after a while: it failed.
       timers.push(
         setTimeout(() => {
-          if (state.phase === "installing") set({ phase: "error", message: "L'installation ne s'est pas faite (voir hub.log)" });
+          if (state.phase === "installing") set({ phase: "error", message: tr("The installation did not happen (see hub.log)", "L'installation ne s'est pas faite (voir hub.log)") });
         }, INSTALL_TIMEOUT_MS),
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       ctx?.log.warn(`update failed: ${message}`);
-      set({ phase: "error", message: `Mise à jour impossible : ${message}` });
+      set({ phase: "error", message: tr(`Cannot update: ${message}`, `Mise à jour impossible : ${message}`) });
     } finally {
       busy = false;
     }
   }
 
   return {
-    info: { id: UPDATE_ID, name: "Mises à jour", version: "0.1.0" },
+    info: { id: UPDATE_ID, name: "Updates", version: "0.1.0" },
 
     start(context) {
       ctx = context;
@@ -222,12 +229,12 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     async handle(action) {
       switch (action) {
         case "state":
-          return state;
+          return current();
         case "check":
           return check(true);
         case "install":
-          if (!opts.canInstall) throw new ModuleError(opts.reason ?? "Mise à jour automatique indisponible");
-          if (busy || state.phase === "installing") throw new ModuleError("Une mise à jour est déjà en cours");
+          if (!opts.canInstall) throw new ModuleError(opts.reason?.() ?? tr("Automatic update unavailable", "Mise à jour automatique indisponible"));
+          if (busy || state.phase === "installing") throw new ModuleError(tr("An update is already running", "Une mise à jour est déjà en cours"));
           void install(); // long: progress and errors arrive as "state" events
           return null;
         default:

@@ -34,6 +34,7 @@ import {
 } from "@raidtech/protocol";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
+import { tr } from "../../i18n.ts";
 import { DiscordIpc, RpcError } from "./ipc.ts";
 import { DiscordKeyboard } from "./keys.ts";
 import {
@@ -302,7 +303,7 @@ export function createDiscordModule(): HubModule {
     } catch (err) {
       ctx.log.error(`discord.json: ${(err as Error).message}`);
       config = undefined;
-      set({ status: "unconfigured", message: "discord.json n'est pas un JSON valide" });
+      set({ status: "unconfigured", message: tr("discord.json is not valid JSON", "discord.json n'est pas un JSON valide") });
       return true;
     }
     const parsed = parseDiscordConfig(raw);
@@ -421,7 +422,7 @@ export function createDiscordModule(): HubModule {
       } else if (e.code >= 4000) {
         // Discord refused the handshake (e.g. 4000 "Invalid Client ID").
         ctx.log.warn(`Discord rejected the connection: ${e.code} ${e.message}`);
-        set({ status: "error", message: `Discord refuse l'application : ${e.message}` });
+        set({ status: "error", message: tr(`Discord refuses the application: ${e.message}`, `Discord refuse l'application : ${e.message}`) });
         scheduleRetry(REJECTED_RETRY_MS);
       } else {
         if (state.status !== "offline") ctx.log.info("Discord not running, waiting for it…");
@@ -471,7 +472,7 @@ export function createDiscordModule(): HubModule {
       if (conn.isClosed) throw err;
       ctx.log.warn(`AUTHENTICATE failed: ${(err as Error).message}`);
       await saveTokens(undefined);
-      set({ status: "unauthorized", message: "L'autorisation a expiré, autorise à nouveau." });
+      set({ status: "unauthorized", message: tr("The authorization expired, authorize again.", "L'autorisation a expiré, autorise à nouveau.") });
       return;
     }
     if (ipc !== conn) return;
@@ -518,7 +519,7 @@ export function createDiscordModule(): HubModule {
         // In a known group the title is the sender, not the conversation: keep the group's name.
         name: known?.group ? undefined : n.title,
         icon: n.icon,
-        preview: n.kind === "call" ? "📞 Appel" : known?.group ? `${n.title} : ${n.body}` : n.body,
+        preview: n.kind === "call" ? tr("📞 Call", "📞 Appel") : known?.group ? `${n.title} : ${n.body}` : n.body,
         lastAt: n.timestamp,
         unread: open ? 0 : "+1",
       });
@@ -561,8 +562,8 @@ export function createDiscordModule(): HubModule {
     const name =
       ch?.name ||
       (direct
-        ? (members ?? places.dms.find((d) => d.id === ch!.id)?.name) || (peer?.user && displayName(peer.user, peer.nick)) || "Appel privé"
-        : "Salon vocal");
+        ? (members ?? places.dms.find((d) => d.id === ch!.id)?.name) || (peer?.user && displayName(peer.user, peer.nick)) || tr("Private call", "Appel privé")
+        : tr("Voice channel", "Salon vocal"));
     channel = ch ? { id: ch.id, name, guildId: ch.guild_id ?? undefined, since } : null;
     if (ch && state.ringing?.channelId === ch.id) stopRinging(); // answered (here or in Discord)
     scheduleBroadcast();
@@ -740,8 +741,8 @@ export function createDiscordModule(): HubModule {
   // --- actions -------------------------------------------------------------
 
   function readyConnection(): DiscordIpc {
-    if (!ipc) throw new ModuleError("Discord n'est pas lancé");
-    if (state.status !== "ready") throw new ModuleError("Discord n'est pas autorisé");
+    if (!ipc) throw new ModuleError(tr("Discord is not running", "Discord n'est pas lancé"));
+    if (state.status !== "ready") throw new ModuleError(tr("Discord is not authorized", "Discord n'est pas autorisé"));
     return ipc;
   }
 
@@ -764,17 +765,17 @@ export function createDiscordModule(): HubModule {
     if (p.mode === "voice" || p.mode === "ptt") args.mode = { type: p.mode === "ptt" ? "PUSH_TO_TALK" : "VOICE_ACTIVITY" };
     // Devices: only ids Discord itself listed.
     if (typeof p.inputDevice === "string") {
-      if (!state.inputDevices.some((d) => d.id === p.inputDevice)) throw new ModuleError("micro inconnu");
+      if (!state.inputDevices.some((d) => d.id === p.inputDevice)) throw new ModuleError(tr("unknown microphone", "micro inconnu"));
       args.input = { ...(args.input as object), device_id: p.inputDevice };
     }
     if (typeof p.outputDevice === "string") {
-      if (!state.outputDevices.some((d) => d.id === p.outputDevice)) throw new ModuleError("sortie audio inconnue");
+      if (!state.outputDevices.some((d) => d.id === p.outputDevice)) throw new ModuleError(tr("unknown audio output", "sortie audio inconnue"));
       args.output = { ...(args.output as object), device_id: p.outputDevice };
     }
     if (typeof p.noiseSuppression === "boolean") args.noise_suppression = p.noiseSuppression;
     if (typeof p.echoCancellation === "boolean") args.echo_cancellation = p.echoCancellation;
     if (typeof p.autoGain === "boolean") args.automatic_gain_control = p.autoGain;
-    if (!Object.keys(args).length) throw new ModuleError("rien à changer");
+    if (!Object.keys(args).length) throw new ModuleError(tr("nothing to change", "rien à changer"));
     applyVoiceSettings(await conn.request<RpcVoiceSettings>("SET_VOICE_SETTINGS", args));
     return null;
   }
@@ -782,7 +783,7 @@ export function createDiscordModule(): HubModule {
   async function setUser(payload: unknown) {
     const conn = readyConnection();
     const p = (payload ?? {}) as DiscordUserPayload;
-    if (!isSnowflake(p.userId)) throw new ModuleError("utilisateur invalide");
+    if (!isSnowflake(p.userId)) throw new ModuleError(tr("invalid user", "utilisateur invalide"));
     const args: Record<string, unknown> = { user_id: p.userId };
     // The widget speaks the client's percentage; the RPC wants an amplitude.
     const perceptual = clamp(p.volume, 0, 200);
@@ -850,7 +851,7 @@ export function createDiscordModule(): HubModule {
   async function listChannels(payload: unknown): Promise<DiscordGuildChannels> {
     const conn = readyConnection();
     const guildId = (payload as DiscordChannelsPayload | undefined)?.guildId;
-    if (!isSnowflake(guildId)) throw new ModuleError("serveur invalide");
+    if (!isSnowflake(guildId)) throw new ModuleError(tr("invalid server", "serveur invalide"));
     const [res, g] = await Promise.all([
       conn.request<{ channels?: { id: string; name: string; type: number }[] }>("GET_CHANNELS", { guild_id: guildId }),
       getGuild(conn, guildId),
@@ -883,15 +884,15 @@ export function createDiscordModule(): HubModule {
     const known = [...places.favorites, ...places.recents].find((p) => p.id === channelId);
     if (known) return known;
     const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: channelId });
-    if (!isSnowflake(ch?.guild_id)) throw new ModuleError("salon introuvable");
+    if (!isSnowflake(ch?.guild_id)) throw new ModuleError(tr("channel not found", "salon introuvable"));
     const g = await getGuild(conn, ch.guild_id);
-    return { id: ch.id, name: ch.name ?? "salon", guildId: ch.guild_id, guild: g.name, guildIcon: g.icon, type: ch.type };
+    return { id: ch.id, name: ch.name ?? tr("channel", "salon"), guildId: ch.guild_id, guild: g.name, guildIcon: g.icon, type: ch.type };
   }
 
   async function setFavorite(payload: unknown) {
     const conn = readyConnection();
     const p = (payload ?? {}) as DiscordFavoritePayload;
-    if (!isSnowflake(p.channelId)) throw new ModuleError("salon invalide");
+    if (!isSnowflake(p.channelId)) throw new ModuleError(tr("invalid channel", "salon invalide"));
     const isFav = places.favorites.some((f) => f.id === p.channelId);
     const value = typeof p.value === "boolean" ? p.value : !isFav;
     if (value === isFav) return null;
@@ -912,7 +913,7 @@ export function createDiscordModule(): HubModule {
     if (id === null) {
       places.chat = null;
     } else {
-      if (!isSnowflake(id)) throw new ModuleError("salon invalide");
+      if (!isSnowflake(id)) throw new ModuleError(tr("invalid channel", "salon invalide"));
       const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id });
       if (ch?.type === DM || ch?.type === GROUP_DM) {
         // Direct messages: no server; Discord gives no name for 1:1 DMs: use the other person's.
@@ -927,7 +928,7 @@ export function createDiscordModule(): HubModule {
         const roster = membersOf(ch, known?.members, state.user?.id);
         const members = group && !ch.name ? groupName(roster, state.user?.id) : undefined;
         const given = typeof p?.name === "string" ? p.name.trim().slice(0, 80) : "";
-        const name = ch.name || members || given || known?.name || peer?.name || "Message privé";
+        const name = ch.name || members || given || known?.name || peer?.name || tr("Direct message", "Message privé");
         places.chat = { id, name, guildId: "" };
         const last = parsed[parsed.length - 1];
         rememberDm({
@@ -942,7 +943,7 @@ export function createDiscordModule(): HubModule {
         });
       } else {
         const { type, ...place } = await placeFor(conn, id);
-        if (type !== undefined && type !== GUILD_TEXT && type !== GUILD_ANNOUNCEMENT) throw new ModuleError("ce n'est pas un salon textuel");
+        if (type !== undefined && type !== GUILD_TEXT && type !== GUILD_ANNOUNCEMENT) throw new ModuleError(tr("not a text channel", "ce n'est pas un salon textuel"));
         places.chat = place;
         rememberGuild(place.guildId);
       }
@@ -954,7 +955,7 @@ export function createDiscordModule(): HubModule {
 
   async function moveFavorite(payload: unknown) {
     const p = (payload ?? {}) as DiscordMoveFavoritePayload;
-    if (!isSnowflake(p.channelId) || !Number.isInteger(p.offset)) throw new ModuleError("déplacement invalide");
+    if (!isSnowflake(p.channelId) || !Number.isInteger(p.offset)) throw new ModuleError(tr("invalid move", "déplacement invalide"));
     const next = moveById(places.favorites, p.channelId, p.offset);
     if (next === places.favorites) return null;
     places.favorites = next;
@@ -964,11 +965,11 @@ export function createDiscordModule(): HubModule {
 
   async function pinGuild(payload: unknown) {
     const p = (payload ?? {}) as DiscordPinGuildPayload;
-    if (!isSnowflake(p.guildId)) throw new ModuleError("serveur invalide");
+    if (!isSnowflake(p.guildId)) throw new ModuleError(tr("invalid server", "serveur invalide"));
     const pinned = places.pinnedGuilds.includes(p.guildId);
     const value = typeof p.value === "boolean" ? p.value : !pinned;
     if (value === pinned) return null;
-    if (value && places.pinnedGuilds.length >= MAX_PINNED_GUILDS) throw new ModuleError("trop de serveurs épinglés");
+    if (value && places.pinnedGuilds.length >= MAX_PINNED_GUILDS) throw new ModuleError(tr("too many pinned servers", "trop de serveurs épinglés"));
     places.pinnedGuilds = value ? [...places.pinnedGuilds, p.guildId] : places.pinnedGuilds.filter((g) => g !== p.guildId);
     await savePlaces();
     return null;
@@ -1024,9 +1025,9 @@ export function createDiscordModule(): HubModule {
   async function dmInfo(payload: unknown): Promise<DiscordDmInfo> {
     const conn = readyConnection();
     const id = (payload as DiscordChannelRef | undefined)?.channelId;
-    if (!isSnowflake(id)) throw new ModuleError("conversation invalide");
+    if (!isSnowflake(id)) throw new ModuleError(tr("invalid conversation", "conversation invalide"));
     const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id }, { timeoutMs: 10_000 });
-    if (ch.type !== DM && ch.type !== GROUP_DM) throw new ModuleError("ce n'est pas une conversation privée");
+    if (ch.type !== DM && ch.type !== GROUP_DM) throw new ModuleError(tr("not a private conversation", "ce n'est pas une conversation privée"));
     noteMembers(ch);
     const known = places.dms.find((d) => d.id === id);
     const inCall = (ch.voice_states ?? []).map(miniUser).filter((u) => u !== undefined);
@@ -1037,12 +1038,12 @@ export function createDiscordModule(): HubModule {
         .filter((m) => !inCall.some((u) => u.id === m.id))
         .map((m) => ({ ...m, inCall: false })),
     ];
-    return { id, name: known?.name ?? ch.name ?? "Message privé", group: ch.type === GROUP_DM, members, inCall: inCall.length };
+    return { id, name: known?.name ?? ch.name ?? tr("Direct message", "Message privé"), group: ch.type === GROUP_DM, members, inCall: inCall.length };
   }
 
   function forgetDm(payload: unknown) {
     const id = (payload as DiscordChannelRef | undefined)?.channelId;
-    if (!isSnowflake(id)) throw new ModuleError("conversation invalide");
+    if (!isSnowflake(id)) throw new ModuleError(tr("invalid conversation", "conversation invalide"));
     places.dms = places.dms.filter((d) => d.id !== id);
     ctx.broadcast("dms-changed", null);
     void writePlaces();
@@ -1059,21 +1060,21 @@ export function createDiscordModule(): HubModule {
     const p = (payload ?? {}) as DiscordOpenLinkPayload;
     // Only a link that really is in that message, and only http(s): the widget never picks what runs.
     if (typeof p.messageId !== "string" || typeof p.url !== "string" || !messageLinks.get(p.messageId)?.has(p.url)) {
-      throw new ModuleError("lien inconnu");
+      throw new ModuleError(tr("unknown link", "lien inconnu"));
     }
-    if (!/^https?:\/\//i.test(p.url)) throw new ModuleError("lien non pris en charge");
+    if (!/^https?:\/\//i.test(p.url)) throw new ModuleError(tr("unsupported link", "lien non pris en charge"));
     spawn("rundll32.exe", ["url.dll,FileProtocolHandler", p.url], { detached: true, stdio: "ignore" }).unref();
     return null;
   }
 
   function needScope(scope: string, what: string) {
-    if (!tokens?.scopes.includes(scope)) throw new ModuleError(`${what} : autorise d'abord les nouvelles fonctions dans l'onglet Discord`);
+    if (!tokens?.scopes.includes(scope)) throw new ModuleError(tr(`${what}: first authorize the new features in the Discord tab`, `${what} : autorise d'abord les nouvelles fonctions dans l'onglet Discord`));
   }
 
   async function toggle(cmd: "TOGGLE_VIDEO" | "TOGGLE_SCREENSHARE") {
     const conn = readyConnection();
-    needScope(cmd === "TOGGLE_VIDEO" ? "rpc.video.write" : "rpc.screenshare.write", cmd === "TOGGLE_VIDEO" ? "Caméra" : "Partage d'écran");
-    if (!channel) throw new ModuleError("Rejoins d'abord un salon vocal");
+    needScope(cmd === "TOGGLE_VIDEO" ? "rpc.video.write" : "rpc.screenshare.write", cmd === "TOGGLE_VIDEO" ? tr("Camera", "Caméra") : tr("Screen share", "Partage d'écran"));
+    if (!channel) throw new ModuleError(tr("Join a voice channel first", "Rejoins d'abord un salon vocal"));
     const starting = cmd === "TOGGLE_VIDEO" ? !state.video : !state.screenshare;
     await conn.request(cmd, {}, { timeoutMs: 15_000 });
     // Discord shows a camera preview / the screen picker: put its window in front.
@@ -1083,7 +1084,7 @@ export function createDiscordModule(): HubModule {
 
   /** Opens a discord:// link in the desktop app (only links we build ourselves). */
   function openDiscordLink(url: string) {
-    if (!/^discord:\/\/-\/channels\/\d{15,25}\/\d{15,25}$/.test(url)) throw new ModuleError("lien invalide");
+    if (!/^discord:\/\/-\/channels\/\d{15,25}\/\d{15,25}$/.test(url)) throw new ModuleError(tr("invalid link", "lien invalide"));
     spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
   }
 
@@ -1101,16 +1102,16 @@ export function createDiscordModule(): HubModule {
     const conn = readyConnection();
     const p = (payload ?? {}) as DiscordPlaySoundPayload;
     if (typeof p.soundId !== "string" || !/^\d{1,25}$/.test(p.soundId) || typeof p.guildId !== "string" || !/^(\d{1,25}|DEFAULT)$/.test(p.guildId)) {
-      throw new ModuleError("son invalide");
+      throw new ModuleError(tr("invalid sound", "son invalide"));
     }
-    if (!channel) throw new ModuleError("Rejoins d'abord un salon vocal");
+    if (!channel) throw new ModuleError(tr("Join a voice channel first", "Rejoins d'abord un salon vocal"));
     await conn.request("PLAY_SOUNDBOARD_SOUND", { guild_id: p.guildId, sound_id: p.soundId });
     return null;
   }
 
   async function answer(payload: unknown) {
     const id = (payload as DiscordAnswerPayload | undefined)?.channelId;
-    if (!isSnowflake(id)) throw new ModuleError("appel invalide");
+    if (!isSnowflake(id)) throw new ModuleError(tr("invalid call", "appel invalide"));
     stopRinging();
     await selectVoice(id);
     return null;
@@ -1118,7 +1119,7 @@ export function createDiscordModule(): HubModule {
 
   async function openInDiscord(payload: unknown) {
     const id = (payload as DiscordChannelRef | undefined)?.channelId;
-    if (!isSnowflake(id)) throw new ModuleError("salon invalide");
+    if (!isSnowflake(id)) throw new ModuleError(tr("invalid channel", "salon invalide"));
     await showChannelInDiscord(readyConnection(), id);
     keyboard.focus().catch((err: Error) => ctx.log.warn(`cannot show Discord: ${err.message}`));
     return null;
@@ -1146,9 +1147,9 @@ export function createDiscordModule(): HubModule {
   function sendMessage(payload: unknown) {
     const conn = readyConnection();
     const p = (payload ?? {}) as DiscordSendPayload;
-    if (!isSnowflake(p.channelId)) throw new ModuleError("salon invalide");
+    if (!isSnowflake(p.channelId)) throw new ModuleError(tr("invalid channel", "salon invalide"));
     const text = cleanOutgoing(p.text);
-    if (!text) throw new ModuleError("message vide");
+    if (!text) throw new ModuleError(tr("empty message", "message vide"));
     const job = sending.then(async () => {
       // Note the app in front first: opening the channel brings Discord forward.
       await keyboard.remember().catch(() => {});
@@ -1235,8 +1236,8 @@ export function createDiscordModule(): HubModule {
         case "state":
           return snapshot();
         case "authorize": {
-          if (!config) throw new ModuleError("Configure d'abord discord.json");
-          if (!ipc) throw new ModuleError("Discord n'est pas lancé");
+          if (!config) throw new ModuleError(tr("Set up discord.json first", "Configure d'abord discord.json"));
+          if (!ipc) throw new ModuleError(tr("Discord is not running", "Discord n'est pas lancé"));
           if (state.status === "authorizing") return null;
           // Already connected: only ask again to grant the newer permissions.
           if (state.status === "ready" && !state.missingScopes) return null;
@@ -1247,7 +1248,7 @@ export function createDiscordModule(): HubModule {
             if (ipc !== conn) return;
             ctx.log.warn(`authorization failed: ${err.message}`);
             const denied = err instanceof RpcError && err.code > 0;
-            set({ status: "unauthorized", message: denied ? "Autorisation refusée dans Discord." : err.message });
+            set({ status: "unauthorized", message: denied ? tr("Authorization denied in Discord.", "Autorisation refusée dans Discord.") : err.message });
           });
           return null;
         }
@@ -1263,7 +1264,7 @@ export function createDiscordModule(): HubModule {
           return selectVoice(null);
         case "join": {
           const channelId = (payload as DiscordJoinPayload | undefined)?.channelId;
-          if (!isSnowflake(channelId)) throw new ModuleError("salon invalide");
+          if (!isSnowflake(channelId)) throw new ModuleError(tr("invalid channel", "salon invalide"));
           return selectVoice(channelId);
         }
         case "guilds":

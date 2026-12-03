@@ -40,7 +40,7 @@ export function createSystemModule(): HubModule {
   }
 
   return {
-    info: { id: SYSTEM_ID, name: "Système", version: "0.1.0" },
+    info: { id: SYSTEM_ID, name: "System", version: "0.1.0" },
     start(context) {
       ctx = context;
     },

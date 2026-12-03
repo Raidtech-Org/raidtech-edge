@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordSound, DiscordState } from "@raidtech/protocol";
 import { HUB_HTTP } from "../../hub.ts";
 import { loadPref, savePref } from "../../hooks.ts";
+import { locale, tr } from "../../i18n.ts";
 import { BellIcon, CloseIcon, HangUpIcon, PhoneIcon, StarIcon } from "../../icons.tsx";
 import { Sheet, useDiscordCall } from "./parts.tsx";
 import { groupNotifications, splitTitle } from "./notifs.ts";
@@ -71,12 +72,12 @@ export function CallBanner({ state }: { state: DiscordState }) {
       <NotifIcon n={n} />
       <span class="dc-ring-text">
         <strong>{n.title}</strong>
-        <small>{n.body || "t'appelle…"}</small>
+        <small>{n.body || tr("is calling you…", "t'appelle…")}</small>
       </span>
-      <button class="dc-ring-btn accept" onClick={() => call("answer", { channelId: n.channelId }, 20_000).catch(ignore)} aria-label="Répondre">
+      <button class="dc-ring-btn accept" onClick={() => call("answer", { channelId: n.channelId }, 20_000).catch(ignore)} aria-label={tr("Answer", "Répondre")}>
         <PhoneIcon />
       </button>
-      <button class="dc-ring-btn decline" onClick={() => call("ignore-call").catch(ignore)} aria-label="Ignorer">
+      <button class="dc-ring-btn decline" onClick={() => call("ignore-call").catch(ignore)} aria-label={tr("Ignore", "Ignorer")}>
         <HangUpIcon />
       </button>
     </div>
@@ -102,10 +103,10 @@ export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOp
             </strong>
             <small>{n.body}</small>
           </span>
-          <span class="dc-popup-open">Ouvrir</span>
+          <span class="dc-popup-open">{tr("Open", "Ouvrir")}</span>
           <button
             class="dc-icon-btn"
-            aria-label="Fermer"
+            aria-label={tr("Close", "Fermer")}
             onClick={(e) => {
               e.stopPropagation();
               g.items.forEach((x) => dismissPopup(x.id));
@@ -122,10 +123,10 @@ export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOp
 
 export const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60_000);
-  if (m < 1) return "à l'instant";
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 1) return tr("just now", "à l'instant");
+  if (m < 60) return tr(`${m} min ago`, `il y a ${m} min`);
   const h = Math.round(m / 60);
-  return h < 24 ? `il y a ${h} h` : new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return h < 24 ? tr(`${h} h ago`, `il y a ${h} h`) : new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 };
 
 /** Mentions & DMs received while the hub runs (Discord only sends them while its window is not focused). */
@@ -137,10 +138,13 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
   }, []);
   const groups = groupNotifications(props.notifications, (id) => dms?.find((d) => d.id === id)?.name);
   return (
-    <Sheet title="Mentions et messages privés" onClose={props.onClose} wide>
+    <Sheet title={tr("Mentions and direct messages", "Mentions et messages privés")} onClose={props.onClose} wide>
       {groups.length === 0 ? (
         <p class="dc-side-hint">
-          Rien pour l'instant. Discord n'envoie les notifications que quand sa fenêtre n'est pas au premier plan.
+          {tr(
+            "Nothing yet. Discord only sends notifications when its window is not in front.",
+            "Rien pour l'instant. Discord n'envoie les notifications que quand sa fenêtre n'est pas au premier plan.",
+          )}
         </p>
       ) : (
         <div class="dc-inbox">
@@ -160,10 +164,10 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
                     <small key={n.id}>
                       {n.kind === "call" ? "📞 " : ""}
                       {showAuthor && <b>{splitTitle(n.title).author} : </b>}
-                      {n.body || (n.kind === "call" ? "Appel" : "")}
+                      {n.body || (n.kind === "call" ? tr("Call", "Appel") : "")}
                     </small>
                   ))}
-                  {g.items.length > 3 && <small class="dc-inbox-more">+ {g.items.length - 3} autres</small>}
+                  {g.items.length > 3 && <small class="dc-inbox-more">+ {g.items.length - 3} {tr("more", "autres")}</small>}
                 </span>
               </button>
             );
@@ -177,7 +181,7 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
 /** The bell in the stage header, with the unread count. */
 export function InboxButton({ unread, onClick }: { unread: number; onClick(): void }) {
   return (
-    <button class="dc-head-btn" onClick={onClick} aria-label="Mentions et messages privés">
+    <button class="dc-head-btn" onClick={onClick} aria-label={tr("Mentions and direct messages", "Mentions et messages privés")}>
       <BellIcon />
       {unread > 0 && <span class="dc-badge-count">{unread > 9 ? "9+" : unread}</span>}
     </button>
@@ -213,9 +217,9 @@ export function SoundboardSheet({ onClose }: { onClose(): void }) {
   const groups: [string, DiscordSound[]][] = [];
   if (sounds) {
     const fav = sounds.filter((s) => favs.includes(key(s)));
-    if (fav.length) groups.push(["Favoris", fav]);
+    if (fav.length) groups.push([tr("Favorites", "Favoris"), fav]);
     for (const s of sounds) {
-      const g = s.guild ?? "Serveur";
+      const g = s.guild ?? tr("Server", "Serveur");
       const last = groups[groups.length - 1];
       if (last && last[0] === g) last[1].push(s);
       else groups.push([g, [s]]);
@@ -225,9 +229,14 @@ export function SoundboardSheet({ onClose }: { onClose(): void }) {
   return (
     <Sheet title="Soundboard" onClose={onClose} wide>
       {!sounds ? (
-        <p class="dc-side-hint">Chargement des sons…</p>
+        <p class="dc-side-hint">{tr("Loading sounds…", "Chargement des sons…")}</p>
       ) : sounds.length === 0 ? (
-        <p class="dc-side-hint">Aucun son disponible (il faut être dans un salon vocal d'un serveur qui a des sons).</p>
+        <p class="dc-side-hint">
+          {tr(
+            "No sound available (you need to be in a voice channel of a server that has sounds).",
+            "Aucun son disponible (il faut être dans un salon vocal d'un serveur qui a des sons).",
+          )}
+        </p>
       ) : (
         groups.map(([title, list]) => (
           <section key={title}>
@@ -241,7 +250,7 @@ export function SoundboardSheet({ onClose }: { onClose(): void }) {
                   <span class="dc-sound-name">{s.name}</span>
                   <button
                     class={`dc-sound-fav${favs.includes(key(s)) ? " on" : ""}`}
-                    aria-label="Favori"
+                    aria-label={tr("Favorite", "Favori")}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleFav(s);
@@ -266,11 +275,11 @@ export function MissingScopesBar() {
   if (hidden) return null;
   return (
     <div class="dc-scopebar">
-      <span>Nouvelles fonctions : caméra, partage d'écran, mentions et messages privés.</span>
+      <span>{tr("New features: camera, screen share, mentions and direct messages.", "Nouvelles fonctions : caméra, partage d'écran, mentions et messages privés.")}</span>
       <button class="dc-scopebar-go" onClick={() => call("authorize").catch(ignore)}>
-        Autoriser dans Discord
+        {tr("Authorize in Discord", "Autoriser dans Discord")}
       </button>
-      <button class="dc-icon-btn" onClick={() => setHidden(true)} aria-label="Plus tard">
+      <button class="dc-icon-btn" onClick={() => setHidden(true)} aria-label={tr("Later", "Plus tard")}>
         <CloseIcon />
       </button>
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { SYSTEM_ID, type SystemStats } from "@raidtech/protocol";
 import { useHubEvent, useHubStatus } from "../../hooks.ts";
 import { hub } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
 
 const GB = 1024 ** 3;
 
@@ -38,24 +39,24 @@ function formatUptime(s: number) {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return d ? `${d} j ${h} h` : `${h} h ${m} min`;
+  return d ? `${d} ${tr("d", "j")} ${h} h` : `${h} h ${m} min`;
 }
 
 export function SystemView() {
   const stats = useSystemStats();
-  if (!stats) return <div class="empty">Chargement…</div>;
+  if (!stats) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
   const memPct = (stats.memUsed / stats.memTotal) * 100;
   return (
     <div class="system">
-      <Ring value={stats.cpu} label="CPU" detail="Processeur" />
-      <Ring value={memPct} label="RAM" detail={`${(stats.memUsed / GB).toFixed(1)} / ${(stats.memTotal / GB).toFixed(0)} Go`} />
+      <Ring value={stats.cpu} label="CPU" detail={tr("Processor", "Processeur")} />
+      <Ring value={memPct} label="RAM" detail={`${(stats.memUsed / GB).toFixed(1)} / ${(stats.memTotal / GB).toFixed(0)} ${tr("GB", "Go")}`} />
       <div class="system-info">
         <div>
-          <span>Machine</span>
+          <span>{tr("Computer", "Machine")}</span>
           <strong>{stats.hostname}</strong>
         </div>
         <div>
-          <span>Allumé depuis</span>
+          <span>{tr("Up for", "Allumé depuis")}</span>
           <strong>{formatUptime(stats.uptime)}</strong>
         </div>
       </div>

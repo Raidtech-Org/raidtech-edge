@@ -11,6 +11,7 @@ import type {
   DiscordVoiceChannelInfo,
 } from "@raidtech/protocol";
 import { HUB_HTTP } from "../../hub.ts";
+import { tr } from "../../i18n.ts";
 import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
 import { ago } from "./extras.tsx";
 import { Avatar, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
@@ -64,14 +65,14 @@ function PinButton({ guildId, pinned, label }: { guildId: string; pinned: boolea
     <button
       class={`dc-pin${pinned ? " on" : ""}${label ? " labeled" : ""}`}
       aria-pressed={pinned}
-      aria-label={pinned ? "Détacher du haut du menu" : "Épingler en haut du menu"}
+      aria-label={pinned ? tr("Unpin from the top of the menu", "Détacher du haut du menu") : tr("Pin to the top of the menu", "Épingler en haut du menu")}
       onClick={(e) => {
         e.stopPropagation();
         call("pin-guild", { guildId, value: !pinned }).catch(ignore);
       }}
     >
       <PinIcon filled={pinned} />
-      {label && <span>{pinned ? "Épinglé" : "Épingler"}</span>}
+      {label && <span>{pinned ? tr("Pinned", "Épinglé") : tr("Pin", "Épingler")}</span>}
     </button>
   );
 }
@@ -88,23 +89,25 @@ function ServersMenu(props: { guilds?: DiscordGuild[]; pinned: string[]; onPick(
     </div>
   );
   return (
-    <Sheet title="Serveurs" onClose={props.onClose} wide>
+    <Sheet title={tr("Servers", "Serveurs")} onClose={props.onClose} wide>
       {!props.guilds ? (
-        <p class="dc-side-hint">Chargement…</p>
+        <p class="dc-side-hint">{tr("Loading…", "Chargement…")}</p>
       ) : (
         <>
           <p class="dc-side-hint">
-            La colonne de gauche montre tes serveurs récents (ceux où tu as rejoint un salon ou ouvert un chat). Touche l'épingle d'un
-            serveur pour le garder en haut de ce menu.
+            {tr(
+              "The left column shows your recent servers (where you joined a channel or opened a chat). Tap a server's pin to keep it at the top of this menu.",
+              "La colonne de gauche montre tes serveurs récents (ceux où tu as rejoint un salon ou ouvert un chat). Touche l'épingle d'un serveur pour le garder en haut de ce menu.",
+            )}
           </p>
           {pinned.length > 0 && (
             <section>
-              <h4 class="dc-cat">Épinglés</h4>
+              <h4 class="dc-cat">{tr("Pinned", "Épinglés")}</h4>
               <div class="dc-stiles">{pinned.map(tile)}</div>
             </section>
           )}
           <section>
-            {pinned.length > 0 && <h4 class="dc-cat">Autres serveurs</h4>}
+            {pinned.length > 0 && <h4 class="dc-cat">{tr("Other servers", "Autres serveurs")}</h4>}
             <div class="dc-stiles">{others.map(tile)}</div>
           </section>
         </>
@@ -132,18 +135,18 @@ function ServerColumn(props: {
   }
   return (
     <nav class="dc-servers">
-      <button class={`dc-server${props.selected === FAVORITES ? " active" : ""}`} onClick={() => props.onSelect(FAVORITES)} aria-label="Favoris et récents">
+      <button class={`dc-server${props.selected === FAVORITES ? " active" : ""}`} onClick={() => props.onSelect(FAVORITES)} aria-label={tr("Favorites and recent", "Favoris et récents")}>
         <span class="dc-gicon special fav">
           <StarIcon filled />
         </span>
       </button>
-      <button class={`dc-server${props.selected === DMS ? " active" : ""}`} onClick={() => props.onSelect(DMS)} aria-label="Messages privés">
+      <button class={`dc-server${props.selected === DMS ? " active" : ""}`} onClick={() => props.onSelect(DMS)} aria-label={tr("Direct messages", "Messages privés")}>
         <span class="dc-gicon special">
           <MessageIcon />
         </span>
         {props.dmUnread > 0 && <span class="dc-server-badge">{props.dmUnread > 9 ? "9+" : props.dmUnread}</span>}
       </button>
-      <button class="dc-server" onClick={props.onMenu} aria-label="Tous les serveurs">
+      <button class="dc-server" onClick={props.onMenu} aria-label={tr("All servers", "Tous les serveurs")}>
         <span class="dc-gicon special">
           <GridIcon />
         </span>
@@ -164,7 +167,7 @@ function ServerColumn(props: {
 }
 
 function Faces({ users, count }: { users: DiscordVoiceChannelInfo["users"]; count: number }) {
-  if (count === 0) return <span class="dc-faces-empty">Personne</span>;
+  if (count === 0) return <span class="dc-faces-empty">{tr("Nobody", "Personne")}</span>;
   return (
     <span class="dc-faces">
       {users.slice(0, 5).map((u) => (
@@ -217,13 +220,13 @@ function VoiceCard(props: {
           </strong>
           {props.showGuild && info.guild && <small>{info.guild}</small>}
         </span>
-        {live && <span class="dc-live">EN DIRECT</span>}
+        {live && <span class="dc-live">{tr("LIVE", "EN DIRECT")}</span>}
         <FavoriteButton channelId={info.id} favorite={state.favorites.includes(info.id)} />
       </div>
       <div class="dc-vcard-bottom">
         <Faces users={info.users} count={info.count} />
         {info.userLimit > 0 && <span class={`dc-limit${full ? " full" : ""}`}>{`${info.count}/${info.userLimit}`}</span>}
-        <span class={`dc-join${current ? " here" : ""}`}>{current ? "Tu y es" : joining ? "Connexion…" : "Rejoindre"}</span>
+        <span class={`dc-join${current ? " here" : ""}`}>{current ? tr("You're here", "Tu y es") : joining ? tr("Joining…", "Connexion…") : tr("Join", "Rejoindre")}</span>
       </div>
     </div>
   );
@@ -267,25 +270,25 @@ export function MembersSheet({ channelId, onClose, onJoined }: { channelId: stri
       <Avatar src={m.avatar} name={m.name} />
       <strong>
         {m.name}
-        {m.self && <em> (toi)</em>}
+        {m.self && <em> {tr("(you)", "(toi)")}</em>}
       </strong>
       {m.inCall && (
         <span class="dc-member-call">
-          <HeadphonesIcon /> En vocal
+          <HeadphonesIcon /> {tr("In voice", "En vocal")}
         </span>
       )}
     </div>
   );
   return (
-    <Sheet title={info?.name ?? "Membres"} onClose={onClose} wide>
+    <Sheet title={info?.name ?? tr("Members", "Membres")} onClose={onClose} wide>
       {!info ? (
-        <p class="dc-side-hint">Chargement…</p>
+        <p class="dc-side-hint">{tr("Loading…", "Chargement…")}</p>
       ) : (
         <>
           {inCall.length > 0 && (
             <section>
               <div class="dc-member-head">
-                <h4 class="dc-cat">En vocal · {inCall.length}</h4>
+                <h4 class="dc-cat">{tr("In voice", "En vocal")} · {inCall.length}</h4>
                 {!inCall.some((m) => m.self) && (
                   <button
                     class="dc-chip strong"
@@ -296,7 +299,7 @@ export function MembersSheet({ channelId, onClose, onJoined }: { channelId: stri
                       }, ignore)
                     }
                   >
-                    Rejoindre l'appel
+                    {tr("Join the call", "Rejoindre l'appel")}
                   </button>
                 )}
               </div>
@@ -304,13 +307,15 @@ export function MembersSheet({ channelId, onClose, onJoined }: { channelId: stri
             </section>
           )}
           <section>
-            <h4 class="dc-cat">{info.group ? "Membres du groupe" : "Conversation avec"}</h4>
-            {others.length === 0 ? <p class="dc-side-hint">Personne d'autre pour l'instant.</p> : <div class="dc-members">{others.map(row)}</div>}
+            <h4 class="dc-cat">{info.group ? tr("Group members", "Membres du groupe") : tr("Conversation with", "Conversation avec")}</h4>
+            {others.length === 0 ? <p class="dc-side-hint">{tr("Nobody else yet.", "Personne d'autre pour l'instant.")}</p> : <div class="dc-members">{others.map(row)}</div>}
           </section>
           {info.group && (
             <p class="dc-side-hint">
-              Discord ne donne pas la liste des membres d'un groupe à ses applications : elle se complète avec les messages, les appels et
-              les ajouts au groupe.
+              {tr(
+                "Discord does not give apps the member list of a group: it fills up with messages, calls and people added to the group.",
+                "Discord ne donne pas la liste des membres d'un groupe à ses applications : elle se complète avec les messages, les appels et les ajouts au groupe.",
+              )}
             </p>
           )}
         </>
@@ -324,11 +329,11 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
   const { dms, state, onRead, onJoined } = props;
   const call = useDiscordCall();
   const calls = useDmCalls(state.channel?.id);
-  if (!dms) return <p class="dc-hint">Chargement…</p>;
+  if (!dms) return <p class="dc-hint">{tr("Loading…", "Chargement…")}</p>;
   return (
     <>
       {dms.length === 0 ? (
-        <p class="dc-hint">Aucune conversation pour l'instant.</p>
+        <p class="dc-hint">{tr("No conversation yet.", "Aucune conversation pour l'instant.")}</p>
       ) : (
         <div class="dc-dms">
           {dms.map((d) => (
@@ -349,7 +354,7 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
                 <strong>{d.name}</strong>
                 {calls[d.id] ? (
                   <small class="dc-dm-incall">
-                    <HeadphonesIcon /> En appel : {calls[d.id]!.map((u) => u.name).join(", ")}
+                    <HeadphonesIcon /> {tr("In a call: ", "En appel : ")}{calls[d.id]!.map((u) => u.name).join(", ")}
                   </small>
                 ) : (
                   d.preview && <small>{d.preview}</small>
@@ -374,12 +379,12 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
                     call("join", { channelId: d.id }, 20_000).then(onJoined, ignore);
                   }}
                 >
-                  Rejoindre
+                  {tr("Join", "Rejoindre")}
                 </button>
               )}
               <button
                 class="dc-icon-btn"
-                aria-label="Membres"
+                aria-label={tr("Members", "Membres")}
                 onClick={(e) => {
                   e.stopPropagation();
                   props.onMembers(d.id);
@@ -389,7 +394,7 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
               </button>
               <button
                 class="dc-icon-btn"
-                aria-label="Retirer de la liste"
+                aria-label={tr("Remove from the list", "Retirer de la liste")}
                 onClick={(e) => {
                   e.stopPropagation();
                   call("forget-dm", { channelId: d.id }).catch(ignore);
@@ -402,8 +407,10 @@ function DmList(props: { dms?: DiscordDm[]; state: DiscordState; onRead(): void;
         </div>
       )}
       <p class="dc-hint small">
-        Discord ne donne pas la liste de tes conversations : une conversation apparaît ici dès que tu reçois un message privé ou un appel
-        (quand la fenêtre Discord n'est pas au premier plan), ou que tu l'ouvres depuis une notification.
+        {tr(
+          "Discord does not list your conversations: one shows up here as soon as you get a direct message or a call (when the Discord window is not in front), or when you open it from a notification.",
+          "Discord ne donne pas la liste de tes conversations : une conversation apparaît ici dès que tu reçois un message privé ou un appel (quand la fenêtre Discord n'est pas au premier plan), ou que tu l'ouvres depuis une notification.",
+        )}
       </p>
     </>
   );
@@ -589,53 +596,53 @@ export function ChannelsView(props: {
   let title: preact.ComponentChildren;
   let body: preact.ComponentChildren;
   if (isDms) {
-    title = <h3 class="dc-channels-title">Messages privés</h3>;
+    title = <h3 class="dc-channels-title">{tr("Direct messages", "Messages privés")}</h3>;
     body = <DmList dms={dms} state={state} onRead={props.onReadText} onJoined={props.onJoined} onMembers={props.onMembers} />;
   } else if (isFav) {
-    title = <h3 class="dc-channels-title">Favoris et récents</h3>;
+    title = <h3 class="dc-channels-title">{tr("Favorites and recent", "Favoris et récents")}</h3>;
     const favs = props.places?.favorites ?? [];
     const recents = (props.places?.recents ?? []).filter((r) => !state.favorites.includes(r.id));
     body = !props.places ? (
-      <p class="dc-hint">Chargement…</p>
+      <p class="dc-hint">{tr("Loading…", "Chargement…")}</p>
     ) : (
       <>
         <div class="dc-cat-row">
-          <h4 class="dc-cat">Favoris</h4>
-          {favs.length > 1 && <span class="dc-cat-hint">Reste appuyé sur un favori pour le déplacer</span>}
+          <h4 class="dc-cat">{tr("Favorites", "Favoris")}</h4>
+          {favs.length > 1 && <span class="dc-cat-hint">{tr("Press and hold a favorite to move it", "Reste appuyé sur un favori pour le déplacer")}</span>}
         </div>
         {favs.length === 0 ? (
-          <p class="dc-hint">Touche l'étoile d'un salon pour l'épingler ici.</p>
+          <p class="dc-hint">{tr("Tap a channel's star to pin it here.", "Touche l'étoile d'un salon pour l'épingler ici.")}</p>
         ) : (
           <FavoriteGrid favs={favs} state={state} onJoined={props.onJoined} />
         )}
-        {recents.length > 0 && <h4 class="dc-cat">Récents</h4>}
+        {recents.length > 0 && <h4 class="dc-cat">{tr("Recent", "Récents")}</h4>}
         <div class="dc-vgrid">
           {recents.map((info) => (
             <VoiceCard key={info.id} info={info} state={state} showGuild onJoined={props.onJoined} />
           ))}
         </div>
-        {favs.length + recents.length === 0 && <p class="dc-hint">Choisis un serveur à gauche pour voir ses salons.</p>}
+        {favs.length + recents.length === 0 && <p class="dc-hint">{tr("Pick a server on the left to see its channels.", "Choisis un serveur à gauche pour voir ses salons.")}</p>}
       </>
     );
   } else {
     title = (
       <div class="dc-channels-head">
-        <h3 class="dc-channels-title">{guild?.name ?? "Serveur"}</h3>
+        <h3 class="dc-channels-title">{guild?.name ?? tr("Server", "Serveur")}</h3>
         <PinButton guildId={selected} pinned={pinned.includes(selected)} label />
       </div>
     );
     body = !channels ? (
-      <p class="dc-hint">Chargement des salons…</p>
+      <p class="dc-hint">{tr("Loading channels…", "Chargement des salons…")}</p>
     ) : (
       <>
-        <h4 class="dc-cat">Salons vocaux</h4>
-        {channels.voice.length === 0 && <p class="dc-hint">Aucun salon vocal visible.</p>}
+        <h4 class="dc-cat">{tr("Voice channels", "Salons vocaux")}</h4>
+        {channels.voice.length === 0 && <p class="dc-hint">{tr("No visible voice channel.", "Aucun salon vocal visible.")}</p>}
         <div class="dc-vgrid">
           {channels.voice.map((info) => (
             <VoiceCard key={info.id} info={info} state={state} onJoined={props.onJoined} />
           ))}
         </div>
-        {channels.text.length > 0 && <h4 class="dc-cat">Salons textuels</h4>}
+        {channels.text.length > 0 && <h4 class="dc-cat">{tr("Text channels", "Salons textuels")}</h4>}
         <div class="dc-tgrid">
           {channels.text.map((c) => (
             <button

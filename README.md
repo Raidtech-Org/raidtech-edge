@@ -1,106 +1,123 @@
 # Raidtech Edge
 
-Écosystème **gratuit et open source** pour l'écran tactile **CORSAIR XENEON EDGE** : un seul widget iCUE qui sert de « super app » (accueil, lanceur d'applications, stats PC…) et un petit compagnon PC, **Raidtech Edge Hub**, qui fait ce qu'un widget ne peut pas faire seul (lancer des programmes, parler à Discord, lire le système…).
+A **free and open-source** ecosystem for the **CORSAIR XENEON EDGE** touchscreen: a single iCUE widget that works as a "super app" (home, app launcher, Discord, PC stats…) and a small PC companion, **Raidtech Edge Hub**, which does what a widget cannot do on its own (launch programs, talk to Discord, read the system…).
 
-Tout est **modulaire** : chaque fonctionnalité est un module qu'on ajoute sans toucher au reste.
+Everything is **modular**: each feature is a module you add without touching the rest.
 
-> Projet indépendant, non affilié à CORSAIR, Elgato ou Discord.
+The interface is in **English** by default; **French** is available as an option (see [Language](#language)).
 
-## Comment ça marche
+> Independent project, not affiliated with CORSAIR, Elgato or Discord.
+
+## How it works
 
 ```
 ┌──────────── XENEON EDGE (iCUE) ────────────┐        ┌──────────── PC ────────────┐
-│  Widget « Raidtech Edge »                  │        │  Raidtech Edge Hub         │
+│  "Raidtech Edge" widget                    │        │  Raidtech Edge Hub         │
 │  ┌──────┐ ┌──────────────────────────────┐ │  WS    │  ┌──────────────────────┐  │
-│  │ Dock │ │ Vue du module actif          │◄├────────┤► │ Modules : launcher,  │  │
-│  └──────┘ └──────────────────────────────┘ │ :47821 │  │ system, (discord…)   │  │
+│  │ Dock │ │ Active module view           │◄├────────┤► │ Modules: launcher,   │  │
+│  └──────┘ └──────────────────────────────┘ │ :47821 │  │ system, discord…     │  │
 └────────────────────────────────────────────┘        │  └──────────────────────┘  │
                                                       └────────────────────────────┘
 ```
 
-- Le **widget** (`apps/widget`) est une page web (Preact) qui tourne dans iCUE. Il affiche et envoie les actions.
-- **Raidtech Edge Hub** (`apps/hub`, l'app PC, appelée « le hub » dans la doc) écoute uniquement sur `localhost:47821` (WebSocket + HTTP pour les icônes).
-- Le **protocole** (`packages/protocol`) définit les messages échangés.
+- The **widget** (`apps/widget`) is a web page (Preact) running inside iCUE. It displays things and sends actions.
+- **Raidtech Edge Hub** (`apps/hub`, the PC app, called "the hub" in the docs) only listens on `localhost:47821` (WebSocket + HTTP for icons and the UI).
+- The **protocol** (`packages/protocol`) defines the messages they exchange.
 
-Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Créer un module : [docs/MODULES.md](docs/MODULES.md) · Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md)
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Writing a module: [docs/MODULES.md](docs/MODULES.md) · Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
 
-## Modules actuels
+## Modules
 
-| Module | Ce qu'il fait |
+| Module | What it does |
 |---|---|
-| Accueil | Horloge, date, mini-stats, raccourcis vers les modules |
-| Applications | Grille d'applis à lancer d'un tap (icônes Windows extraites automatiquement) |
-| Discord | Salon vocal courant, qui parle, couper micro / son ([configuration](docs/DISCORD.md)) |
-| Système | CPU, RAM, nom de la machine, uptime |
+| Home | Clock, date, mini stats, shortcuts to the modules |
+| Apps | Grid of apps to launch with one tap (Windows icons extracted automatically) |
+| Discord | Voice channel, who is speaking, mute / deafen, channels, chat, DMs, soundboard, notifications… ([setup](docs/DISCORD.md)) |
+| System | CPU, RAM, computer name, uptime |
 
-## Installation (utilisateur)
+## Installation
 
-1. Lance **`RaidtechEdgeHub.exe`** (rien d'autre à installer, pas besoin de Node.js ni de droits administrateur).
-   Il s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, s'ajoute au menu Démarrer et
-   **démarre avec Windows**, puis tourne en arrière-plan. Pour mettre à jour : lance simplement le nouveau `.exe`.
-   Pour le retirer : Paramètres Windows → Applications → **Raidtech Edge Hub** → Désinstaller (tes réglages sont gardés).
-   - S'il plante, il redémarre tout seul (journaux : `%APPDATA%\RaidtechEdge\hub.log`).
-   - L'exe n'est pas signé : Windows SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
-   - `RaidtechEdgeHub.exe --portable` le lance là où il est, sans rien installer.
-2. Une icône apparaît dans la zone de notification. Clic droit : modifier les applications, configurer Discord, ouvrir le
-   dossier de config, voir les journaux, **Démarrer avec Windows**, quitter. Le point passe au vert quand le widget est connecté.
-3. Construis le widget : `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
-4. Dans iCUE (5.47+), section Widgets du XENEON EDGE → **+** → choisis le fichier `.icuewidget`.
+1. Run **`RaidtechEdgeHub.exe`** (nothing else to install: no Node.js, no administrator rights).
+   It installs itself for your account in `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, adds itself to the Start menu,
+   **starts with Windows**, then runs in the background. To update by hand, just run the new `.exe`.
+   To remove it: Windows Settings → Apps → **Raidtech Edge Hub** → Uninstall (your settings are kept).
+   - If it crashes, it restarts by itself (logs: `%APPDATA%\RaidtechEdge\hub.log`).
+   - The exe is not signed: Windows SmartScreen may ask for confirmation ("More info" → "Run anyway").
+   - `RaidtechEdgeHub.exe --portable` runs it where it is, without installing anything.
+2. An icon appears in the notification area. Right-click: edit apps, Discord settings, open the settings folder,
+   view logs, **Start with Windows**, **Language**, quit. The dot turns green once the widget is connected.
+3. Build the widget: `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
+4. In iCUE (5.47+), XENEON EDGE Widgets section → **+** → pick the `.icuewidget` file.
 
-Construire l'exe depuis le code : `pnpm install` puis `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe`
-(Node.js 25.5+ requis pour construire, il est embarqué dans l'exe).
+Build the exe from source: `pnpm install` then `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe`
+(Node.js 25.5+ needed to build; it is embedded in the exe).
 
-### Mises à jour
+### Language
 
-Le widget importé dans iCUE n'est qu'un **chargeur** : l'interface (`app.js`, `app.css`) est servie par le hub. Pour mettre à jour l'écran, il suffit de reconstruire (`pnpm build`, ou `pnpm dev` qui reconstruit à chaque sauvegarde) : le hub détecte le changement et l'Edge se recharge tout seul. Il ne faut réimporter le `.icuewidget` que si `apps/widget/static/` change (manifest, permissions, réglages iCUE).
+English by default. To switch to French (or back), either:
 
-**Mettre à jour Raidtech Edge Hub depuis l'Edge** : en bas du dock, l'heure est affichée à côté du point de statut du hub.
-Touche-les pour ouvrir le panneau du hub (version, connexion) : « Rechercher une mise à jour » interroge la dernière
-[release GitHub](https://github.com/raidoudou/raidtech-edge/releases) ; s'il y a plus récent, « Mettre à jour » télécharge
-`RaidtechEdgeHub.exe`, vérifie son empreinte SHA-256, l'installe et redémarre le hub, puis l'Edge se recharge tout seul sur
-la nouvelle interface. Le hub vérifie aussi tout seul (au démarrage puis toutes les 6 h) : un anneau autour du point signale
-une version disponible. Fonctionne avec la copie installée ; en mode dev (`pnpm hub`) ou `--portable`, seule la vérification est possible.
+- right-click the hub icon → **Language** → **Français**, or
+- on the Edge, tap the time at the bottom of the dock → **Language**.
 
-Publier une version : monter `VERSION` dans `apps/hub/src/version.ts`, `pnpm hub:exe`, puis créer une release GitHub avec le
-tag `vX.Y.Z` et le fichier `apps/hub/dist/RaidtechEdgeHub.exe` en pièce jointe (nom exact).
+The choice is saved by the hub (`%APPDATA%\RaidtechEdge\settings.json`, `"language": "en"` or `"fr"`) and applies at once to
+the tray menu, the hub's messages and every connected widget.
 
-### Configurer le lanceur
+### Updates
 
-Au premier démarrage, le hub crée
-`%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`. Modifie-le : le widget se met à jour tout seul.
+The widget imported in iCUE is only a **loader**: the interface (`app.js`, `app.css`) is served by the hub. To update the
+screen, just rebuild (`pnpm build`, or `pnpm dev` which rebuilds on every save): the hub notices and the Edge reloads by
+itself. Re-import the `.icuewidget` only when `apps/widget/static/` changes (manifest, permissions, iCUE settings).
+
+**Update Raidtech Edge Hub from the Edge**: the time is shown at the bottom of the dock, next to the hub status dot. Tap them
+to open the hub panel (version, connection, language). "Check for updates" asks for the latest
+[GitHub release](https://github.com/raidoudou/raidtech-edge/releases); if there is a newer one, "Update" downloads
+`RaidtechEdgeHub.exe`, checks its SHA-256, installs it and restarts the hub, then the Edge reloads on the new interface.
+The hub also checks by itself (at start, then every 6 h): a ring around the dot means a new version is available.
+This works with the installed copy; in dev mode (`pnpm hub`) or `--portable`, it can only check.
+
+Publishing a version: bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe`, then create a GitHub release tagged
+`vX.Y.Z` with `apps/hub/dist/RaidtechEdgeHub.exe` attached (exact file name).
+
+### Launcher setup
+
+On first start, the hub creates `%APPDATA%\RaidtechEdge\modules-data\launcher\launcher.json`. Edit it: the widget updates by itself.
 
 ```json
 {
   "items": [
     { "id": "discord", "label": "Discord", "target": "discord://", "icon": "%LOCALAPPDATA%\\Discord\\app.ico", "color": "#5865f2" },
-    { "id": "game", "label": "Mon jeu", "target": "D:\\Games\\Jeu\\jeu.exe", "args": ["-fullscreen"] }
+    { "id": "game", "label": "My game", "target": "D:\\Games\\Game\\game.exe", "args": ["-fullscreen"] }
   ]
 }
 ```
 
-`target` accepte un `.exe`, un raccourci `.lnk`, un dossier, un fichier ou une URI (`steam://…`, `ms-settings:`…). Les variables `%VAR%` sont remplacées.
+`target` accepts an `.exe`, a `.lnk` shortcut, a folder, a file or a URI (`steam://…`, `ms-settings:`…). `%VAR%` variables are expanded.
 
-## Développement
+## Development
 
 ```powershell
-pnpm hub     # lance le hub dans ce terminal (+ icône de barre des tâches ; --no-tray pour s'en passer)
-pnpm hub:bg  # lance le hub en arrière-plan, sans console (journaux : %APPDATA%\RaidtechEdge\hub.log)
-pnpm hub:exe # construit apps/hub/dist/RaidtechEdgeHub.exe (hub + UI embarqués, installeur intégré)
-pnpm dev     # reconstruit l'UI à chaque sauvegarde → l'Edge se recharge ; aperçu : http://localhost:5173/widget/preview.html
-pnpm test    # tests du hub
+pnpm hub     # runs the hub in this terminal (+ tray icon; --no-tray to skip it)
+pnpm hub:bg  # runs the hub in the background, no console (logs: %APPDATA%\RaidtechEdge\hub.log)
+pnpm hub:exe # builds apps/hub/dist/RaidtechEdgeHub.exe (hub + embedded UI, built-in installer)
+pnpm dev     # rebuilds the UI on every save → the Edge reloads; preview: http://localhost:5173/widget/preview.html
+pnpm test    # hub tests
 pnpm typecheck
-pnpm package # construit et empaquette le .icuewidget (CLI officiel icuewidget-cli)
+pnpm package # builds and packages the .icuewidget (official icuewidget-cli)
 ```
 
-Le CLI officiel s'installe avec `npm install -g icuewidget-cli`.
+The official CLI is installed with `npm install -g icuewidget-cli`.
 
-## Sécurité
+Interface texts are written in both languages where they are used: `tr("English", "Français")` (widget: `apps/widget/src/i18n.ts`,
+hub: `apps/hub/src/i18n.ts`).
 
-- Le hub n'écoute que sur la boucle locale (`127.0.0.1` / `::1`).
-- Les connexions WebSocket venant d'un site web (Origin `http(s)://…` autre que `localhost`) sont refusées.
-- Le widget ne peut lancer **que** les entrées de ton `launcher.json`, par identifiant : il n'envoie jamais de chemin.
-- Les modules tiers (`%APPDATA%\RaidtechEdge\modules\`) tournent avec les droits du hub : n'installe que du code de confiance.
+## Security
 
-## Licence
+- The hub only listens on loopback (`127.0.0.1` / `::1`).
+- WebSocket connections from a website (any `http(s)://…` Origin other than `localhost`) are refused.
+- The widget can only launch the entries of your `launcher.json`, by id: it never sends a path.
+- Hub updates are only downloaded from this repository's GitHub releases, and their size and SHA-256 are checked.
+- Third-party modules (`%APPDATA%\RaidtechEdge\modules\`) run with the hub's rights: only install code you trust.
+
+## License
 
 [MIT](LICENSE)

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import WebSocket from "ws";
+import { getLang, setLang } from "../src/i18n.ts";
 import { silentLogger } from "../src/log.ts";
 import { createUiModule } from "../src/modules/ui/index.ts";
 import { startHub, type Hub } from "../src/server.ts";
@@ -52,6 +53,20 @@ test("blocks path traversal and unknown types", async () => {
   assert.notEqual((await get("/m/ui/..%2Fsecret.js")).status, 200);
   assert.equal((await get("/m/ui/missing.js")).status, 404);
   assert.equal((await get("/m/ui/app.exe")).status, 404);
+});
+
+test("language: English in hello, set-lang tells every widget", async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`);
+  const frames: { t: string; lang?: string; module?: string; event?: string; payload?: { lang: string } }[] = [];
+  ws.on("message", (raw) => frames.push(JSON.parse(raw.toString())));
+  await new Promise((r) => ws.on("open", r));
+  ws.send(JSON.stringify({ t: "req", id: 1, module: "ui", action: "set-lang", payload: { lang: "fr" } }));
+  for (let i = 0; i < 100 && !frames.some((f) => f.event === "lang"); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(frames.find((f) => f.t === "hello")?.lang, "en");
+  assert.equal(frames.find((f) => f.event === "lang")?.payload?.lang, "fr");
+  assert.equal(getLang(), "fr");
+  setLang("en");
+  ws.close();
 });
 
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {
