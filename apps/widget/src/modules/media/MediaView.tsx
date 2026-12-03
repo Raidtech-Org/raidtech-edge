@@ -687,6 +687,14 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
         tr("“Exponential volume” plugin", "Plugin « Volume exponentiel »"),
         tr("YouTube Music then reports a lower volume (bar at 50 → 20): the Edge turns it back into the bar's number.", "YouTube Music donne alors un volume plus bas (barre à 50 → 20) : l'Edge le remet au chiffre de la barre."),
       )}
+      {s.effective.ytmPreciseVolume && s.effective.ytmExponentialVolume && (
+        <p class="media-settings-note">
+          {tr(
+            "With both plugins, YouTube Music itself is out of step: once its bar is moved (by hand or from the Edge), its mouse wheel starts again from a lower volume (bar at 65, one notch down: 33). Turning off “Exponential volume” in YouTube Music avoids it.",
+            "Avec les deux plugins, YouTube Music lui-même se décale : une fois sa barre bougée (à la main ou depuis l'Edge), sa molette repart d'un volume plus bas (barre à 65, un cran vers le bas : 33). Désactiver « Volume exponentiel » dans YouTube Music l'évite.",
+          )}
+        </p>
+      )}
       {ytmVolume && (
         <p class="media-settings-now">
           {tr("Volume read now:", "Volume lu maintenant :")} <strong>{ytmVolume.mute ? tr("muted", "coupé") : `${Math.round(ytmVolume.volume)} %`}</strong>
@@ -746,22 +754,13 @@ export function MediaView() {
         </div>
 
         <div class="media-main">
-          <div class="media-top">
-            {session ? (
+          {session ? (
+            <>
               <button class={`media-source${others ? " more" : ""}`} onClick={() => toggle("sources")}>
                 <AppIcon src={session.icon} name={session.app} />
                 <span>{session.app}</span>
                 {others && <span class="media-source-count">{state!.sessions.length}</span>}
               </button>
-            ) : (
-              <span />
-            )}
-            <button class={`media-gear${shownPanel === "settings" ? " on" : ""}`} aria-label={PANEL_TITLES.settings()} onClick={() => toggle("settings")}>
-              <GearIcon />
-            </button>
-          </div>
-          {session ? (
-            <>
               <div class="media-title">{session.title || tr("Unknown title", "Titre inconnu")}</div>
               <div class="media-artist">{[session.artist, session.album].filter(Boolean).join(" · ") || " "}</div>
               <SeekBar session={session} />
@@ -814,6 +813,12 @@ export function MediaView() {
           </aside>
         )}
       </div>
+      {/* In the module's corner; a panel has its own close button there. */}
+      {!shownPanel && (
+        <button class="media-tab media-gear" aria-label={PANEL_TITLES.settings()} onClick={() => toggle("settings")}>
+          <GearIcon />
+        </button>
+      )}
       {shownPanel === "mixer" && <MixerBoard current={session?.audio} onClose={() => setPanel(null)} />}
     </div>
   );

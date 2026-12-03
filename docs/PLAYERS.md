@@ -29,6 +29,11 @@ reports, so the hub adjusts for them:
 - **Exponential volume** makes the API report a lower volume (bar 50 → 20, 75 → 47): without
   Precise volume, the Edge turns that number back into the bar's value (less exact at low volume).
 
+With both plugins on, YouTube Music itself gets out of step: its bar (moved by hand or from the
+Edge) sets the volume through the Exponential curve, while Precise volume's mouse wheel starts from
+the volume after the curve (bar at 65, one notch down: 33). The Edge can only move the bar, so it
+cannot avoid this; turning off Exponential volume in YouTube Music does.
+
 By default the hub follows what YouTube Music has turned on. To force one either way, tap the gear
 at the top right of the Media module. Turning a switch back to what YouTube Music has returns it to
 "followed". The choice is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.
