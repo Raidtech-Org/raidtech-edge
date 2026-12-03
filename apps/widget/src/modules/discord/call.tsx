@@ -28,13 +28,16 @@ const LABEL = 56;
 const EXTRA_W = 28;
 const GAP = 20;
 const MIN_D = 36;
+/** Room kept around each picture for the speaking ring and waves (× diameter, each side); keep in sync with discord.css. */
+const HALO = 0.12;
 
 /** Largest avatar diameter so that `n` people fit in the box without scrolling. */
 export function fitAvatars(n: number, width: number, height: number): number {
   let best = 0;
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(n / cols);
-    const d = Math.min((width - GAP * (cols - 1)) / cols - EXTRA_W, (height - GAP * (rows - 1)) / rows - LABEL);
+    const k = 1 + 2 * HALO;
+    const d = Math.min(((width - GAP * (cols - 1)) / cols - EXTRA_W) / k, ((height - GAP * (rows - 1)) / rows - LABEL) / k);
     best = Math.max(best, d);
   }
   // Below MIN_D a face is unreadable: only then may the list scroll. -1: rounding margin.

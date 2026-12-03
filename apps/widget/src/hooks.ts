@@ -59,5 +59,5 @@ export function useSharedPref<T>(key: string, fallback: T): [T, (v: T) => void] 
   return [value, (v: T) => savePref(key, v)];
 }
 
-/** Icons-only dock and Discord keys (toggled next to the Discord settings key). */
-export const useCompact = () => useSharedPref("compact", false);
+/** Discord module: icons-only keys in one narrow column (toggled next to the settings key). */
+export const useCompact = () => useSharedPref("discord.compact", false);

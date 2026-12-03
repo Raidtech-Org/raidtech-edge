@@ -254,29 +254,45 @@
   min-height: 0;
 }
 
-/* Compact mode (icons only): narrower column, labels hidden. */
-.shell.compact .dc-key > span {
+/* Compact mode (Discord only): every key in one narrow column, icons only. */
+.discord.compact .dc-key > span {
   display: none;
 }
-.shell.compact .dc-keys {
-  width: clamp(76px, 12cqh, 96px);
-}
-.shell.compact .dc-keys.in-call {
-  width: clamp(160px, 27cqh, 210px);
-}
-.shell.compact .dc-keys-foot {
-  flex-direction: row;
-}
-.shell.compact .dc-keys:not(.in-call) .dc-keys-foot {
+.discord.compact .dc-keys,
+.discord.compact .dc-keys.in-call {
+  display: flex;
   flex-direction: column;
+  gap: calc(var(--gap) * 0.6);
+  width: clamp(72px, 12cqh, 92px);
 }
-.shell.compact .dc-keys .dc-key.small:not(.square) {
-  height: 56px;
+.discord.compact .dc-keys-foot {
+  display: contents;
+}
+.discord.compact .dc-key,
+.discord.compact .dc-key.small,
+.discord.compact .dc-key.small.square {
+  width: auto;
+  height: auto;
   min-height: 0;
+  padding: 0;
+  border-radius: 20px;
 }
-.shell.compact .dc-keys.in-call .dc-key.small.square {
-  height: 56px;
-  width: 56px;
+.discord.compact .dc-key svg,
+.discord.compact .dc-keys.in-call .dc-key svg {
+  width: clamp(26px, 5cqh, 38px);
+}
+/* In a call the 8 keys share the height; outside, they keep their size at the top. */
+.discord.compact .dc-keys.in-call .dc-key {
+  flex: 1 1 0;
+}
+.discord.compact .dc-keys.in-call .dc-key.small {
+  flex: 0.75 1 0;
+}
+.discord.compact .dc-keys:not(.in-call) .dc-key {
+  flex: 0 1 96px;
+}
+.discord.compact .dc-keys:not(.in-call) .dc-key.small {
+  flex: 0 1 60px;
 }
 
 /* ---------- main card ---------- */
@@ -315,6 +331,24 @@
 }
 .dc-head-spacer {
   display: none;
+}
+/* People in the voice channel, next to the call timer. */
+.dc-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--dc-bg3);
+  color: var(--dc-head);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dc-count svg {
+  width: 20px;
+  color: var(--dc-muted);
 }
 .dc-timer {
   flex: none;
@@ -418,7 +452,9 @@
   justify-items: center;
   align-content: start;
   gap: 6px;
-  width: calc(var(--d) + 28px);
+  /* --halo: room around the picture for the speaking ring and waves (call.tsx HALO). */
+  --halo: calc(var(--d) * 0.12);
+  width: calc(var(--d) + 2 * var(--halo) + 28px);
   padding: 0;
   border-radius: 16px;
 }
@@ -426,6 +462,7 @@
   position: relative;
   width: var(--d);
   height: var(--d);
+  margin: var(--halo);
 }
 .dc-person-pic .dc-avatar {
   --ring: max(3px, calc(var(--d) * 0.028));
@@ -435,8 +472,8 @@
 }
 /* Speaking: solid green ring, a soft glow, a slight lift and waves going out. */
 .dc-person.speaking .dc-avatar {
-  box-shadow: 0 0 0 var(--ring) var(--dc-green), 0 0 calc(var(--d) * 0.18) rgb(35 165 90 / 0.55);
-  transform: scale(1.04);
+  box-shadow: 0 0 0 var(--ring) var(--dc-green), 0 0 calc(var(--d) * 0.08) rgb(35 165 90 / 0.55);
+  transform: scale(1.03);
 }
 .dc-person-pic::before {
   content: "";
@@ -453,7 +490,7 @@
     box-shadow: 0 0 0 calc(var(--d) * 0.03) rgb(35 165 90 / 0.7);
   }
   to {
-    box-shadow: 0 0 0 calc(var(--d) * 0.16) rgb(35 165 90 / 0);
+    box-shadow: 0 0 0 calc(var(--d) * 0.115) rgb(35 165 90 / 0);
   }
 }
 .dc-person.speaking .dc-person-name {

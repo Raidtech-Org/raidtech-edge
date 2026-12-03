@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordState } from "@raidtech/protocol";
-import { loadPref, savePref } from "../../hooks.ts";
+import { loadPref, savePref, useCompact } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { ChannelsIcon, ChatIcon, HeadphonesIcon, HeadsetIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
@@ -103,6 +103,7 @@ function Ready({ state }: { state: DiscordState }) {
   const { messages, notifications, popups } = useDiscord();
   const call = useDiscordCall();
   const [streamer, setStreamer] = useState(() => loadPref(STREAMER, false));
+  const [compact] = useCompact();
   const [scale, setScale] = useState(() => {
     const v = loadPref<number>(SCALE, DEFAULT_SCALE);
     return SCALES.some(([s]) => s === v) ? v : DEFAULT_SCALE;
@@ -142,7 +143,7 @@ function Ready({ state }: { state: DiscordState }) {
 
   return (
     <div
-      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}`}
+      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}${compact ? " compact" : ""}`}
       data-tab={mainTab}
       ref={root}
       style={scale !== 1 ? { zoom: scale } : undefined}
@@ -176,6 +177,12 @@ function Ready({ state }: { state: DiscordState }) {
             </span>
           )}
           <span class="dc-head-spacer" />
+          {ch && (
+            <span class="dc-count" aria-label={`${ch.users.length} dans le salon`}>
+              <PeopleIcon />
+              {ch.users.length}
+            </span>
+          )}
           {ch && <CallTimer since={ch.since} />}
           <div class="dc-seg" role="tablist">
             <button role="tab" aria-selected={mainTab === "call"} class={mainTab === "call" ? "on" : ""} onClick={() => setTab("call")}>

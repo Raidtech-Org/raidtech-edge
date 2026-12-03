@@ -13,12 +13,12 @@ export class DiscordKeyboard {
   private seq = 0;
   private pending = new Map<number, Pending>();
 
-  /** Pastes `text` + Enter; `back`: then return Discord to the page it showed before (Alt+Left). */
-  send(text: string, back = false, timeoutMs = 10_000): Promise<void> {
-    return this.run({ text, back }, timeoutMs);
+  /** Pastes `text` + Enter into Discord, then gives the focus back to the app the user was in. */
+  send(text: string, timeoutMs = 10_000): Promise<void> {
+    return this.run({ text }, timeoutMs);
   }
 
-  /** Notes the window in front now: the next `send` gives it the focus back. */
+  /** Notes the app the user is in now (not iCUE, which a touch on the Edge focuses): the next `send` gives it back. */
   remember(timeoutMs = 5000): Promise<void> {
     return this.run({ remember: true }, timeoutMs);
   }

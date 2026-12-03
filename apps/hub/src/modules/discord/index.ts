@@ -1153,7 +1153,8 @@ export function createDiscordModule(): HubModule {
       // Note the app in front first: opening the channel brings Discord forward.
       await keyboard.remember().catch(() => {});
       await showChannelInDiscord(conn, p.channelId);
-      await keyboard.send(text, true);
+      // Discord stays on the channel the message went to; only the focus goes back.
+      await keyboard.send(text);
       ctx.log.info(`message sent to ${p.channelId} (${text.length} chars)`);
     });
     sending = job.catch(() => {});
