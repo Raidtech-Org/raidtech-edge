@@ -659,7 +659,13 @@ export function MediaView() {
   return (
     <div class="media" style={session?.color ? { "--art": session.color } : undefined}>
       {art && <div class="media-bg" style={{ backgroundImage: `url("${art}")` }} />}
-      <div class={`media-inner${sidePanel ? " with-panel" : ""}`}>
+      <div
+        class={`media-inner${sidePanel ? " with-panel" : ""}`}
+        onClick={(e) => {
+          // Beside the player's panel (wide slots): a tap on anything that is not a control closes it.
+          if (sidePanel && !(e.target as Element).closest(".media-panel, button, input, label, [role=slider], .media-seek-bar")) setPanel(null);
+        }}
+      >
         <div class="media-art">
           {art ? (
             <img src={art} alt="" />
@@ -709,6 +715,7 @@ export function MediaView() {
           </div>
         </div>
 
+        {sidePanel && <div class="media-scrim" onClick={() => setPanel(null)} />}
         {sidePanel && (
           <aside class="media-panel">
             <div class="media-panel-head">

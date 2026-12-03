@@ -343,24 +343,24 @@ export const VolumeIcon = ({ level = 2, off }: { level?: 0 | 1 | 2; off?: boolea
 
 export const LyricsIcon = () => (
   <Svg>
-    <path d="M4 6h10M4 10.5h10M4 15h6" />
-    <path d="M17 18.5V8.5l4-1" />
-    <circle cx="15.3" cy="18.5" r="1.8" />
+    <path d="M3.5 4.85h10M3.5 9.35h10M3.5 13.85h6" />
+    <path d="M16.5 17.35v-10l4-1" />
+    <circle cx="14.8" cy="17.35" r="1.8" />
   </Svg>
 );
 
 /** Queue: a list with a play mark on its first line. */
 export const QueueIcon = () => (
   <Svg>
-    <path d="M3.5 6.5l4 2.5-4 2.5Z" fill="currentColor" />
-    <path d="M11 9h9.5M3.5 15h17M3.5 19.5h17" />
+    <path d="M3.5 5.5l4 2.5-4 2.5Z" fill="currentColor" />
+    <path d="M11 8h9.5M3.5 14h17M3.5 18.5h17" />
   </Svg>
 );
 
 export const SourcesIcon = () => (
   <Svg>
-    <rect x="3" y="4" width="18" height="13" rx="2.5" />
-    <path d="M8 21h8" />
-    <path d="M10.5 8.5v5l4-2.5-4-2.5Z" fill="currentColor" />
+    <rect x="3" y="3.5" width="18" height="13" rx="2.5" />
+    <path d="M8 20.5h8" />
+    <path d="M10.5 8v5l4-2.5-4-2.5Z" fill="currentColor" />
   </Svg>
 );
