@@ -48,9 +48,8 @@ So when Precise volume (with the curve) or Exponential volume is on, the Edge sh
 on the volume bar; tapping it says which to turn off: in YouTube Music, Plugins menu, untick them,
 then restart YouTube Music.
 
-By default the hub follows YouTube Music. To force either one, tap the gear at the top right of the
-Media module; turning a switch back to what YouTube Music has returns it to "followed". The choice
-is kept in `%APPDATA%\RaidtechEdge\modules-data\media\settings.json`.
+The hub follows what YouTube Music has (the gear at the top right of the Media module shows the
+warning and the volume read).
 
 ## Spotify
 

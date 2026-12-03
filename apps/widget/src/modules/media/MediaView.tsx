@@ -718,19 +718,6 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
   return (
     <div class="media-settings">
       <h3>YouTube Music</h3>
-      {row(
-        "ytmPreciseVolume",
-        tr("“Precise volume” plugin", "Plugin « Volume précis »"),
-        tr("Reads the exact number of YouTube Music's volume bar.", "Lit le chiffre exact de la barre de volume de YouTube Music."),
-      )}
-      {row(
-        "ytmExponentialVolume",
-        tr("YouTube Music's exponential volume", "Volume exponentiel de YouTube Music"),
-        tr(
-          "YouTube Music sets the sound on a curve (bar at 65 → player at 34) and reports the player's number: the Edge turns it back into the bar's. A YouTube Music feature, not the “Exponential volume” plugin.",
-          "YouTube Music règle le son sur une courbe (barre à 65 → lecteur à 34) et donne le chiffre du lecteur : l'Edge le remet au chiffre de la barre. C'est YouTube Music lui-même, pas le plugin « Volume exponentiel ».",
-        ),
-      )}
       {session?.link?.app === "ytm" && session.link.plugins?.length ? <VolumePluginsWarning plugins={session.link.plugins} /> : null}
       {ytmVolume && (
         <p class="media-settings-now">
