@@ -22,10 +22,26 @@ The interface is in **English** by default; **French** is available as an option
 - **Channels**: favorite and recent voice channels, every server and its channels with who is inside, join with one tap
 - **Chat**: voice channel chat or any text channel, images, GIFs, replies, reactions, send messages and quick replies
 - **Direct messages** and group DMs, **incoming call** banner (answer / decline), mention and DM **notifications** (cleared once read on the Edge)
-- **Island**: on the other modules, a small pill at the top shows the faces of the people in your call, mic and hang up, incoming calls, DMs and mentions, and grows for a moment when someone joins or leaves
+- **Edge Island** (see below): your call, incoming calls and messages in a small animated pill while another module is on screen
 - **Soundboard**, camera, screen share, microphone / output device, noise suppression, echo cancellation
 - **Streamer mode** (blurs messages and names), themes, adjustable interface size for the touchscreen
 - Works through Discord's official local RPC with your own Discord application: no token grabbing, no self-bot ([setup](docs/DISCORD.md))
+
+### Edge Island
+
+While you are on another module (Home, Media, Apps…), Discord lives in a small black pill at the top of the screen,
+in the spirit of a phone's dynamic island:
+
+| When | The island shows |
+|---|---|
+| In a voice channel | The faces of the people in the call (no names, 5 then "+N"), a green ring that ripples around whoever speaks, a mic key and hang up (hold) |
+| A call comes in | The caller's face, a ringing phone, Answer / Decline, with a green light running around the edge |
+| A DM or a mention arrives | The sender, the start of the message and how many arrived, for a few seconds (a bar shows the time left); tap it to read the conversation |
+| Someone joins or leaves | The island grows for a moment with their face: "joined" with a green shock wave, "left" fading to grey |
+
+It drops in from the top edge, morphs like a liquid drop from one state to the other, and slips back under the edge when
+there is nothing left to show. Tap the faces to open the Discord module. The **Animations** switch in the Discord module's
+settings also turns the island's motion off; streamer mode blurs its messages.
 
 ## How it works
 

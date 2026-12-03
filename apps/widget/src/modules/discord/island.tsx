@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { cloneElement, type VNode } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordChannel, DiscordVoiceUser } from "@raidtech/protocol";
 import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
@@ -9,7 +10,8 @@ import { STREAMER } from "./DiscordView.tsx";
 import { useHold } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { dismissPopup, requestOpen, useDiscord } from "./store.ts";
+import { POPUP_MS, dismissPopup, requestOpen, useDiscord } from "./store.ts";
+import { useAnimations } from "./themes.ts";
 import "./island.css";
 
 const ignore = () => {};
@@ -58,7 +60,7 @@ function useVoiceEvent(ch: DiscordChannel | null | undefined) {
  * (the island grows for a moment), else the call itself: faces only (no names), green ring on
  * whoever speaks, mic and hang up (hold).
  */
-export function DiscordIsland({ onOpen }: { onOpen(): void }) {
+function useIslandView(onOpen: () => void): VNode | null {
   const { state, popups } = useDiscord();
   const call = useDiscordCall();
   const { toast } = useNav();
@@ -74,6 +76,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
   if (ring) {
     return (
       <div key="ring" class="island ringing" role="alert" aria-label={tr(`${ring.title} is calling you`, `${ring.title} t'appelle`)}>
+        <span class="isl-glow" aria-hidden="true" />
         <button class="isl-faces" onClick={onOpen} aria-label={tr("Open Discord", "Ouvrir Discord")}>
           <Face src={ring.icon} name={ring.title} />
           <PhoneIcon />
@@ -113,6 +116,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
         <button class="isl-btn" onClick={() => popups.forEach((p) => dismissPopup(p.id))} aria-label={tr("Close", "Fermer")}>
           <CloseIcon />
         </button>
+        <span class="isl-progress" style={{ animationDuration: `${POPUP_MS}ms` }} aria-hidden="true" />
       </div>
     );
   }
@@ -125,6 +129,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
       <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}`} onClick={onOpen} role="status">
         <span class="isl-faces">
           <Face src={evt.user.avatar} name={evt.user.name} />
+          <span class="isl-burst" aria-hidden="true" />
         </span>
         <span class="isl-evt-text">{evt.kind === "join" ? tr("joined", "a rejoint") : tr("left", "a quitté")}</span>
       </button>
@@ -134,7 +139,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
   const faces = ch.users.slice(0, MAX_FACES);
   const more = ch.users.length - faces.length;
   return (
-    <div key="call" class="island">
+    <div key="call" class={`island${ch.users.some((u) => u.speaking && !u.mute && !u.deaf) ? " live" : ""}`}>
       <button class="isl-faces" onClick={onOpen} aria-label={tr(`${ch.users.length} in ${ch.name}: open Discord`, `${ch.users.length} dans ${ch.name} : ouvrir Discord`)}>
         {faces.map((u) => (
           <Face key={u.id} src={u.avatar} name={u.name} speaking={u.speaking && !u.mute && !u.deaf} />
@@ -152,6 +157,49 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
       <button class={`isl-btn leave${leave.holding ? " holding" : ""}`} aria-label={tr("Hang up (hold)", "Raccrocher (maintenir)")} {...leave.handlers}>
         <HangUpIcon />
       </button>
+    </div>
+  );
+}
+
+const EXIT_MS = 380;
+
+/**
+ * The island with its motion: it drops in, morphs (springs) when it switches between call,
+ * message and event, and shrinks away into the top of the screen when there is nothing left.
+ */
+export function DiscordIsland({ onOpen }: { onOpen(): void }) {
+  const [animations] = useAnimations();
+  const node = useIslandView(onOpen);
+  const key = node ? String(node.key) : null;
+  const wrap = useRef<HTMLDivElement>(null);
+  const last = useRef<{ key: string | null; w: number; h: number }>({ key: null, w: 0, h: 0 });
+  const [ghost, setGhost] = useState<{ w: number; h: number } | null>(null);
+  // Morph: the previous view was another one (not appearing from nothing). Decided while rendering
+  // the new view, so its first frame already has the right animation.
+  const morphRef = useRef(false);
+  if (key !== last.current.key) morphRef.current = !!key && !!last.current.key;
+  const morph = morphRef.current;
+
+  useLayoutEffect(() => {
+    const prev = last.current;
+    const el = wrap.current?.querySelector<HTMLElement>(".island:not(.ghost)");
+    if (key !== prev.key) {
+      if (!key && prev.key) setGhost({ w: prev.w, h: prev.h });
+      if (key) setGhost(null);
+    }
+    last.current = { key, w: el?.offsetWidth ?? prev.w, h: el?.offsetHeight ?? prev.h };
+  });
+  useEffect(() => {
+    if (!ghost) return;
+    const t = setTimeout(() => setGhost(null), EXIT_MS);
+    return () => clearTimeout(t);
+  }, [ghost]);
+
+  return (
+    <div ref={wrap} class={`isl-wrap${animations ? "" : " calm"}`}>
+      {node
+        ? cloneElement(node, { class: `${(node.props as { class?: string }).class ?? ""}${morph ? " morph" : ""}` })
+        : ghost && <div class="island ghost" style={{ width: `${ghost.w}px`, height: `${ghost.h}px` }} aria-hidden="true" />}
     </div>
   );
 }

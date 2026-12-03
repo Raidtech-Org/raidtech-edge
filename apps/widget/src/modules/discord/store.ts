@@ -35,7 +35,7 @@ function refresh() {
   }, () => {});
 }
 
-const POPUP_MS = 6000;
+export const POPUP_MS = 6000;
 
 export function dismissPopup(id: string) {
   popups = popups.filter((p) => p.id !== id);
