@@ -4,6 +4,8 @@ import {
   type MediaAudioState,
   type MediaControlAction,
   type MediaControlPayload,
+  type MediaPlaylists,
+  type MediaQueue,
   type MediaRepeat,
   type MediaSession,
   type MediaState,
@@ -132,6 +134,13 @@ export function setAppVolume(session: string, change: { volume?: number; mute?: 
 export function connectPlayer(session: string): Promise<unknown> {
   return hub.request(MEDIA_ID, "connect", { session }, 10_000);
 }
+
+/** Queue of a linked player (YouTube Music, Spotify): asked when the panel opens, not pushed. */
+export const getQueue = (session: string) => hub.request<MediaQueue>(MEDIA_ID, "queue", { session }, 15_000);
+export const playQueueItem = (session: string, index: number, id: string) => hub.request<MediaQueue>(MEDIA_ID, "queue-play", { session, index, id }, 15_000);
+export const removeQueueItem = (session: string, index: number, id: string) => hub.request<MediaQueue>(MEDIA_ID, "queue-remove", { session, index, id }, 15_000);
+export const getPlaylists = (session: string) => hub.request<MediaPlaylists>(MEDIA_ID, "playlists", { session }, 15_000);
+export const playPlaylist = (session: string, id: string) => hub.request(MEDIA_ID, "playlist-play", { session, id }, 15_000);
 
 /** 83000 -> "1:23", 3723000 -> "1:02:03". */
 export function formatTime(ms: number): string {

@@ -49,6 +49,7 @@
 - [x] "Music" becomes "Media" (videos too)
 - [x] Full-size artwork: from the player (YouTube Music, Spotify), else a Deezer search on the same track
 - [x] Volume bar controls the player itself: YouTube Music (API Server plugin) and Spotify (Web API, Premium); PC volume otherwise
+- [x] Queue of the linked player: YouTube Music (play / remove a track), Spotify (read only) and Spotify playlists (Premium to start one)
 - [ ] Validate on the device with YouTube Music and Spotify linked
 
 ## Later (ideas)

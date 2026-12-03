@@ -196,6 +196,11 @@ export interface SystemStats {
 // action "app-volume" (MediaAppVolumePayload) -> MediaState (the player's own volume: YouTube Music, Spotify)
 // action "connect"  (MediaConnectPayload) -> null          (links the hub to the player: YouTube Music asks to
 //                                                           allow it, Spotify opens its sign-in page on the PC)
+// action "queue"    (MediaQueuePayload) -> MediaQueue      (linked players only; asked when the panel opens)
+// action "queue-play"   (MediaQueuePayload with index and id) -> MediaQueue (YouTube Music: jump to that track)
+// action "queue-remove" (MediaQueuePayload with index and id) -> MediaQueue (YouTube Music)
+// action "playlists"    (MediaQueuePayload) -> MediaPlaylists  (Spotify: the user's playlists)
+// action "playlist-play" (MediaPlaylistPlayPayload) -> null   (Spotify Premium)
 // event  "state"    -> MediaState        (pushed on every change while a widget is connected)
 // event  "audio"    -> MediaAudioState
 // Artwork and app icons are served by the hub under /m/media/. High-definition artwork comes from the
@@ -224,6 +229,52 @@ export interface MediaAppVolumePayload {
 
 export interface MediaConnectPayload {
   session?: string;
+}
+
+export interface MediaQueueItem {
+  /** The player's id of the track (checked by "queue-play" / "queue-remove": the queue may have changed). */
+  id: string;
+  title: string;
+  artist: string;
+  /** ms; 0 if unknown. */
+  duration: number;
+  /** Hub path of a small cover. */
+  art?: string;
+  /** The track playing now. */
+  current?: boolean;
+}
+
+export interface MediaQueue {
+  session: string;
+  items: MediaQueueItem[];
+  /** Tap a track to play it (YouTube Music). */
+  canPlay: boolean;
+  /** Remove a track (YouTube Music). */
+  canRemove: boolean;
+}
+
+export interface MediaQueuePayload {
+  session?: string;
+  index?: number;
+  id?: string;
+}
+
+export interface MediaPlaylist {
+  id: string;
+  name: string;
+  owner?: string;
+  tracks: number;
+  art?: string;
+}
+
+export interface MediaPlaylists {
+  session: string;
+  items: MediaPlaylist[];
+}
+
+export interface MediaPlaylistPlayPayload {
+  session?: string;
+  id: string;
 }
 
 export type MediaStatus = "playing" | "paused" | "stopped" | "changing" | "opened" | "closed";

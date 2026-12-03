@@ -3,6 +3,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { MediaLink } from "@raidtech/protocol";
 import { tr } from "../../i18n.ts";
+import { parseYtmQueue, type RawQueueItem } from "./queue.ts";
 
 /** Windows media session id of YouTube Music (th-ch/youtube-music, "Pear Desktop"). */
 export const isYtm = (sessionId: string) => /^com\.github\.th-ch\.youtube-music$/i.test(sessionId);
@@ -85,7 +86,7 @@ export class YtmClient {
     return readPluginConfig(this.configFile) ?? { enabled: false, port: DEFAULT_PORT, auth: "AUTH_AT_FIRST" };
   }
 
-  private async call(method: "GET" | "POST", route: string, body?: unknown, timeoutMs = 3000): Promise<Response> {
+  private async call(method: "GET" | "POST" | "PATCH" | "DELETE", route: string, body?: unknown, timeoutMs = 3000): Promise<Response> {
     const { port } = this.plugin();
     const headers: Record<string, string> = {};
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
@@ -191,6 +192,29 @@ export class YtmClient {
       this.volume.mute = mute;
     }
     if (this.volume) this.mine = { ...this.volume, at: Date.now() };
+  }
+
+  /** The queue as YouTube Music shows it ("Up next"), with the track playing now marked. */
+  async queue(): Promise<RawQueueItem[]> {
+    if (this.link.status !== "ready") throw new Error("not linked");
+    const res = await this.call("GET", "/api/v1/queue", undefined, 10_000);
+    if (res.status === 204) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return parseYtmQueue(await res.json());
+  }
+
+  /** Plays the track at this place of the queue. */
+  async playIndex(index: number): Promise<void> {
+    if (this.link.status !== "ready") throw new Error("not linked");
+    const res = await this.call("PATCH", "/api/v1/queue", { index });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }
+
+  /** Removes the track at this place of the queue. */
+  async removeIndex(index: number): Promise<void> {
+    if (this.link.status !== "ready") throw new Error("not linked");
+    const res = await this.call("DELETE", `/api/v1/queue/${index}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
   }
 
   /** The current song, with its full-size artwork URL. */

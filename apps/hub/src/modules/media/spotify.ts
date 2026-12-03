@@ -4,13 +4,17 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { HUB_PORT, type MediaLink } from "@raidtech/protocol";
 import { tr } from "../../i18n.ts";
+import { parseSpotifyPlaylists, parseSpotifyQueue, type RawPlaylist, type RawQueueItem } from "./queue.ts";
+
+/** An error whose message the Edge can show as is. */
+export class SpotifyError extends Error {}
 
 /** Windows media session id of Spotify (desktop installer or Microsoft Store). */
 export const isSpotify = (sessionId: string) => /^spotify\.exe$|^SpotifyAB\.SpotifyMusic_[^!]+!Spotify$/i.test(sessionId);
 
 /** Must be added, exactly, to the Redirect URIs of the user's Spotify app (docs/SPOTIFY.md). */
 export const REDIRECT_URI = `http://127.0.0.1:${HUB_PORT}/m/media/spotify/callback`;
-const SCOPES = "user-read-playback-state user-modify-playback-state";
+const SCOPES = "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative";
 const ACCOUNTS = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
 
@@ -122,10 +126,47 @@ export class SpotifyClient {
     }
   }
 
-  private async api(method: "GET" | "PUT", route: string): Promise<Response | undefined> {
+  private async api(method: "GET" | "PUT", route: string, body?: unknown): Promise<Response | undefined> {
     const token = await this.accessToken();
     if (!token) return undefined;
-    return this.fetchImpl(API + route, { method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return this.fetchImpl(API + route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  }
+
+  /** GET that answers JSON, or a SpotifyError the Edge shows. */
+  private async getJson(route: string): Promise<unknown> {
+    const res = await this.api("GET", route).catch(() => {
+      throw new SpotifyError(tr("Spotify does not answer (no internet?)", "Spotify ne répond pas (pas d'internet ?)"));
+    });
+    if (!res) throw new SpotifyError(tr("Link Spotify first", "Relie d'abord Spotify"));
+    if (res.status === 204) return null;
+    if (res.status === 401 || res.status === 403) {
+      throw new SpotifyError(tr("Link Spotify again: the Edge needs a new permission", "Relie Spotify à nouveau : l'Edge a besoin d'une nouvelle autorisation"));
+    }
+    if (!res.ok) throw new SpotifyError(`Spotify: HTTP ${res.status}`);
+    return res.json();
+  }
+
+  /** The track playing now, then the next ones (Spotify gives about 20; no jumping or removing). */
+  async queue(): Promise<RawQueueItem[]> {
+    return parseSpotifyQueue(await this.getJson("/me/player/queue"));
+  }
+
+  /** The user's playlists (owned and followed). */
+  async playlists(): Promise<RawPlaylist[]> {
+    return parseSpotifyPlaylists(await this.getJson("/me/playlists?limit=50"));
+  }
+
+  /** Starts a playlist on the active Spotify device. Needs Premium. */
+  async playPlaylist(id: string): Promise<void> {
+    const res = await this.api("PUT", "/me/player/play", { context_uri: `spotify:playlist:${id}` }).catch(() => {
+      throw new SpotifyError(tr("Spotify does not answer (no internet?)", "Spotify ne répond pas (pas d'internet ?)"));
+    });
+    if (!res) throw new SpotifyError(tr("Link Spotify first", "Relie d'abord Spotify"));
+    if (res.status === 403) throw new SpotifyError(tr("Starting a playlist needs Spotify Premium", "Lancer une playlist demande Spotify Premium"));
+    if (res.status === 404) throw new SpotifyError(tr("Open Spotify on the PC first", "Ouvre d'abord Spotify sur le PC"));
+    if (!res.ok) throw new SpotifyError(`Spotify: HTTP ${res.status}`);
   }
 
   async refresh(): Promise<void> {

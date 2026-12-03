@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaSession } from "@raidtech/protocol";
+import { MEDIA_ID, type MediaAudioApp, type MediaLyrics, type MediaPlaylists, type MediaQueue, type MediaSession } from "@raidtech/protocol";
 import { loadPref, savePref } from "../../hooks.ts";
 import { hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
@@ -11,6 +11,7 @@ import {
   PauseIcon,
   PlayIcon,
   PrevIcon,
+  QueueIcon,
   RepeatIcon,
   ShuffleIcon,
   SlidersIcon,
@@ -19,10 +20,28 @@ import {
 } from "../../icons.tsx";
 import { Slider } from "../../shell/Slider.tsx";
 import { useNav } from "../../shell/nav.ts";
-import { connectPlayer, control, formatTime, HUB_HTTP, isPlaying, positionOf, select, setAppVolume, setVolume, useAudio, useMedia, usePosition } from "./store.ts";
+import {
+  connectPlayer,
+  control,
+  formatTime,
+  getPlaylists,
+  getQueue,
+  HUB_HTTP,
+  isPlaying,
+  playPlaylist,
+  playQueueItem,
+  positionOf,
+  removeQueueItem,
+  select,
+  setAppVolume,
+  setVolume,
+  useAudio,
+  useMedia,
+  usePosition,
+} from "./store.ts";
 import "./media.css";
 
-type Panel = "lyrics" | "mixer" | "sources" | "link";
+type Panel = "lyrics" | "mixer" | "sources" | "link" | "queue";
 
 const url = (p: string | undefined) => (p ? HUB_HTTP + p : undefined);
 
@@ -264,6 +283,144 @@ function Sources({ onPicked }: { onPicked(): void }) {
   );
 }
 
+// ---------------------------------------------------------------- queue and playlists
+
+function Thumb({ src }: { src?: string }) {
+  return src ? <img class="media-q-art" src={url(src)} alt="" loading="lazy" /> : <span class="media-q-art empty" />;
+}
+
+/** What comes next in the linked player, and Spotify's playlists. */
+function QueuePanel({ session, onLink }: { session: MediaSession; onLink(): void }) {
+  const run = useRun();
+  const { toast } = useNav();
+  const spotify = session.link?.app === "spotify";
+  const ready = session.link?.status === "ready";
+  const [tab, setTab] = useState<"queue" | "playlists">("queue");
+  const [queue, setQueue] = useState<MediaQueue | null>(null);
+  const [lists, setLists] = useState<MediaPlaylists | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const trackKey = `${session.id}|${session.title}|${session.artist}`;
+
+  // Asked again when the track changes: the queue moves with it.
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    setError("");
+    const job = tab === "queue" ? getQueue(session.id).then((q) => alive && setQueue(q)) : getPlaylists(session.id).then((l) => alive && setLists(l));
+    job.catch((e: Error) => alive && setError(e.message));
+    return () => void (alive = false);
+  }, [tab, ready, tab === "queue" ? trackKey : session.id]);
+
+  // The track playing now is shown near the top.
+  useEffect(() => {
+    const box = list.current;
+    const el = box?.querySelector<HTMLElement>(".media-q-row.current");
+    if (box && el) box.scrollTop = Math.max(0, el.offsetTop - box.offsetTop - 8);
+  }, [queue]);
+
+  if (!ready) {
+    return (
+      <div class="media-link-panel">
+        <p>{tr(`Link ${session.app} to see what comes next.`, `Relie ${session.app} pour voir la suite.`)}</p>
+        <button class="media-link-btn" onClick={onLink}>
+          {tr("How to link it", "Comment le relier")}
+        </button>
+      </div>
+    );
+  }
+
+  const act = (p: Promise<MediaQueue>) => {
+    setBusy(true);
+    void run(p.then(setQueue)).finally(() => setBusy(false));
+  };
+
+  return (
+    <div class="media-queue">
+      {spotify && (
+        <div class="media-q-tabs">
+          <button class={tab === "queue" ? "on" : ""} onClick={() => setTab("queue")}>
+            {tr("Up next", "À suivre")}
+          </button>
+          <button class={tab === "playlists" ? "on" : ""} onClick={() => setTab("playlists")}>
+            {tr("Playlists", "Playlists")}
+          </button>
+        </div>
+      )}
+      {error ? (
+        <div class="empty">{error}</div>
+      ) : tab === "queue" ? (
+        !queue || queue.session !== session.id ? (
+          <div class="empty">{tr("Loading…", "Chargement…")}</div>
+        ) : queue.items.length === 0 ? (
+          <div class="empty">{tr("The queue is empty", "La file d'attente est vide")}</div>
+        ) : (
+          <div class={`media-q-list${busy ? " busy" : ""}`} ref={list}>
+            {queue.items.map((it, i) => (
+              <div
+                key={`${i}-${it.id}`}
+                class={`media-q-row${it.current ? " current" : ""}${queue.canPlay && !it.current ? " tap" : ""}`}
+                onClick={() => queue.canPlay && !it.current && !busy && act(playQueueItem(session.id, i, it.id))}
+              >
+                <Thumb src={it.art} />
+                <span class="media-source-text">
+                  <strong>{it.title}</strong>
+                  <small>{it.artist}</small>
+                </span>
+                {it.current && isPlaying(session) ? (
+                  <span class="media-eq" aria-label={tr("Playing", "En lecture")}>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                ) : (
+                  <span class="media-q-time">{it.duration > 0 ? formatTime(it.duration) : ""}</span>
+                )}
+                {queue.canRemove && !it.current && (
+                  <button
+                    class="media-q-remove"
+                    aria-label={tr("Remove from the queue", "Retirer de la file")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!busy) act(removeQueueItem(session.id, i, it.id));
+                    }}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+            ))}
+            {!queue.canPlay && <p class="media-q-note">{tr("Spotify shows its queue but does not let other apps change it.", "Spotify montre sa file d'attente mais ne laisse pas d'autres apps la modifier.")}</p>}
+          </div>
+        )
+      ) : !lists ? (
+        <div class="empty">{tr("Loading…", "Chargement…")}</div>
+      ) : lists.items.length === 0 ? (
+        <div class="empty">{tr("No playlists", "Aucune playlist")}</div>
+      ) : (
+        <div class="media-q-list">
+          {lists.items.map((p) => (
+            <div
+              key={p.id}
+              class="media-q-row tap"
+              onClick={() =>
+                void run(playPlaylist(session.id, p.id)).then((r) => r !== undefined && toast(tr(`Playing ${p.name}`, `Lecture de ${p.name}`)))
+              }
+            >
+              <Thumb src={p.art} />
+              <span class="media-source-text">
+                <strong>{p.name}</strong>
+                <small>{[p.owner, tr(`${p.tracks} tracks`, `${p.tracks} titres`)].filter(Boolean).join(" · ")}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- player link
 
 const GUIDE = "github.com/raidoudou/raidtech-edge/blob/main/docs/PLAYERS.md";
@@ -367,6 +524,7 @@ const PANEL_TITLES: Record<Panel, () => string> = {
   mixer: () => tr("Volume mixer", "Mélangeur de volume"),
   sources: () => tr("Players", "Lecteurs"),
   link: () => tr("Player volume", "Volume du lecteur"),
+  queue: () => tr("Queue", "File d'attente"),
 };
 
 export function MediaView() {
@@ -384,7 +542,7 @@ export function MediaView() {
   };
   const toggle = (p: Panel) => setPanel(panel === p ? null : p);
   const others = (state?.sessions.length ?? 0) > 1;
-  const shownPanel = (panel === "lyrics" && !session) || (panel === "link" && !session?.link) ? null : panel;
+  const shownPanel = (panel === "lyrics" && !session) || ((panel === "link" || panel === "queue") && !session?.link) ? null : panel;
 
   const art = url(session?.art);
   return (
@@ -425,6 +583,11 @@ export function MediaView() {
               <button class={`media-tab${shownPanel === "lyrics" ? " on" : ""}`} disabled={!session} aria-label={PANEL_TITLES.lyrics()} onClick={() => toggle("lyrics")}>
                 <LyricsIcon />
               </button>
+              {session?.link && (
+                <button class={`media-tab${shownPanel === "queue" ? " on" : ""}`} aria-label={PANEL_TITLES.queue()} onClick={() => toggle("queue")}>
+                  <QueueIcon />
+                </button>
+              )}
               <button class={`media-tab${shownPanel === "mixer" ? " on" : ""}`} aria-label={PANEL_TITLES.mixer()} onClick={() => toggle("mixer")}>
                 <SlidersIcon />
               </button>
@@ -448,6 +611,7 @@ export function MediaView() {
               {shownPanel === "mixer" && <Mixer />}
               {shownPanel === "sources" && <Sources onPicked={() => setPanel(null)} />}
               {shownPanel === "link" && session?.link && <LinkPanel session={session} />}
+              {shownPanel === "queue" && session?.link && <QueuePanel session={session} onLink={() => setPanel("link")} />}
             </div>
           </aside>
         )}

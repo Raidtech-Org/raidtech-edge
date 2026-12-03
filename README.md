@@ -49,7 +49,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Writing a module: [docs
 | Module | Status | What it does |
 |---|---|---|
 | Discord | ✅ Functional | Voice channel, who is speaking, mute / deafen, channels, chat, DMs, soundboard, notifications… ([setup](docs/DISCORD.md)) |
-| Media | 🧪 New | What plays on the PC (music or video: Spotify, YouTube Music, a browser tab, VLC… any app in Windows' media overlay): full-size artwork (from the player, else a [Deezer](https://www.deezer.com) search), play / pause, next, seek, shuffle / repeat, synced lyrics ([lrclib.net](https://lrclib.net), only when you open them), volume mixer per app. YouTube Music and Spotify can be linked so the volume bar controls the player itself: [docs/PLAYERS.md](docs/PLAYERS.md) |
+| Media | 🧪 New | What plays on the PC (music or video: Spotify, YouTube Music, a browser tab, VLC… any app in Windows' media overlay): full-size artwork (from the player, else a [Deezer](https://www.deezer.com) search), play / pause, next, seek, shuffle / repeat, synced lyrics ([lrclib.net](https://lrclib.net), only when you open them), volume mixer per app. YouTube Music and Spotify can be linked: the volume bar controls the player itself, the queue shows what comes next (play / remove a track in YouTube Music, Spotify playlists): [docs/PLAYERS.md](docs/PLAYERS.md) |
 | Home | 🚧 Preview | Clock, date, mini stats, now playing, shortcuts to the modules |
 | Apps | 🚧 Preview | Grid of apps to launch with one tap (Windows icons extracted automatically) |
 | System | 🚧 Preview | CPU, RAM, computer name, uptime |

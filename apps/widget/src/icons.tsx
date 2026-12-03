@@ -349,6 +349,14 @@ export const LyricsIcon = () => (
   </Svg>
 );
 
+/** Queue: a list with a play mark on its first line. */
+export const QueueIcon = () => (
+  <Svg>
+    <path d="M3.5 6.5l4 2.5-4 2.5Z" fill="currentColor" />
+    <path d="M11 9h9.5M3.5 15h17M3.5 19.5h17" />
+  </Svg>
+);
+
 export const SourcesIcon = () => (
   <Svg>
     <rect x="3" y="4" width="18" height="13" rx="2.5" />

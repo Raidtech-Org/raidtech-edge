@@ -11,6 +11,10 @@ import {
   type MediaControlPayload,
   type MediaLyrics,
   type MediaLyricsPayload,
+  type MediaPlaylistPlayPayload,
+  type MediaPlaylists,
+  type MediaQueue,
+  type MediaQueuePayload,
   type MediaRepeat,
   type MediaSelectPayload,
   type MediaSession,
@@ -25,7 +29,8 @@ import { ArtResolver, deezerCover } from "./artwork.ts";
 import { simplify, toAudio, toState, type RawAudio, type RawState } from "./convert.ts";
 import { MediaHelper, type MediaBackend } from "./helper.ts";
 import { cleanTitle, fetchLyrics, lyricsKey } from "./lyrics.ts";
-import { isSpotify, SpotifyClient } from "./spotify.ts";
+import { ThumbRegistry, type RawPlaylist, type RawQueueItem } from "./queue.ts";
+import { isSpotify, SpotifyClient, SpotifyError } from "./spotify.ts";
 import { isYtm, YtmClient } from "./ytm.ts";
 
 const STATE_MS = 1000;
@@ -39,6 +44,7 @@ const LYRICS_CACHE = 100;
 
 const ART_ROUTE_RE = /^\/art\/([a-f0-9]{40}\.(png|jpg))$/;
 const ICON_ROUTE_RE = /^\/icons\/([a-f0-9]{40})\.png$/;
+const THUMB_ROUTE_RE = /^\/thumbs\/([a-f0-9]{24})$/;
 const ACTIONS: MediaControlAction[] = ["toggle", "play", "pause", "next", "previous", "seek", "shuffle", "repeat"];
 const REPEATS: MediaRepeat[] = ["none", "track", "list"];
 
@@ -90,6 +96,10 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
   let linkTimer: NodeJS.Timeout | undefined;
   let linkBusy = false;
   let lastSpotify = 0;
+  let thumbs: ThumbRegistry;
+  /** The queue / playlists last sent to the Edge: "queue-play" and "playlist-play" must name one of them. */
+  let lastQueue: { session: string; items: RawQueueItem[] } | undefined;
+  let lastPlaylists: RawPlaylist[] = [];
 
   // ---- app icons (same extractor as the launcher) ----
   /** icon source -> hub URL, or null while extracting / when it failed. */
@@ -270,6 +280,97 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
     return null;
   }
 
+  // ---- queue and playlists (linked players) ----
+  function linkedSession(id: unknown) {
+    const s = sessionOf(id);
+    if (isYtm(s.id) && ytm.link.status === "ready") return { s, ytm: true as const };
+    if (isSpotify(s.id) && spotify.link.status === "ready") return { s, ytm: false as const };
+    throw new ModuleError(
+      isYtm(s.id) || isSpotify(s.id)
+        ? tr(`Link ${s.app} to see its queue`, `Relie ${s.app} pour voir sa file d'attente`)
+        : tr("The queue works with YouTube Music and Spotify", "La file d'attente marche avec YouTube Music et Spotify"),
+    );
+  }
+
+  /** A player's error, as the Edge shows it. */
+  function playerError(app: string, err: unknown): ModuleError {
+    if (err instanceof SpotifyError) return new ModuleError(err.message);
+    ctx.log.info(`${app}: ${(err as Error).message}`);
+    return new ModuleError(tr(`${app} did not answer`, `${app} n'a pas répondu`));
+  }
+
+  async function getQueue(payload: Partial<MediaQueuePayload> | undefined): Promise<MediaQueue> {
+    const { s, ytm: isY } = linkedSession(payload?.session);
+    let items: RawQueueItem[];
+    try {
+      items = isY ? await ytm.queue() : await spotify.queue();
+    } catch (err) {
+      throw playerError(s.app, err);
+    }
+    lastQueue = { session: s.id, items };
+    return {
+      session: s.id,
+      items: items.map(({ art: a, ...rest }) => {
+        const p = thumbs.register(a);
+        return p ? { ...rest, art: p } : rest;
+      }),
+      canPlay: isY,
+      canRemove: isY,
+    };
+  }
+
+  /** Checks that index and id still name the same track of the queue the Edge shows. */
+  function queueIndex(payload: Partial<MediaQueuePayload> | undefined, sessionId: string): number {
+    const i = payload?.index;
+    if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || typeof payload?.id !== "string" || lastQueue?.session !== sessionId || lastQueue.items[i]?.id !== payload?.id) {
+      throw new ModuleError(tr("The queue changed: try again", "La file d'attente a changé : réessaie"));
+    }
+    return i;
+  }
+
+  async function queueAction(action: "play" | "remove", payload: Partial<MediaQueuePayload> | undefined): Promise<MediaQueue> {
+    const { s, ytm: isY } = linkedSession(payload?.session);
+    if (!isY) throw new ModuleError(tr(`${s.app} does not allow this`, `${s.app} ne le permet pas`));
+    const i = queueIndex(payload, s.id);
+    try {
+      if (action === "play") await ytm.playIndex(i);
+      else await ytm.removeIndex(i);
+    } catch (err) {
+      throw playerError(s.app, err);
+    }
+    // YouTube Music updates its queue a moment later.
+    await new Promise((r) => setTimeout(r, 400));
+    return getQueue({ session: s.id });
+  }
+
+  async function getPlaylists(payload: Partial<MediaQueuePayload> | undefined): Promise<MediaPlaylists> {
+    const { s, ytm: isY } = linkedSession(payload?.session);
+    if (isY) throw new ModuleError(tr("YouTube Music does not share its playlists", "YouTube Music ne partage pas ses playlists"));
+    try {
+      lastPlaylists = await spotify.playlists();
+    } catch (err) {
+      throw playerError(s.app, err);
+    }
+    return {
+      session: s.id,
+      items: lastPlaylists.map(({ art: a, ...rest }) => {
+        const p = thumbs.register(a);
+        return p ? { ...rest, art: p } : rest;
+      }),
+    };
+  }
+
+  async function playPlaylist(payload: Partial<MediaPlaylistPlayPayload> | undefined) {
+    const { s, ytm: isY } = linkedSession(payload?.session);
+    if (isY || !lastPlaylists.some((p) => p.id === payload?.id)) throw new ModuleError(tr("Unknown playlist", "Playlist inconnue"));
+    try {
+      await spotify.playPlaylist(payload!.id!);
+    } catch (err) {
+      throw playerError(s.app, err);
+    }
+    return null;
+  }
+
   async function pollAudio() {
     try {
       rawAudio = await backend.request<RawAudio>({ cmd: "audio" });
@@ -384,6 +485,7 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
       backend = opts.backend ? opts.backend(artDir, ctx) : new MediaHelper(artDir, (line) => ctx.log.warn(`media.ps1: ${line}`));
       ytm = new YtmClient(ctx.dir, { fetch: opts.fetch, configFile: opts.ytmConfig });
       spotify = new SpotifyClient(ctx.dir, { fetch: opts.fetch, openUrl: opts.openUrl ?? openInBrowser });
+      thumbs = new ThumbRegistry(opts.fetch);
       art = new ArtResolver({
         dir: artDir,
         fetch: opts.fetch,
@@ -434,6 +536,16 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
           return appVolume(payload as Partial<MediaAppVolumePayload> | undefined);
         case "connect":
           return connect(payload as Partial<MediaConnectPayload> | undefined);
+        case "queue":
+          return getQueue(payload as Partial<MediaQueuePayload> | undefined);
+        case "queue-play":
+          return queueAction("play", payload as Partial<MediaQueuePayload> | undefined);
+        case "queue-remove":
+          return queueAction("remove", payload as Partial<MediaQueuePayload> | undefined);
+        case "playlists":
+          return getPlaylists(payload as Partial<MediaQueuePayload> | undefined);
+        case "playlist-play":
+          return playPlaylist(payload as Partial<MediaPlaylistPlayPayload> | undefined);
         default:
           throw new ModuleError(tr(`Unknown action "${action}"`, `Action inconnue « ${action} »`));
       }
@@ -448,6 +560,14 @@ export function createMediaModule(opts: MediaModuleOptions = {}): HubModule {
         res.end(
           `<!doctype html><meta charset="utf-8"><title>Raidtech Edge</title><body style="font:20px system-ui;background:#0b0d12;color:#e8ecf4;display:grid;place-items:center;height:90vh"><p>${safe}</p>`,
         );
+        return true;
+      }
+      const thumb = THUMB_ROUTE_RE.exec(subPath);
+      if (thumb) {
+        const img = await thumbs.get(thumb[1]!).catch(() => undefined);
+        if (img) res.writeHead(200, { "Content-Type": img.type, "Cache-Control": "max-age=86400" });
+        else res.writeHead(404);
+        res.end(img?.body);
         return true;
       }
       const artMatch = ART_ROUTE_RE.exec(subPath);

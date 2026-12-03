@@ -40,6 +40,17 @@ says so when you move the bar. Use the volume mixer panel instead.
 The tokens are kept in `%APPDATA%\RaidtechEdge\modules-data\media\spotify-tokens.json`. Delete that file to
 unlink.
 
+## Queue and playlists
+
+Once a player is linked, the queue button (a list with a play mark) under the player shows what comes next.
+
+- **YouTube Music**: the whole queue. Tap a track to play it; tap × to remove it.
+- **Spotify**: the track playing now and the next ones, read only (Spotify does not let other apps change its
+  queue). The **Playlists** tab lists your playlists. Tap one to play it (Premium).
+  Linked before version 0.7? Tap the Spotify chip and link it again: the playlists need a new permission.
+
+YouTube Music's API Server does not give your playlists.
+
 ## Artwork
 
 Windows only hands out small thumbnails. The hub looks for the full-size artwork of the current track:
