@@ -1,0 +1,157 @@
+/* Discord "island": a black pill at the top of the screen while another module is shown. */
+
+/* Out of the shell's grid (it would take the stage's cell): centered over the stage. */
+.islands {
+  position: absolute;
+  top: 10px;
+  left: var(--dock);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+@container (aspect-ratio < 1) {
+  .islands {
+    left: 0;
+  }
+  /* Vertical: modules start at the very top (the clock): leave the island its row. */
+  .shell:has(.island) > .stage {
+    padding-top: calc(clamp(52px, 9cqmin, 68px) + 18px);
+  }
+}
+
+.island {
+  --isl-h: clamp(52px, 9cqmin, 68px);
+  --isl-face: calc(var(--isl-h) - 16px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--isl-h);
+  padding: 6px;
+  border-radius: 999px;
+  background: #000;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  animation: island-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes island-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scaleX(0.6);
+  }
+}
+
+.isl-faces {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px 0 4px;
+  border-radius: 999px;
+}
+.isl-faces:active {
+  background: rgb(255 255 255 / 0.08);
+}
+.isl-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  border-radius: 50%;
+  background: #5865f2;
+  font-weight: 700;
+  font-size: calc(var(--isl-face) * 0.42);
+  color: #fff;
+  /* A thin black border separates overlapping faces. */
+  box-shadow: 0 0 0 2px #000;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.isl-face + .isl-face {
+  margin-left: calc(var(--isl-face) * -0.22);
+}
+.isl-face img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.isl-face.speaking {
+  z-index: 1;
+  box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #23a55a;
+  transform: scale(1.06);
+}
+.isl-more {
+  margin-left: 8px;
+  font-weight: 650;
+  font-size: calc(var(--isl-h) * 0.3);
+  color: rgb(255 255 255 / 0.7);
+}
+
+.isl-btn {
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  transition: background 0.15s, transform 0.1s;
+}
+.isl-btn:active {
+  transform: scale(0.92);
+}
+.isl-btn svg {
+  width: 52%;
+  height: 52%;
+}
+.isl-btn.danger {
+  background: #da373c;
+}
+.isl-btn.leave {
+  background: rgb(218 55 60 / 0.22);
+  color: #ff6b6f;
+}
+.isl-btn.leave.holding {
+  animation: isl-hold 0.7s linear forwards;
+}
+@keyframes isl-hold {
+  to {
+    background: #da373c;
+    color: #fff;
+  }
+}
+
+/* Incoming call: the caller's face with a phone, Answer (pulsing) / Decline. */
+.island.ringing {
+  box-shadow: 0 0 0 1.5px rgb(35 165 90 / 0.7), 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.island.ringing .isl-faces {
+  gap: 10px;
+  color: #23a55a;
+}
+.island.ringing .isl-faces > svg {
+  width: calc(var(--isl-h) * 0.4);
+  animation: isl-shake 1s ease-in-out infinite;
+}
+@keyframes isl-shake {
+  0%, 50%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(-14deg); }
+  20%, 40% { transform: rotate(14deg); }
+}
+.isl-btn.accept {
+  background: #23a55a;
+  animation: isl-pulse 1.2s ease-in-out infinite;
+}
+.island.ringing .isl-btn.leave {
+  background: #da373c;
+  color: #fff;
+}
+@keyframes isl-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgb(35 165 90 / 0.25);
+  }
+}

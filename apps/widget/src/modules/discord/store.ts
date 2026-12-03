@@ -42,6 +42,20 @@ export function dismissPopup(id: string) {
   emit();
 }
 
+/**
+ * The conversation is on screen: its pop-ups close and the hub clears its notifications
+ * (only asked when there is something to clear).
+ */
+export function markSeen(channelId: string) {
+  const has = (n: DiscordNotification) => n.channelId === channelId && n.kind !== "call";
+  if (popups.some(has)) {
+    popups = popups.filter((n) => !has(n));
+    emit();
+  }
+  const dmUnread = !!dms?.some((d) => d.id === channelId && d.unread > 0);
+  if (notifications.some(has) || dmUnread) hub.request(DISCORD_ID, "seen", { channelId }).catch(() => {});
+}
+
 function start() {
   if (started) return;
   started = true;
@@ -65,6 +79,11 @@ function start() {
       popups = [...popups.filter((x) => x.id !== n.id), n].slice(-3);
       setTimeout(() => dismissPopup(n.id), POPUP_MS);
     }
+    emit();
+  });
+  hub.on<DiscordNotification[]>(DISCORD_ID, "notifications", (list) => {
+    notifications = list;
+    popups = popups.filter((p) => list.some((n) => n.id === p.id));
     emit();
   });
   hub.on<{ id: string }>(DISCORD_ID, "message-deleted", ({ id }) => {

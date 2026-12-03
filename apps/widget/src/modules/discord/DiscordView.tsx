@@ -8,7 +8,7 @@ import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
-import { dismissPopup, useDiscord, usePlaces } from "./store.ts";
+import { dismissPopup, markSeen, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useAnimations, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
@@ -159,6 +159,13 @@ function Ready({ state }: { state: DiscordState }) {
   // Wide Edge layouts give the chat its own card; smaller ones get a "Chat" tab instead.
   const chatCard = hasChat && wide;
   const mainTab: Tab = tab === "chat" && (!hasChat || chatCard) ? (ch ? "call" : "channels") : tab;
+
+  // The conversation shown in a chat (card, big chat or tab) is read: clear its notifications,
+  // also those arriving while it stays on screen.
+  const shownChat = hasChat && (chatCard || showBig || mainTab === "chat") ? state.chat!.id : undefined;
+  useEffect(() => {
+    if (shownChat) markSeen(shownChat);
+  }, [shownChat, notifications, popups]);
 
   /** A DM or mention: read that conversation in the chat card. */
   const openNotification = (n: DiscordNotification) => {

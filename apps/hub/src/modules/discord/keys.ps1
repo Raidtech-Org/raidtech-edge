@@ -4,6 +4,7 @@
 #   hub -> helper : {"id":1,"text":"hello"}     one JSON object per line
 #                   {"id":2,"focus":true}       (just bring Discord to the front)
 #                   {"id":3,"remember":true}    (note the app the user is in, to give it back after the next message)
+#                   {"id":4,"decline":true}     (decline the incoming call: Esc in Discord)
 #   helper -> hub : {"id":1,"ok":true} or {"id":1,"ok":false,"error":"..."}
 # Steps: remember the foreground window and clipboard, bring Discord to the front (restoring it if
 # minimized), check it really is in front, paste + Enter, then put everything back.
@@ -132,6 +133,26 @@ function Send-Message([string]$text) {
   }
 }
 
+# Incoming call: RPC cannot decline it, but Discord's own shortcut does (Esc while it rings).
+# Same dance as Send-Message: Discord in front just long enough, then everything put back.
+function Decline-Call {
+  $h = Get-DiscordWindow
+  if ($h -eq [IntPtr]::Zero) { throw "Discord window not found" }
+  $previous = [RtWin]::LastApp($script:skipApps)
+  $wasMinimized = [RtWin]::IsIconic($h)
+  try {
+    if ($wasMinimized) { [void][RtWin]::ShowWindow($h, 9); Start-Sleep -Milliseconds 250 }
+    if (-not (Set-Front $h)) { throw "cannot bring Discord to the front" }
+    Start-Sleep -Milliseconds 150
+    if ([RtWin]::GetForegroundWindow() -ne $h) { throw "Discord lost the focus" }
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+    Start-Sleep -Milliseconds 120
+  } finally {
+    if ($wasMinimized) { [void][RtWin]::ShowWindow($h, 6) }
+    if ($previous -ne [IntPtr]::Zero -and $previous -ne $h) { [void](Set-Front $previous) }
+  }
+}
+
 while ($true) {
   $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
@@ -145,6 +166,7 @@ while ($true) {
       $script:rememberedMinimized = ($d -ne [IntPtr]::Zero) -and [RtWin]::IsIconic($d)
     }
     elseif ($msg.focus) { Show-Discord }
+    elseif ($msg.decline) { Decline-Call }
     else { Send-Message ([string]$msg.text) }
     $out = @{ id = $id; ok = $true }
   } catch {

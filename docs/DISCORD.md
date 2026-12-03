@@ -7,7 +7,7 @@ From the Edge:
 - your **favorite** and **recent** channels (default page when not in a channel), all your servers and their channels, with who is inside;
 - the voice channel's **chat**, or a text channel you pick, with images, GIFs, links (opened on the PC), replies and reactions;
 - camera, screen share, **soundboard**; microphone and output choice, noise suppression, echo cancellation, gain;
-- **notifications**: DMs and mentions as pop-ups, 🔔 tab, **incoming call** banner (Answer / Ignore);
+- **notifications**: DMs and mentions as pop-ups, 🔔 tab, **incoming call** banner (Answer / Decline), also in the island on the other modules;
 - **send** a message (input bar + quick replies);
 - hold **Mic** to talk, hold **Leave** to hang up, **streamer mode** (blurs messages and names);
 - **direct messages**: conversation list (bubble button in "Channels"), read and send;
@@ -52,6 +52,16 @@ blocks typing; the hub checks that Discord really is in front before pasting and
 Discord only sends notifications (DMs, mentions, calls) when **its window is not in front**, and only the ones it would
 show itself (server notification settings apply).
 Answering a call uses `SELECT_VOICE_CHANNEL` on the private conversation (official, no keyboard).
+RPC has no way to decline a call: **Decline** brings Discord in front for a moment, presses its own shortcut (`Esc`)
+and gives the focus back, like sending a message.
+A conversation opened in a chat on the Edge counts as read there: its notifications leave the 🔔 list. Discord itself
+still shows it unread (RPC cannot mark messages as read).
+
+### Island
+
+While you are in a voice channel and another module is on screen, a small black pill at the top shows the faces of the
+people in the call (green ring: speaking), a mic key and hang up (hold). Tap the faces to open Discord. An incoming call
+shows there too, with Answer / Decline.
 
 ## How it works
 

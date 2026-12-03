@@ -13,6 +13,11 @@ export interface WidgetModule {
   View: ComponentType;
   /** Hook: shows a red dot (true) or a red badge with an icon on the module's dock button and home card (e.g. Discord mic cut). */
   useAlert?: () => ModuleAlert;
+  /**
+   * Small live pill at the top of the screen while another module is shown (e.g. the Discord call):
+   * renders null when there is nothing live. `onOpen` shows this module.
+   */
+  Island?: ComponentType<{ onOpen(): void }>;
 }
 
 /** false: nothing; true: a red dot; an icon: a red badge with that icon (key: replays its pop-in when it changes). */

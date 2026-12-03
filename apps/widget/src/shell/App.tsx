@@ -80,6 +80,13 @@ export function App() {
         <main class="stage" key={`${active.id}:${lang}`}>
           {available ? <active.View /> : <HubMissing name={active.name} />}
         </main>
+        <div class="islands">
+          {modules.map((m) =>
+            m.Island && m.id !== current && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
+              <m.Island key={m.id} onOpen={() => go(m.id)} />
+            ) : null,
+          )}
+        </div>
         <div class="toasts">
           {toasts.map((t) => (
             <div key={t.id} class={`toast ${t.kind}`}>

@@ -29,6 +29,11 @@ export class DiscordKeyboard {
     return this.run({ focus: true }, timeoutMs);
   }
 
+  /** Declines Discord's incoming call (Esc in its window), then gives the focus back. */
+  decline(timeoutMs = 6000): Promise<void> {
+    return this.run({ decline: true }, timeoutMs);
+  }
+
   private run(cmd: Record<string, unknown>, timeoutMs: number): Promise<void> {
     if (process.platform !== "win32") return Promise.reject(new Error(tr("only available on Windows", "disponible uniquement sous Windows")));
     const child = this.ensure();

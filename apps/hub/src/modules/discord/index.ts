@@ -200,6 +200,8 @@ export function createDiscordModule(): HubModule {
     missingScopes: false,
   };
   let notifications: DiscordNotification[] = [];
+  /** Notifications not looked at yet (the bell's count). */
+  const unreadIds = new Set<string>();
   let ringTimer: NodeJS.Timeout | undefined;
   const keyboard = new DiscordKeyboard();
   const guildNames = new Map<string, string>();
@@ -510,7 +512,8 @@ export function createDiscordModule(): HubModule {
     const n = toNotification(raw, media);
     if (!n) return;
     notifications = [n, ...notifications.filter((x) => x.id !== n.id)].slice(0, MAX_NOTIFICATIONS);
-    set({ unread: Math.min(99, state.unread + 1) });
+    unreadIds.add(n.id);
+    syncUnread();
     if (n.direct) {
       const open = chat?.id === n.channelId;
       const known = places.dms.find((d) => d.id === n.channelId);
@@ -530,6 +533,46 @@ export function createDiscordModule(): HubModule {
       ringTimer = setTimeout(stopRinging, RING_MS);
     }
     ctx.broadcast("notification", n);
+  }
+
+  function syncUnread() {
+    for (const id of unreadIds) if (!notifications.some((n) => n.id === id)) unreadIds.delete(id);
+    const unread = Math.min(99, unreadIds.size);
+    if (unread !== state.unread) set({ unread });
+  }
+
+  /** A conversation was read on the Edge: its notifications (and the DM's unread count) go away. */
+  function markSeen(payload: unknown) {
+    const id = (payload as DiscordChannelRef | undefined)?.channelId;
+    if (!isSnowflake(id)) throw new ModuleError(tr("invalid conversation", "conversation invalide"));
+    // An incoming call is not "read": it keeps its banner.
+    const next = notifications.filter((n) => n.channelId !== id || n.kind === "call");
+    if (next.length !== notifications.length) {
+      notifications = next;
+      syncUnread();
+      ctx.broadcast("notifications", notifications);
+    }
+    const dm = places.dms.find((d) => d.id === id);
+    if (dm?.unread) {
+      places.dms = places.dms.map((d) => (d.id === id ? { ...d, unread: 0 } : d));
+      ctx.broadcast("dms-changed", null);
+      void writePlaces();
+    }
+    return null;
+  }
+
+  /** Stops the banner on the Edge, and declines in Discord too (its "decline" key is Esc). */
+  async function declineCall() {
+    const ringing = !!state.ringing;
+    stopRinging();
+    if (!ringing) return null;
+    try {
+      await keyboard.decline();
+    } catch (err) {
+      ctx.log.warn(`cannot decline the call in Discord: ${(err as Error).message}`);
+      throw new ModuleError(tr("Hidden here, but Discord still rings: ", "Masqué ici, mais Discord sonne encore : ") + (err as Error).message);
+    }
+    return null;
   }
 
   async function getGuild(conn: DiscordIpc, guildId: string): Promise<{ name?: string; icon?: string }> {
@@ -1294,13 +1337,15 @@ export function createDiscordModule(): HubModule {
         case "notifications":
           return notifications;
         case "notifications-read":
+          unreadIds.clear();
           set({ unread: 0 });
           return null;
+        case "seen":
+          return markSeen(payload);
         case "answer":
           return answer(payload);
         case "ignore-call":
-          stopRinging();
-          return null;
+          return declineCall();
         case "open-in-discord":
           return openInDiscord(payload);
         case "send":

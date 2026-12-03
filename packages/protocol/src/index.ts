@@ -437,7 +437,9 @@ export interface MediaLyrics {
 // action "play-sound"  (DiscordPlaySoundPayload) -> null
 // action "notifications" -> DiscordNotification[]   (newest first)
 // action "notifications-read" -> null
+// action "seen"        (DiscordChannelRef) -> null        (that conversation was read on the Edge: its notifications go away)
 // action "answer"      (DiscordAnswerPayload) -> null     (joins the call of a DM / group DM)
+// action "ignore-call" -> null        (declines the incoming call: Esc in the Discord app, which rings until then)
 // action "open-in-discord" (DiscordChannelRef) -> null   (shows that channel in the Discord app)
 // action "send"        (DiscordSendPayload) -> null       (types the message into the Discord app: see docs/DISCORD.md)
 // action "pin-guild"   (DiscordPinGuildPayload) -> null   (servers kept at the top of the servers menu)
@@ -447,6 +449,7 @@ export interface MediaLyrics {
 // action "forget-dm"   (DiscordChannelRef) -> null        (removes a conversation from that list)
 // event  "dms-changed" -> null       (request "dms" again)
 // event  "notification" -> DiscordNotification
+// event  "notifications" -> DiscordNotification[]   (the whole list, after some were cleared)
 // event  "state"       -> DiscordState
 // event  "places-changed" -> null    (favorites/recents changed: request "places" again)
 // event  "messages"    -> DiscordMessage[]   (whole chat, when the chat channel changes)

@@ -21,7 +21,8 @@ The interface is in **English** by default; **French** is available as an option
 - **Voice**: current voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
 - **Channels**: favorite and recent voice channels, every server and its channels with who is inside, join with one tap
 - **Chat**: voice channel chat or any text channel, images, GIFs, replies, reactions, send messages and quick replies
-- **Direct messages** and group DMs, **incoming call** banner (answer / ignore), mention and DM **notifications**
+- **Direct messages** and group DMs, **incoming call** banner (answer / decline), mention and DM **notifications** (cleared once read on the Edge)
+- **Island**: on the other modules, a small pill at the top shows the faces of the people in your call, mic and hang up, and incoming calls
 - **Soundboard**, camera, screen share, microphone / output device, noise suppression, echo cancellation
 - **Streamer mode** (blurs messages and names), themes, adjustable interface size for the touchscreen
 - Works through Discord's official local RPC with your own Discord application: no token grabbing, no self-bot ([setup](docs/DISCORD.md))
