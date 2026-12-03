@@ -181,18 +181,127 @@ function VolumeRow({ level, label, icon, name, set }: { level: Level; label: str
 
 const mixerRow = (key: string) => (change: Partial<Level>) => setVolume(key, change);
 
-function Mixer() {
-  const audio = useAudio();
-  if (!audio) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
+/**
+ * Vertical volume fader: touch anywhere on it and slide up / down. Keeps its own value while
+ * dragging and sends at most a few changes per second, then the final one.
+ */
+function Fader({ level, label, set }: { level: Level; label: string; set(change: Partial<Level>): Promise<unknown> }) {
+  const run = useRun();
+  const track = useRef<HTMLDivElement>(null);
+  const [local, setLocal] = useState<number | null>(null);
+  /** Touching it: nothing is sent before it moves or is released, so a sideways swipe only scrolls the mixer. */
+  const touch = useRef<{ x: number; y: number; moving: boolean } | null>(null);
+  const timers = useRef<{ last: number; trailing?: number; release?: number }>({ last: 0 });
+  useEffect(() => () => void (clearTimeout(timers.current.trailing), clearTimeout(timers.current.release)), []);
+
+  const send = (v: number, final: boolean) => {
+    const t = timers.current;
+    clearTimeout(t.trailing);
+    const wait = 120 - (Date.now() - t.last);
+    if (final || wait <= 0) {
+      t.last = Date.now();
+      void run(set({ volume: v, ...(level.mute && { mute: false }) }));
+    } else t.trailing = window.setTimeout(() => send(v, true), wait);
+  };
+  const at = (y: number) => {
+    const r = track.current!.getBoundingClientRect();
+    return Math.round(Math.max(0, Math.min(1, (r.bottom - y) / r.height)) * 100);
+  };
+  const shown = local ?? level.volume;
   return (
-    <div class="media-mixer">
-      <VolumeRow level={audio} label={audio.device ?? tr("Volume", "Volume")} set={mixerRow("master")} />
-      <div class="media-mixer-apps">
-        {audio.apps.map((a: MediaAudioApp) => (
-          <VolumeRow key={a.key} level={a} label={a.name} icon={a.icon} name={a.name} set={mixerRow(a.key)} />
-        ))}
-        {audio.apps.length === 0 && <div class="empty">{tr("No app is playing sound", "Aucune application ne joue de son")}</div>}
+    <div
+      class={`media-fader${level.mute ? " muted" : ""}${local !== null ? " dragging" : ""}`}
+      ref={track}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={shown}
+      onPointerDown={(e) => {
+        track.current!.setPointerCapture(e.pointerId);
+        clearTimeout(timers.current.release);
+        touch.current = { x: e.clientX, y: e.clientY, moving: false };
+      }}
+      onPointerMove={(e) => {
+        const t = touch.current;
+        if (!t) return;
+        if (!t.moving) {
+          const dx = Math.abs(e.clientX - t.x);
+          const dy = Math.abs(e.clientY - t.y);
+          // Starts only on a clear move up or down.
+          if (dy < 8 || dy <= dx) return;
+          t.moving = true;
+        }
+        const v = at(e.clientY);
+        setLocal(v);
+        send(v, false);
+      }}
+      onPointerUp={(e) => {
+        const t = touch.current;
+        touch.current = null;
+        // A tap sets the value where it lands; a sideways swipe sets nothing.
+        if (!t || (!t.moving && (Math.abs(e.clientX - t.x) > 10 || Math.abs(e.clientY - t.y) > 10))) return;
+        const v = at(e.clientY);
+        setLocal(v);
+        send(v, true);
+        // Keep showing our value until the hub echoes it back.
+        timers.current.release = window.setTimeout(() => setLocal(null), 800);
+      }}
+      onPointerCancel={() => {
+        // The browser took the gesture (sideways scroll): back to the real value.
+        touch.current = null;
+        clearTimeout(timers.current.trailing);
+        setLocal(null);
+      }}
+    >
+      <div class="media-fader-fill" style={{ height: `${shown}%` }} />
+      <span class="media-fader-value">{shown}</span>
+    </div>
+  );
+}
+
+/** One column of the mixer: value on the fader, mute button with the app's icon, name. */
+function Strip({ level, name, icon, master, current, set }: { level: Level; name: string; icon?: string; master?: boolean; current?: boolean; set(change: Partial<Level>): Promise<unknown> }) {
+  const run = useRun();
+  return (
+    <div class={`media-strip${master ? " master" : ""}${current ? " current" : ""}`}>
+      <Fader level={level} label={name} set={set} />
+      <button class={`media-strip-mute${level.mute ? " on" : ""}`} aria-label={level.mute ? tr(`Unmute ${name}`, `Rétablir le son de ${name}`) : tr(`Mute ${name}`, `Couper le son de ${name}`)} onClick={() => run(set({ mute: !level.mute }))}>
+        {master || !icon ? <VolumeIcon off={level.mute} level={volumeLevel(level.volume)} /> : <AppIcon src={icon} name={name} />}
+        {!master && icon && level.mute && (
+          <span class="media-mute-badge">
+            <VolumeIcon off />
+          </span>
+        )}
+      </button>
+      <span class="media-strip-name">{name}</span>
+    </div>
+  );
+}
+
+/** Volume mixer over the whole module: one fader per app, side by side along the screen. */
+function MixerBoard({ current, onClose }: { current?: string; onClose(): void }) {
+  const audio = useAudio();
+  return (
+    <div class="media-board">
+      <div class="media-panel-head">
+        <strong>{PANEL_TITLES.mixer()}</strong>
+        <button class="media-panel-close" aria-label={tr("Close", "Fermer")} onClick={onClose}>
+          <CloseIcon />
+        </button>
       </div>
+      {!audio ? (
+        <div class="empty">{tr("Loading…", "Chargement…")}</div>
+      ) : (
+        <div class="media-board-strips">
+          <Strip level={audio} name={audio.device ?? tr("Volume", "Volume")} master set={mixerRow("master")} />
+          <span class="media-board-sep" />
+          {audio.apps.map((a: MediaAudioApp) => (
+            <Strip key={a.key} level={a} name={a.name} icon={a.icon} current={a.key === current} set={mixerRow(a.key)} />
+          ))}
+          {audio.apps.length === 0 && <div class="empty">{tr("No app is playing sound", "Aucune application ne joue de son")}</div>}
+        </div>
+      )}
     </div>
   );
 }
@@ -543,12 +652,14 @@ export function MediaView() {
   const toggle = (p: Panel) => setPanel(panel === p ? null : p);
   const others = (state?.sessions.length ?? 0) > 1;
   const shownPanel = (panel === "lyrics" && !session) || ((panel === "link" || panel === "queue") && !session?.link) ? null : panel;
+  // The mixer covers the whole module; the other panels sit beside the player.
+  const sidePanel = shownPanel === "mixer" ? null : shownPanel;
 
   const art = url(session?.art);
   return (
     <div class="media" style={session?.color ? { "--art": session.color } : undefined}>
       {art && <div class="media-bg" style={{ backgroundImage: `url("${art}")` }} />}
-      <div class={`media-inner${shownPanel ? " with-panel" : ""}`}>
+      <div class={`media-inner${sidePanel ? " with-panel" : ""}`}>
         <div class="media-art">
           {art ? (
             <img src={art} alt="" />
@@ -598,24 +709,24 @@ export function MediaView() {
           </div>
         </div>
 
-        {shownPanel && (
+        {sidePanel && (
           <aside class="media-panel">
             <div class="media-panel-head">
-              <strong>{PANEL_TITLES[shownPanel]()}</strong>
+              <strong>{PANEL_TITLES[sidePanel]()}</strong>
               <button class="media-panel-close" aria-label={tr("Close", "Fermer")} onClick={() => setPanel(null)}>
                 <CloseIcon />
               </button>
             </div>
             <div class="media-panel-body">
-              {shownPanel === "lyrics" && session && <Lyrics session={session} />}
-              {shownPanel === "mixer" && <Mixer />}
-              {shownPanel === "sources" && <Sources onPicked={() => setPanel(null)} />}
-              {shownPanel === "link" && session?.link && <LinkPanel session={session} />}
-              {shownPanel === "queue" && session?.link && <QueuePanel session={session} onLink={() => setPanel("link")} />}
+              {sidePanel === "lyrics" && session && <Lyrics session={session} />}
+              {sidePanel === "sources" && <Sources onPicked={() => setPanel(null)} />}
+              {sidePanel === "link" && session?.link && <LinkPanel session={session} />}
+              {sidePanel === "queue" && session?.link && <QueuePanel session={session} onLink={() => setPanel("link")} />}
             </div>
           </aside>
         )}
       </div>
+      {shownPanel === "mixer" && <MixerBoard current={session?.audio} onClose={() => setPanel(null)} />}
     </div>
   );
 }
