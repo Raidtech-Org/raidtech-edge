@@ -8,6 +8,7 @@ import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
+import { StreamsButton } from "./streams.tsx";
 import { dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useAnimations, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
@@ -240,6 +241,7 @@ function Ready({ state }: { state: DiscordState }) {
               </button>
             )}
           </div>
+          {ch && <StreamsButton channelId={ch.id} />}
           <InboxButton unread={state.unread} onClick={() => setSheet({ kind: "inbox" })} />
         </header>
 
@@ -289,8 +291,7 @@ function Ready({ state }: { state: DiscordState }) {
         />
       )}
       {sheet?.kind === "inbox" && <InboxSheet notifications={notifications} onOpen={openNotification} onClose={close} />}
-      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}
-      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
+      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
     </div>
   );
 }

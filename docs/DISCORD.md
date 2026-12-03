@@ -14,7 +14,7 @@ From the Edge:
 - **pinned servers**: kept at the top of the servers menu (grid button); the left column shows recent servers;
 - **system messages** in the chat (call started / missed with its length, join, pinned message, boost…);
 - **big chat** (⤢ button in the chat) and full images, full screen on tap;
-- **streams**: "LIVE" badge on people sharing their screen, button to open it in Discord on the PC.
+- **streams**: in a call, the screen button next to the 🔔 opens the call in Discord on the PC, where you click a stream.
 
 Favorites, recents, picked text channel, pinned servers and known DMs are kept in
 `channels.json` (same folder as `discord.json`).
@@ -33,9 +33,10 @@ The RPC value is not the percentage Discord shows. Measured on the client: shown
 
 ### Streams
 
-Discord does not expose a stream's picture through the RPC: it cannot be watched on the Edge. The "LIVE" badge shows up
-if Discord sends `self_stream` in the voice state (recent versions); "Watch the stream on the PC" opens the channel in
-Discord, where you click the stream.
+Discord does not expose a stream's picture through the RPC: it cannot be watched on the Edge. It does not even say who
+streams: the voice states it sends have no `self_stream` (checked on the current client), so the "LIVE" badge on the
+Edge only shows if a future version sends it. The screen button in the header opens the call in Discord, where you click
+the stream.
 
 ### Sending messages
 
