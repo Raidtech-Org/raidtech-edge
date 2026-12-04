@@ -1,10 +1,11 @@
 /**
  * The Edges app: every Edge (module installed from the Store) in one place, with a line of live state on each
- * tile. Only the Edges pinned to the dock get their own dock button; the others open from here.
+ * tile. Only the Edges pinned to the dock (one of its free slots) get their own dock button; the others open from
+ * here or from the home screen.
  * Long press (or the ⋯ button) on a tile: pin to the dock, update, see in the Store, uninstall.
  */
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
-import { STORE_ID, type CatalogItem, type StoreJob, type StoreState } from "@raidtech/protocol";
+import { DOCK_SLOTS, STORE_ID, type CatalogItem, type StoreJob, type StoreState } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, DownloadIcon, GridIcon, MoreIcon, PinIcon, PlusIcon, StoreIcon, TrashIcon } from "../../icons.tsx";
@@ -68,7 +69,9 @@ function storeAct(action: "install" | "uninstall", id: string, toast: (t: string
 }
 
 function setPinned(id: string, on: boolean, toast: (t: string, k?: "info" | "error") => void) {
-  saveDockLayout(withPinned(dockLayout(), id, on)).catch((e: Error) => toast(e.message, "error"));
+  const next = withPinned(dockLayout(), id, on);
+  if (!next) return toast(tr(`The dock is full (${DOCK_SLOTS} apps): remove one first.`, `Le dock est plein (${DOCK_SLOTS} apps) : retires-en une d'abord.`), "error");
+  saveDockLayout(next).catch((e: Error) => toast(e.message, "error"));
 }
 
 /** Calls the tile's hook only when the module has one: stable per module (tiles are keyed by id). */

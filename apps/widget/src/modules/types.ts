@@ -23,7 +23,7 @@ export interface WidgetModule {
   Island?: ComponentType<{ onOpen(): void }>;
   /** Where it comes from: part of the interface, or installed in the hub's modules folder. */
   source?: "builtin" | "installed";
-  /** The home module is always in the dock. */
+  /** Fixed at the top of the dock (Home, Edges, Apps): cannot be moved or removed. */
   required?: boolean;
 }
 

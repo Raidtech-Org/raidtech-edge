@@ -56,7 +56,7 @@
 - [x] Installed modules: `modules\<id>\manifest.json`, PC side and Edge side, loaded / reloaded / removed while the hub runs
 - [x] `window.RaidtechEdge` (Edge) and `globalThis.RaidtechEdgeHub` (PC): modules share Preact, the hub connection and the language
 - [x] Module data in `modules-data\<id>` kept when a module is removed
-- [x] Control panel → Modules: show / hide and order the dock (saved by the hub, shared by every screen)
+- [x] Control panel → Modules: show / hide and order the dock (saved by the hub, shared by every screen; replaced in 0.12)
 - [x] `pnpm modules:build`: Discord built as an installable module (proof)
 - [x] Catalogue repository ([`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules)), CI, `catalog.json` pinned to a commit, SHA-256 of every file, revocation list
 - [x] Store on the Edge: discover, install, update (one or all), uninstall, erase kept data
@@ -70,6 +70,12 @@
 - [x] An Edge outside the dock: its alert lights the Edges button, its island still shows
 - [ ] Discord with `useGlance` published in the catalogue (raidtech-edge-modules)
 - [ ] Validate on the device: long press, tiles, pinning
+
+## v0.12 — A dock like the Windows taskbar
+- [x] Home, Edges and Apps fixed at the top, then up to 3 apps of the user's (`DockLayout.slots`)
+- [x] Long press on the dock: edit mode; drag to move, cross to remove, + to add from the list of apps
+- [x] Every app on the home screen; the control panel loses its Dock section (Edges folder moves to Settings)
+- [ ] Validate on the device: long press and drag with a finger
 
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app

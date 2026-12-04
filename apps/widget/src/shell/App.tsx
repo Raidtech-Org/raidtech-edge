@@ -4,9 +4,8 @@ import { hub } from "../hub.ts";
 import { tr, useLang } from "../i18n.ts";
 import { PlugIcon } from "../icons.tsx";
 import { EdgeAlertProbe } from "../modules/edges/EdgesView.tsx";
-import { EDGES_ID, useModules } from "../modules/registry.ts";
-import { AlertDot } from "./AlertDot.tsx";
-import { DockFooter } from "./HubStatus.tsx";
+import { EDGES_ID, isEdge, useModules } from "../modules/registry.ts";
+import { Dock } from "./Dock.tsx";
 import { NavContext, type Nav } from "./nav.ts";
 
 interface Toast {
@@ -60,8 +59,8 @@ export function App() {
 
   const nav = useMemo<Nav>(() => ({ current, go, toast }), [current, go, toast]);
   const active = openable.find((m) => m.id === current) ?? modules.find((m) => m.id === "home") ?? modules[0]!;
-  // An Edge opened from the Edges app (not in the dock): the Edges button stays lit, a tap goes back to the grid.
-  const dockActive = modules.some((m) => m.id === active.id) ? active.id : EDGES_ID;
+  // An app that is not in the dock: an Edge (or the Store) lights the Edges button, the others the Home one.
+  const dockActive = modules.some((m) => m.id === active.id) ? active.id : isEdge(active) || active.id === "store" ? EDGES_ID : "home";
   const available = !active.hubModule || (status === "online" && hub.hasModule(active.hubModule));
 
   useEffect(() => hub.connect(), []);
@@ -69,18 +68,7 @@ export function App() {
   return (
     <NavContext.Provider value={nav}>
       <div class="shell">
-        <nav class="dock">
-          {modules.map((m) => (
-            <button key={m.id} class={`dock-btn${m.id === dockActive ? " active" : ""}`} onClick={() => go(m.id)} aria-label={m.name}>
-              <span class="dock-icon">
-                <m.icon />
-                {m.useAlert && <AlertDot use={m.useAlert} />}
-              </span>
-              <span class="dock-label">{m.name}</span>
-            </button>
-          ))}
-          <DockFooter />
-        </nav>
+        <Dock activeId={dockActive} />
         <main class="stage" key={`${active.id}:${lang}`}>
           {available ? <active.View /> : <HubMissing name={active.name} />}
         </main>

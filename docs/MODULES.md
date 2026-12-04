@@ -56,8 +56,10 @@ Built in: add it to `builtins` in `apps/widget/src/modules/registry.ts`:
 
 With `hubModule`, the shell automatically shows a "start Raidtech Edge Hub" screen while the module is unavailable.
 
-The user orders and hides modules from the control panel (time at the bottom of the dock → **Modules**); Home is
-always shown. The layout is saved by the hub and shared by every screen.
+Every module opens from the home screen. The dock works like the Windows taskbar: Home, Edges and Apps are fixed at
+the top, then up to 3 apps of the user's (`DockLayout.slots`, hub 0.12+). A long press on the dock switches to edit
+mode: drag an app to move it, its cross removes it, **+** adds one. The layout is saved by the hub and shared by every
+screen.
 
 ## Installed modules
 
@@ -90,8 +92,8 @@ An installed module is a folder:
 
 - `hub` or `view` may be left out (a module with only a view, or only a PC side).
 - The hub watches the folder: a module dropped, changed or deleted is loaded, reloaded or removed without restarting,
-  and the Edge follows (a changed view reloads the page). The control panel's **Modules** section shows it, with a
-  reload button and a button that opens the folder on the PC. A module that cannot run says why there.
+  and the Edge follows (a changed view reloads the page). The Edges app shows it; a module that cannot run says why
+  there. Control panel → **Settings → Edges folder** reads the folder again or opens it on the PC.
 - An installed module with the id of a built-in one (`launcher`, `media`, `system`) replaces it; the
   built-in one comes back when it is removed. `ui`, `store`, `update` and `hub` are reserved.
 - Only the files named in the manifest are served to the Edge, at `/m/store/pkg/<id>/<file>`.
@@ -99,7 +101,7 @@ An installed module is a folder:
 
 ### The Store
 
-The **Store** module (always in the dock) lists the modules of the catalogue
+The **Store** module (on the home screen, and from **Add Edges** in the Edges app) lists the modules of the catalogue
 [`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules): **Discover**, **Installed** and
 **Updates**. The hub reads its `catalog.json` at start, then every 6 hours (and when the Store is opened after 10
 minutes).
@@ -127,8 +129,8 @@ RaidtechEdge.register({ id: "hello", View, Island, useAlert, useGlance, icon });
 ```
 
 On screen an installed module is called an **Edge** ("un Edge", "des Edges" in French); the device itself is "the
-Xeneon". Every Edge is in the **Edges** app of the dock; only the ones the user pins (long press on the tile, or
-control panel → Dock) get their own dock button (`DockLayout.pinned`, hub 0.11+).
+Xeneon". Every Edge is in the **Edges** app of the dock and on the home screen; only the ones the user puts in the
+dock (its **+** in edit mode, or a long press on the tile in the Edges app) get their own dock button.
 
 `useGlance` (optional, hub 0.11+) is a hook that returns one short line for the Edge's tile: `null`, a string, or
 `{ text, live: true }` while something happens right now (a call, a recording): live Edges show under **Live**.

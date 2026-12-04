@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { HUB_PORT, type DockLayout, type UiSettings } from "@raidtech/protocol";
+import { DOCK_SLOTS, HUB_PORT, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
 import { consoleSink, createLogger, fileSink } from "./log.ts";
 import type { HubModule } from "./module.ts";
@@ -29,7 +29,12 @@ export function readDock(v: unknown): DockLayout {
   const ids = (x: unknown) =>
     Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))].slice(0, 64) : [];
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return { order: ids(o.order), hidden: ids(o.hidden), ...(Array.isArray(o.pinned) ? { pinned: ids(o.pinned) } : {}) };
+  return {
+    order: ids(o.order),
+    hidden: ids(o.hidden),
+    ...(Array.isArray(o.pinned) ? { pinned: ids(o.pinned) } : {}),
+    ...(Array.isArray(o.slots) ? { slots: ids(o.slots).slice(0, DOCK_SLOTS) } : {}),
+  };
 }
 
 /** Modules already brought back from the Store after they left the exe (done once each). */

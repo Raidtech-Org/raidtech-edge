@@ -102,6 +102,226 @@ code {
 
 .dock-btn {
   align-content: center;
+  /* The dock handles the finger itself (long press, drag): no browser gesture may cancel the touch. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+/* ---------- dock edit mode (long press): move, remove, add ---------- */
+.dock {
+  position: relative;
+}
+.dock.editing {
+  z-index: 45;
+}
+.dock-item {
+  position: relative;
+  flex: none;
+}
+.dock-sep {
+  flex: none;
+  width: 40%;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--line);
+}
+.dock.editing .dock-item[data-slot] .dock-btn {
+  animation: tile-wiggle 0.5s ease-in-out infinite alternate;
+}
+.dock.editing .dock-item[data-slot]:nth-child(2n) .dock-btn {
+  animation-delay: -0.25s;
+}
+.dock.editing .dock-item:not([data-slot]) .dock-btn {
+  opacity: 0.5;
+}
+.dock-item.dragging {
+  z-index: 2;
+}
+.dock-item.dragging .dock-btn {
+  animation: none !important;
+  scale: 1.08;
+  background: var(--surface-2);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+}
+.dock-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 6cqmin, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--surface);
+  touch-action: manipulation;
+}
+.dock-remove svg {
+  width: 55%;
+  height: 55%;
+  stroke-width: 3;
+}
+.dock-remove:active {
+  scale: 0.9;
+}
+.dock-add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--dock) - 16px);
+  aspect-ratio: 1;
+  border-radius: 18px;
+  border: 2px dashed var(--line);
+  color: var(--muted);
+}
+.dock-add svg {
+  width: 40%;
+  height: 40%;
+}
+.dock-add:active {
+  background: var(--surface-2);
+}
+.dock-done {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: calc(var(--dock) - 12px);
+  min-height: 64px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: clamp(13px, 3cqmin, 18px);
+}
+.dock-done svg {
+  width: clamp(20px, 5cqmin, 30px);
+  height: clamp(20px, 5cqmin, 30px);
+}
+/* While editing, a tap anywhere else ends it. */
+.dock-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgb(0 0 0 / 0.35);
+  animation: fade-in 0.15s ease-out;
+}
+/* The + menu: the apps that are not in the dock. */
+.dock-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--pad);
+  background: rgb(0 0 0 / 0.55);
+  animation: fade-in 0.15s ease-out;
+}
+.dock-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 760px);
+  max-height: 100%;
+  padding: clamp(14px, 3cqmin, 24px);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  animation: enter 0.18s ease-out;
+}
+.dock-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dock-picker-head strong {
+  display: block;
+  font-size: clamp(20px, 4.4cqmin, 30px);
+}
+.dock-picker-head small {
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+}
+.dock-picker-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(52px, 12cqh, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.dock-picker-close svg {
+  width: 45%;
+  height: 45%;
+}
+.dock-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dock-picker-app {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: clamp(72px, 16cqh, 92px);
+  padding: 8px clamp(12px, 2.6cqmin, 18px);
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--surface-2);
+  text-align: left;
+}
+.dock-picker-app:active {
+  transform: scale(0.98);
+}
+.dock-picker-app > svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+}
+.dock-picker-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 10cqh, 56px);
+  height: clamp(44px, 10cqh, 56px);
+  padding: 11px;
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.dock-picker-icon svg,
+.dock-picker-icon img {
+  width: 100%;
+  height: 100%;
+}
+.dock-picker-text {
+  flex: 1;
+  min-width: 0;
+}
+.dock-picker-text strong {
+  display: block;
+  font-size: clamp(16px, 3.2cqmin, 21px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock-picker-text small {
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+}
+.dock-picker-empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: clamp(15px, 3cqmin, 20px);
 }
 
 .dock-icon {
@@ -283,42 +503,17 @@ code {
   overflow: auto;
   overscroll-behavior: contain;
 }
-/* Wide enough: hub and settings on the left, the dock on the right. */
+/* Wide enough: the hub and the settings side by side, full height. */
 @container (width >= 1000px) {
   .cp-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    /* The tall dock column's extra height goes to the second row, not under the hub. */
-    grid-template-rows: auto 1fr;
-  }
-  .cp-modules {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .cp-settings {
-    align-self: start;
-  }
-}
-/* The long Xeneon: three columns of full height, the dock list in two columns. Nothing scrolls. */
-@container (width >= 1700px) {
-  .cp-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
     grid-template-rows: minmax(0, 1fr);
     align-content: stretch;
-  }
-  .cp-modules {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .cp-settings {
-    align-self: stretch;
   }
   .cp-card {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-  }
-  .cp-modules .cp-mod-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -479,72 +674,11 @@ code {
   transform: translateX(40px);
   background: #fff;
 }
-/* Dock: show / hide and order of the modules. */
-.cp-modules-head {
+/* Small round buttons in a setting row (the Edges folder). */
+.cp-tools {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.cp-modules-tools {
-  display: flex;
-  gap: 8px;
-}
-.cp-mod-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 8px;
-}
-.cp-mod {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: clamp(72px, 16cqh, 88px);
-  padding: 8px clamp(10px, 2cqmin, 16px);
-  border-radius: calc(var(--radius) - 6px);
-  background: var(--surface-2);
-}
-.cp-mod .cp-row-text {
-  flex: 1;
-  min-width: 0;
-}
-.cp-mod .cp-row-text strong,
-.cp-mod .cp-row-text small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cp-mod.off .cp-mod-icon,
-.cp-mod.off strong {
-  opacity: 0.45;
-}
-.cp-mod.error small {
-  color: #f87171;
-  white-space: normal;
-}
-/* Same icon tile as the Edges app. */
-.cp-mod-icon {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(44px, 10cqh, 56px);
-  height: clamp(44px, 10cqh, 56px);
-  padding: 11px;
-  border-radius: 28%;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  font-size: 1.4em;
-  font-weight: 700;
-}
-.cp-mod-icon svg,
-.cp-mod-icon .pkg-icon {
-  width: 100%;
-  height: 100%;
-}
-.cp-mod.error .cp-mod-icon {
-  background: color-mix(in srgb, #f87171 18%, transparent);
-  color: #f87171;
+  gap: 8px;
 }
 .cp-icon-btn {
   flex: none;
@@ -564,13 +698,6 @@ code {
 }
 .cp-icon-btn:active:not(:disabled) {
   transform: scale(0.94);
-}
-.cp-mod-fixed {
-  flex: none;
-  width: 96px;
-  text-align: center;
-  color: var(--muted);
-  font-size: clamp(13px, 2.6cqmin, 17px);
 }
 /* Icon of an installed module given as an image file (its manifest's icon). */
 .pkg-icon {
@@ -631,10 +758,16 @@ code {
     border-right: 0;
     border-top: 1px solid var(--line);
   }
-  .dock-foot {
+  .dock-foot,
+  .dock-done {
     margin: 0 0 0 auto;
     width: auto;
     padding: 6px 12px;
+  }
+  .dock-sep {
+    width: 1px;
+    height: 40%;
+    margin: 0 2px;
   }
   .hub-panel {
     left: 0;
@@ -869,11 +1002,16 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+/* Every app: the cards share the height (up to a little more than half of it each), and scroll past that. */
 .home-modules {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-auto-rows: minmax(clamp(110px, 24cqh, 200px), 55cqh);
   gap: var(--pad);
   align-content: center;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .module-card {
   display: flex;
@@ -881,7 +1019,6 @@ code {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: clamp(120px, 55cqh, 420px);
   padding: var(--pad);
   border-radius: var(--radius);
   background: var(--surface);

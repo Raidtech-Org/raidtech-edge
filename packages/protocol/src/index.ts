@@ -115,7 +115,15 @@ export interface DockLayout {
    * (hub 0.11+). Absent: every installed module not in `hidden` is pinned (layouts saved before 0.11).
    */
   pinned?: string[];
+  /**
+   * The apps the user put in the dock under the fixed ones (Home, Edges, Apps), in order, at most DOCK_SLOTS
+   * (hub 0.12+). Absent: taken from `order`, `hidden` and `pinned` (layouts saved before 0.12).
+   */
+  slots?: string[];
 }
+
+/** How many apps the user can add to the dock, under the fixed ones. */
+export const DOCK_SLOTS = 3;
 
 // --- store ----------------------------------------------------------------
 // Modules installed next to the hub, in <dataDir>\modules\<id>\ (manifest.json + files). Hub 0.10+.

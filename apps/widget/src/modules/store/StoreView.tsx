@@ -220,7 +220,7 @@ function Row({
 
 export function StoreView() {
   const s = useStoreState();
-  const { ordered } = useModules();
+  const { all: ordered } = useModules();
   const { go, toast } = useNav();
   const [tab, setTab] = useState<Tab>("discover");
   const [sheet, setSheet] = useState<string>();

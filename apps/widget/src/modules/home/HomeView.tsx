@@ -10,7 +10,8 @@ export function HomeView() {
   const now = useNow();
   const { go } = useNav();
   const stats = useSystemStats();
-  const shortcuts = useModules().visible.filter((m) => m.id !== "home");
+  // Every app, in the dock or not.
+  const shortcuts = useModules().all.filter((m) => m.id !== "home");
 
   return (
     <div class="home">

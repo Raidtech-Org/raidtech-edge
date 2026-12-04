@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from "preact/hooks";
-import { LAUNCHER_ID, MEDIA_ID, STORE_ID, SYSTEM_ID, UI_ID, type DockLayout, type UiSettings } from "@raidtech/protocol";
+import { DOCK_SLOTS, LAUNCHER_ID, MEDIA_ID, STORE_ID, SYSTEM_ID, UI_ID, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { hub } from "../hub.ts";
 import { tr } from "../i18n.ts";
 import { EdgesIcon, GridIcon, HomeIcon, MediaIcon, PulseIcon, StoreIcon } from "../icons.tsx";
@@ -17,8 +17,9 @@ import type { WidgetModule } from "./types.ts";
 export const EDGES_ID = "edges";
 
 /**
- * Modules built into the interface, in their default dock order. Discord and the others are "Edges", installed
- * from the Store: they live in the Edges app, and only the pinned ones get a dock button. To add a built-in one:
+ * Modules built into the interface, in their default order. The `required` ones are fixed at the top of the dock;
+ * the user adds up to DOCK_SLOTS others under them (long press on the dock). Discord and the others are "Edges",
+ * installed from the Store: they live in the Edges app. Every module opens from the home screen. To add a built-in one:
  *   1. create src/modules/<name>/<Name>View.tsx
  *   2. add an entry here (and a hub module in apps/hub if it needs the PC).
  * Installed modules (the hub's modules folder) are added at run time by register() (see ../packages.ts).
@@ -26,8 +27,8 @@ export const EDGES_ID = "edges";
 const builtins: WidgetModule[] = [
   { id: "home", get name() { return tr("Home", "Accueil"); }, icon: HomeIcon, View: HomeView, required: true },
   { id: EDGES_ID, name: "Edges", icon: EdgesIcon, View: EdgesView, useAlert: useEdgesAlert, required: true },
-  { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert, required: true },
-  { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView },
+  { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView, required: true },
+  { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert },
   { id: "media", get name() { return tr("Media", "Média"); }, icon: MediaIcon, hubModule: MEDIA_ID, View: MediaView },
   { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView },
 ].map((m) => Object.assign(withName(m), { source: "builtin" as const }));
@@ -80,38 +81,63 @@ export function edgeModules(layout: DockLayout = dock): WidgetModule[] {
   return orderedModules(layout).filter(isEdge);
 }
 
-/** Ids of the Edges that have their own dock button. Layouts saved before 0.11 pin every Edge not hidden. */
-export function pinnedEdges(layout: DockLayout = dock): string[] {
+/** Home, Edges and Apps: always at the top of the dock, in this order; they cannot be moved or removed. */
+export const isFixed = (m: WidgetModule) => !!m.required;
+
+/** Ids of the Edges that had a dock button before 0.12 (layouts without slots). */
+function legacyPinned(layout: DockLayout): string[] {
   return layout.pinned ?? edgeModules(layout).filter((m) => !layout.hidden.includes(m.id)).map((m) => m.id);
 }
 
-/** The modules shown in the dock and on the home screen: built-in ones not hidden, pinned Edges. */
+/**
+ * Ids of the apps the user put in the dock under the fixed ones, in order (at most DOCK_SLOTS). An id whose
+ * module is not loaded (yet) is kept. Layouts saved before 0.12 keep the first apps they showed.
+ */
+export function dockSlots(layout: DockLayout = dock): string[] {
+  const fixed = (id: string) => builtins.some((b) => b.id === id && b.required);
+  if (layout.slots) return [...new Set(layout.slots)].filter((id) => !fixed(id)).slice(0, DOCK_SLOTS);
+  const pinned = legacyPinned(layout);
+  return orderedModules(layout)
+    .filter((m) => !isFixed(m) && (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id)))
+    .map((m) => m.id)
+    .slice(0, DOCK_SLOTS);
+}
+
+/** The dock: the fixed apps, then the user's (only those loaded). */
 export function visibleModules(layout: DockLayout = dock): WidgetModule[] {
-  const pinned = pinnedEdges(layout);
-  return orderedModules(layout).filter((m) => m.required || (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id)));
+  const all = allModules();
+  const slots = dockSlots(layout).flatMap((id) => all.find((m) => m.id === id) ?? []);
+  return [...all.filter(isFixed), ...slots];
 }
 
-/** Every module that can be opened: the dock's, and every Edge (from the Edges app). */
-export function openableModules(layout: DockLayout = dock): WidgetModule[] {
-  const shown = visibleModules(layout);
-  return orderedModules(layout).filter((m) => shown.includes(m) || isEdge(m));
+/** Every module: all of them open from the home screen. */
+export function openableModules(): WidgetModule[] {
+  return allModules();
 }
 
-/** The same layout with that Edge pinned to the dock or not. */
-export function withPinned(layout: DockLayout, id: string, on: boolean): DockLayout {
-  const pinned = pinnedEdges(layout).filter((x) => x !== id);
-  return {
-    order: orderedModules(layout).map((m) => m.id),
-    hidden: layout.hidden.filter((x) => x !== id),
-    pinned: on ? [...pinned, id] : pinned,
-  };
+/** A dock layout with these apps under the fixed ones. */
+export function withSlots(slots: string[]): DockLayout {
+  const list = [...new Set(slots)].slice(0, DOCK_SLOTS);
+  return { order: list, hidden: [], slots: list };
+}
+
+/** The same dock with that app added (at the end) or removed; null when the dock is full. */
+export function withPinned(layout: DockLayout, id: string, on: boolean): DockLayout | null {
+  const slots = dockSlots(layout).filter((x) => x !== id);
+  if (on && slots.length >= DOCK_SLOTS) return null;
+  return withSlots(on ? [...slots, id] : slots);
 }
 
 export const dockLayout = () => dock;
 
 /** Shows a new layout at once (the hub confirms with a "settings" event). */
 export function setDockLayout(next: DockLayout) {
-  dock = { order: [...next.order], hidden: [...next.hidden], ...(next.pinned ? { pinned: [...next.pinned] } : {}) };
+  dock = {
+    order: [...next.order],
+    hidden: [...next.hidden],
+    ...(next.pinned ? { pinned: [...next.pinned] } : {}),
+    ...(next.slots ? { slots: [...next.slots] } : {}),
+  };
   notify();
 }
 
@@ -142,5 +168,5 @@ export function useModules() {
     listeners.add(bump as () => void);
     return () => void listeners.delete(bump as () => void);
   }, []);
-  return { visible: visibleModules(), ordered: orderedModules(), edges: edgeModules(), openable: openableModules(), pinned: pinnedEdges(), layout: dock };
+  return { visible: visibleModules(), all: allModules(), edges: edgeModules(), openable: openableModules(), pinned: dockSlots(), layout: dock };
 }
