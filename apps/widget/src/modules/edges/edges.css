@@ -127,22 +127,26 @@
   pointer-events: none;
 }
 
-/* Favorite: a small star on the icon. */
+/* Favorite: a yellow star badge across the icon's top-left corner (the alert dot takes the other one). */
 .edge-marks {
   position: absolute;
-  top: calc(var(--s) * 0.06);
-  left: calc(var(--s) * 0.06);
+  top: calc(var(--s) * -0.05);
+  left: calc(var(--s) * -0.05);
   display: grid;
   place-items: center;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.3);
-  color: #fde047;
+  width: clamp(26px, calc(var(--s) * 0.19), 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #fde047, #f59e0b);
+  color: #3a2600;
+  box-shadow:
+    0 0 0 clamp(2px, calc(var(--s) * 0.012), 4px) var(--bg),
+    0 6px 14px rgb(0 0 0 / 0.4);
   pointer-events: none;
 }
 .edge-marks svg {
-  width: clamp(12px, calc(var(--s) * 0.08), 20px);
-  height: clamp(12px, calc(var(--s) * 0.08), 20px);
+  width: 58%;
+  height: 58%;
 }
 
 .edge-name {
@@ -315,7 +319,9 @@
   left: calc(var(--s) * -0.1);
 }
 .edge-key.fav.on {
-  color: #facc15;
+  background: linear-gradient(160deg, #fde047, #f59e0b);
+  border-color: transparent;
+  color: #3a2600;
 }
 .edge-key.fav.on svg {
   animation: edge-star 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
