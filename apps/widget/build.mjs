@@ -1,6 +1,7 @@
 // Builds two things:
 //   dist/widget  the iCUE widget = a tiny loader (packaged once into a .icuewidget)
-//   dist/ui      the real UI bundle (app.js/app.css), served to the loader by Raidtech Edge Hub
+//   dist/ui      the real UI bundle (app.js/app.css), served to the loader by Raidtech Edge Hub,
+//                + index.html, the page the hub shows on the XENEON EDGE in its own window (no iCUE)
 //
 //   node build.mjs        production build
 //   node build.mjs --dev  watch dist/ui (the hub reloads the XENEON EDGE on every change)
@@ -19,6 +20,9 @@ const dev = process.argv.includes("--dev");
 // dist/ui is overwritten in place (not deleted) so the running hub keeps serving it during rebuilds.
 fs.rmSync(widgetOut, { recursive: true, force: true });
 fs.cpSync(path.join(root, "static"), widgetOut, { recursive: true });
+// The page shown by the hub's own window on the XENEON EDGE (no iCUE), next to the bundle it loads.
+fs.mkdirSync(uiOut, { recursive: true });
+fs.copyFileSync(path.join(root, "screen", "index.html"), path.join(uiOut, "index.html"));
 if (dev) fs.copyFileSync(path.join(root, "dev", "preview.html"), path.join(widgetOut, "preview.html"));
 
 /** @type {esbuild.BuildOptions} */

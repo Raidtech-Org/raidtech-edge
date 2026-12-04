@@ -31,7 +31,7 @@ const DEV_FILES: Record<string, string> = {
   "media.ps1": "modules/media/media.ps1",
 };
 
-/** A helper script shipped with the hub (tray.ps1, keys.ps1). */
+/** A helper script shipped with the hub (tray.ps1, keys.ps1, screen/screen.ps1: paths under src/ in dev). */
 export function resourcePath(name: keyof typeof DEV_FILES | string): string {
   if (isExe()) return path.join(resourcesDir(), name);
   return path.join(import.meta.dirname, DEV_FILES[name] ?? name);

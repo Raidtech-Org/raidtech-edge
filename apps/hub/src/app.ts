@@ -15,8 +15,9 @@ import { createUiModule } from "./modules/ui/index.ts";
 import { createUpdateModule } from "./modules/update/index.ts";
 import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
-import { getLang, loadLang, onLangChange, setLang, tr } from "./i18n.ts";
+import { getLang, getSetting, loadLang, onLangChange, saveSetting, setLang, tr } from "./i18n.ts";
 import { isExe, uiDir } from "./runtime.ts";
+import { startScreen, type EdgeScreen } from "./screen/index.ts";
 import { startHub } from "./server.ts";
 import { startTray, type TrayCommand } from "./tray/index.ts";
 import { VERSION } from "./version.ts";
@@ -127,11 +128,22 @@ export async function runHub(opts: RunOptions = {}) {
     throw err;
   }
 
+  // The interface on the XENEON EDGE in the hub's own window (no iCUE needed). On by default.
+  let screen: EdgeScreen | undefined;
+  let screenOn = getSetting<unknown>("edgeScreen", true) !== false;
+  const setScreen = (on: boolean) => {
+    screen?.close();
+    screen = on
+      ? startScreen({ url: `http://localhost:${HUB_PORT}/m/ui/index.html`, dataDir: home, log: log.child("screen") })
+      : undefined;
+  };
+
   let stopping = false;
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
     log.info("shutting down…");
+    screen?.close();
     tray?.close();
     await hub.close();
     process.exit(0);
@@ -140,6 +152,7 @@ export async function runHub(opts: RunOptions = {}) {
   process.on("SIGTERM", shutdown);
 
   if (opts.noTray) return;
+  setScreen(screenOn);
   const onCommand = async (cmd: TrayCommand) => {
     switch (cmd) {
       case "edit-launcher":
@@ -162,6 +175,13 @@ export async function runHub(opts: RunOptions = {}) {
           log.error("cannot change autostart:", err);
         }
         return;
+      case "toggle-screen":
+        screenOn = !screenOn;
+        saveSetting("edgeScreen", screenOn);
+        log.info(`interface on the XENEON EDGE: ${screenOn ? "on" : "off"}`);
+        setScreen(screenOn);
+        tray?.update({ screen: screenOn });
+        return;
       case "lang-en":
       case "lang-fr":
         setLang(cmd === "lang-fr" ? "fr" : "en");
@@ -172,7 +192,7 @@ export async function runHub(opts: RunOptions = {}) {
   };
   tray = startTray(onCommand, log);
   autostart = await isAutostartEnabled();
-  tray?.update({ ...describe(clients), autostart });
+  tray?.update({ ...describe(clients), autostart, screen: screenOn });
   onLangChange((lang) => {
     log.info(`language: ${lang}`);
     tray?.relabel();

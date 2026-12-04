@@ -4,7 +4,8 @@
 //
 // 1. builds the widget UI (apps/widget/dist/ui), embedded so the exe serves it to the XENEON EDGE
 // 2. bundles the hub (src/exe.ts) into one CommonJS file with esbuild
-// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, keys.ps1, front.ps1, media.ps1, UI)
+// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, keys.ps1, front.ps1, media.ps1,
+//    the XENEON EDGE window with its WebView2 DLLs, UI)
 // 4. marks the exe as a GUI program, so it never opens a console window
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
@@ -49,6 +50,11 @@ const assets = {
   "front.ps1": path.join(root, "src", "modules", "launcher", "front.ps1"),
   "media.ps1": path.join(root, "src", "modules", "media", "media.ps1"),
 };
+// The window on the XENEON EDGE: helper script, its C# code and the WebView2 SDK files (DLLs + license).
+const screenDir = path.join(root, "src", "screen");
+for (const f of ["screen.ps1", "EdgeScreen.cs"]) assets[`screen/${f}`] = path.join(screenDir, f);
+for (const f of fs.readdirSync(path.join(screenDir, "webview2")))
+  assets[`screen/webview2/${f}`] = path.join(screenDir, "webview2", f);
 const uiDir = path.join(widget, "dist", "ui");
 for (const f of fs.readdirSync(uiDir)) if (!f.endsWith(".map")) assets[`ui/${f}`] = path.join(uiDir, f);
 

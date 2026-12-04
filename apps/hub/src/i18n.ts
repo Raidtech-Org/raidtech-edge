@@ -32,6 +32,22 @@ export function loadLang(dataDir: string): Lang {
   return lang;
 }
 
+/** Another value saved in settings.json (e.g. "edgeScreen"), or `fallback`. */
+export function getSetting<T>(key: string, fallback: T): T {
+  const v = readSettings()[key];
+  return v === undefined ? fallback : (v as T);
+}
+
+/** Saves a value in settings.json, next to the language. */
+export function saveSetting(key: string, value: unknown) {
+  if (!file) return;
+  try {
+    fs.writeFileSync(file, JSON.stringify({ ...readSettings(), [key]: value }, null, 2) + "\n");
+  } catch {
+    /* the choice still applies until the hub restarts */
+  }
+}
+
 /** Changes and saves the language; listeners are told (tray labels, widgets). */
 export function setLang(next: Lang) {
   const l: Lang = next === "fr" ? "fr" : "en";

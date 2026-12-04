@@ -5,10 +5,11 @@
 > and may change or not work as expected. Feedback and bug reports are welcome in the
 > [issues](https://github.com/raidoudou/raidtech-edge/issues).
 
-**Raidtech Edge** is a **free and open-source iCUE widget** for the **CORSAIR XENEON EDGE** 14.5" touchscreen. It turns
+**Raidtech Edge** is a **free and open-source touch interface** for the **CORSAIR XENEON EDGE** 14.5" touchscreen. It turns
 the Edge into a **Discord control panel** — voice channel, who is speaking, mute / deafen, channels, chat, direct
-messages, soundboard, notifications — controlled by touch, like a Stream Deck for Discord. A small Windows companion app,
-**Raidtech Edge Hub**, does what an iCUE widget cannot do on its own (talk to the Discord app, launch programs, read the system).
+messages, soundboard, notifications — controlled by touch, like a Stream Deck for Discord. A small Windows app,
+**Raidtech Edge Hub**, shows it on the Edge in its own window (**iCUE is not needed**) and does the work (talk to the
+Discord app, launch programs, read the system). It can also run as an iCUE widget.
 
 Everything is **modular**: each feature is a module you add without touching the rest.
 
@@ -46,8 +47,8 @@ settings also turns the island's motion off; streamer mode blurs its messages.
 ## How it works
 
 ```
-┌──────────── XENEON EDGE (iCUE) ────────────┐        ┌──────────── PC ────────────┐
-│  "Raidtech Edge" widget                    │        │  Raidtech Edge Hub         │
+┌──────────── XENEON EDGE ───────────────────┐        ┌──────────── PC ────────────┐
+│  Hub window (WebView2) or iCUE widget      │        │  Raidtech Edge Hub         │
 │  ┌──────┐ ┌──────────────────────────────┐ │  WS    │  ┌──────────────────────┐  │
 │  │ Dock │ │ Active module view           │◄├────────┤► │ Modules: launcher,   │  │
 │  └──────┘ └──────────────────────────────┘ │ :47821 │  │ system, discord…     │  │
@@ -55,7 +56,9 @@ settings also turns the island's motion off; streamer mode blurs its messages.
                                                       └────────────────────────────┘
 ```
 
-- The **widget** (`apps/widget`) is a web page (Preact) running inside iCUE. It displays things and sends actions.
+- The **interface** (`apps/widget`) is a web page (Preact). It displays things and sends actions. The hub shows it on
+  the Edge in its own borderless window (Microsoft WebView2, already part of Windows 10/11), which never takes the focus
+  from your game; it can also be loaded by iCUE as a widget.
 - **Raidtech Edge Hub** (`apps/hub`, the PC app, called "the hub" in the docs) only listens on `localhost:47821` (WebSocket + HTTP for icons and the UI).
 - The **protocol** (`packages/protocol`) defines the messages they exchange.
 
@@ -75,7 +78,7 @@ More modules are planned (temperatures, OBS…): see the [roadmap](docs/ROADMAP.
 
 ## Installation
 
-Requirements: Windows 10/11, CORSAIR iCUE 5.47+, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module.
+Requirements: Windows 10/11, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module. iCUE is optional.
 
 1. Download **`RaidtechEdgeHub.exe`** from the [latest release](https://github.com/raidoudou/raidtech-edge/releases/latest) and run it (nothing else to install: no Node.js, no administrator rights).
    It installs itself for your account in `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, adds itself to the Start menu,
@@ -84,10 +87,19 @@ Requirements: Windows 10/11, CORSAIR iCUE 5.47+, a CORSAIR XENEON EDGE, and the 
    - If it crashes, it restarts by itself (logs: `%APPDATA%\RaidtechEdge\hub.log`).
    - The exe is not signed: Windows SmartScreen may ask for confirmation ("More info" → "Run anyway").
    - `RaidtechEdgeHub.exe --portable` runs it where it is, without installing anything.
-2. An icon appears in the notification area. Right-click: edit apps, Discord settings, open the settings folder,
-   view logs, **Start with Windows**, **Language**, quit. The dot turns green once the widget is connected.
-3. Build the widget: `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
-4. In iCUE (5.47+), XENEON EDGE Widgets section → **+** → pick the `.icuewidget` file.
+2. The interface appears on the XENEON EDGE by itself, in full screen. Touching it never takes the focus from the game
+   or app on your main screen; only a text field (chat, app search) takes the keyboard while you type, then gives the
+   focus back.
+3. An icon appears in the notification area. Right-click: edit apps, Discord settings, open the settings folder,
+   view logs, **Show on the XENEON EDGE (without iCUE)**, **Start with Windows**, **Language**, quit. The dot turns green
+   once the interface is connected.
+
+Touch works without iCUE: the Edge's touchscreen is a standard Windows touchscreen. If touches land on the wrong
+screen, Windows Settings → Display → **Calibrate the screen for pen or touch input** → Setup, and tap the Edge.
+
+**With iCUE instead** (optional): turn off **Show on the XENEON EDGE** in the tray menu, build the widget
+(`pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`), then in iCUE (5.47+), XENEON EDGE Widgets section → **+**
+→ pick the `.icuewidget` file.
 
 Build the exe from source: `pnpm install` then `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe`
 (Node.js 25.5+ needed to build; it is embedded in the exe).
@@ -104,8 +116,8 @@ the tray menu, the hub's messages and every connected widget.
 
 ### Updates
 
-The widget imported in iCUE is only a **loader**: the interface (`app.js`, `app.css`) is served by the hub. To update the
-screen, just rebuild (`pnpm build`, or `pnpm dev` which rebuilds on every save): the hub notices and the Edge reloads by
+The interface (`app.js`, `app.css`) is served by the hub, both to its own window and to the iCUE widget (only a
+**loader**). To update the screen, just rebuild (`pnpm build`, or `pnpm dev` which rebuilds on every save): the hub notices and the Edge reloads by
 itself. Re-import the `.icuewidget` only when `apps/widget/static/` changes (manifest, permissions, iCUE settings).
 
 **Update Raidtech Edge Hub from the Edge**: the time is shown at the bottom of the dock, next to the hub status dot. Tap them
@@ -172,8 +184,12 @@ sounds and answer calls from the Edge's touchscreen.
 **Does it break Discord's terms of service?** No. It only uses Discord's official local RPC, with a Discord application
 you create yourself. It never reads your account token and never runs as a self-bot.
 
-**Does it work with the iCUE Discord widget or the Stream Deck?** It is independent: it is its own iCUE widget for the
-XENEON EDGE and does not need a Stream Deck.
+**Do I need iCUE?** No. Raidtech Edge Hub shows the interface on the Edge in its own window and the Edge's touchscreen
+works without iCUE. Some users see full PC freezes with iCUE's widget renderer on the Edge, which is one reason the hub
+no longer depends on it. Without iCUE you lose iCUE's own features (its widgets, the Edge's settings in iCUE).
+
+**Does it work with the iCUE Discord widget or the Stream Deck?** It is independent: it does not need iCUE's Discord
+widget or a Stream Deck.
 
 **Is it finished?** Not yet: see the warning at the top. Only the Discord module is functional for now.
 

@@ -1,5 +1,27 @@
 # Architecture
 
+## The window on the XENEON EDGE (no iCUE)
+
+Since 0.8.0 the hub shows the interface itself, without iCUE: the `screen` helper (`apps/hub/src/screen/`) is a
+PowerShell/WinForms process, like the tray icon, that compiles `EdgeScreen.cs` at start and opens a borderless, topmost
+WebView2 window over the whole XENEON EDGE. It loads `http://localhost:47821/m/ui/index.html` (`apps/widget/screen/index.html`,
+copied into `dist/ui` by the build), the same bundle as the iCUE widget.
+
+- **Which screen**: the monitor whose EDID id starts with `CRXED` (else the first 2560×720 screen). The window follows
+  display changes and hides while no XENEON EDGE is connected.
+- **Touch**: the Edge's touchscreen is a standard Windows HID touchscreen (`VID_27C0&PID_0859`), so no driver or iCUE is
+  needed. Its other USB device (`VID_1B1C&PID_1D0D`, vendor usage page `FF1B`) only talks to iCUE.
+- **Focus**: the window never activates (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`, `PA_NOACTIVATE`), so touching the Edge does
+  not take the focus from a game. When a text field gets the focus, the page posts `keyboard:on` through
+  `window.chrome.webview` (`apps/widget/src/screen.ts`); the window then activates to receive the keyboard, and on
+  `keyboard:off` gives the focus back to the window that had it.
+- **WebView2**: the runtime ships with Windows 10/11. The SDK files the helper needs
+  (`Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll`, from the
+  `Microsoft.Web.WebView2` NuGet package, BSD license in `webview2/LICENSE.txt`) are in `apps/hub/src/screen/webview2/` and
+  embedded in the exe. The WebView2 profile lives in `%APPDATA%\RaidtechEdge\webview2`.
+- The tray item **Show on the XENEON EDGE** turns it off (`"edgeScreen": false` in `settings.json`), for those who prefer the
+  iCUE widget. The hub restarts the helper when it crashes (up to 5 times per minute).
+
 ## Why two programs?
 
 An iCUE widget is an HTML/JS page running in a Chromium embedded in iCUE (QtWebEngine). It can display things, react to touch (`"interactive": true`) and make `fetch`/WebSocket calls to hosts declared in `manifest.json`. It **cannot** launch a program, read the system or connect to Discord locally, and iCUE does not let a widget open another one.
@@ -48,6 +70,7 @@ apps/
     src/server.ts    HTTP + WebSocket, routing to modules, Origin check
     src/modules/     built-in modules (ui, update, launcher, system, discord)
     src/tray/        tray icon: tray.ps1 (WinForms) driven in JSON over stdin/stdout
+    src/screen/      the window on the XENEON EDGE: screen.ps1 + EdgeScreen.cs (WebView2), webview2/ SDK files
     src/autostart.ts "Start with Windows" (HKCU\…\Run key)
     src/i18n.ts      language (tr, settings.json)
 packages/

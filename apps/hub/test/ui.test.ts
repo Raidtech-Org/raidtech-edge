@@ -48,6 +48,13 @@ test("serves UI files", async () => {
   assert.match(res.type ?? "", /javascript/);
 });
 
+test("serves the standalone page shown on the XENEON EDGE", async () => {
+  fs.writeFileSync(path.join(uiDir, "index.html"), "<!DOCTYPE html><title>t</title>");
+  const res = await get("/m/ui/index.html");
+  assert.equal(res.status, 200);
+  assert.match(res.type ?? "", /text\/html/);
+});
+
 test("blocks path traversal and unknown types", async () => {
   assert.notEqual((await get("/m/ui/../secret.js")).status, 200);
   assert.notEqual((await get("/m/ui/..%2Fsecret.js")).status, 200);

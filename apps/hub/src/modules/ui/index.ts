@@ -7,6 +7,7 @@ import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
 
 const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json",
@@ -21,6 +22,7 @@ const TYPES: Record<string, string> = {
  * The iCUE widget is only a small loader that pulls this bundle from the hub,
  * so a new UI version reaches the XENEON EDGE without re-importing the widget:
  * when files change, every connected widget receives "changed" and reloads.
+ * index.html is the same interface as a standalone page: the hub's own window on the XENEON EDGE (no iCUE).
  */
 /** Files whose change triggers a widget reload. */
 const WATCHED = ["app.js", "app.css"];

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!--
+  The interface on the XENEON EDGE without iCUE: Raidtech Edge Hub serves this page at /m/ui/index.html
+  and shows it in its own window (WebView2) on the XENEON EDGE. Same bundle as the iCUE widget.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Raidtech Edge</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; }
+    #app { height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    try {
+      if (localStorage.getItem("raidtech:lang") === "fr") document.documentElement.lang = "fr";
+    } catch (e) {}
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

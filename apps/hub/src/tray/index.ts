@@ -11,6 +11,7 @@ export type TrayCommand =
   | "open-folder"
   | "open-logs"
   | "toggle-autostart"
+  | "toggle-screen"
   | "lang-en"
   | "lang-fr"
   | "quit";
@@ -20,6 +21,8 @@ export interface TrayState {
   status: string;
   tooltip: string;
   autostart: boolean;
+  /** The interface is shown on the XENEON EDGE by the hub's own window. */
+  screen: boolean;
 }
 
 export interface Tray {
@@ -38,6 +41,7 @@ const labels = () => ({
   folder: tr("Open the settings folder", "Ouvrir le dossier de configuration"),
   logs: tr("View logs", "Voir les journaux"),
   autostart: tr("Start with Windows", "Démarrer avec Windows"),
+  screen: tr("Show on the XENEON EDGE (without iCUE)", "Afficher sur le XENEON EDGE (sans iCUE)"),
   language: tr("Language", "Langue"),
   langEn: "English",
   langFr: "Français",
