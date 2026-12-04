@@ -137,12 +137,19 @@ export function setDockLayout(next: DockLayout) {
     hidden: [...next.hidden],
     ...(next.pinned ? { pinned: [...next.pinned] } : {}),
     ...(next.slots ? { slots: [...next.slots] } : {}),
+    ...(next.edges ? { edges: [...next.edges] } : {}),
+    ...(next.favorites ? { favorites: [...next.favorites] } : {}),
   };
   notify();
 }
 
-/** Shows a new layout at once and has the hub save it (shared by every screen). */
-export function saveDockLayout(next: DockLayout): Promise<unknown> {
+/** Shows a new layout at once and has the hub save it (shared by every screen). The Edges app's order is kept. */
+export function saveDockLayout(layout: DockLayout): Promise<unknown> {
+  const next: DockLayout = {
+    ...layout,
+    ...(!layout.edges && dock.edges ? { edges: dock.edges } : {}),
+    ...(!layout.favorites && dock.favorites ? { favorites: dock.favorites } : {}),
+  };
   setDockLayout(next);
   return hub.request<UiSettings>(UI_ID, "set-settings", { dock: next }, 10_000).catch((e: Error) => {
     hub.request<UiSettings>(UI_ID, "settings").then((s) => s?.dock && setDockLayout(s.dock), () => {});

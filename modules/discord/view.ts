@@ -12,4 +12,5 @@ window.RaidtechEdge!.register({
   useAlert: useDiscordAlert,
   useGlance: useDiscordGlance,
   icon: DiscordIcon,
+  color: "#5865f2",
 });

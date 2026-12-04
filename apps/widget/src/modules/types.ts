@@ -21,6 +21,8 @@ export interface WidgetModule {
    * renders null when there is nothing live. `onOpen` shows this module.
    */
   Island?: ComponentType<{ onOpen(): void }>;
+  /** Brand color (CSS color): tints its tile in the Edges app (default: the accent). */
+  color?: string;
   /** Where it comes from: part of the interface, or installed in the hub's modules folder. */
   source?: "builtin" | "installed";
   /** Fixed at the top of the dock (Home, Edges, Apps): cannot be moved or removed. */
@@ -33,8 +35,20 @@ export type ModuleAlert = boolean | { icon: () => JSX.Element; key: string; labe
 /**
  * Nothing to say (null), a line of text, or a line marked live: something is going on right now (a call, a
  * recording, a timer running). Live Edges show under the "Live" filter of the Edges app.
+ * With `people`, the tile shows `image` (e.g. the server's icon) then as many of their avatars as fit, instead
+ * of the text (which stays as its label).
  */
-export type ModuleGlance = string | { text: string; live?: boolean } | null | undefined;
+export type ModuleGlance =
+  | string
+  | { text: string; live?: boolean; image?: string; people?: GlancePerson[] }
+  | null
+  | undefined;
+
+/** Someone shown on an Edge's tile: avatar URL (absolute), else their initial. */
+export interface GlancePerson {
+  name: string;
+  avatar?: string;
+}
 
 /** What an installed module's view.js gives to window.RaidtechEdge.register(). Name and icon come from its manifest. */
 export interface ModuleRegistration {
@@ -47,4 +61,6 @@ export interface ModuleRegistration {
   /** Line of live state on its tile in the Edges app (SDK 1, Raidtech Edge Hub 0.11+; ignored before). */
   useGlance?: () => ModuleGlance;
   Island?: ComponentType<{ onOpen(): void }>;
+  /** Brand color (CSS color) of its tile in the Edges app (Raidtech Edge Hub 0.12.4+; ignored before). */
+  color?: string;
 }

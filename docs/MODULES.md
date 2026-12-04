@@ -125,15 +125,21 @@ To publish a module, open a pull request on the catalogue repository: the CI che
 
 ```js
 const { preact, "preact/hooks": hooks, "preact/jsx-runtime": jsx, hub, hooks: edgeHooks, i18n, icons, nav, slider } = RaidtechEdge.libs;
-RaidtechEdge.register({ id: "hello", View, Island, useAlert, useGlance, icon }); // name and icon default to the manifest's
+RaidtechEdge.register({ id: "hello", View, Island, useAlert, useGlance, icon, color: "#5865f2" }); // name and icon default to the manifest's
 ```
 
 On screen an installed module is called an **Edge** ("un Edge", "des Edges" in French); the device itself is "the
-Xeneon". Every Edge is in the **Edges** app of the dock and on the home screen; only the ones the user puts in the
-dock (its **+** in edit mode, or a long press on the tile in the Edges app) get their own dock button.
+Xeneon". Every Edge is in the **Edges** app of the dock (as a big app icon, the Store's other Edges after it) and on
+the home screen; only the ones the user puts in the dock (its **+** in edit mode, or ⋯ in the Edges app's
+rearrange mode) get their own dock button.
 
-`useGlance` (optional, hub 0.11+) is a hook that returns one short line for the Edge's tile: `null`, a string, or
+`color` (optional, hub 0.12.4+) is the Edge's brand color: its icon in the Edges app is a rounded square of that
+color (default: the accent).
+
+`useGlance` (optional, hub 0.11+) is a hook that returns one short line for the Edge's icon: `null`, a string, or
 `{ text, live: true }` while something happens right now (a call, a recording): live Edges show under **Live**.
+Hub 0.12.4+: add `image` (absolute URL, e.g. a server's icon) and `people` (`[{ name, avatar? }]`, absolute avatar
+URLs) to show who is there instead of the text (as many avatars as fit, the rest as "+N").
 `useAlert` still drives the red dot: an Edge outside the dock lights up the Edges button instead.
 
 `hub` is the interface's own hub connection (`hub.request`, `hub.on`, `HUB_HTTP`), `i18n` its `tr()` and language.

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
-import { hub } from "../../hub.ts";
+import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { HeadphonesIcon, MicIcon } from "../../icons.tsx";
 import type { ModuleAlert, ModuleGlance } from "../types.ts";
@@ -198,7 +198,12 @@ export function useDiscordGlance(): ModuleGlance {
   const ch = state.channel;
   if (ch) {
     const n = ch.users.length;
-    return { text: `${ch.name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`, live: true };
+    return {
+      text: `${ch.name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`,
+      live: true,
+      image: ch.guildIcon ? HUB_HTTP + ch.guildIcon : undefined,
+      people: ch.users.map((u) => ({ name: u.name, avatar: u.avatar ? HUB_HTTP + u.avatar : undefined })),
+    };
   }
   if (state.unread > 0) return state.unread === 1 ? tr("1 unread", "1 non lu") : tr(`${state.unread} unread`, `${state.unread} non lus`);
   return tr("Not in a voice channel", "Pas en vocal");

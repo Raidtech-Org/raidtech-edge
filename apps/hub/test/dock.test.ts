@@ -18,6 +18,15 @@ test("readDock keeps at most 3 clean dock slots", () => {
   });
 });
 
+test("readDock keeps the Edges app's order and favorites, clean", () => {
+  assert.deepEqual(readDock({ order: [], hidden: [], edges: ["obs", "discord", "obs", "Bad Id"], favorites: ["discord", 4] }), {
+    order: [],
+    hidden: [],
+    edges: ["obs", "discord"],
+    favorites: ["discord"],
+  });
+});
+
 test("readDock leaves pinned out of layouts saved before the Edges app", () => {
   assert.deepEqual(readDock({ order: ["home"], hidden: [] }), { order: ["home"], hidden: [] });
   assert.deepEqual(readDock(null), { order: [], hidden: [] });
