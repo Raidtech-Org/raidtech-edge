@@ -4,7 +4,7 @@ import type { DiscordChannel, DiscordVoiceUser } from "@raidtech/protocol";
 import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
-import { CloseIcon, HangUpIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
+import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
 import { STREAMER } from "./DiscordView.tsx";
 import { useHold } from "./extras.tsx";
@@ -19,6 +19,9 @@ const ignore = () => {};
 const MAX_FACES = 5;
 /** How long the island stays big when someone joins or leaves. */
 const EVENT_MS = 3500;
+/** How long a hidden speaker keeps the first place after their last word. */
+const SPEAKER_HOLD_MS = 2500;
+const NO_USERS: DiscordVoiceUser[] = [];
 
 function Face({ src, name, speaking }: { src?: string; name: string; speaking?: boolean }) {
   return (
@@ -36,7 +39,8 @@ function useVoiceEvent(ch: DiscordChannel | null | undefined) {
   const [evt, setEvt] = useState<VoiceEvent | null>(null);
   useEffect(() => {
     const p = prev.current;
-    const now = new Map((ch?.users ?? []).map((u) => [u.id, u]));    if (ch && p.id === ch.id) {
+    const now = new Map((ch?.users ?? []).map((u) => [u.id, u]));
+    if (ch && p.id === ch.id) {
       const joined = [...now.values()].find((u) => !u.self && !p.users.has(u.id));
       const left = [...p.users.values()].find((u) => !u.self && !now.has(u.id));
       if (joined) setEvt({ key: Date.now(), kind: "join", user: joined });
@@ -54,11 +58,49 @@ function useVoiceEvent(ch: DiscordChannel | null | undefined) {
   return evt;
 }
 
+const isSpeaking = (u: DiscordVoiceUser) => u.speaking && !u.mute && !u.deaf;
+
+/**
+ * The faces the island shows. Someone speaking who would be hidden behind "+N" takes the first
+ * place, and keeps it a moment after their last word so short pauses don't shuffle the faces.
+ */
+function useShownFaces(users: DiscordVoiceUser[]) {
+  // id → when they started speaking (live) or stopped (held), seen at render time.
+  const pinned = useRef(new Map<string, { at: number; live: boolean }>());
+  const [, tick] = useState(0);
+  const now = Date.now();
+  const map = pinned.current;
+  for (const u of users.slice(MAX_FACES)) {
+    const p = map.get(u.id);
+    if (isSpeaking(u)) {
+      if (!p?.live) map.set(u.id, { at: now, live: true });
+    } else if (p?.live) {
+      map.set(u.id, { at: now, live: false });
+    }
+  }
+  for (const [id, p] of map) {
+    const gone = !users.slice(MAX_FACES).some((u) => u.id === id);
+    if (gone || (!p.live && now - p.at > SPEAKER_HOLD_MS)) map.delete(id);
+  }
+  const held = [...map.values()].some((p) => !p.live);
+  useEffect(() => {
+    if (!held) return;
+    const t = setTimeout(() => tick((n) => n + 1), SPEAKER_HOLD_MS + 50);
+    return () => clearTimeout(t);
+  });
+  // Speaking now first (latest to start first), then those just paused, then everyone else in order.
+  const rank = (p: { at: number; live: boolean }) => (p.live ? 2e13 : 0) + p.at;
+  const first = [...map.entries()].sort((a, b) => rank(b[1]) - rank(a[1])).map(([id]) => users.find((u) => u.id === id)!);
+  const rest = users.filter((u) => !first.includes(u));
+  return [...first, ...rest].slice(0, MAX_FACES);
+}
+
 /**
  * Discord while another module is on screen. By priority: an incoming call (Answer / Decline),
  * a DM or mention for a few seconds (tap: read it in Discord), someone joining / leaving the call
  * (the island grows for a moment), else the call itself: faces only (no names), green ring on
- * whoever speaks, mic and hang up (hold).
+ * whoever speaks (a hidden speaker moves to the front), mic (headset when deafened, to undeafen)
+ * and hang up (hold).
  */
 function useIslandView(onOpen: () => void): VNode | null {
   const { state, popups } = useDiscord();
@@ -70,6 +112,7 @@ function useIslandView(onOpen: () => void): VNode | null {
     onHoldStart: () => call("leave").catch(ignore),
   });
   const evt = useVoiceEvent(state?.status === "ready" ? state.channel : null);
+  const faces = useShownFaces(state?.status === "ready" ? (state.channel?.users ?? NO_USERS) : NO_USERS);
   if (state?.status !== "ready") return null;
 
   const ring = state.ringing;
@@ -139,24 +182,30 @@ function useIslandView(onOpen: () => void): VNode | null {
     );
   }
 
-  const faces = ch.users.slice(0, MAX_FACES);
   const more = ch.users.length - faces.length;
   return (
-    <div key="call" class={`island${ch.users.some((u) => u.speaking && !u.mute && !u.deaf) ? " live" : ""}`}>
+    <div key="call" class={`island${ch.users.some(isSpeaking) ? " live" : ""}`}>
       <button class="isl-faces" onClick={onOpen} aria-label={tr(`${ch.users.length} in ${ch.name}: open Discord`, `${ch.users.length} dans ${ch.name} : ouvrir Discord`)}>
         {faces.map((u) => (
-          <Face key={u.id} src={u.avatar} name={u.name} speaking={u.speaking && !u.mute && !u.deaf} />
+          <Face key={u.id} src={u.avatar} name={u.name} speaking={isSpeaking(u)} />
         ))}
         {more > 0 && <span class="isl-more">+{more}</span>}
       </button>
-      <button
-        class={`isl-btn${state.mute ? " danger" : ""}`}
-        onClick={() => call("mute").catch(ignore)}
-        aria-pressed={state.mute}
-        aria-label={state.mute ? tr("Unmute", "Réactiver le micro") : tr("Mute", "Couper le micro")}
-      >
-        <MicIcon off={state.mute} />
-      </button>
+      {state.deaf ? (
+        // Deafened: the button undeafens, so we can get our sound (and mic) back from the island.
+        <button class="isl-btn danger" onClick={() => call("deafen").catch(ignore)} aria-pressed={true} aria-label={tr("Undeafen", "Réactiver le son")}>
+          <HeadphonesIcon off />
+        </button>
+      ) : (
+        <button
+          class={`isl-btn${state.mute ? " danger" : ""}`}
+          onClick={() => call("mute").catch(ignore)}
+          aria-pressed={state.mute}
+          aria-label={state.mute ? tr("Unmute", "Réactiver le micro") : tr("Mute", "Couper le micro")}
+        >
+          <MicIcon off={state.mute} />
+        </button>
+      )}
       <button class={`isl-btn leave${leave.holding ? " holding" : ""}`} aria-label={tr("Hang up (hold)", "Raccrocher (maintenir)")} {...leave.handlers}>
         <HangUpIcon />
       </button>
