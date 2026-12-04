@@ -218,83 +218,179 @@ code {
 
 /*
  * Control panel (Raidtech Edge Hub, updates, settings), opened from the time at the bottom of the dock.
- * Sized for fingers: it takes the whole height of the stage, every control is at least 64 px tall.
+ * Wears the Raidtech Edge Hub identity (logo, violet → cyan gradient, halos, thin borders), whatever module is open.
+ * Sized for fingers (every control is at least 60 px tall) and laid out across the width of the XENEON EDGE:
+ * on the long screen the sections sit side by side, so nothing runs off the bottom.
  */
 .hub-panel-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(5 7 11 / 0.6);
   animation: fade-in 0.15s ease-out;
 }
 .hub-panel {
+  --hp-a: #7c5cff;
+  --hp-b: #22d3ee;
+  --hp-grad: linear-gradient(135deg, var(--hp-a), var(--hp-b));
+  --hp-bg: #0b0d12;
+  --hp-card: rgb(20 24 35 / 0.82);
+  --hp-raised: #1a2030;
+  --hp-border: #2a3142;
+  --hp-edge: #1d2230;
+  --hp-muted: #94a3b8;
+  --hp-gap: clamp(12px, 2.2cqmin, 20px);
   position: absolute;
   left: calc(var(--dock) + 12px);
+  right: var(--pad);
   top: var(--pad);
   bottom: var(--pad);
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 2.5cqmin, 22px);
-  width: min(1280px, calc(100% - var(--dock) - 24px));
-  padding: clamp(16px, 3.5cqmin, 30px);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  box-shadow: 0 16px 60px rgb(0 0 0 / 0.6);
+  gap: var(--hp-gap);
+  padding: clamp(16px, 3cqmin, 28px);
+  border-radius: 24px;
+  border: 1px solid var(--hp-edge);
+  background:
+    radial-gradient(ellipse 40% 75% at 88% 0%, rgb(124 92 255 / 0.24), transparent 70%),
+    radial-gradient(ellipse 30% 60% at 100% 100%, rgb(34 211 238 / 0.14), transparent 70%),
+    linear-gradient(rgb(255 255 255 / 0.028) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.028) 1px, transparent 1px) 0 0 / 60px 60px,
+    var(--hp-bg);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.7);
+  color: #e8ecf4;
+  container-type: inline-size;
   animation: enter 0.18s ease-out;
 }
 .hub-panel-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
+}
+.hub-panel-logo {
+  flex: none;
+  width: clamp(44px, 8cqmin, 60px);
+  height: clamp(44px, 8cqmin, 60px);
+}
+.hub-panel-title {
+  flex: 1;
+  min-width: 0;
 }
 .hub-panel-head h2 {
   margin: 0;
-  font-size: clamp(22px, 5cqmin, 36px);
-  font-weight: 700;
+  font-size: clamp(22px, 4.6cqmin, 34px);
+  font-weight: 800;
   letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.hub-panel-title span {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(14px, 2.6cqmin, 18px);
+  font-weight: 600;
+  background: var(--hp-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .hub-panel-close {
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(56px, 10cqmin, 76px);
+  width: clamp(56px, 10cqmin, 72px);
   aspect-ratio: 1;
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--text);
+  border-radius: 50%;
+  background: var(--hp-card);
+  border: 1px solid var(--hp-border);
+  color: #e8ecf4;
 }
 .hub-panel-close svg {
-  width: 45%;
-  height: 45%;
+  width: 42%;
+  height: 42%;
 }
 .hub-panel-close:active {
   transform: scale(0.94);
 }
+
+/* Narrow slots: one column that scrolls. */
 .cp-body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: clamp(12px, 2.5cqmin, 22px);
+  gap: var(--hp-gap);
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* Wide enough: hub and settings on the left, the dock on the right. */
+@container (width >= 1000px) {
+  .cp-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    /* The tall dock column's extra height goes to the second row, not under the hub. */
+    grid-template-rows: auto 1fr;
+  }
+  .cp-modules {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .cp-settings {
+    align-self: start;
+  }
+}
+/* The long XENEON EDGE: three columns of full height, the dock list in two columns. Nothing scrolls. */
+@container (width >= 1700px) {
+  .cp-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.5fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .cp-modules {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .cp-settings {
+    align-self: stretch;
+  }
+  .cp-card {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .cp-modules .cp-mod-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .cp-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: clamp(16px, 3cqmin, 26px);
-  border-radius: calc(var(--radius) - 4px);
-  background: var(--surface);
+  gap: 16px;
+  padding: clamp(16px, 2.6cqmin, 24px);
+  border-radius: 18px;
+  background: var(--hp-card);
+  border: 1px solid var(--hp-border);
 }
 .cp-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  font-size: clamp(18px, 3.4cqmin, 24px);
-  color: var(--muted);
-  font-weight: 600;
+  color: var(--hp-muted);
+  font-size: clamp(13px, 2.3cqmin, 16px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cp-card h3::before {
+  content: "";
+  width: 4px;
+  height: 1.1em;
+  border-radius: 2px;
+  background: var(--hp-grad);
+}
+.cp-hub-card {
+  background: linear-gradient(160deg, rgb(124 92 255 / 0.16), transparent 55%), var(--hp-card);
 }
 .cp-hub {
   display: flex;
@@ -307,34 +403,35 @@ code {
 }
 .cp-hub strong {
   display: block;
-  font-size: clamp(20px, 4cqmin, 28px);
+  font-size: clamp(20px, 3.8cqmin, 26px);
+  font-weight: 700;
 }
 .cp-hub small {
-  color: var(--muted);
-  font-size: clamp(15px, 2.8cqmin, 20px);
+  color: var(--hp-muted);
+  font-size: clamp(15px, 2.6cqmin, 19px);
 }
 .hub-panel-line {
   margin: 0;
-  font-size: clamp(16px, 3cqmin, 21px);
+  font-size: clamp(16px, 2.8cqmin, 20px);
 }
 .hub-panel-line.error {
   color: #f87171;
 }
 .hub-panel-note {
   margin: 0;
-  color: var(--muted);
-  font-size: clamp(14px, 2.6cqmin, 18px);
+  color: var(--hp-muted);
+  font-size: clamp(14px, 2.5cqmin, 17px);
 }
 .hub-progress {
-  height: 12px;
+  height: 10px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--hp-raised);
   overflow: hidden;
 }
 .hub-progress span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--hp-grad);
   transition: width 0.3s;
 }
 .hub-panel-actions {
@@ -343,16 +440,19 @@ code {
   margin-top: auto;
 }
 .hub-panel-btn {
-  min-height: 68px;
+  min-height: 64px;
   padding: 0 24px;
-  border-radius: 18px;
-  background: var(--surface-2);
-  font-size: clamp(17px, 3.2cqmin, 22px);
+  border-radius: 999px;
+  background: var(--hp-raised);
+  border: 1px solid var(--hp-border);
+  font-size: clamp(16px, 2.9cqmin, 20px);
   font-weight: 600;
 }
 .hub-panel-btn.primary {
-  background: var(--accent);
+  background: var(--hp-grad);
+  border-color: transparent;
   color: #fff;
+  box-shadow: 0 8px 24px rgb(124 92 255 / 0.3);
 }
 .hub-panel-btn:disabled {
   opacity: 0.5;
@@ -364,48 +464,52 @@ code {
   gap: 0;
 }
 .cp-settings h3 {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .cp-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  min-height: 92px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
+  gap: 18px;
+  min-height: 84px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hp-edge);
 }
 .cp-settings h3 + .cp-row {
   border-top: 0;
 }
+.cp-row-text {
+  min-width: 0;
+}
 .cp-row-text strong {
   display: block;
-  font-size: clamp(17px, 3.2cqmin, 22px);
+  font-size: clamp(16px, 3cqmin, 21px);
   font-weight: 600;
 }
 .cp-row-text small {
   display: block;
   margin-top: 4px;
-  color: var(--muted);
-  font-size: clamp(14px, 2.6cqmin, 18px);
+  color: var(--hp-muted);
+  font-size: clamp(13px, 2.4cqmin, 17px);
 }
 .hub-seg {
   display: flex;
   flex: none;
   padding: 4px;
-  border-radius: 18px;
-  background: var(--surface-2);
+  border-radius: 999px;
+  background: var(--hp-bg);
+  border: 1px solid var(--hp-border);
 }
 .hub-seg button {
-  min-height: 60px;
-  min-width: 120px;
-  padding: 0 22px;
-  border-radius: 14px;
-  font-size: clamp(16px, 3cqmin, 20px);
-  color: var(--muted);
+  min-height: 56px;
+  min-width: 112px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: clamp(15px, 2.8cqmin, 19px);
+  color: var(--hp-muted);
 }
 .hub-seg button.on {
-  background: var(--accent);
+  background: var(--hp-grad);
   color: #fff;
   font-weight: 600;
 }
@@ -413,87 +517,96 @@ code {
 .cp-switch {
   position: relative;
   flex: none;
-  width: 104px;
-  height: 60px;
+  width: 100px;
+  height: 58px;
   border-radius: 999px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 2px var(--line);
+  background: var(--hp-bg);
+  box-shadow: inset 0 0 0 1px var(--hp-border);
   transition: background 0.18s;
 }
 .cp-switch span {
   position: absolute;
   top: 6px;
   left: 6px;
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  background: var(--muted);
+  background: #4b5568;
   transition: transform 0.18s cubic-bezier(0.3, 1.3, 0.6, 1), background 0.18s;
 }
 .cp-switch.on {
-  background: var(--accent);
-  box-shadow: none;
+  background: var(--hp-grad);
+  box-shadow: 0 6px 18px rgb(124 92 255 / 0.3);
 }
 .cp-switch.on span {
-  transform: translateX(44px);
+  transform: translateX(42px);
   background: #fff;
 }
 /* Modules: show / hide and order of the dock. */
-.cp-modules {
-  gap: 0;
-}
 .cp-modules-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
 }
 .cp-modules-tools {
   display: flex;
   gap: 10px;
 }
+.cp-mod-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+}
 .cp-mod {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 92px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.cp-modules-head + .cp-mod {
-  border-top: 0;
+  gap: 12px;
+  min-height: 80px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: rgb(11 13 18 / 0.55);
+  border: 1px solid var(--hp-edge);
 }
 .cp-mod .cp-row-text {
   flex: 1;
   min-width: 0;
 }
+.cp-mod .cp-row-text strong,
 .cp-mod .cp-row-text small {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cp-mod.off .cp-mod-icon,
 .cp-mod.off strong {
   opacity: 0.45;
 }
+.cp-mod.error {
+  border-color: rgb(248 113 113 / 0.4);
+}
 .cp-mod.error small {
   color: #f87171;
+  white-space: normal;
 }
 .cp-mod-icon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: var(--surface-2);
-  font-size: 28px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #141823;
+  border: 1px solid var(--hp-border);
+  color: #c4b5fd;
+  font-size: 26px;
   font-weight: 700;
 }
 .cp-mod-icon svg,
 .cp-mod-icon .pkg-icon {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 .cp-mod.error .cp-mod-icon {
   color: #f87171;
@@ -502,14 +615,15 @@ code {
   flex: none;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: var(--surface-2);
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--hp-raised);
+  border: 1px solid var(--hp-border);
 }
 .cp-icon-btn svg {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 .cp-icon-btn:disabled {
   opacity: 0.3;
@@ -519,10 +633,14 @@ code {
 }
 .cp-mod-fixed {
   flex: none;
-  width: 104px;
+  width: 100px;
+  padding: 8px 0;
+  border-radius: 999px;
+  border: 1px solid var(--hp-border);
   text-align: center;
-  color: var(--muted);
-  font-size: clamp(14px, 2.6cqmin, 18px);
+  color: var(--hp-muted);
+  font-size: clamp(13px, 2.4cqmin, 16px);
+  font-weight: 600;
 }
 /* Icon of an installed module given as an image file (its manifest's icon). */
 .pkg-icon {
@@ -593,7 +711,6 @@ code {
     right: var(--pad);
     top: var(--pad);
     bottom: calc(var(--dock) + 12px);
-    width: auto;
   }
 }
 

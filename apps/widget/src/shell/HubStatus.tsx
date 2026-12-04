@@ -96,6 +96,25 @@ function SettingRow({ title, desc, children }: { title: string; desc?: string; c
   );
 }
 
+/** The Raidtech Edge Hub logo (same drawing as resources/icon.svg), at the head of the control panel. */
+function BrandMark() {
+  return (
+    <svg class="hub-panel-logo" viewBox="0 0 128 128" aria-hidden="true">
+      <defs>
+        <linearGradient id="hub-panel-logo-g" x1="0" x2="1" y1="0" y2="1">
+          <stop stop-color="#7c5cff" />
+          <stop offset="1" stop-color="#22d3ee" />
+        </linearGradient>
+      </defs>
+      <rect width="128" height="128" rx="28" fill="#141823" />
+      <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#hub-panel-logo-g)" stroke-width="7" />
+      <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" />
+      <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" opacity=".7" />
+      <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" opacity=".45" />
+    </svg>
+  );
+}
+
 /** The control panel, opened from the time at the bottom of the dock: Raidtech Edge Hub, updates and settings. */
 function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpdateState; onClose(): void }) {
   const { toast } = useNav();
@@ -137,14 +156,18 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
     <div class="hub-panel-backdrop" onClick={onClose}>
       <div class="hub-panel" role="dialog" aria-label={tr("Control panel", "Panneau de contrôle")} onClick={(e) => e.stopPropagation()}>
         <div class="hub-panel-head">
-          <h2>{tr("Control panel", "Panneau de contrôle")}</h2>
+          <BrandMark />
+          <div class="hub-panel-title">
+            <h2>{tr("Control panel", "Panneau de contrôle")}</h2>
+            <span>Raidtech Edge Hub</span>
+          </div>
           <button class="hub-panel-close" onClick={onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
         </div>
 
         <div class="cp-body">
-          <section class="cp-card">
+          <section class="cp-card cp-hub-card">
             <div class="cp-hub">
               <span class={`hub-dot ${status}`} />
               <div>
@@ -279,51 +302,53 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
           </div>
         )}
       </div>
-      {ordered.map((m, i) => {
-        const pkg = m.source === "installed" ? packages.find((p) => p.id === m.id) : undefined;
-        const on = m.required || (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id));
-        return (
-          <div key={m.id} class={`cp-mod${on ? "" : " off"}`}>
-            <span class="cp-mod-icon">
-              <m.icon />
-            </span>
-            <div class="cp-row-text">
-              <strong>{m.name}</strong>
-              <small>
-                {pkg
-                  ? (isEdge(m) ? `Edge · v${pkg.version}` : tr(`Installed · v${pkg.version}`, `Installé · v${pkg.version}`)) +
-                    (pkg.overrides ? tr(" · replaces the built-in one", " · remplace celui intégré") : "") +
-                    (isEdge(m) && !on ? tr(" · in the Edges app", " · dans l'app Edges") : "")
-                  : tr("Built-in", "Intégré")}
-              </small>
+      <div class="cp-mod-list">
+        {ordered.map((m, i) => {
+          const pkg = m.source === "installed" ? packages.find((p) => p.id === m.id) : undefined;
+          const on = m.required || (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id));
+          return (
+            <div key={m.id} class={`cp-mod${on ? "" : " off"}`}>
+              <span class="cp-mod-icon">
+                <m.icon />
+              </span>
+              <div class="cp-row-text">
+                <strong>{m.name}</strong>
+                <small>
+                  {pkg
+                    ? (isEdge(m) ? `Edge · v${pkg.version}` : tr(`Installed · v${pkg.version}`, `Installé · v${pkg.version}`)) +
+                      (pkg.overrides ? tr(" · replaces the built-in one", " · remplace celui intégré") : "") +
+                      (isEdge(m) && !on ? tr(" · in the Edges app", " · dans l'app Edges") : "")
+                    : tr("Built-in", "Intégré")}
+                </small>
+              </div>
+              <button class="cp-icon-btn" disabled={i === 0} onClick={() => move(m.id, -1)} aria-label={tr(`Move ${m.name} up`, `Monter ${m.name}`)}>
+                <UpIcon />
+              </button>
+              <button class="cp-icon-btn" disabled={i === ordered.length - 1} onClick={() => move(m.id, 1)} aria-label={tr(`Move ${m.name} down`, `Descendre ${m.name}`)}>
+                <DownIcon />
+              </button>
+              {m.required ? (
+                <span class="cp-mod-fixed">{tr("Always", "Toujours")}</span>
+              ) : (
+                <Switch
+                  on={on}
+                  label={isEdge(m) ? tr(`Pin ${m.name} to the dock`, `Épingler ${m.name} au dock`) : tr(`Show ${m.name} in the dock`, `Afficher ${m.name} dans le dock`)}
+                  onChange={(v) => show(m, v)}
+                />
+              )}
             </div>
-            <button class="cp-icon-btn" disabled={i === 0} onClick={() => move(m.id, -1)} aria-label={tr(`Move ${m.name} up`, `Monter ${m.name}`)}>
-              <UpIcon />
-            </button>
-            <button class="cp-icon-btn" disabled={i === ordered.length - 1} onClick={() => move(m.id, 1)} aria-label={tr(`Move ${m.name} down`, `Descendre ${m.name}`)}>
-              <DownIcon />
-            </button>
-            {m.required ? (
-              <span class="cp-mod-fixed">{tr("Always", "Toujours")}</span>
-            ) : (
-              <Switch
-                on={on}
-                label={isEdge(m) ? tr(`Pin ${m.name} to the dock`, `Épingler ${m.name} au dock`) : tr(`Show ${m.name} in the dock`, `Afficher ${m.name} dans le dock`)}
-                onChange={(v) => show(m, v)}
-              />
-            )}
+          );
+        })}
+        {broken.map((p) => (
+          <div key={`err:${p.id}`} class="cp-mod error">
+            <span class="cp-mod-icon">!</span>
+            <div class="cp-row-text">
+              <strong>{localText(p.name) || p.id}</strong>
+              <small>{p.error}</small>
+            </div>
           </div>
-        );
-      })}
-      {broken.map((p) => (
-        <div key={`err:${p.id}`} class="cp-mod error">
-          <span class="cp-mod-icon">!</span>
-          <div class="cp-row-text">
-            <strong>{localText(p.name) || p.id}</strong>
-            <small>{p.error}</small>
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </section>
   );
 }
