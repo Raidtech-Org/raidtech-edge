@@ -13,7 +13,7 @@ export function ArcIsland({ onOpen }: { onOpen(): void }) {
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="arc-isl-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}</span>
         <span class="arc-isl-text">
-          <strong>{e.name}</strong>
+          <strong>{e.label}</strong>
           <small>
             {e.map} · {left > 0 ? tr(`starts in ${countdown(left)}`, `commence dans ${countdown(left)}`) : tr("starting now", "commence maintenant")}
           </small>

@@ -203,6 +203,18 @@
   color: var(--muted);
   font-size: clamp(12px, 2.5cqmin, 16px);
 }
+.arc-major {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, #ef4444 22%, transparent);
+  color: #fca5a5;
+  font-style: normal;
+  font-size: 0.82em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
 .arc-card-star {
   flex: none;
   width: 22px;

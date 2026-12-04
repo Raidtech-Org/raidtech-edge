@@ -1,37 +1,52 @@
-// PC side of the ARC Raiders Edge: downloads the map conditions schedule from MetaForge, keeps it (and the
-// event pictures) in modules-data\arc-raiders, and keeps the region and favorites shared by every screen.
+// PC side of the ARC Raiders Edge: downloads the map conditions schedule, keeps it (and the event pictures) in
+// modules-data\arc-raiders, and keeps the region and favorites shared by every screen.
 //
-// MetaForge: https://metaforge.app/arc-raiders/api (free tier: 20 requests a minute, credit required, the
-// endpoint may change: we cache and only ask every 30 minutes).
+// Sources, in order:
+// - ARC Tracker, https://arctracker.io/api/map-events?region=… (the next 24 hours by UTC hour, with the game's
+//   names in every language and minor/major). Public, not in their API docs: it may change.
+// - MetaForge, https://metaforge.app/api/arc-raiders/events-schedule?region=… (about a day and a half), when ARC
+//   Tracker fails or has no schedule. Free tier: 20 requests a minute, credit required.
+// We only ask every 30 minutes and keep the last schedule.
 import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { tr } from "../../apps/hub/src/i18n.ts";
+import { getLang, onLangChange, tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
-import { ARC_ID, ARC_REGIONS, type ArcEvent, type ArcRegion, type ArcState } from "./types.ts";
+import { ARC_ID, ARC_REGIONS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState } from "./types.ts";
 
-const API = "https://metaforge.app/api/arc-raiders/events-schedule";
-/** Pictures are only fetched from there. */
-const ICON_HOST = "static.metaforge.app";
+const ARCTRACKER = "https://arctracker.io/api/map-events";
+const METAFORGE = "https://metaforge.app/api/arc-raiders/events-schedule";
+/** Pictures are only fetched from there (prefix of the file name we serve them under). */
+const ICON_HOSTS: Record<string, string> = { "cdn.arctracker.io": "at", "static.metaforge.app": "mf" };
 const REFRESH_MS = 30 * 60_000;
 /** After a failure, try again sooner. */
 const RETRY_MS = 5 * 60_000;
+const HOUR = 3600_000;
 /** Kept and sent to the Edge: the hour in progress and the next day. */
-const AHEAD_MS = 26 * 3600_000;
-const ICON_FILE = /^[a-z0-9][a-z0-9_.-]{0,80}\.(webp|png|jpe?g)$/i;
+const AHEAD_MS = 26 * HOUR;
+const ICON_FILE = /^(at|mf)-[a-z0-9][a-z0-9_.-]{0,80}\.(webp|png|jpe?g)$/i;
+const UA = "RaidtechEdge-ARC/1.1";
 
-interface RawEvent {
-  name?: unknown;
-  map?: unknown;
-  icon?: unknown;
-  startTime?: unknown;
-  endTime?: unknown;
+/** A condition in one hour, whatever the source. */
+interface Slot {
+  name: string;
+  mapId: string;
+  start: number;
+  end: number;
+  iconUrl: string | null;
 }
 
 interface Cache {
   region: ArcRegion;
+  source: ArcSource;
   fetchedAt: number;
-  events: (Omit<ArcEvent, "icon"> & { iconUrl: string | null })[];
+  events: Slot[];
+}
+
+/** Names in the game's languages and categories, learnt from ARC Tracker (kept for when MetaForge is used). */
+interface Labels {
+  events: Record<string, { fr?: string; category?: "major" | "minor"; icon?: string }>;
+  maps: Record<string, { en?: string; fr?: string }>;
 }
 
 interface Settings {
@@ -39,7 +54,43 @@ interface Settings {
   favorites?: string[];
 }
 
+/** What we know without ARC Tracker (from its data, December 2026). */
+const BASE_LABELS: Labels = {
+  maps: {
+    "dam-battleground": { en: "Dam Battlegrounds", fr: "Champ de bataille du Barrage" },
+    "the-spaceport": { en: "Spaceport", fr: "Port spatial" },
+    "buried-city": { en: "Buried City", fr: "Ville enfouie" },
+    "blue-gate": { en: "Blue Gate", fr: "Portail bleu" },
+    "stella-montis": { en: "Stella Montis", fr: "Stella Montis" },
+    "riven-tides": { en: "Riven Tides", fr: "Riven Tides" },
+    "pendola-pass": { en: "Pendola Pass", fr: "Pendola Pass" },
+  },
+  events: {
+    "Night Raid": { fr: "Raid nocturne", category: "major" },
+    "Close Scrutiny": { fr: "Examen minutieux", category: "major" },
+    Hurricane: { fr: "Ouragan", category: "major" },
+    "ARC Frigate": { fr: "Frégate ARC", category: "major" },
+    "Electromagnetic Storm": { fr: "Tempête électromagnétique", category: "major" },
+    "Cold Snap": { fr: "Vague de froid", category: "major" },
+    "Locked Gate": { fr: "Portail verrouillé", category: "major" },
+    "Hidden Bunker": { fr: "Bunker caché", category: "major" },
+    Matriarch: { fr: "Matriarche", category: "minor" },
+    Harvester: { fr: "Récolteur", category: "minor" },
+    "Husk Graveyard": { fr: "Cimetière d'épaves", category: "minor" },
+    "Uncovered Caches": { fr: "Caches de raider", category: "minor" },
+    "Launch Tower Loot": { fr: "Butin de la tour de lancement", category: "minor" },
+    "Bird City": { fr: "Cité des Oiseaux", category: "minor" },
+    Redirection: { fr: "Redirection", category: "minor" },
+  },
+};
+
+/** MetaForge's map names → ARC Tracker's ids (the others are the name in lower case with dashes). */
+const METAFORGE_MAPS: Record<string, string> = { Dam: "dam-battleground", Spaceport: "the-spaceport" };
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const mapIdOf = (name: string) => METAFORGE_MAPS[name] ?? slug(name);
+
 const isRegion = (v: unknown): v is ArcRegion => typeof v === "string" && (ARC_REGIONS as readonly string[]).includes(v);
+const str = (v: unknown, max = 60) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 
 function readJson<T>(file: string): T | undefined {
   try {
@@ -56,71 +107,187 @@ function writeJson(file: string, value: unknown) {
   fs.renameSync(tmp, file);
 }
 
-/** The picture's file name, if it is one of MetaForge's (else no picture). */
-function iconFile(url: string | null): string | null {
+/** The name we serve a picture under, if it comes from one of the two sources (else no picture). */
+function iconFile(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
     const u = new URL(url);
-    const file = path.posix.basename(u.pathname);
-    return u.protocol === "https:" && u.hostname === ICON_HOST && ICON_FILE.test(file) ? file : null;
+    const prefix = ICON_HOSTS[u.hostname];
+    const file = `${prefix}-${path.posix.basename(u.pathname)}`;
+    return u.protocol === "https:" && prefix && ICON_FILE.test(file) ? file : null;
   } catch {
     return null;
   }
 }
 
-function parse(raw: unknown): Cache["events"] {
-  const list = (raw as { data?: unknown })?.data;
-  if (!Array.isArray(list)) throw new Error(tr("unexpected answer from MetaForge", "réponse inattendue de MetaForge"));
-  const out: Cache["events"] = [];
-  for (const e of list as RawEvent[]) {
-    if (typeof e?.name !== "string" || typeof e.map !== "string") continue;
-    const start = Number(e.startTime);
-    const end = Number(e.endTime);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    out.push({ name: e.name.slice(0, 60), map: e.map.slice(0, 60), start, end, iconUrl: typeof e.icon === "string" ? e.icon : null });
-  }
-  return out.sort((a, b) => a.start - b.start || a.map.localeCompare(b.map));
+async function getJson(url: string): Promise<unknown> {
+  const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
 }
+
+const reason = (err: unknown) =>
+  err instanceof Error && err.name === "TimeoutError" ? tr("not responding", "ne répond pas") : err instanceof Error ? err.message : String(err);
+
+/**
+ * ARC Tracker: `fullRotation` gives, for each UTC hour, each map's minor and major condition ("None" when there is
+ * none) for the next 24 hours from the hour in progress (`currentHour`). Also learns names and categories.
+ */
+function fromArcTracker(raw: unknown, labels: Labels): Slot[] {
+  const r = raw as {
+    currentHour?: unknown;
+    scheduleAvailable?: unknown;
+    fullRotation?: unknown;
+    eventTypes?: Record<string, { displayName?: unknown; icon?: unknown; category?: unknown; localizations?: Record<string, unknown> }>;
+    maps?: Record<string, { displayName?: unknown; localizations?: Record<string, unknown> }>;
+  };
+  if (r?.scheduleAvailable === false) return [];
+  if (!Array.isArray(r?.fullRotation) || typeof r.currentHour !== "number") throw new Error(tr("unexpected answer", "réponse inattendue"));
+
+  const icons: Record<string, string> = {};
+  for (const t of Object.values(r.eventTypes ?? {})) {
+    const en = str(t?.displayName);
+    if (!en || en === "None") continue;
+    const icon = str(t.icon, 300);
+    if (icon) icons[en] = icon;
+    const category = t.category === "major" || t.category === "minor" ? t.category : undefined;
+    labels.events[en] = { ...labels.events[en], fr: str(t.localizations?.fr) ?? labels.events[en]?.fr, category: category ?? labels.events[en]?.category, icon };
+  }
+  for (const [id, m] of Object.entries(r.maps ?? {})) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) continue;
+    labels.maps[id] = {
+      en: str(m?.localizations?.en) ?? str(m?.displayName) ?? labels.maps[id]?.en,
+      fr: str(m?.localizations?.fr) ?? labels.maps[id]?.fr,
+    };
+  }
+
+  // The hour in progress, in UTC, as ARC Tracker counts it (our clock may be a little off around the hour).
+  const now = Date.now();
+  let base = Math.floor(now / HOUR) * HOUR;
+  const drift = (((r.currentHour - new Date(base).getUTCHours()) % 24) + 24) % 24;
+  if (drift === 1) base += HOUR;
+  else if (drift === 23) base -= HOUR;
+
+  const out: Slot[] = [];
+  for (const h of r.fullRotation as { hour?: unknown; maps?: Record<string, { minor?: unknown; major?: unknown }> }[]) {
+    if (typeof h?.hour !== "number" || h.hour < 0 || h.hour > 23 || !h.maps) continue;
+    const start = base + (((h.hour - r.currentHour + 24) % 24) * HOUR);
+    for (const [mapId, m] of Object.entries(h.maps)) {
+      if (!/^[a-z0-9-]{1,40}$/.test(mapId)) continue;
+      for (const kind of ["major", "minor"] as const) {
+        const name = str(m?.[kind]);
+        if (!name || name === "None") continue;
+        out.push({ name, mapId, start, end: start + HOUR, iconUrl: icons[name] ?? null });
+      }
+    }
+  }
+  return out;
+}
+
+function fromMetaForge(raw: unknown): Slot[] {
+  const list = (raw as { data?: unknown })?.data;
+  if (!Array.isArray(list)) throw new Error(tr("unexpected answer", "réponse inattendue"));
+  const out: Slot[] = [];
+  for (const e of list as { name?: unknown; map?: unknown; icon?: unknown; startTime?: unknown; endTime?: unknown }[]) {
+    const name = str(e?.name);
+    const map = str(e?.map);
+    const start = Number(e?.startTime);
+    const end = Number(e?.endTime);
+    if (!name || !map || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    out.push({ name, mapId: mapIdOf(map), start, end, iconUrl: str(e.icon, 300) ?? null });
+  }
+  return out;
+}
+
+const sortSlots = (s: Slot[]) => s.sort((a, b) => a.start - b.start || a.mapId.localeCompare(b.mapId) || a.name.localeCompare(b.name));
 
 export default function createArcRaidersModule(): HubModule {
   let ctx: ModuleContext;
   let settings: Required<Settings> = { region: "europe", favorites: [] };
   let cache: Cache | undefined;
+  let labels: Labels = structuredClone(BASE_LABELS);
   let error: string | null = null;
   let timer: NodeJS.Timeout | undefined;
   let inflight: Promise<void> | undefined;
-  /** Picture file → its MetaForge URL (only these are served). */
+  let offLang: (() => void) | undefined;
+  /** Served picture name → its URL (only these are served). */
   const icons = new Map<string, string>();
 
   const file = (name: string) => path.join(ctx.dir, name);
 
+  const eventLabel = (name: string) => (getLang() === "fr" && labels.events[name]?.fr) || name;
+  const mapLabel = (id: string) => {
+    const m = labels.maps[id];
+    return (getLang() === "fr" ? m?.fr : undefined) || m?.en || id.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  };
+
   function state(): ArcState {
     const now = Date.now();
-    const all = cache?.region === settings.region ? cache.events : [];
+    const mine = cache?.region === settings.region ? cache : undefined;
+    const all = mine?.events ?? [];
     const events: ArcEvent[] = all
       .filter((e) => e.end > now && e.start < now + AHEAD_MS)
-      .map(({ iconUrl, ...e }) => {
-        const f = iconFile(iconUrl);
-        return { ...e, icon: f ? `/m/${ARC_ID}/icon/${f}` : null };
+      .map((e) => {
+        const f = iconFile(e.iconUrl ?? labels.events[e.name]?.icon);
+        return {
+          name: e.name,
+          label: eventLabel(e.name),
+          mapId: e.mapId,
+          map: mapLabel(e.mapId),
+          category: labels.events[e.name]?.category ?? null,
+          icon: f ? `/m/${ARC_ID}/icon/${f}` : null,
+          start: e.start,
+          end: e.end,
+        };
       });
-    const sorted = (k: "map" | "name") => [...new Set(all.map((e) => e[k]))].sort((a, b) => a.localeCompare(b));
+    const choices = (ids: Iterable<string>, label: (id: string) => string): ArcChoice[] =>
+      [...new Set(ids)].map((id) => ({ id, label: label(id) })).sort((a, b) => a.label.localeCompare(b.label));
     return {
       region: settings.region,
       favorites: settings.favorites,
       events,
-      maps: sorted("map"),
-      names: sorted("name"),
-      fetchedAt: cache?.region === settings.region ? cache.fetchedAt : null,
+      maps: choices([...Object.keys(labels.maps), ...all.map((e) => e.mapId)], mapLabel),
+      // Conditions in the schedule, and the favorite ones even if they are not in it right now.
+      names: choices(
+        [...all.map((e) => e.name), ...settings.favorites.filter((f) => f.startsWith("event:")).map((f) => f.slice(6))],
+        eventLabel,
+      ),
+      source: mine?.source ?? null,
+      fetchedAt: mine?.fetchedAt ?? null,
       error,
     };
   }
 
   const push = () => ctx.broadcast("state", state());
 
-  function remember(c: Cache) {
-    for (const e of c.events) {
-      const f = iconFile(e.iconUrl);
-      if (f && e.iconUrl) icons.set(f, e.iconUrl);
+  function remember(slots: Slot[]) {
+    for (const url of [...slots.map((e) => e.iconUrl), ...Object.values(labels.events).map((e) => e.icon)]) {
+      const f = iconFile(url);
+      if (f && url) icons.set(f, url);
+    }
+  }
+
+  /** ARC Tracker, else MetaForge. Throws with both reasons when neither has a schedule. */
+  async function download(region: ArcRegion): Promise<{ source: ArcSource; events: Slot[] }> {
+    const q = `?region=${encodeURIComponent(region)}`;
+    let first: string;
+    try {
+      const learnt = structuredClone(labels);
+      const events = fromArcTracker(await getJson(ARCTRACKER + q), learnt);
+      labels = learnt;
+      writeJson(file("labels.json"), labels);
+      if (events.length) return { source: "arctracker", events };
+      first = tr("no schedule", "pas de planning");
+    } catch (err) {
+      first = reason(err);
+    }
+    ctx.log.warn(`ARC Tracker: ${first}; trying MetaForge`);
+    try {
+      const events = fromMetaForge(await getJson(METAFORGE + q));
+      if (events.length) return { source: "metaforge", events };
+      throw new Error(tr("no schedule", "pas de planning"));
+    } catch (err) {
+      throw new Error(`ARC Tracker: ${first} · MetaForge: ${reason(err)}`);
     }
   }
 
@@ -129,22 +296,14 @@ export default function createArcRaidersModule(): HubModule {
     const region = settings.region;
     inflight = (async () => {
       try {
-        const res = await fetch(`${API}?region=${encodeURIComponent(region)}`, {
-          headers: { Accept: "application/json", "User-Agent": "RaidtechEdge-ARC/1.0" },
-          signal: AbortSignal.timeout(20_000),
-        });
-        if (!res.ok) throw new Error(`MetaForge: HTTP ${res.status}`);
-        const events = parse(await res.json());
-        if (!events.length) throw new Error(tr("MetaForge sent an empty schedule", "MetaForge a envoyé un planning vide"));
+        const { source, events } = await download(region);
         if (region !== settings.region) return; // changed meanwhile: that one fetches its own
-        cache = { region, fetchedAt: Date.now(), events };
-        remember(cache);
+        cache = { region, source, fetchedAt: Date.now(), events: sortSlots(events) };
+        remember(cache.events);
         writeJson(file("schedule.json"), cache);
         error = null;
       } catch (err) {
-        error = err instanceof Error && err.name === "TimeoutError"
-          ? tr("MetaForge is not responding", "MetaForge ne répond pas")
-          : err instanceof Error ? err.message : String(err);
+        error = err instanceof Error ? err.message : String(err);
         ctx.log.warn("schedule download failed:", error);
       } finally {
         inflight = undefined;
@@ -163,7 +322,7 @@ export default function createArcRaidersModule(): HubModule {
     let wait = error ? RETRY_MS : REFRESH_MS;
     if (cache) {
       const last = cache.events.at(-1)?.end ?? 0;
-      if (last - Date.now() < 6 * 3600_000) wait = Math.min(wait, RETRY_MS);
+      if (last - Date.now() < 6 * HOUR) wait = Math.min(wait, RETRY_MS);
     }
     timer = setTimeout(() => void fetchSchedule(), wait);
     timer.unref?.();
@@ -182,7 +341,7 @@ export default function createArcRaidersModule(): HubModule {
     try {
       body = fs.readFileSync(local);
     } catch {
-      const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+      const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
       if (!r?.ok) return false;
       body = Buffer.from(await r.arrayBuffer());
       if (body.length > 2 * 1024 * 1024) return false;
@@ -195,27 +354,39 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.0.0" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.1.0" },
 
     start(context) {
       ctx = context;
       const saved = readJson<Settings>(file("settings.json"));
       if (saved) {
         if (isRegion(saved.region)) settings.region = saved.region;
-        if (Array.isArray(saved.favorites)) settings.favorites = saved.favorites.filter((f) => typeof f === "string").slice(0, 100);
+        if (Array.isArray(saved.favorites)) {
+          // 1.0 kept maps by MetaForge's name ("map:Dam"): now by id.
+          const favs = saved.favorites
+            .filter((f): f is string => typeof f === "string")
+            .map((f) => (f.startsWith("map:") && !/^map:[a-z0-9-]+$/.test(f) ? `map:${mapIdOf(f.slice(4))}` : f));
+          settings.favorites = [...new Set(favs)].slice(0, 100);
+          if (favs.join() !== saved.favorites.join()) saveSettings();
+        }
       }
+      const l = readJson<Labels>(file("labels.json"));
+      if (l?.events && l.maps) labels = { events: { ...labels.events, ...l.events }, maps: { ...labels.maps, ...l.maps } };
       const c = readJson<Cache>(file("schedule.json"));
-      if (c && isRegion(c.region) && Array.isArray(c.events)) {
+      // 1.0's cache had no source nor map ids: download again.
+      if (c && isRegion(c.region) && Array.isArray(c.events) && c.source && c.events.every((e) => typeof e.mapId === "string")) {
         cache = c;
-        remember(c);
+        remember(c.events);
       }
       const fresh = cache?.region === settings.region && Date.now() - cache.fetchedAt < REFRESH_MS;
       if (fresh) schedule();
       else void fetchSchedule();
+      offLang = onLangChange(push);
     },
 
     stop() {
       clearTimeout(timer);
+      offLang?.();
     },
 
     async handle(action, payload) {
@@ -238,7 +409,7 @@ export default function createArcRaidersModule(): HubModule {
         }
         case "favorite": {
           const key = p.key;
-          if (typeof key !== "string" || !/^(map|event):.{1,60}$/.test(key))
+          if (typeof key !== "string" || !/^(map:[a-z0-9-]{1,40}|event:.{1,60})$/.test(key))
             throw new ModuleError(tr("invalid favorite", "favori invalide"));
           const on = typeof p.on === "boolean" ? p.on : !settings.favorites.includes(key);
           settings.favorites = on

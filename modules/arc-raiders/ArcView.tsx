@@ -14,10 +14,13 @@ const HOURS = 12;
 function EventCard({ e, fav, onTap }: { e: ArcEvent; fav: boolean; onTap(): void }) {
   return (
     <button class={`arc-card${fav ? " fav" : ""}`} onClick={onTap}>
-      <span class="arc-card-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <span>{e.name.slice(0, 1)}</span>}</span>
+      <span class="arc-card-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <span>{e.label.slice(0, 1)}</span>}</span>
       <span class="arc-card-text">
-        <strong>{e.name}</strong>
-        <small>{e.map}</small>
+        <strong>{e.label}</strong>
+        <small>
+          {e.category === "major" && <em class="arc-major">{tr("Major", "Majeure")}</em>}
+          {e.map}
+        </small>
       </span>
       {fav && (
         <span class="arc-card-star">
@@ -43,7 +46,7 @@ function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: n
     const key = favEvent(e.name);
     const on = !s.favorites.includes(key);
     arcRequest("favorite", { key, on }).then(
-      () => toast(on ? tr(`${e.name}: reminder on`, `${e.name} : rappel activé`) : tr(`${e.name}: reminder off`, `${e.name} : rappel désactivé`)),
+      () => toast(on ? tr(`${e.label}: reminder on`, `${e.label} : rappel activé`) : tr(`${e.label}: reminder off`, `${e.label} : rappel désactivé`)),
       (err: Error) => toast(err.message, "error"),
     );
   };
@@ -82,7 +85,7 @@ function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: n
             </header>
             <div class="arc-slot-list">
               {list.map((e) => (
-                <EventCard key={`${e.map}|${e.name}`} e={e} fav={isFavorite(s.favorites, e)} onTap={() => toggle(e)} />
+                <EventCard key={`${e.mapId}|${e.name}`} e={e} fav={isFavorite(s.favorites, e)} onTap={() => toggle(e)} />
               ))}
             </div>
           </section>
@@ -120,12 +123,12 @@ function Settings({ s }: { s: ArcState }) {
       <section>
         <h2>{tr("Favorite maps", "Cartes favorites")}</h2>
         <p>{tr("Every condition on these maps gets a reminder 5 minutes before it starts.", "Chaque condition sur ces cartes a un rappel 5 minutes avant de commencer.")}</p>
-        <div class="arc-chips">{s.maps.map((m) => chip(favMap(m), m))}</div>
+        <div class="arc-chips">{s.maps.map((m) => chip(favMap(m.id), m.label))}</div>
       </section>
       <section>
         <h2>{tr("Favorite conditions", "Conditions favorites")}</h2>
         <p>{tr("A reminder 5 minutes before, on any map.", "Un rappel 5 minutes avant, sur n'importe quelle carte.")}</p>
-        <div class="arc-chips">{s.names.map((n) => chip(favEvent(n), n))}</div>
+        <div class="arc-chips">{s.names.map((n) => chip(favEvent(n.id), n.label))}</div>
       </section>
     </div>
   );
@@ -197,7 +200,11 @@ export function ArcView() {
         </div>
       )}
       <div class="arc-credit">
-        {tr("Data: MetaForge · metaforge.app/arc-raiders · Unofficial, not affiliated with Embark Studios", "Données : MetaForge · metaforge.app/arc-raiders · Non officiel, sans lien avec Embark Studios")}
+        {s.source === "metaforge"
+          ? tr("Data: MetaForge · metaforge.app/arc-raiders (ARC Tracker unavailable)", "Données : MetaForge · metaforge.app/arc-raiders (ARC Tracker indisponible)")
+          : tr("Data: ARC Tracker · arctracker.io", "Données : ARC Tracker · arctracker.io")}
+        {" · "}
+        {tr("Unofficial, not affiliated with Embark Studios", "Non officiel, sans lien avec Embark Studios")}
       </div>
     </div>
   );

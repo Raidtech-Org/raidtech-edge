@@ -60,7 +60,7 @@ export const arcRequest = (action: string, payload?: unknown) =>
 
 /** Reminders closed by hand (until the page reloads). */
 const dismissed = new Set<string>();
-export const eventKey = (e: ArcEvent) => `${e.map}|${e.name}|${e.start}`;
+export const eventKey = (e: ArcEvent) => `${e.mapId}|${e.name}|${e.start}`;
 export function dismiss(e: ArcEvent) {
   dismissed.add(eventKey(e));
   emit();
@@ -113,9 +113,9 @@ export function useArcGlance() {
   if (!s.events.length) return s.error ? tr("Schedule unavailable", "Planning indisponible") : null;
   const favs = s.events.filter((e) => isFavorite(s.favorites, e));
   const live = favs.find((e) => e.start <= now && e.end > now);
-  if (live) return { text: tr(`${live.name} · ${live.map} · ${span(live.end - now)} left`, `${live.name} · ${live.map} · encore ${span(live.end - now)}`), live: true };
+  if (live) return { text: tr(`${live.label} · ${live.map} · ${span(live.end - now)} left`, `${live.label} · ${live.map} · encore ${span(live.end - now)}`), live: true };
   const next = favs.find((e) => e.start > now);
-  if (next) return tr(`${next.name} · ${next.map} in ${span(next.start - now)}`, `${next.name} · ${next.map} dans ${span(next.start - now)}`);
+  if (next) return tr(`${next.label} · ${next.map} in ${span(next.start - now)}`, `${next.label} · ${next.map} dans ${span(next.start - now)}`);
   const on = s.events.filter((e) => e.start <= now && e.end > now).length;
   return on === 1 ? tr("1 condition on now", "1 condition en cours") : tr(`${on} conditions on now`, `${on} conditions en cours`);
 }
