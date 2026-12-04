@@ -1217,9 +1217,9 @@ code {
   aspect-ratio: 1;
   padding: 12px;
   border-radius: var(--radius);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 26%, var(--surface)), var(--surface) 70%);
-  border: 1px solid color-mix(in srgb, var(--tile) 35%, transparent);
-  transition: transform 0.1s, box-shadow 0.2s;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 42%, var(--surface)), color-mix(in srgb, var(--tile) 12%, var(--surface)) 75%);
+  border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent);
+  transition: transform 0.1s, box-shadow 0.2s, background 0.3s;
   overflow: hidden;
   cursor: pointer;
   -webkit-touch-callout: none;

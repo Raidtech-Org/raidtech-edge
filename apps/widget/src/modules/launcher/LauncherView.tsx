@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Ref } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LAUNCHER_ID, type LauncherCatalogApp, type LauncherItem } from "@raidtech/protocol";
 import { useHubStatus } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
+import { useIconColor } from "../../iconColor.ts";
 import { ArrangeIcon, CheckIcon, CloseIcon, PlusIcon, SearchIcon, StarIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
 
@@ -76,6 +78,79 @@ function TileIcon({ item }: { item: Pick<LauncherItem, "icon" | "label"> }) {
     <span class="tile-icon">
       {item.icon ? <img src={HUB_HTTP + item.icon} alt="" draggable={false} /> : <span class="tile-letter">{item.label.slice(0, 1)}</span>}
     </span>
+  );
+}
+
+/** The tile's color: the one given to the app, or else its icon's dominant color. */
+function useTileColor(item: Pick<LauncherItem, "icon" | "color">) {
+  const fromIcon = useIconColor(item.color || !item.icon ? undefined : HUB_HTTP + item.icon);
+  const color = item.color || fromIcon;
+  return color ? { "--tile": color } : undefined;
+}
+
+interface TileProps {
+  item: LauncherItem;
+  editing: boolean;
+  launching: boolean;
+  placeholder: boolean;
+  onPointerDown(e: PointerEvent): void;
+  onClick(): void;
+  onLaunch(): void;
+  onFavorite(): void;
+  onRemove(): void;
+}
+
+function Tile({ item, editing, launching, placeholder, ...on }: TileProps) {
+  return (
+    <div
+      data-id={item.id}
+      role="button"
+      tabIndex={0}
+      class={`tile${launching ? " launching" : ""}${placeholder ? " placeholder" : ""}`}
+      style={useTileColor(item)}
+      onPointerDown={on.onPointerDown}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={on.onClick}
+      onKeyDown={(e) => e.key === "Enter" && on.onLaunch()}
+    >
+      <TileIcon item={item} />
+      <span class="tile-label">{item.label}</span>
+      {editing && (
+        <>
+          <button
+            class={`tile-badge fav${item.favorite ? " on" : ""}`}
+            aria-label={item.favorite ? tr("Remove from favorites", "Retirer des favoris") : tr("Add to favorites", "Ajouter aux favoris")}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              on.onFavorite();
+            }}
+          >
+            <StarIcon filled={item.favorite} />
+          </button>
+          <button
+            class="tile-badge remove"
+            aria-label={tr("Remove", "Retirer")}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              on.onRemove();
+            }}
+          >
+            <CloseIcon />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function GhostTile({ ghost, ghostRef }: { ghost: Ghost; ghostRef: Ref<HTMLDivElement> }) {
+  return (
+    <div ref={ghostRef} class="tile ghost" style={{ left: `${ghost.x}px`, top: `${ghost.y}px`, width: `${ghost.w}px`, height: `${ghost.h}px`, ...useTileColor(ghost.item) }}>
+      <TileIcon item={ghost.item} />
+      <span class="tile-label">{ghost.item.label}</span>
+    </div>
   );
 }
 
@@ -311,6 +386,40 @@ export function LauncherView() {
     return () => root.removeEventListener("touchmove", block);
   }, [hasRoot]);
 
+  // An app that changes place glides from its old place to the new one (FLIP), with a little spring, as in
+  // the Edges app. Places are kept relative to the launcher (the view scrolls while dragging), and a tile
+  // that changed size (the favorites zone appearing, a resize) does not fly.
+  const places = useRef<{ order: string; at: Map<string, DOMRect> }>({ order: "", at: new Map() });
+  const orderNow = orderKey(items);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const o = root.getBoundingClientRect();
+    const tiles = [...root.querySelectorAll<HTMLElement>(".tile[data-id]")];
+    const at = new Map(
+      tiles.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [el.dataset.id!, new DOMRect(r.left - o.left, r.top - o.top, r.width, r.height)];
+      }),
+    );
+    const prev = places.current;
+    if (prev.order && prev.order !== orderNow) {
+      for (const el of tiles) {
+        const was = prev.at.get(el.dataset.id!);
+        const now = at.get(el.dataset.id!)!;
+        if (!was || Math.abs(was.width - now.width) > 1) continue;
+        const dx = was.left - now.left;
+        const dy = was.top - now.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+          duration: 340,
+          easing: "cubic-bezier(0.3, 1.35, 0.5, 1)",
+        });
+      }
+    }
+    places.current = { order: orderNow, at };
+  });
+
   const onClick = (item: LauncherItem) => {
     if (swallowClick.current) {
       swallowClick.current = false;
@@ -326,47 +435,18 @@ export function LauncherView() {
   const showGroups = favorites.length > 0 || editing;
 
   const tile = (item: LauncherItem) => (
-    <div
+    <Tile
       key={item.id}
-      data-id={item.id}
-      role="button"
-      tabIndex={0}
-      class={`tile${launching === item.id ? " launching" : ""}${ghost?.item.id === item.id ? " placeholder" : ""}`}
-      style={item.color ? { "--tile": item.color } : undefined}
+      item={item}
+      editing={editing}
+      launching={launching === item.id}
+      placeholder={ghost?.item.id === item.id}
       onPointerDown={(e) => onPointerDown(e, item)}
-      onContextMenu={(e) => e.preventDefault()}
       onClick={() => onClick(item)}
-      onKeyDown={(e) => e.key === "Enter" && !editing && launch(item)}
-    >
-      <TileIcon item={item} />
-      <span class="tile-label">{item.label}</span>
-      {editing && (
-        <>
-          <button
-            class={`tile-badge fav${item.favorite ? " on" : ""}`}
-            aria-label={item.favorite ? tr("Remove from favorites", "Retirer des favoris") : tr("Add to favorites", "Ajouter aux favoris")}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleFavorite(item);
-            }}
-          >
-            <StarIcon filled={item.favorite} />
-          </button>
-          <button
-            class="tile-badge remove"
-            aria-label={tr("Remove", "Retirer")}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              remove(item);
-            }}
-          >
-            <CloseIcon />
-          </button>
-        </>
-      )}
-    </div>
+      onLaunch={() => !editing && launch(item)}
+      onFavorite={() => toggleFavorite(item)}
+      onRemove={() => remove(item)}
+    />
   );
 
   return (
@@ -419,12 +499,7 @@ export function LauncherView() {
         <div class="launcher-grid solo">{items.map(tile)}</div>
       )}
 
-      {ghost && (
-        <div ref={ghostRef} class="tile ghost" style={{ left: `${ghost.x}px`, top: `${ghost.y}px`, width: `${ghost.w}px`, height: `${ghost.h}px`, ...(ghost.item.color ? { "--tile": ghost.item.color } : {}) }}>
-          <TileIcon item={ghost.item} />
-          <span class="tile-label">{ghost.item.label}</span>
-        </div>
-      )}
+      {ghost && <GhostTile ghost={ghost} ghostRef={ghostRef} />}
 
       {adding && <AddAppsSheet onClose={() => setAdding(false)} onItems={(l) => setItems(favoritesFirst(l))} />}
     </div>
