@@ -96,25 +96,6 @@ function SettingRow({ title, desc, children }: { title: string; desc?: string; c
   );
 }
 
-/** The Raidtech Edge Hub logo (same drawing as resources/icon.svg), at the head of the control panel. */
-function BrandMark() {
-  return (
-    <svg class="hub-panel-logo" viewBox="0 0 128 128" aria-hidden="true">
-      <defs>
-        <linearGradient id="hub-panel-logo-g" x1="0" x2="1" y1="0" y2="1">
-          <stop stop-color="#7c5cff" />
-          <stop offset="1" stop-color="#22d3ee" />
-        </linearGradient>
-      </defs>
-      <rect width="128" height="128" rx="28" fill="#141823" />
-      <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#hub-panel-logo-g)" stroke-width="7" />
-      <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" />
-      <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" opacity=".7" />
-      <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#hub-panel-logo-g)" opacity=".45" />
-    </svg>
-  );
-}
-
 /** The control panel, opened from the time at the bottom of the dock: Raidtech Edge Hub, updates and settings. */
 function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpdateState; onClose(): void }) {
   const { toast } = useNav();
@@ -156,11 +137,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
     <div class="hub-panel-backdrop" onClick={onClose}>
       <div class="hub-panel" role="dialog" aria-label={tr("Control panel", "Panneau de contrôle")} onClick={(e) => e.stopPropagation()}>
         <div class="hub-panel-head">
-          <BrandMark />
-          <div class="hub-panel-title">
-            <h2>{tr("Control panel", "Panneau de contrôle")}</h2>
-            <span>Raidtech Edge Hub</span>
-          </div>
+          <h2>{tr("Control panel", "Panneau de contrôle")}</h2>
           <button class="hub-panel-close" onClick={onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
