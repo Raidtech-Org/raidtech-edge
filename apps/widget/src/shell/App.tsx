@@ -3,7 +3,7 @@ import { loadPref, savePref, useHubStatus } from "../hooks.ts";
 import { hub } from "../hub.ts";
 import { tr, useLang } from "../i18n.ts";
 import { PlugIcon } from "../icons.tsx";
-import { modules } from "../modules/registry.ts";
+import { useModules } from "../modules/registry.ts";
 import { AlertDot } from "./AlertDot.tsx";
 import { DockFooter } from "./HubStatus.tsx";
 import { NavContext, type Nav } from "./nav.ts";
@@ -38,10 +38,11 @@ function HubMissing({ name }: { name: string }) {
 export function App() {
   const status = useHubStatus();
   const lang = useLang();
+  const { visible: modules } = useModules();
+  // The saved module may be an installed one whose script is still loading: kept, home shows meanwhile.
   const [current, setCurrent] = useState(() => {
-    let saved = loadPref("module", "home");
-    if (saved === "music") saved = "media"; // renamed in 0.6
-    return modules.some((m) => m.id === saved) ? saved : "home";
+    const saved = loadPref<string>("module", "home");
+    return saved === "music" ? "media" : saved; // renamed in 0.6
   });
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -57,7 +58,7 @@ export function App() {
   }, []);
 
   const nav = useMemo<Nav>(() => ({ current, go, toast }), [current, go, toast]);
-  const active = modules.find((m) => m.id === current) ?? modules[0]!;
+  const active = modules.find((m) => m.id === current) ?? modules.find((m) => m.id === "home") ?? modules[0]!;
   const available = !active.hubModule || (status === "online" && hub.hasModule(active.hubModule));
 
   useEffect(() => hub.connect(), []);
@@ -67,7 +68,7 @@ export function App() {
       <div class="shell">
         <nav class="dock">
           {modules.map((m) => (
-            <button key={m.id} class={`dock-btn${m.id === current ? " active" : ""}`} onClick={() => go(m.id)} aria-label={m.name}>
+            <button key={m.id} class={`dock-btn${m.id === active.id ? " active" : ""}`} onClick={() => go(m.id)} aria-label={m.name}>
               <span class="dock-icon">
                 <m.icon />
                 {m.useAlert && <AlertDot use={m.useAlert} />}
@@ -82,7 +83,7 @@ export function App() {
         </main>
         <div class="islands">
           {modules.map((m) =>
-            m.Island && m.id !== current && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
+            m.Island && m.id !== active.id && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
               <m.Island key={m.id} onOpen={() => go(m.id)} />
             ) : null,
           )}

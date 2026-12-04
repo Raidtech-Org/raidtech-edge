@@ -438,6 +438,100 @@ code {
   transform: translateX(44px);
   background: #fff;
 }
+/* Modules: show / hide and order of the dock. */
+.cp-modules {
+  gap: 0;
+}
+.cp-modules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.cp-modules-tools {
+  display: flex;
+  gap: 10px;
+}
+.cp-mod {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.cp-modules-head + .cp-mod {
+  border-top: 0;
+}
+.cp-mod .cp-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.cp-mod .cp-row-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cp-mod.off .cp-mod-icon,
+.cp-mod.off strong {
+  opacity: 0.45;
+}
+.cp-mod.error small {
+  color: #f87171;
+}
+.cp-mod-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 28px;
+  font-weight: 700;
+}
+.cp-mod-icon svg,
+.cp-mod-icon .pkg-icon {
+  width: 30px;
+  height: 30px;
+}
+.cp-mod.error .cp-mod-icon {
+  color: #f87171;
+}
+.cp-icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+.cp-icon-btn svg {
+  width: 28px;
+  height: 28px;
+}
+.cp-icon-btn:disabled {
+  opacity: 0.3;
+}
+.cp-icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.cp-mod-fixed {
+  flex: none;
+  width: 104px;
+  text-align: center;
+  color: var(--muted);
+  font-size: clamp(14px, 2.6cqmin, 18px);
+}
+/* Icon of an installed module given as an image file (its manifest's icon). */
+.pkg-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
 @keyframes fade-in {
   from {
     opacity: 0;

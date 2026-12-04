@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
+  HUB_EVENTS_ID,
   PROTOCOL_VERSION,
   isRequest,
   type EventMessage,
@@ -27,6 +28,11 @@ export interface HubOptions {
 
 export interface Hub {
   port: number;
+  /** Starts a module while running and tells every widget. False if the id is invalid, taken or the start failed. */
+  addModule(mod: HubModule): Promise<boolean>;
+  /** Stops and removes a running module and tells every widget. */
+  removeModule(id: string): Promise<void>;
+  hasModule(id: string): boolean;
   close(): Promise<void>;
 }
 
@@ -53,19 +59,21 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   const clients = new Set<WebSocket>();
   const modules = new Map<string, HubModule>();
 
-  for (const mod of opts.modules) {
-    if (!MODULE_ID_RE.test(mod.info.id)) {
+  const acceptable = (mod: HubModule) => {
+    if (!MODULE_ID_RE.test(mod.info.id) || mod.info.id === HUB_EVENTS_ID) {
       log.warn(`skipping module with invalid id "${mod.info.id}"`);
-      continue;
+      return false;
     }
     if (modules.has(mod.info.id)) {
       log.warn(`duplicate module id "${mod.info.id}", keeping the first one`);
-      continue;
+      return false;
     }
-    modules.set(mod.info.id, mod);
-  }
+    return true;
+  };
 
-  const send = (ws: WebSocket, msg: HelloMessage | ResponseMessage | EventMessage) => {
+  for (const mod of opts.modules) if (acceptable(mod)) modules.set(mod.info.id, mod);
+
+  const send =(ws: WebSocket, msg: HelloMessage | ResponseMessage | EventMessage) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
   };
 
@@ -82,18 +90,26 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     };
   };
 
-  // Start modules; a module that fails to start is dropped, the hub keeps running.
-  for (const [id, mod] of [...modules]) {
+  /** Starts a registered module; a module that fails to start is dropped, the hub keeps running. */
+  const startModule = async (id: string, mod: HubModule) => {
     try {
       const ctx = contextFor(mod);
       fs.mkdirSync(ctx.dir, { recursive: true });
       await mod.start?.(ctx);
       log.info(`module ready: ${id} v${mod.info.version}`);
+      return true;
     } catch (err) {
       log.error(`module "${id}" failed to start, disabled:`, err);
       modules.delete(id);
+      return false;
     }
-  }
+  };
+  for (const [id, mod] of [...modules]) await startModule(id, mod);
+
+  const announceModules = () => {
+    const msg: EventMessage = { t: "evt", module: HUB_EVENTS_ID, event: "modules", payload: [...modules.values()].map((m) => m.info) };
+    for (const ws of clients) send(ws, msg);
+  };
 
   const notifyClients = () => {
     opts.onClientsChanged?.(clients.size);
@@ -219,6 +235,33 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
 
   return {
     port,
+    async addModule(mod) {
+      if (!acceptable(mod)) return false;
+      modules.set(mod.info.id, mod);
+      const ok = await startModule(mod.info.id, mod);
+      if (ok) {
+        try {
+          mod.onClientsChanged?.(clients.size);
+        } catch (err) {
+          log.error(`module "${mod.info.id}" onClientsChanged failed:`, err);
+        }
+        announceModules();
+      }
+      return ok;
+    },
+    async removeModule(id) {
+      const mod = modules.get(id);
+      if (!mod) return;
+      modules.delete(id);
+      announceModules();
+      try {
+        await mod.stop?.();
+      } catch (err) {
+        log.error(`module "${id}" failed to stop:`, err);
+      }
+      log.info(`module removed: ${id}`);
+    },
+    hasModule: (id) => modules.has(id),
     async close() {
       for (const ws of clients) ws.terminate();
       wss.close();

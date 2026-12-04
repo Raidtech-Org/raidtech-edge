@@ -16,6 +16,7 @@
     "dev": "pnpm --filter @raidtech/widget dev",
     "build": "pnpm --filter @raidtech/widget build",
     "package": "pnpm --filter @raidtech/widget package",
+    "modules:build": "node modules/build.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   }

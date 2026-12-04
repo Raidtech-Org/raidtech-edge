@@ -1,0 +1,24 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "version": "1.0.0",
+  "description": {
+    "en": "Your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island.",
+    "fr": "Ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.10.0",
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg",
+      "keys.ps1": "../../apps/hub/src/modules/discord/keys.ps1"
+    }
+  }
+}

@@ -1,12 +1,25 @@
-import { UI_ID, type HubToWidget, type ModuleInfo, type RequestMessage, type UiLangPayload } from "@raidtech/protocol";
+import { HUB_EVENTS_ID, UI_ID, type HubToWidget, type ModuleInfo, type RequestMessage, type UiLangPayload } from "@raidtech/protocol";
 import { setLang, tr } from "./i18n.ts";
 
 /**
  * Connection to the Raidtech Edge Hub running on the PC.
  * The URL is written literally (not built from HUB_PORT) because the iCUE CLI audits
  * WebSocket/fetch literals against the manifest's url permissions.
+ * A page served by a hub itself (/m/ui/index.html, the hub's window) talks to that hub: a development hub can run
+ * on another port (RAIDTECH_HUB_PORT) next to the installed one.
  */
-export const HUB_HTTP = "http://localhost:47821";
+const DEFAULT_HUB = "http://localhost:47821";
+function servingHub(): string | undefined {
+  try {
+    const { protocol, hostname, host, pathname } = location;
+    if (protocol === "http:" && (hostname === "localhost" || hostname === "127.0.0.1") && pathname.startsWith("/m/ui/"))
+      return `http://${host}`;
+  } catch {
+    /* no location (tests) */
+  }
+  return undefined;
+}
+export const HUB_HTTP = servingHub() ?? DEFAULT_HUB;
 
 export type HubStatus = "connecting" | "online" | "offline";
 
@@ -27,7 +40,7 @@ class HubClient {
   connect() {
     if (this.ws) return;
     this.setStatus(this.status === "online" ? "connecting" : this.status);
-    const ws = new WebSocket("ws://localhost:47821");
+    const ws = new WebSocket(HUB_HTTP === DEFAULT_HUB ? "ws://localhost:47821" : HUB_HTTP.replace(/^http/, "ws"));
     this.ws = ws;
 
     ws.onmessage = (ev) => {
@@ -63,6 +76,11 @@ class HubClient {
         else p.reject(new Error(msg.error));
       } else if (msg.t === "evt") {
         if (msg.module === UI_ID && msg.event === "lang") setLang((msg.payload as UiLangPayload).lang);
+        if (msg.module === HUB_EVENTS_ID && msg.event === "modules" && Array.isArray(msg.payload)) {
+          // A module was added or removed while the hub runs (installed, updated, uninstalled).
+          this.modules = msg.payload as ModuleInfo[];
+          this.statusListeners.forEach((cb) => cb());
+        }
         this.listeners.get(`${msg.module}:${msg.event}`)?.forEach((cb) => cb(msg.payload));
       }
     };

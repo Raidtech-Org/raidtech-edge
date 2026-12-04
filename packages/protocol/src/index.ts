@@ -55,6 +55,12 @@ export interface EventMessage<P = unknown> {
   payload: P;
 }
 
+/**
+ * Events about the hub itself (not a module): module id "hub", reserved.
+ * event "modules" -> ModuleInfo[]   (a module was added or removed while running; hub 0.10+)
+ */
+export const HUB_EVENTS_ID = "hub";
+
 export type HubToWidget = HelloMessage | ResponseMessage | EventMessage;
 export type WidgetToHub = RequestMessage;
 
@@ -95,6 +101,77 @@ export interface UiSettings {
   blockMouse: boolean;
   /** Raidtech Edge Hub starts with Windows (absent when the hub cannot tell). */
   autostart?: boolean;
+  /** Order and visibility of the modules in the dock, shared by every screen (absent on hubs older than 0.10). */
+  dock?: DockLayout;
+}
+
+export interface DockLayout {
+  /** Module ids in the user's order; modules not listed come after, in their default order. */
+  order: string[];
+  /** Module ids hidden from the dock (and from the home screen). */
+  hidden: string[];
+}
+
+// --- store ----------------------------------------------------------------
+// Modules installed next to the hub, in <dataDir>\modules\<id>\ (manifest.json + files). Hub 0.10+.
+// Their data stays in <dataDir>\modules-data\<id>\, which is never deleted with the module.
+// action "list"   -> StoreState
+// action "rescan" -> StoreState   (reads the modules folder again: loads new modules, reloads changed ones)
+// action "open-folder" -> null     (opens the modules folder in the Explorer, on the PC)
+// event  "changed" -> StoreState
+// http   /m/store/pkg/<id>/<file>   the files the manifest declares (view, style, icon)
+export const STORE_ID = "store";
+
+/** Version of the module contract (window.RaidtechEdge, globalThis.RaidtechEdgeHub) given to modules. */
+export const MODULE_SDK = 1;
+
+/** A text in both languages, or the same text for both. */
+export type LocalText = string | { en: string; fr?: string };
+
+/** manifest.json of an installed module. */
+export interface ModuleManifest {
+  id: string;
+  name: LocalText;
+  version: string;
+  description?: LocalText;
+  author?: string;
+  /** Module contract version it was built for (MODULE_SDK). */
+  sdk: number;
+  /** Oldest Raidtech Edge Hub it runs on. */
+  minHub?: string;
+  /** PC side: a CommonJS or ES module file whose default export is a HubModule (or a function returning one). */
+  hub?: string;
+  /** Edge side: a script that calls window.RaidtechEdge.register(). */
+  view?: string;
+  /** Edge side: a stylesheet loaded with the view. */
+  style?: string;
+  /** SVG or PNG icon, for the dock when the view gives none. */
+  icon?: string;
+}
+
+/** An installed module, as the store reports it. */
+export interface PackageInfo {
+  id: string;
+  name: LocalText;
+  version: string;
+  /** Changes whenever its files change (even without a new version): the Edge reloads it. */
+  rev?: string;
+  description?: LocalText;
+  author?: string;
+  /** "local": a folder in modules\ (dropped by hand or by a build); later "store". */
+  source: "local";
+  /** URLs (paths on the hub) of the files the Edge loads. */
+  view?: string;
+  style?: string;
+  icon?: string;
+  /** It replaces a built-in module with the same id. */
+  overrides?: boolean;
+  /** Why it is not running (bad manifest, too new, failed to start…). */
+  error?: string;
+}
+
+export interface StoreState {
+  packages: PackageInfo[];
 }
 
 // --- update ---------------------------------------------------------------

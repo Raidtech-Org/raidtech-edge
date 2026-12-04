@@ -1,10 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { LANGS, UI_ID, UPDATE_ID, type HubUpdateState, type Lang, type UiSettings } from "@raidtech/protocol";
+import { LANGS, STORE_ID, UI_ID, UPDATE_ID, type DockLayout, type HubUpdateState, type Lang, type UiSettings } from "@raidtech/protocol";
 import { useHubStatus, useNow } from "../hooks.ts";
 import { hub, type HubStatus as Status } from "../hub.ts";
 import { locale, tr, useLang } from "../i18n.ts";
-import { CloseIcon } from "../icons.tsx";
+import { CloseIcon, DownIcon, FolderIcon, ReloadIcon, UpIcon } from "../icons.tsx";
+import { setDockLayout, useModules } from "../modules/registry.ts";
+import { localText, usePackages } from "../packages.ts";
 import { inHubWindow } from "../screen.ts";
 import { useNav } from "./nav.ts";
 
@@ -213,8 +215,101 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
               )}
             </section>
           )}
+
+          {status === "online" && settings?.dock && <ModulesSection layout={settings.dock} onChange={(dock) => change({ dock })} />}
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The modules in the dock: show or hide each one, move it up or down. Shared by every screen (saved by the hub).
+ * Installed modules show their version; one that cannot run says why.
+ */
+function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(dock: DockLayout): void }) {
+  const { ordered } = useModules();
+  const packages = usePackages();
+  const { toast } = useNav();
+  const store = hub.hasModule(STORE_ID);
+  const ids = ordered.map((m) => m.id);
+
+  const commit = (next: DockLayout) => {
+    setDockLayout(next); // at once
+    onChange(next);
+  };
+  const move = (id: string, by: number) => {
+    const i = ids.indexOf(id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    const order = [...ids];
+    [order[i], order[j]] = [order[j]!, order[i]!];
+    commit({ order, hidden: layout.hidden });
+  };
+  const show = (id: string, on: boolean) =>
+    commit({ order: ids, hidden: on ? layout.hidden.filter((x) => x !== id) : [...new Set([...layout.hidden, id])] });
+  const storeAction = (action: "rescan" | "open-folder") =>
+    hub
+      .request(STORE_ID, action, undefined, 30_000)
+      .then(() => action === "rescan" && toast(tr("Modules folder read again", "Dossier des modules relu")))
+      .catch((e: Error) => toast(e.message, "error"));
+
+  const broken = packages.filter((p) => p.error);
+
+  return (
+    <section class="cp-card cp-modules">
+      <div class="cp-modules-head">
+        <h3>{tr("Modules", "Modules")}</h3>
+        {store && (
+          <div class="cp-modules-tools">
+            <button class="cp-icon-btn" onClick={() => storeAction("rescan")} aria-label={tr("Read the modules folder again", "Relire le dossier des modules")}>
+              <ReloadIcon />
+            </button>
+            <button class="cp-icon-btn" onClick={() => storeAction("open-folder")} aria-label={tr("Open the modules folder on the PC", "Ouvrir le dossier des modules sur le PC")}>
+              <FolderIcon />
+            </button>
+          </div>
+        )}
+      </div>
+      {ordered.map((m, i) => {
+        const pkg = m.source === "installed" ? packages.find((p) => p.id === m.id) : undefined;
+        const on = m.required || !layout.hidden.includes(m.id);
+        return (
+          <div key={m.id} class={`cp-mod${on ? "" : " off"}`}>
+            <span class="cp-mod-icon">
+              <m.icon />
+            </span>
+            <div class="cp-row-text">
+              <strong>{m.name}</strong>
+              <small>
+                {pkg
+                  ? tr(`Installed · v${pkg.version}`, `Installé · v${pkg.version}`) + (pkg.overrides ? tr(" · replaces the built-in one", " · remplace celui intégré") : "")
+                  : tr("Built-in", "Intégré")}
+              </small>
+            </div>
+            <button class="cp-icon-btn" disabled={i === 0} onClick={() => move(m.id, -1)} aria-label={tr(`Move ${m.name} up`, `Monter ${m.name}`)}>
+              <UpIcon />
+            </button>
+            <button class="cp-icon-btn" disabled={i === ordered.length - 1} onClick={() => move(m.id, 1)} aria-label={tr(`Move ${m.name} down`, `Descendre ${m.name}`)}>
+              <DownIcon />
+            </button>
+            {m.required ? (
+              <span class="cp-mod-fixed">{tr("Always", "Toujours")}</span>
+            ) : (
+              <Switch on={on} label={tr(`Show ${m.name} in the dock`, `Afficher ${m.name} dans le dock`)} onChange={(v) => show(m.id, v)} />
+            )}
+          </div>
+        );
+      })}
+      {broken.map((p) => (
+        <div key={`err:${p.id}`} class="cp-mod error">
+          <span class="cp-mod-icon">!</span>
+          <div class="cp-row-text">
+            <strong>{localText(p.name) || p.id}</strong>
+            <small>{p.error}</small>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

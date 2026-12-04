@@ -1,7 +1,8 @@
 import type { ComponentType, JSX } from "preact";
 
 /**
- * The widget-side half of a module. Register it in ./registry.ts.
+ * The widget-side half of a module. Built-in ones are listed in ./registry.ts; installed ones call
+ * window.RaidtechEdge.register() from their view.js (see ../sdk.ts).
  * If `hubModule` is set, the shell shows a friendly "start the hub" screen
  * instead of the view while that hub module is unavailable.
  */
@@ -18,7 +19,22 @@ export interface WidgetModule {
    * renders null when there is nothing live. `onOpen` shows this module.
    */
   Island?: ComponentType<{ onOpen(): void }>;
+  /** Where it comes from: part of the interface, or installed in the hub's modules folder. */
+  source?: "builtin" | "installed";
+  /** The home module is always in the dock. */
+  required?: boolean;
 }
 
 /** false: nothing; true: a red dot; an icon: a red badge with that icon (key: replays its pop-in when it changes). */
 export type ModuleAlert = boolean | { icon: () => JSX.Element; key: string; label?: string };
+
+/** What an installed module's view.js gives to window.RaidtechEdge.register(). Name and icon come from its manifest. */
+export interface ModuleRegistration {
+  id: string;
+  View: ComponentType;
+  /** Hub module it needs (default: its own id when the hub runs one, else none). */
+  hubModule?: string;
+  icon?: () => JSX.Element;
+  useAlert?: () => ModuleAlert;
+  Island?: ComponentType<{ onOpen(): void }>;
+}

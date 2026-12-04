@@ -84,6 +84,7 @@ export function createUiModule(uiDir: string, pollMs = 500, settings?: UiSetting
           const patch: Partial<UiSettings> = {};
           if (typeof p.blockMouse === "boolean") patch.blockMouse = p.blockMouse;
           if (typeof p.autostart === "boolean") patch.autostart = p.autostart;
+          if (p.dock && typeof p.dock === "object") patch.dock = p.dock; // cleaned by the settings owner
           await settings.set(patch);
         }
         return settings.get();

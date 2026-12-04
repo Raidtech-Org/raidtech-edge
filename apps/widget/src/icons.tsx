@@ -238,6 +238,32 @@ export const PlusIcon = () => (
   </Svg>
 );
 
+export const UpIcon = () => (
+  <Svg>
+    <path d="M5 15l7-7 7 7" />
+  </Svg>
+);
+
+export const DownIcon = () => (
+  <Svg>
+    <path d="M5 9l7 7 7-7" />
+  </Svg>
+);
+
+/** A folder (open the modules folder). */
+export const FolderIcon = () => (
+  <Svg>
+    <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+  </Svg>
+);
+
+/** Two arrows in a circle: reload. */
+export const ReloadIcon = () => (
+  <Svg>
+    <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+  </Svg>
+);
+
 export const CheckIcon = () => (
   <Svg>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

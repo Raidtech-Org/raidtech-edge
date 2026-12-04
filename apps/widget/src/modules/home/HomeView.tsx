@@ -4,13 +4,13 @@ import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
 import { NowPlayingCard } from "../media/MediaView.tsx";
 import { useSystemStats } from "../system/SystemView.tsx";
-import { modules } from "../registry.ts";
+import { useModules } from "../registry.ts";
 
 export function HomeView() {
   const now = useNow();
   const { go } = useNav();
   const stats = useSystemStats();
-  const shortcuts = modules.filter((m) => m.id !== "home");
+  const shortcuts = useModules().visible.filter((m) => m.id !== "home");
 
   return (
     <div class="home">

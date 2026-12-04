@@ -7,6 +7,17 @@
       "runtimeArgs": ["dev"],
       "port": 5173,
       "autoPort": true
+    },
+    {
+      "name": "hub-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],
+      "env": {
+        "RAIDTECH_HUB_PORT": "47822",
+        "RAIDTECH_EDGE_HOME": ".dev-home"
+      },
+      "port": 47822,
+      "url": "http://localhost:47822"
     }
   ]
 }

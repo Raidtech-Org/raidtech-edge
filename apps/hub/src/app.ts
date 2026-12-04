@@ -1,22 +1,22 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { HUB_PORT, type UiSettings } from "@raidtech/protocol";
+import { HUB_PORT, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
-import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
+import { consoleSink, createLogger, fileSink } from "./log.ts";
 import type { HubModule } from "./module.ts";
 import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createMediaModule } from "./modules/media/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
+import { createStoreModule } from "./modules/store/index.ts";
 import { createUiModule, type UiSettingsSource } from "./modules/ui/index.ts";
 import { createUpdateModule } from "./modules/update/index.ts";
 import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
 import { getLang, getSetting, loadLang, onLangChange, saveSetting, setLang, tr } from "./i18n.ts";
 import { isExe, uiDir } from "./runtime.ts";
+import { installHubSdk } from "./sdk.ts";
 import { isIcueInstalled, startScreen, type EdgeScreen } from "./screen/index.ts";
 import { startHub } from "./server.ts";
 import { startTray, type TrayCommand } from "./tray/index.ts";
@@ -25,36 +25,12 @@ import { VERSION } from "./version.ts";
 /** Exit code when another hub already listens on the port (the supervisor must not restart). */
 export const EXIT_ALREADY_RUNNING = 3;
 
-/** Imports a third-party module file. The executable cannot import() files: it requires them (ESM works too). */
-async function loadFile(entry: string): Promise<{ default?: unknown }> {
-  if (isExe()) return createRequire(entry)(entry);
-  return import(pathToFileURL(entry).href);
-}
-
-/**
- * Third-party modules: <dataDir>/modules/<name>/index.js (or .mjs), default export = HubModule
- * or a factory returning one. They run with the hub's privileges: only install code you trust.
- */
-async function loadExternalModules(dir: string, log: Logger): Promise<HubModule[]> {
-  if (!fs.existsSync(dir)) return [];
-  const found: HubModule[] = [];
-  for (const name of fs.readdirSync(dir)) {
-    const entry = ["index.js", "index.mjs"].map((f) => path.join(dir, name, f)).find((f) => fs.existsSync(f));
-    if (!entry) continue;
-    try {
-      const mod = await loadFile(entry);
-      const value = typeof mod.default === "function" ? await mod.default() : mod.default;
-      if (value?.info?.id && typeof value.handle === "function") {
-        found.push(value as HubModule);
-        log.info(`external module found: ${name}`);
-      } else {
-        log.warn(`${entry}: default export is not a HubModule`);
-      }
-    } catch (err) {
-      log.error(`cannot load external module ${entry}:`, err);
-    }
-  }
-  return found;
+/** The dock layout saved in settings.json or sent by the Edge, cleaned (ids only, no duplicates). */
+export function readDock(v: unknown): DockLayout {
+  const ids = (x: unknown) =>
+    Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))].slice(0, 64) : [];
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return { order: ids(o.order), hidden: ids(o.hidden) };
 }
 
 /** Open a file or folder for the user, detached from the hub. */
@@ -81,10 +57,11 @@ export async function runHub(opts: RunOptions = {}) {
   let autostart: boolean | undefined;
   let screen: EdgeScreen | undefined;
   let blockMouse = getSetting<unknown>("blockMouse", false) === true;
+  let dock = readDock(getSetting<unknown>("dock", undefined));
 
   // Settings changed from the control panel on the Edge (or the tray): every widget is told.
   const settingsListeners = new Set<(s: UiSettings) => void>();
-  const uiSettings = (): UiSettings => ({ blockMouse, ...(autostart === undefined ? {} : { autostart }) });
+  const uiSettings = (): UiSettings => ({ blockMouse, dock, ...(autostart === undefined ? {} : { autostart }) });
   const settingsChanged = () => {
     const s = uiSettings();
     for (const fn of settingsListeners) fn(s);
@@ -110,6 +87,11 @@ export async function runHub(opts: RunOptions = {}) {
         screen?.setBlockMouse(blockMouse);
         settingsChanged();
       }
+      if (patch.dock !== undefined) {
+        dock = readDock(patch.dock);
+        saveSetting("dock", dock);
+        settingsChanged();
+      }
       if (patch.autostart !== undefined && patch.autostart !== autostart) await changeAutostart(patch.autostart);
     },
     onChange(fn) {
@@ -118,12 +100,23 @@ export async function runHub(opts: RunOptions = {}) {
     },
   };
 
+  // Installed modules (<dataDir>\modules) share the hub's language and helpers, and may replace a built-in one.
+  installHubSdk(VERSION);
+  const builtins: Record<string, () => HubModule> = {
+    launcher: createLauncherModule,
+    system: createSystemModule,
+    discord: createDiscordModule,
+    media: createMediaModule,
+  };
+  const store = createStoreModule({ dir: path.join(home, "modules"), hubVersion: VERSION, log: log.child("store"), builtins });
+  const installed = await store.loadAll();
+
   const modules: HubModule[] = [
     createUiModule(uiDir(), undefined, settings),
-    createLauncherModule(),
-    createSystemModule(),
-    createDiscordModule(),
-    createMediaModule(),
+    ...Object.entries(builtins)
+      .filter(([id]) => !installed.replaces.has(id))
+      .map(([, make]) => make()),
+    store,
     createUpdateModule({
       current: VERSION,
       canInstall: isExe() && isInstalledCopy(),
@@ -133,7 +126,7 @@ export async function runHub(opts: RunOptions = {}) {
           : tr("Portable copy: download the new exe from GitHub", "Version portable : télécharge le nouvel exe sur GitHub"),
       launch: (file) => launchDetached(file),
     }),
-    ...(await loadExternalModules(path.join(home, "modules"), log)),
+    ...installed.modules,
   ];
 
   let clients = 0;
@@ -146,10 +139,12 @@ export async function runHub(opts: RunOptions = {}) {
     tooltip: `Raidtech Edge Hub · ${n > 0 ? tr("connected", "connecté") : tr("waiting", "en attente")}`,
   });
 
+  // RAIDTECH_HUB_PORT: a second hub for development next to the installed one (open the interface with ?hub=<port>).
+  const port = Number(process.env.RAIDTECH_HUB_PORT) || HUB_PORT;
   let hub;
   try {
     hub = await startHub({
-      port: HUB_PORT,
+      port,
       version: VERSION,
       dataDir: home,
       modules,
@@ -161,11 +156,12 @@ export async function runHub(opts: RunOptions = {}) {
     });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
-      log.error(`port ${HUB_PORT} already in use: is another Raidtech Edge Hub already running?`);
+      log.error(`port ${port} already in use: is another Raidtech Edge Hub already running?`);
       process.exit(EXIT_ALREADY_RUNNING);
     }
     throw err;
   }
+  store.attach(hub);
 
   // The interface on the XENEON EDGE in the hub's own window (no iCUE needed). Until the user picks in the tray menu:
   // on without iCUE, off when iCUE is installed (they use the iCUE widget, the window would cover it).
@@ -176,7 +172,7 @@ export async function runHub(opts: RunOptions = {}) {
   const setScreen = (on: boolean) => {
     screen?.close();
     screen = on
-      ? startScreen({ url: `http://localhost:${HUB_PORT}/m/ui/index.html`, dataDir: home, blockMouse, log: log.child("screen") })
+      ? startScreen({ url: `http://localhost:${port}/m/ui/index.html`, dataDir: home, blockMouse, log: log.child("screen") })
       : undefined;
   };
 
