@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Raidtech Edge: a Discord control panel and touch hub for the CORSAIR XENEON EDGE">
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <radialGradient id="halo1" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#7c5cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo2" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="card"><rect width="1200" height="320" rx="24"/></clipPath>
+    <style>
+      text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1200" height="320" fill="#0b0d12"/>
+    <ellipse cx="900" cy="120" rx="380" ry="230" fill="url(#halo1)"/>
+    <ellipse cx="1080" cy="300" rx="300" ry="180" fill="url(#halo2)"/>
+    <!-- faint grid -->
+    <g stroke="#ffffff" stroke-opacity=".035">
+      <path d="M600 0V320M660 0V320M720 0V320M780 0V320M840 0V320M900 0V320M960 0V320M1020 0V320M1080 0V320M1140 0V320"/>
+      <path d="M560 40H1200M560 100H1200M560 160H1200M560 220H1200M560 280H1200"/>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="23.5" fill="none" stroke="#1d2230"/>
+
+  <!-- logo + text -->
+  <g transform="translate(64 64) scale(0.5)">
+    <rect width="128" height="128" rx="28" fill="#141823"/>
+    <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#accent)" stroke-width="7"/>
+    <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#accent)"/>
+    <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".7"/>
+    <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".45"/>
+  </g>
+  <text x="140" y="112" font-size="46" font-weight="800" fill="#ffffff" letter-spacing="-0.5">Raidtech Edge</text>
+  <text x="64" y="172" font-size="22" font-weight="600" fill="#e8ecf4">Discord control panel &amp; touch hub</text>
+  <text x="64" y="202" font-size="22" font-weight="600" fill="url(#accent)">for the CORSAIR XENEON EDGE</text>
+  <g font-size="14" font-weight="600">
+    <rect x="64" y="236" width="70" height="30" rx="15" fill="#141823" stroke="#2a3142"/>
+    <text x="99" y="256" text-anchor="middle" fill="#cbd5e1">Free</text>
+    <rect x="144" y="236" width="118" height="30" rx="15" fill="#141823" stroke="#2a3142"/>
+    <text x="203" y="256" text-anchor="middle" fill="#cbd5e1">Open source</text>
+    <rect x="272" y="236" width="146" height="30" rx="15" fill="#141823" stroke="#2a3142"/>
+    <text x="345" y="256" text-anchor="middle" fill="#cbd5e1">No iCUE needed</text>
+  </g>
+
+  <!-- the Edge -->
+  <g transform="translate(560 78)">
+    <rect x="0" y="0" width="580" height="172" rx="18" fill="#05070b" stroke="#2a3142" stroke-width="1.5"/>
+    <rect x="14" y="14" width="552" height="144" rx="8" fill="#0f1320"/>
+    <!-- dock -->
+    <rect x="24" y="24" width="46" height="124" rx="10" fill="#171c2b"/>
+    <circle cx="47" cy="46" r="9" fill="url(#accent)"/>
+    <circle cx="47" cy="74" r="9" fill="#5865f2"/>
+    <circle cx="47" cy="102" r="9" fill="#22c55e" opacity=".8"/>
+    <circle cx="47" cy="128" r="9" fill="#f59e0b" opacity=".75"/>
+    <!-- view -->
+    <rect x="80" y="24" width="476" height="124" rx="10" fill="#131827"/>
+    <!-- island -->
+    <rect x="260" y="30" width="120" height="22" rx="11" fill="#000"/>
+    <circle cx="278" cy="41" r="6" fill="#a78bfa"/>
+    <circle cx="294" cy="41" r="6" fill="#38bdf8"/>
+    <circle cx="310" cy="41" r="6" fill="#f472b6"/>
+    <rect x="336" y="37" width="30" height="8" rx="4" fill="#22c55e"/>
+    <!-- people -->
+    <circle cx="124" cy="92" r="19" fill="#a78bfa"/>
+    <circle cx="124" cy="92" r="24" fill="none" stroke="#22c55e" stroke-width="3"/>
+    <circle cx="124" cy="92" r="30" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-opacity=".35"/>
+    <circle cx="176" cy="92" r="19" fill="#38bdf8"/>
+    <circle cx="228" cy="92" r="19" fill="#f472b6"/>
+    <circle cx="280" cy="92" r="19" fill="#fbbf24"/>
+    <!-- keys -->
+    <rect x="102" y="124" width="58" height="18" rx="9" fill="#22c55e" opacity=".85"/>
+    <rect x="168" y="124" width="58" height="18" rx="9" fill="#2a3142"/>
+    <rect x="234" y="124" width="58" height="18" rx="9" fill="#ef4444" opacity=".85"/>
+    <!-- chat -->
+    <rect x="324" y="66" width="214" height="70" rx="10" fill="#0f1320"/>
+    <circle cx="342" cy="84" r="7" fill="#38bdf8"/>
+    <rect x="356" y="80" width="150" height="8" rx="4" fill="#2a3142"/>
+    <circle cx="342" cy="106" r="7" fill="#f472b6"/>
+    <rect x="356" y="102" width="118" height="8" rx="4" fill="#2a3142"/>
+    <rect x="336" y="120" width="190" height="10" rx="5" fill="#1a2030"/>
+  </g>
+</svg>

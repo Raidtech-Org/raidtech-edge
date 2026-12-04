@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="Raidtech Edge architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket; the hub runs the modules and talks to Discord, Windows and GitHub.">
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity=".06"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b9bb4"/>
+    </marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#22d3ee"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+      .label { font-size: 11px; font-weight: 700; letter-spacing: 1.6px; fill: #7d8aa3; }
+      .title { font-size: 16px; font-weight: 600; fill: #e8ecf4; }
+      .big { font-size: 21px; font-weight: 700; fill: #ffffff; }
+      .body { font-size: 13px; fill: #9aa6bd; }
+      .chip { font-size: 14px; font-weight: 600; fill: #e8ecf4; }
+      .small { font-size: 12px; fill: #8b97ad; }
+      .mono { font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; fill: #22d3ee; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="600" rx="24" fill="#0b0d12"/>
+  <rect x="1" y="1" width="1198" height="598" rx="23" fill="none" stroke="#1d2230"/>
+
+  <!-- ============ ON THE EDGE ============ -->
+  <text x="40" y="46" class="label">ON THE XENEON EDGE</text>
+
+  <!-- device -->
+  <rect x="40" y="62" width="420" height="138" rx="14" fill="#05070b" stroke="#2a3142"/>
+  <rect x="52" y="74" width="396" height="114" rx="6" fill="#0f1320"/>
+  <!-- dock -->
+  <rect x="60" y="82" width="34" height="98" rx="8" fill="#171c2b"/>
+  <circle cx="77" cy="99" r="7" fill="url(#accent)"/>
+  <circle cx="77" cy="121" r="7" fill="#5865f2"/>
+  <circle cx="77" cy="143" r="7" fill="#22c55e" opacity=".8"/>
+  <circle cx="77" cy="165" r="7" fill="#f59e0b" opacity=".75"/>
+  <!-- module view -->
+  <rect x="102" y="82" width="338" height="98" rx="8" fill="#131827"/>
+  <rect x="226" y="88" width="92" height="16" rx="8" fill="#000"/>
+  <circle cx="240" cy="96" r="4.5" fill="#a78bfa"/>
+  <circle cx="252" cy="96" r="4.5" fill="#38bdf8"/>
+  <circle cx="264" cy="96" r="4.5" fill="#f472b6"/>
+  <rect x="290" y="93" width="20" height="6" rx="3" fill="#22c55e"/>
+  <circle cx="132" cy="132" r="13" fill="#a78bfa"/>
+  <circle cx="132" cy="132" r="16.5" fill="none" stroke="#22c55e" stroke-width="2.5"/>
+  <circle cx="168" cy="132" r="13" fill="#38bdf8"/>
+  <circle cx="204" cy="132" r="13" fill="#f472b6"/>
+  <circle cx="240" cy="132" r="13" fill="#fbbf24"/>
+  <rect x="118" y="156" width="44" height="16" rx="8" fill="#22c55e" opacity=".85"/>
+  <rect x="168" y="156" width="44" height="16" rx="8" fill="#ef4444" opacity=".85"/>
+  <rect x="276" y="120" width="146" height="8" rx="4" fill="#2a3142"/>
+  <rect x="276" y="136" width="118" height="8" rx="4" fill="#232a39"/>
+  <rect x="276" y="152" width="136" height="8" rx="4" fill="#232a39"/>
+  <text x="40" y="224" class="body">CORSAIR XENEON EDGE · 14.5″ · 2560 × 720 touchscreen</text>
+
+  <!-- shown by -->
+  <text x="40" y="264" class="label">THE INTERFACE IS SHOWN BY</text>
+  <rect x="40" y="278" width="420" height="80" rx="12" fill="url(#glow)"/>
+  <rect x="40" y="278" width="420" height="80" rx="12" fill="none" stroke="url(#accent)" stroke-width="1.5"/>
+  <text x="60" y="306" class="title">A · the hub's window (WebView2)</text>
+  <rect x="340" y="291" width="104" height="22" rx="11" fill="#7c5cff" fill-opacity=".18" stroke="#7c5cff"/>
+  <text x="392" y="306" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="1" fill="#c4b5fd">RECOMMENDED</text>
+  <text x="60" y="328" class="body">No iCUE needed · never takes the focus from your game</text>
+  <text x="60" y="346" class="body">Touch: the Edge is a standard Windows touchscreen</text>
+
+  <rect x="40" y="372" width="420" height="64" rx="12" fill="#10131b" stroke="#2a3142" stroke-dasharray="6 5"/>
+  <text x="60" y="399" class="title" fill="#cbd5e1">B · an iCUE widget (optional)</text>
+  <text x="60" y="420" class="body">The same interface, loaded by iCUE 5.47+</text>
+
+  <!-- security note -->
+  <rect x="40" y="474" width="420" height="86" rx="12" fill="#0e1117" stroke="#1f2533"/>
+  <path d="M66 494 l14 -5 l14 5 v10 c0 9 -6 15 -14 18 c-8 -3 -14 -9 -14 -18 z" fill="none" stroke="#22c55e" stroke-width="2"/>
+  <path d="M74 505 l4 4 l8 -8" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="108" y="500" class="title" font-size="15">Local only</text>
+  <text x="108" y="521" class="body">The hub listens on 127.0.0.1 / ::1 only.</text>
+  <text x="108" y="540" class="body">Websites cannot connect to it.</text>
+
+  <!-- ============ LINK ============ -->
+  <line x1="470" y1="136" x2="650" y2="136" stroke="#22d3ee" stroke-width="2" marker-start="url(#arrowAccent)" marker-end="url(#arrowAccent)"/>
+  <text x="560" y="122" text-anchor="middle" class="title" font-size="14">WebSocket + HTTP</text>
+  <text x="560" y="158" text-anchor="middle" class="mono">localhost:47821</text>
+  <text x="560" y="176" text-anchor="middle" class="small">JSON requests · events</text>
+
+  <path d="M 660 318 L 470 318" fill="none" stroke="#8b9bb4" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#arrow)"/>
+  <text x="565" y="308" text-anchor="middle" class="small">opens the window</text>
+
+  <!-- ============ ON THE PC ============ -->
+  <text x="660" y="46" class="label">ON THE PC</text>
+  <rect x="660" y="62" width="500" height="346" rx="16" fill="#141823"/>
+  <rect x="660" y="62" width="500" height="346" rx="16" fill="none" stroke="url(#accent)" stroke-width="1.5"/>
+  <!-- logo -->
+  <g transform="translate(684 84) scale(0.3125)">
+    <rect width="128" height="128" rx="28" fill="#0b0d12"/>
+    <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#accent)" stroke-width="7"/>
+    <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#accent)"/>
+    <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".7"/>
+    <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".45"/>
+  </g>
+  <text x="736" y="104" class="big">Raidtech Edge Hub</text>
+  <text x="736" y="124" class="body">Windows app · one .exe · starts with Windows · tray icon</text>
+
+  <text x="684" y="160" class="label">MODULES</text>
+  <!-- row 1 -->
+  <rect x="684" y="172" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="812" cy="188" r="5" fill="#5865f2"/>
+  <text x="698" y="197" class="chip">Discord</text>
+  <text x="698" y="216" class="small">voice, chat, calls</text>
+  <rect x="838" y="172" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="966" cy="188" r="5" fill="#f472b6"/>
+  <text x="852" y="197" class="chip">Media</text>
+  <text x="852" y="216" class="small">now playing, lyrics</text>
+  <rect x="992" y="172" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="1120" cy="188" r="5" fill="#f59e0b"/>
+  <text x="1006" y="197" class="chip">Apps</text>
+  <text x="1006" y="216" class="small">launch with one tap</text>
+  <!-- row 2 -->
+  <rect x="684" y="240" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="812" cy="256" r="5" fill="#22c55e"/>
+  <text x="698" y="265" class="chip">System</text>
+  <text x="698" y="284" class="small">CPU, RAM, uptime</text>
+  <rect x="838" y="240" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="966" cy="256" r="5" fill="#22d3ee"/>
+  <text x="852" y="265" class="chip">Interface</text>
+  <text x="852" y="284" class="small">UI + live reload</text>
+  <rect x="992" y="240" width="144" height="58" rx="10" fill="#1a1f2d" stroke="#283043"/>
+  <circle cx="1120" cy="256" r="5" fill="#a78bfa"/>
+  <text x="1006" y="265" class="chip">Update</text>
+  <text x="1006" y="284" class="small">GitHub releases</text>
+
+  <text x="684" y="330" class="label">PLUGGABLE</text>
+  <rect x="684" y="342" width="452" height="44" rx="10" fill="none" stroke="#3a4359" stroke-dasharray="6 5"/>
+  <text x="910" y="369" text-anchor="middle" class="body">+ your own modules in %APPDATA%\RaidtechEdge\modules</text>
+
+  <!-- externals -->
+  <line x1="740" y1="408" x2="740" y2="470" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="910" y1="408" x2="910" y2="470" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="1080" y1="408" x2="1080" y2="470" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="660" y="474" width="160" height="86" rx="12" fill="#0e1117" stroke="#5865f2" stroke-opacity=".7"/>
+  <text x="740" y="506" text-anchor="middle" class="title" font-size="15">Discord app</text>
+  <text x="740" y="527" text-anchor="middle" class="small">official local RPC</text>
+  <text x="740" y="544" text-anchor="middle" class="small">your own Discord app</text>
+
+  <rect x="830" y="474" width="160" height="86" rx="12" fill="#0e1117" stroke="#2a3142"/>
+  <text x="910" y="506" text-anchor="middle" class="title" font-size="15">Windows</text>
+  <text x="910" y="527" text-anchor="middle" class="small">media, volume, apps</text>
+  <text x="910" y="544" text-anchor="middle" class="small">Spotify, YouTube Music</text>
+
+  <rect x="1000" y="474" width="160" height="86" rx="12" fill="#0e1117" stroke="#2a3142"/>
+  <text x="1080" y="506" text-anchor="middle" class="title" font-size="15">GitHub</text>
+  <text x="1080" y="527" text-anchor="middle" class="small">new versions</text>
+  <text x="1080" y="544" text-anchor="middle" class="small">SHA-256 checked</text>
+</svg>

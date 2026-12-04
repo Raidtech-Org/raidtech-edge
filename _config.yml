@@ -2,7 +2,7 @@
 # Short: appended to every page title ("<page> | Raidtech Edge").
 title: Raidtech Edge
 description: >-
-  Free, open-source iCUE widget that turns the CORSAIR XENEON EDGE touchscreen into a Discord control panel:
+  Free, open-source app that turns the CORSAIR XENEON EDGE touchscreen into a Discord control panel, with or without iCUE:
   mute / deafen, voice channels, chat, direct messages, soundboard and notifications. Work in progress.
 url: https://raidoudou.github.io
 baseurl: /raidtech-edge
