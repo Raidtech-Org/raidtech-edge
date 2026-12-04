@@ -1,4 +1,6 @@
 /** Inline stroke icons (24px grid, currentColor). */
+import { useId } from "preact/hooks";
+
 const Svg = ({ children }: { children: preact.ComponentChildren }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     {children}
@@ -92,20 +94,39 @@ export const DiscordIcon = () => (
   </svg>
 );
 
-export const MicIcon =({ off }: { off?: boolean }) => (
-  <Svg>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
+/**
+ * "Off" slash for the mic and headset: a corner-to-corner bar with a transparent gap cut around it
+ * (a mask, so it stays clean on any background: red key, badge, island).
+ */
+const Slashed = ({ off, children }: { off?: boolean; children: preact.ComponentChildren }) => {
+  const id = `slash-${useId()}`;
+  return (
+    <Svg>
+      {off && (
+        <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff" />
+          <path d="M3 3l18 18" stroke="#000" stroke-width="5.2" />
+        </mask>
+      )}
+      <g mask={off ? `url(#${id})` : undefined}>{children}</g>
+      {off && <path d="M3 3l18 18" />}
+    </Svg>
+  );
+};
+
+export const MicIcon = ({ off }: { off?: boolean }) => (
+  <Slashed off={off}>
+    <rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor" />
     <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-    {off && <path d="M4 4l16 16" />}
-  </Svg>
+  </Slashed>
 );
 
 export const HeadphonesIcon = ({ off }: { off?: boolean }) => (
-  <Svg>
-    <path d="M4 17v-5a8 8 0 0 1 16 0v5" />
-    <path d="M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5V15ZM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5V15Z" />
-    {off && <path d="M4 4l16 16" />}
-  </Svg>
+  <Slashed off={off}>
+    <path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3" />
+    <rect x="3" y="13" width="5" height="8" rx="2.5" fill="currentColor" />
+    <rect x="16" y="13" width="5" height="8" rx="2.5" fill="currentColor" />
+  </Slashed>
 );
 
 export const HangUpIcon = () => (
