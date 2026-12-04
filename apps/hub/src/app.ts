@@ -5,7 +5,6 @@ import { HUB_PORT, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
 import { consoleSink, createLogger, fileSink } from "./log.ts";
 import type { HubModule } from "./module.ts";
-import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createMediaModule } from "./modules/media/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
@@ -31,6 +30,26 @@ export function readDock(v: unknown): DockLayout {
     Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))].slice(0, 64) : [];
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   return { order: ids(o.order), hidden: ids(o.hidden) };
+}
+
+/** Modules already brought back from the Store after they left the exe (done once each). */
+const movedToStore = (): string[] => {
+  const v = getSetting<unknown>("movedToStore", []);
+  return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+};
+
+/**
+ * Discord was built in until 0.10: whoever had set it up gets it installed from the Store by itself (its settings
+ * stayed in modules-data\discord), once.
+ */
+function modulesToBringBack(home: string): string[] {
+  if (movedToStore().includes("discord")) return [];
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(home, "modules-data", "discord", "discord.json"), "utf8"));
+    return typeof cfg?.clientId === "string" && cfg.clientId.trim() ? ["discord"] : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Open a file or folder for the user, detached from the hub. */
@@ -102,13 +121,21 @@ export async function runHub(opts: RunOptions = {}) {
 
   // Installed modules (<dataDir>\modules) share the hub's language and helpers, and may replace a built-in one.
   installHubSdk(VERSION);
+  // Built in: Home, Apps, Media, System (and the Store). Discord and the others come from the Store.
   const builtins: Record<string, () => HubModule> = {
     launcher: createLauncherModule,
     system: createSystemModule,
-    discord: createDiscordModule,
     media: createMediaModule,
   };
-  const store = createStoreModule({ dir: path.join(home, "modules"), hubVersion: VERSION, log: log.child("store"), builtins });
+  const store = createStoreModule({
+    dir: path.join(home, "modules"),
+    dataDir: path.join(home, "modules-data"),
+    hubVersion: VERSION,
+    log: log.child("store"),
+    builtins,
+    catalog: {},
+    autoInstall: { ids: modulesToBringBack(home), done: (id) => saveSetting("movedToStore", [...new Set([...movedToStore(), id])]) },
+  });
   const installed = await store.loadAll();
 
   const modules: HubModule[] = [

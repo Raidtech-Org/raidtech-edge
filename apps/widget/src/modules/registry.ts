@@ -1,28 +1,27 @@
 import { useEffect, useReducer } from "preact/hooks";
-import { DISCORD_ID, LAUNCHER_ID, MEDIA_ID, SYSTEM_ID, UI_ID, type DockLayout, type UiSettings } from "@raidtech/protocol";
+import { LAUNCHER_ID, MEDIA_ID, STORE_ID, SYSTEM_ID, UI_ID, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { hub } from "../hub.ts";
 import { tr } from "../i18n.ts";
-import { DiscordIcon, GridIcon, HomeIcon, MediaIcon, PulseIcon } from "../icons.tsx";
-import { DiscordView } from "./discord/DiscordView.tsx";
-import { DiscordIsland } from "./discord/island.tsx";
-import { useDiscordAlert } from "./discord/store.ts";
+import { GridIcon, HomeIcon, MediaIcon, PulseIcon, StoreIcon } from "../icons.tsx";
+import { useStoreAlert } from "../packages.ts";
 import { HomeView } from "./home/HomeView.tsx";
 import { LauncherView } from "./launcher/LauncherView.tsx";
 import { MediaView } from "./media/MediaView.tsx";
+import { StoreView } from "./store/StoreView.tsx";
 import { SystemView } from "./system/SystemView.tsx";
 import type { WidgetModule } from "./types.ts";
 
 /**
- * Modules built into the interface, in their default dock order. To add one:
+ * Modules built into the interface, in their default dock order (Discord and the others come from the Store). To add one:
  *   1. create src/modules/<name>/<Name>View.tsx
  *   2. add an entry here (and a hub module in apps/hub if it needs the PC).
  * Installed modules (the hub's modules folder) are added at run time by register() (see ../packages.ts).
  */
 const builtins: WidgetModule[] = [
   { id: "home", get name() { return tr("Home", "Accueil"); }, icon: HomeIcon, View: HomeView, required: true },
+  { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert, required: true },
   { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView },
   { id: "media", get name() { return tr("Media", "Média"); }, icon: MediaIcon, hubModule: MEDIA_ID, View: MediaView },
-  { id: "discord", name: "Discord", icon: DiscordIcon, hubModule: DISCORD_ID, View: DiscordView, useAlert: useDiscordAlert, Island: DiscordIsland },
   { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView },
 ].map((m) => Object.assign(withName(m), { source: "builtin" as const }));
 

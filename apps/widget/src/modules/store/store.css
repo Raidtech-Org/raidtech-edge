@@ -1,0 +1,388 @@
+/* ---------- store ---------- */
+
+.store {
+  --store-gap: clamp(10px, 2.4cqmin, 22px);
+  --store-btn: clamp(52px, 12cqh, 72px);
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--store-gap);
+  container-type: size;
+}
+
+.store-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--store-gap);
+}
+.store-head h1 {
+  margin: 0;
+  font-size: clamp(22px, 6cqmin, 40px);
+  font-weight: 700;
+}
+.store-tabs {
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.store-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--store-btn);
+  padding: 0 clamp(14px, 3cqmin, 26px);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: clamp(15px, 3cqmin, 20px);
+  white-space: nowrap;
+}
+.store-tabs button.on {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.store-tabs em {
+  font-style: normal;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85em;
+  text-align: center;
+}
+.store-status {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  text-align: right;
+}
+.store-status.error {
+  color: #f87171;
+}
+.store-refresh {
+  display: grid;
+  place-items: center;
+  width: var(--store-btn);
+  height: var(--store-btn);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.store-refresh svg {
+  width: 45%;
+  height: 45%;
+}
+.store-refresh:disabled svg {
+  animation: store-spin 1s linear infinite;
+}
+@keyframes store-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Discover: a grid of cards that scrolls. */
+.store-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(260px, 30cqw, 420px)), 1fr));
+  align-content: start;
+  gap: var(--store-gap);
+}
+.store-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 3cqmin, 24px);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+}
+.store-card:active {
+  transform: scale(0.985);
+}
+.store-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.store-card-title strong {
+  display: block;
+  font-size: clamp(17px, 3.4cqmin, 24px);
+}
+.store-card p {
+  margin: 0;
+  flex: 1;
+  color: var(--muted);
+  font-size: clamp(14px, 2.8cqmin, 18px);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.store-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.store-card-error {
+  color: #f87171;
+  font-size: clamp(13px, 2.5cqmin, 16px);
+}
+
+.store-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 12cqh, 72px);
+  height: clamp(48px, 12cqh, 72px);
+  border-radius: 28%;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.store-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.store-icon svg {
+  width: 55%;
+  height: 55%;
+}
+
+.store-verified,
+.store-community {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(12px, 2.4cqmin, 15px);
+  font-weight: 600;
+}
+.store-verified {
+  color: #22d3ee;
+}
+.store-verified svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.store-community {
+  color: #f5b342;
+}
+
+.store-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--store-btn);
+  min-width: var(--store-btn);
+  padding: 0 clamp(14px, 3cqmin, 24px);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: clamp(15px, 2.9cqmin, 19px);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.store-btn svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.store-btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.store-btn.danger {
+  background: #dc2626;
+  color: #fff;
+}
+.store-btn.off {
+  color: var(--muted);
+}
+.store-btn:active:not(.busy):not(.off) {
+  transform: scale(0.96);
+}
+/* Download progress fills the button. */
+.store-btn.busy {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
+  color: #fff;
+}
+.store-btn.busy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--p, 0%);
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.store-btn.busy.indeterminate::before {
+  width: 40%;
+  animation: store-slide 1.2s ease-in-out infinite;
+}
+.store-btn.busy span {
+  position: relative;
+}
+@keyframes store-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Installed / Updates: rows. */
+.store-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.store-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: clamp(72px, 16cqh, 96px);
+  padding: 8px clamp(12px, 2.6cqmin, 20px);
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--surface);
+}
+.store-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.store-row-text strong {
+  display: block;
+  font-size: clamp(16px, 3.2cqmin, 21px);
+}
+.store-row-text small {
+  display: block;
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.store-row.error small {
+  color: #f87171;
+  white-space: normal;
+}
+.store-row-actions {
+  display: flex;
+  gap: 8px;
+}
+.store-update-all {
+  align-self: flex-start;
+}
+.store-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: var(--store-gap);
+  color: var(--muted);
+  font-size: clamp(15px, 3cqmin, 20px);
+}
+.store-empty svg {
+  width: 1.4em;
+  height: 1.4em;
+  color: #22c55e;
+}
+.store-fine {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: clamp(13px, 2.5cqmin, 16px);
+}
+
+/* The card of one module, over the store. */
+.store-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  animation: fade-in 0.15s;
+}
+.store-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 860px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(18px, 4cqmin, 32px);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 30px 80px -20px #000c;
+}
+.store-sheet-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: var(--store-btn);
+  height: var(--store-btn);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.store-sheet-close svg {
+  width: 45%;
+  height: 45%;
+}
+.store-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-right: calc(var(--store-btn) + 8px);
+}
+.store-sheet-head .store-icon {
+  width: clamp(64px, 18cqh, 96px);
+  height: clamp(64px, 18cqh, 96px);
+}
+.store-sheet h2 {
+  margin: 0 0 6px;
+  font-size: clamp(22px, 5cqmin, 34px);
+}
+.store-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+}
+.store-desc {
+  margin: 0;
+  font-size: clamp(15px, 3cqmin, 20px);
+}
+.store-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(14px, 2.7cqmin, 18px);
+}
+.store-note.warn {
+  color: #f5b342;
+}
+.store-note.error {
+  color: #f87171;
+}
+.store-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

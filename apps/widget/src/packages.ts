@@ -17,7 +17,9 @@ import type { ModuleRegistration } from "./modules/types.ts";
 export const localText = (t: LocalText | undefined) => (t === undefined ? "" : typeof t === "string" ? t : tr(t.en, t.fr || t.en));
 
 let packages: PackageInfo[] = [];
+let storeState: StoreState = { packages: [] };
 const listeners = new Set<(p: PackageInfo[]) => void>();
+const stateListeners = new Set<(s: StoreState) => void>();
 /** Id -> revision of the view script loaded in this page. */
 const loaded = new Map<string, string>();
 
@@ -66,7 +68,9 @@ function inject(p: PackageInfo) {
 
 function apply(s: StoreState) {
   packages = Array.isArray(s?.packages) ? s.packages : [];
+  storeState = { ...s, packages };
   listeners.forEach((fn) => fn(packages));
+  stateListeners.forEach((fn) => fn(storeState));
   const usable = packages.filter((p) => p.view && !p.error);
   // Updated or removed since this page loaded its script: start again from a clean page.
   for (const [id, rev] of loaded) {
@@ -103,4 +107,20 @@ export function usePackages(): PackageInfo[] {
     return () => void listeners.delete(setList);
   }, []);
   return list;
+}
+
+/** Everything the hub's store reports: installed modules, the catalogue, installs in progress. */
+export function useStoreState(): StoreState {
+  const [s, set] = useState(storeState);
+  useEffect(() => {
+    set(storeState);
+    stateListeners.add(set);
+    return () => void stateListeners.delete(set);
+  }, []);
+  return s;
+}
+
+/** Store module: a red dot on its dock button when an installed module has an update. */
+export function useStoreAlert(): boolean {
+  return !!useStoreState().catalog?.modules.some((m) => m.update);
 }

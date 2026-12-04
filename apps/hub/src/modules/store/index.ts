@@ -8,11 +8,15 @@ import { pathToFileURL } from "node:url";
 import {
   MODULE_SDK,
   STORE_ID,
+  type CatalogItem,
   type LocalText,
   type ModuleManifest,
   type PackageInfo,
+  type StoreIdPayload,
+  type StoreJob,
   type StoreState,
 } from "@raidtech/protocol";
+import { CATALOG_URL, downloadFile, downloadModule, parseCatalog, totalSize, type Catalog, type CatalogEntry } from "./catalog.ts";
 import { tr } from "../../i18n.ts";
 import type { Logger } from "../../log.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
@@ -54,7 +58,27 @@ export interface StoreOptions {
   builtins?: Record<string, () => HubModule>;
   /** Reload when the folder changes (default true). */
   watch?: boolean;
+  /** <dataDir>\modules-data, where modules keep their settings ("Erase data"). */
+  dataDir?: string;
+  /** The catalogue of raidtech-edge-modules. */
+  catalog?: {
+    url?: string;
+    fetch?: typeof fetch;
+    /** Read at start and every 6 h (default true). */
+    autoCheck?: boolean;
+  };
+  /**
+   * Modules to install by themselves once the catalogue is read, if they are not installed (e.g. Discord for those
+   * who used it while it was built in). `done` is called once each is installed, so it happens only once.
+   */
+  autoInstall?: { ids: string[]; done(id: string): void };
 }
+
+/** Written in a module folder installed from the catalogue. */
+const STORE_MARK = ".store.json";
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const FIRST_CHECK_MS = 10_000;
+const RETRY_MS = 10 * 60 * 1000;
 
 interface Loaded {
   info: PackageInfo;
@@ -63,6 +87,8 @@ interface Loaded {
   stamp: string;
   /** Running on the hub (absent when it failed). */
   module?: HubModule;
+  /** Its version was withdrawn from the catalogue when it was read: not running. */
+  revoked?: boolean;
 }
 
 const textOf = (t: LocalText | undefined) => (typeof t === "string" ? t : (t?.en ?? ""));
@@ -156,7 +182,8 @@ export interface StoreModule extends HubModule {
   state(): StoreState;
 }
 
-export function createStoreModule(opts: StoreOptions): StoreModule {
+export function createStoreModule(options: StoreOptions): StoreModule {
+  const opts = { ...options, dir: path.resolve(options.dir), dataDir: options.dataDir && path.resolve(options.dataDir) };
   const { log } = opts;
   const builtins = opts.builtins ?? {};
   const loaded = new Map<string, Loaded>();
@@ -166,10 +193,77 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
   let timer: NodeJS.Timeout | undefined;
   let scanning: Promise<StoreState> | undefined;
   let again = false;
+  /** Installs and removals running: the folder watcher stays quiet, they rescan themselves. */
+  let quiet = 0;
+  const timers: NodeJS.Timeout[] = [];
+
+  const doFetch = opts.catalog?.fetch ?? fetch;
+  const userAgent = `RaidtechEdgeHub/${opts.hubVersion}`;
+  let catalog: Catalog | undefined;
+  const meta: { checkedAt?: number; checking?: boolean; error?: string } = {};
+  /** "id@version" -> reason, from the catalogue. */
+  let revoked = new Map<string, string>();
+  const isRevoked = (l: Loaded) => !!l.manifest && revoked.has(`${l.manifest.id}@${l.manifest.version}`);
+  const jobs = new Map<string, StoreJob>();
+  const icons = new Map<string, { sha256: string; data: Buffer }>();
+  const autoDone = new Set<string>();
+
+  /** Is this module compatible with this hub? */
+  const compat = (e: CatalogEntry): string | undefined => {
+    try {
+      parseManifest(e.manifest, opts.hubVersion);
+      return undefined;
+    } catch (err) {
+      return (err as Error).message;
+    }
+  };
+
+  const catalogItem = (e: CatalogEntry): CatalogItem => {
+    const l = loaded.get(e.id);
+    const installed = l?.manifest?.version ?? l?.info.version;
+    const reason = compat(e);
+    return {
+      id: e.id,
+      name: e.manifest.name,
+      version: e.version,
+      description: e.manifest.description,
+      author: e.manifest.author,
+      verified: e.verified,
+      icon: e.manifest.icon ? `/m/${STORE_ID}/catalog-icon/${e.id}` : undefined,
+      size: totalSize(e),
+      installed,
+      update: !!installed && isNewer(e.version, installed),
+      compatible: !reason,
+      reason,
+    };
+  };
+
+  /** Modules not installed whose settings are still in modules-data. */
+  const keptData = (): string[] => {
+    if (!opts.dataDir) return [];
+    try {
+      return fs
+        .readdirSync(opts.dataDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && ID_RE.test(e.name) && !loaded.has(e.name) && !hub?.hasModule(e.name))
+        .filter((e) => fs.readdirSync(path.join(opts.dataDir!, e.name)).length > 0)
+        .map((e) => e.name);
+    } catch {
+      return [];
+    }
+  };
 
   const state = (): StoreState => ({
     packages: [...loaded.values()].map((l) => l.info).sort((a, b) => a.id.localeCompare(b.id)),
+    catalog: catalog || meta.checking || meta.error ? { modules: catalog?.modules.map(catalogItem) ?? [], ...meta } : undefined,
+    jobs: [...jobs.values()],
+    data: keptData(),
   });
+  const changed = () => ctx?.broadcast("changed", state());
+  const setJob = (job: StoreJob | undefined, id: string) => {
+    if (job) jobs.set(id, job);
+    else jobs.delete(id);
+    changed();
+  };
 
   const url = (id: string, file?: string) => (file ? `/m/${STORE_ID}/pkg/${id}/${file}` : undefined);
 
@@ -197,6 +291,12 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
           return { info: { ...fallbackInfo(manifest.id), name: manifest.name, version: manifest.version, error }, dir, manifest, stamp };
         }
       }
+      const withdrawn = revoked.get(`${manifest.id}@${manifest.version}`);
+      if (withdrawn !== undefined) {
+        const error = tr(`version withdrawn from the store${withdrawn ? `: ${withdrawn}` : ""}`, `version retirée du store${withdrawn ? ` : ${withdrawn}` : ""}`);
+        log.warn(`module "${manifest.id}" v${manifest.version}: ${error}`);
+        return { info: { ...fallbackInfo(manifest.id), name: manifest.name, version: manifest.version, error }, dir, manifest, stamp, revoked: true };
+      }
       if (manifest.hub) hubEntry = path.join(dir, manifest.hub);
     } else {
       hubEntry = ["index.js", "index.mjs"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
@@ -211,7 +311,7 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
           rev: createHash("sha1").update(stamp).digest("hex").slice(0, 12),
           description: manifest.description,
           author: manifest.author,
-          source: "local",
+          source: fs.existsSync(path.join(dir, STORE_MARK)) ? "store" : "local",
           view: url(manifest.id, manifest.view),
           style: url(manifest.id, manifest.style),
           icon: url(manifest.id, manifest.icon),
@@ -253,7 +353,8 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
 
   async function readFolders(): Promise<string[]> {
     try {
-      return (await fsp.readdir(opts.dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+      // ".staging-…" / ".old-…": installs in progress.
+      return (await fsp.readdir(opts.dir, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name);
     } catch {
       return [];
     }
@@ -277,7 +378,7 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
       const dir = path.join(opts.dir, folder);
       const current = [...loaded.values()].find((l) => l.dir === dir);
       const stamp = await stampOf(dir).catch(() => "");
-      if (current && current.stamp === stamp) {
+      if (current && current.stamp === stamp && !!current.revoked === isRevoked(current)) {
         seen.add(current.info.id);
         continue;
       }
@@ -325,6 +426,159 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
     return s;
   }
 
+  /** Reads the catalogue. Never throws: the error goes in the state. */
+  async function check(): Promise<StoreState> {
+    if (meta.checking) return state();
+    meta.checking = true;
+    changed();
+    try {
+      const res = await doFetch(opts.catalog?.url ?? CATALOG_URL, {
+        headers: { "User-Agent": userAgent, "Cache-Control": "no-cache" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(tr(`GitHub answered ${res.status}`, `GitHub a répondu ${res.status}`));
+      const next = parseCatalog(await res.json(), (m) => parseManifest(m, "9999.0.0"), (msg) => log.warn(msg));
+      catalog = next;
+      meta.checkedAt = Date.now();
+      delete meta.error;
+      icons.clear();
+      const nextRevoked = new Map<string, string>();
+      for (const r of next.revoked) for (const v of r.versions) nextRevoked.set(`${r.id}@${v}`, r.reason ?? "");
+      const revocationsChanged = [...nextRevoked.keys()].join() !== [...revoked.keys()].join();
+      revoked = nextRevoked;
+      log.info(`catalogue read: ${next.modules.length} module(s)`);
+      if (revocationsChanged) await rescan();
+    } catch (err) {
+      meta.error = tr(`Cannot read the store: ${(err as Error).message}`, `Impossible de lire le store : ${(err as Error).message}`);
+      log.warn(`catalogue: ${(err as Error).message}`);
+    } finally {
+      meta.checking = false;
+    }
+    changed();
+    if (catalog && opts.autoInstall) {
+      for (const id of opts.autoInstall.ids) {
+        if (autoDone.has(id)) continue;
+        const e = catalog.modules.find((x) => x.id === id);
+        if (loaded.has(id)) {
+          // Already there (installed by hand meanwhile): nothing more to do, ever.
+          autoDone.add(id);
+          opts.autoInstall.done(id);
+          continue;
+        }
+        if (!e || jobs.has(id) || compat(e)) continue;
+        log.info(`installing "${id}" by itself (it was in use before it moved to the store)`);
+        if (await install(id)) {
+          autoDone.add(id);
+          opts.autoInstall.done(id);
+        }
+      }
+    }
+    return state();
+  }
+
+  /** Stops a loaded module and forgets it (before its folder is replaced or removed). */
+  async function unload(id: string) {
+    const l = loaded.get(id);
+    if (!l) return;
+    loaded.delete(id);
+    if (l.module) await hub?.removeModule(id);
+  }
+
+  const rmDir = (dir: string) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+
+  /** Downloads, checks and installs (or updates) a catalogue module. Never throws: returns false on failure. */
+  async function install(id: string): Promise<boolean> {
+    const e = catalog?.modules.find((x) => x.id === id);
+    const staging = path.join(opts.dir, `.staging-${id}`);
+    const target = path.join(opts.dir, id);
+    quiet++;
+    try {
+      if (!e) throw new Error(tr("this module is not in the store", "ce module n'est pas dans le store"));
+      const reason = compat(e);
+      if (reason) throw new Error(reason);
+      setJob({ id, phase: "downloading", progress: 0 }, id);
+      rmDir(staging);
+      let last = 0;
+      await downloadModule(e, staging, doFetch, userAgent, (p) => {
+        if (p - last >= 0.05 || p === 1) {
+          last = p;
+          setJob({ id, phase: "downloading", progress: p }, id);
+        }
+      });
+      const got = parseManifest(JSON.parse(fs.readFileSync(path.join(staging, "manifest.json"), "utf8")), opts.hubVersion);
+      if (got.id !== id) throw new Error(tr("the downloaded module is another one", "le module téléchargé en est un autre"));
+      fs.writeFileSync(path.join(staging, STORE_MARK), JSON.stringify({ commit: e.commit, version: e.version, installedAt: new Date().toISOString() }, null, 2));
+
+      setJob({ id, phase: "installing" }, id);
+      await unload(id);
+      if (fs.existsSync(target)) {
+        const old = path.join(opts.dir, `.old-${id}-${Date.now()}`);
+        try {
+          fs.renameSync(target, old);
+          rmDir(old);
+        } catch {
+          rmDir(target); // something holds the folder: remove it in place
+        }
+      }
+      try {
+        fs.renameSync(staging, target);
+      } catch {
+        fs.cpSync(staging, target, { recursive: true, force: true });
+        rmDir(staging);
+      }
+      log.info(`installed from the store: ${id} v${e.version}`);
+      jobs.delete(id);
+      await rescan();
+      const l = loaded.get(id);
+      if (l?.info.error) throw new Error(l.info.error);
+      changed();
+      return true;
+    } catch (err) {
+      rmDir(staging);
+      const message = (err as Error).message ?? String(err);
+      log.warn(`cannot install "${id}": ${message}`);
+      setJob({ id, phase: "error", message: tr(`Cannot install: ${message}`, `Installation impossible : ${message}`) }, id);
+      return false;
+    } finally {
+      quiet--;
+    }
+  }
+
+  /** Removes an installed module's code. Its data in modules-data stays. */
+  async function uninstall(id: string): Promise<StoreState> {
+    const l = loaded.get(id);
+    if (!l) throw new ModuleError(tr("this module is not installed", "ce module n'est pas installé"));
+    quiet++;
+    try {
+      setJob({ id, phase: "removing" }, id);
+      await unload(id);
+      rmDir(l.dir);
+      log.info(`uninstalled: ${id} (its data stays in modules-data)`);
+      await restoreBuiltin(id);
+    } catch (err) {
+      setJob({ id, phase: "error", message: tr(`Cannot uninstall: ${(err as Error).message}`, `Désinstallation impossible : ${(err as Error).message}`) }, id);
+      return state();
+    } finally {
+      quiet--;
+    }
+    jobs.delete(id);
+    return rescan().then(() => {
+      changed();
+      return state();
+    });
+  }
+
+  /** Deletes the settings of a module that is not installed. */
+  function eraseData(id: string): StoreState {
+    if (!opts.dataDir || !ID_RE.test(id)) throw new ModuleError(tr("unknown module", "module inconnu"));
+    if (loaded.has(id) || hub?.hasModule(id))
+      throw new ModuleError(tr("uninstall the module first", "désinstalle d'abord le module"));
+    rmDir(path.join(opts.dataDir, id));
+    log.info(`data of "${id}" erased`);
+    changed();
+    return state();
+  }
+
   /** One scan at a time; a change during a scan triggers one more. */
   function rescan(): Promise<StoreState> {
     if (scanning) {
@@ -346,6 +600,13 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
 
     async loadAll() {
       fs.mkdirSync(opts.dir, { recursive: true });
+      // hub.js files are CommonJS: say so, whatever package.json sits in a parent folder (a dev folder in a repo).
+      const pkg = path.join(opts.dir, "package.json");
+      try {
+        if (!fs.existsSync(pkg)) fs.writeFileSync(pkg, '{ "type": "commonjs" }\n');
+      } catch (err) {
+        log.warn(`cannot write ${pkg}: ${(err as Error).message}`);
+      }
       const modules: HubModule[] = [];
       const replaces = new Set<string>();
       for (const folder of await readFolders()) {
@@ -381,9 +642,18 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
 
     start(context) {
       ctx = context;
+      if (opts.catalog && opts.catalog.autoCheck !== false) {
+        const auto = async () => {
+          await check();
+          // Failed (offline at start…): try again sooner than the usual 6 h.
+          if (meta.error) timers.push(setTimeout(() => void auto(), RETRY_MS));
+        };
+        timers.push(setTimeout(() => void auto(), FIRST_CHECK_MS), setInterval(() => void check(), CHECK_EVERY_MS));
+      }
       if (opts.watch === false) return;
       try {
-        watcher = fs.watch(opts.dir, { recursive: true, persistent: false }, () => {
+        watcher = fs.watch(opts.dir, { recursive: true, persistent: false }, (_ev, file) => {
+          if (quiet > 0 || String(file ?? "").startsWith(".")) return;
           clearTimeout(timer);
           timer = setTimeout(() => void rescan(), 800);
         });
@@ -395,11 +665,27 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
 
     stop() {
       clearTimeout(timer);
+      for (const t of timers) clearTimeout(t);
       watcher?.close();
     },
 
-    async handle(action) {
+    async handle(action, payload) {
+      const id = (payload as Partial<StoreIdPayload> | undefined)?.id;
+      const needId = () => {
+        if (typeof id !== "string" || !ID_RE.test(id)) throw new ModuleError(tr("unknown module", "module inconnu"));
+        if (jobs.get(id) && jobs.get(id)!.phase !== "error")
+          throw new ModuleError(tr("this module is already being installed or removed", "ce module est déjà en cours d'installation ou de suppression"));
+        jobs.delete(id);
+        return id;
+      };
       if (action === "list") return state();
+      if (action === "check") return check();
+      if (action === "install") {
+        void install(needId()); // long: progress and errors arrive in "changed"
+        return null;
+      }
+      if (action === "uninstall") return uninstall(needId());
+      if (action === "erase-data") return eraseData(needId());
       if (action === "rescan") return rescan();
       if (action === "open-folder") {
         fs.mkdirSync(opts.dir, { recursive: true });
@@ -410,6 +696,26 @@ export function createStoreModule(opts: StoreOptions): StoreModule {
     },
 
     async http(subPath, _req, res) {
+      const ic = /^\/catalog-icon\/([a-z0-9-]+)$/.exec(subPath);
+      if (ic) {
+        const e = catalog?.modules.find((x) => x.id === ic[1]);
+        const file = e?.manifest.icon;
+        const type = file ? TYPES[path.extname(file).toLowerCase()] : undefined;
+        try {
+          if (!e || !file || !type || type.startsWith("text/")) throw new Error("no icon");
+          let cached = icons.get(e.id);
+          if (!cached || cached.sha256 !== e.files[file]!.sha256) {
+            cached = { sha256: e.files[file]!.sha256, data: await downloadFile(e, file, doFetch, userAgent) };
+            icons.set(e.id, cached);
+          }
+          res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=3600" });
+          res.end(cached.data);
+        } catch {
+          res.writeHead(404);
+          res.end();
+        }
+        return true;
+      }
       const m = /^\/pkg\/([a-z0-9-]+)\/(.+)$/.exec(subPath);
       if (!m) return false;
       const l = loaded.get(m[1]!);

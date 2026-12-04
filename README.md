@@ -36,13 +36,21 @@ A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in i
 1. Download **[`RaidtechEdgeHub.exe`](https://github.com/raidoudou/raidtech-edge/releases/latest)** and run it. No
    administrator rights, nothing else to install.
 2. The interface appears on the XENEON EDGE. Touch it. (iCUE installed? See [Choose how the Edge shows it](#choose-how-the-edge-shows-it).)
-3. For the Discord module, follow the [Discord setup](docs/DISCORD.md) (5 minutes, once).
+3. For Discord, open the **Store** on the Edge, install **Discord**, then follow the [Discord setup](docs/DISCORD.md)
+   (5 minutes, once).
 
 The interface is in **English**; **French** is one tap away (see [Language](#language)).
 
 ## Features
 
-### Discord ✅
+### Store
+
+The **Store** on the Edge installs the modules you want from the
+[module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. Every file is
+checked (SHA-256) before it is installed. A removed module keeps its settings: reinstall it and they are back.
+Built in: **Home**, **Store**, **Apps**, **Media** and **System**. Everything else, Discord included, comes from the Store.
+
+### Discord ✅ (from the Store)
 
 - **Voice**: your voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
 - **Channels**: favorite and recent voice channels, every server with who is inside, join with one tap
@@ -76,7 +84,7 @@ Tap the faces to open Discord. The **Animations** switch in Discord's settings s
 | **System** | 🚧 Preview | CPU, RAM, computer name, uptime |
 
 More are planned (temperatures, OBS…): see the [roadmap](docs/ROADMAP.md). Everything is **modular**: each feature is
-a module added without touching the rest, and you can [write your own](docs/MODULES.md).
+a module added without touching the rest, and you can [write your own](docs/MODULES.md) and publish it in the Store.
 
 ## How it works
 
@@ -95,7 +103,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [writing a module](docs/MODULES.md
 
 ## Installation
 
-You need Windows 10 or 11, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module.
+You need Windows 10 or 11 and a CORSAIR XENEON EDGE; the Discord module also needs the Discord desktop app.
 
 ### Choose how the Edge shows it
 

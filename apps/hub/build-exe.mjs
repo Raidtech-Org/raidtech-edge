@@ -4,7 +4,7 @@
 //
 // 1. builds the widget UI (apps/widget/dist/ui), embedded so the exe serves it to the XENEON EDGE
 // 2. bundles the hub (src/exe.ts) into one CommonJS file with esbuild
-// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, keys.ps1, front.ps1, media.ps1,
+// 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, front.ps1, media.ps1,
 //    the XENEON EDGE window with its WebView2 DLLs, UI)
 // 4. marks the exe as a GUI program, so it never opens a console window
 import * as esbuild from "esbuild";
@@ -46,7 +46,6 @@ await esbuild.build({
 // Assets embedded in the exe, extracted next to it at start (see src/runtime.ts).
 const assets = {
   "tray.ps1": path.join(root, "src", "tray", "tray.ps1"),
-  "keys.ps1": path.join(root, "src", "modules", "discord", "keys.ps1"),
   "front.ps1": path.join(root, "src", "modules", "launcher", "front.ps1"),
   "media.ps1": path.join(root, "src", "modules", "media", "media.ps1"),
 };

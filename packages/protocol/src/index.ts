@@ -118,6 +118,11 @@ export interface DockLayout {
 // action "list"   -> StoreState
 // action "rescan" -> StoreState   (reads the modules folder again: loads new modules, reloads changed ones)
 // action "open-folder" -> null     (opens the modules folder in the Explorer, on the PC)
+// action "check" -> StoreState     (reads the catalogue of raidtech-edge-modules on GitHub now; also every 6 h)
+// action "install" (StoreIdPayload) -> null      (downloads, checks and installs or updates; progress in "changed")
+// action "uninstall" (StoreIdPayload) -> StoreState   (removes the module's code, keeps its data)
+// action "erase-data" (StoreIdPayload) -> StoreState  (deletes modules-data\<id> of a module that is not installed)
+// http   /m/store/catalog-icon/<id>   icon of a catalogue module (downloaded and checked by the hub)
 // event  "changed" -> StoreState
 // http   /m/store/pkg/<id>/<file>   the files the manifest declares (view, style, icon)
 export const STORE_ID = "store";
@@ -158,8 +163,8 @@ export interface PackageInfo {
   rev?: string;
   description?: LocalText;
   author?: string;
-  /** "local": a folder in modules\ (dropped by hand or by a build); later "store". */
-  source: "local";
+  /** "store": installed from the catalogue; "local": a folder dropped in modules\ by hand or by a build. */
+  source: "local" | "store";
   /** URLs (paths on the hub) of the files the Edge loads. */
   view?: string;
   style?: string;
@@ -170,8 +175,56 @@ export interface PackageInfo {
   error?: string;
 }
 
+/** A module of the catalogue, as the Store shows it. */
+export interface CatalogItem {
+  id: string;
+  name: LocalText;
+  version: string;
+  description?: LocalText;
+  author?: string;
+  /** Reviewed before it was published. */
+  verified: boolean;
+  /** Path on the hub of its icon. */
+  icon?: string;
+  /** Bytes to download. */
+  size: number;
+  /** Version installed on this PC, if any. */
+  installed?: string;
+  /** The catalogue has a newer version than the installed one. */
+  update: boolean;
+  /** Runs on this hub; otherwise `reason` says why (hub too old…). */
+  compatible: boolean;
+  reason?: string;
+}
+
+export interface StoreJob {
+  id: string;
+  phase: "downloading" | "installing" | "removing" | "error";
+  /** 0..1 while downloading. */
+  progress?: number;
+  /** What went wrong, when phase is "error" (until the next action on this module). */
+  message?: string;
+}
+
 export interface StoreState {
   packages: PackageInfo[];
+  /** The catalogue, once read (hub 0.10+). */
+  catalog?: {
+    modules: CatalogItem[];
+    /** Epoch ms of the last successful read. */
+    checkedAt?: number;
+    checking?: boolean;
+    /** Why the last read failed. */
+    error?: string;
+  };
+  /** Installs and removals in progress. */
+  jobs?: StoreJob[];
+  /** Modules not installed whose settings are kept (modules-data\<id>): "Erase data" can delete them. */
+  data?: string[];
+}
+
+export interface StoreIdPayload {
+  id: string;
 }
 
 // --- update ---------------------------------------------------------------

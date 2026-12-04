@@ -238,6 +238,35 @@ export const PlusIcon = () => (
   </Svg>
 );
 
+/** A shopping bag: the Store. */
+export const StoreIcon = () => (
+  <Svg>
+    <path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z" />
+    <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+  </Svg>
+);
+
+/** A shield with a tick: reviewed before it was published. */
+export const VerifiedIcon = () => (
+  <Svg>
+    <path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z" />
+    <path d="m8.8 12 2.2 2.2 4.2-4.4" />
+  </Svg>
+);
+
+/** Arrow into a tray: download / install. */
+export const DownloadIcon = () => (
+  <Svg>
+    <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+  </Svg>
+);
+
+export const TrashIcon = () => (
+  <Svg>
+    <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" />
+  </Svg>
+);
+
 export const UpIcon = () => (
   <Svg>
     <path d="M5 15l7-7 7 7" />

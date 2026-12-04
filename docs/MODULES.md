@@ -92,10 +92,30 @@ An installed module is a folder:
 - The hub watches the folder: a module dropped, changed or deleted is loaded, reloaded or removed without restarting,
   and the Edge follows (a changed view reloads the page). The control panel's **Modules** section shows it, with a
   reload button and a button that opens the folder on the PC. A module that cannot run says why there.
-- An installed module with the id of a built-in one (`launcher`, `media`, `system`, `discord`) replaces it; the
+- An installed module with the id of a built-in one (`launcher`, `media`, `system`) replaces it; the
   built-in one comes back when it is removed. `ui`, `store`, `update` and `hub` are reserved.
 - Only the files named in the manifest are served to the Edge, at `/m/store/pkg/<id>/<file>`.
 - Modules run with the hub's privileges: only install code you trust.
+
+### The Store
+
+The **Store** module (always in the dock) lists the modules of the catalogue
+[`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules): **Discover**, **Installed** and
+**Updates**. The hub reads its `catalog.json` at start, then every 6 hours (and when the Store is opened after 10
+minutes).
+
+- Each catalogue entry pins its files to one commit of that repository, with the size and SHA-256 of every file. The hub
+  downloads them from `raw.githubusercontent.com` only, checks each one, writes them to a staging folder, then swaps the
+  folder in. A file that does not match aborts the install and leaves the installed version alone.
+- A module installed from the Store carries a `.store.json` marker; one dropped in by hand stays "local" and is never
+  updated or replaced by the Store.
+- `revoked.json` in the catalogue repository disables a version on every PC at the next check.
+- Uninstalling keeps `modules-data\<id>`: reinstall and the settings come back. **Erase data** in the module's card
+  removes them.
+- Discord is in the Store since 0.10. A hub that had Discord set up installs it by itself once.
+
+To publish a module, open a pull request on the catalogue repository: the CI checks it, and once merged
+`catalog.json` is rebuilt pinned to the merge commit.
 
 ### What modules get
 
@@ -124,7 +144,8 @@ The entries import the code like a built-in module does; imports of the interfac
 `icons.tsx`, `shell/nav.ts`, `shell/Slider.tsx` and of Preact become `window.RaidtechEdge.libs`, and the hub's
 `i18n.ts`, `module.ts` and `runtime.ts` become `globalThis.RaidtechEdgeHub` (`resourcePath()` then points next to
 `hub.js`). Importing any other private file of the interface or the hub fails the build. `modules/discord` is the
-example: the Discord module built as an installable one.
+example: the Discord module of the Store, built from this repo's code. Copy `modules/dist/<id>` into the catalogue
+repository's `modules/<id>` to publish it.
 
 To try a module without touching the installed hub, run a second hub from the repo on another port with its own data:
 

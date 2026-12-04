@@ -52,14 +52,15 @@
 - [x] Queue of the linked player: YouTube Music (play / remove a track), Spotify (read only) and Spotify playlists (Premium to start one)
 - [ ] Validate on the device with YouTube Music and Spotify linked
 
-## v0.10 — Installable modules (store, phase 1)
+## v0.10 — Installable modules and the Store
 - [x] Installed modules: `modules\<id>\manifest.json`, PC side and Edge side, loaded / reloaded / removed while the hub runs
 - [x] `window.RaidtechEdge` (Edge) and `globalThis.RaidtechEdgeHub` (PC): modules share Preact, the hub connection and the language
 - [x] Module data in `modules-data\<id>` kept when a module is removed
 - [x] Control panel → Modules: show / hide and order the dock (saved by the hub, shared by every screen)
 - [x] `pnpm modules:build`: Discord built as an installable module (proof)
-- [ ] Phase 2: catalogue repository (`raidtech-edge-modules`), CI, `catalog.json`
-- [ ] Phase 3: Store on the Edge (discover, install, update, uninstall), Discord leaves the exe
+- [x] Catalogue repository ([`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules)), CI, `catalog.json` pinned to a commit, SHA-256 of every file, revocation list
+- [x] Store on the Edge: discover, install, update (one or all), uninstall, erase kept data
+- [x] Discord leaves the exe: installed from the Store, and installed by itself for those who had set it up
 - [ ] Phase 4: unverified modules, isolated
 
 ## Later (ideas)

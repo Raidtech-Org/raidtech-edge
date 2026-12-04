@@ -1,5 +1,8 @@
 # Discord module
 
+Since Raidtech Edge Hub 0.10, Discord is installed from the **Store** on the Edge (Store → Discord → Install). If you
+had set it up before, the hub installs it by itself and keeps your settings.
+
 From the Edge:
 - the voice channel you are in, who is speaking, mute / deafen, hang up;
 - mic and sound volume, voice activity / push to talk;
