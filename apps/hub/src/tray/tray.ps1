@@ -9,21 +9,27 @@ Add-Type -AssemblyName System.Drawing
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
+# The Raidtech Edge logo (logo.png, next to this script), with a status dot in the corner.
+$logoFile = Join-Path $PSScriptRoot "logo.png"
+$logo = $null
+if (Test-Path $logoFile) { $logo = [System.Drawing.Image]::FromFile($logoFile) }
+
 function New-HubIcon([bool]$online) {
   $bmp = New-Object System.Drawing.Bitmap 32, 32
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
   $g.Clear([System.Drawing.Color]::Transparent)
-  $bg = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 11, 13, 18))
-  $g.FillEllipse($bg, 0, 0, 31, 31)
-  $accent = [System.Drawing.Color]::FromArgb(255, 124, 92, 255)
-  $pen = New-Object System.Drawing.Pen $accent, 2.5
-  $g.DrawRectangle($pen, 6, 11, 20, 10)
-  $fill = New-Object System.Drawing.SolidBrush $accent
-  $g.FillRectangle($fill, 9, 14, 4, 4)
-  $g.FillRectangle($fill, 15, 14, 4, 4)
+  if ($null -ne $logo) {
+    $g.DrawImage($logo, 0, 0, 32, 32)
+  } else {
+    $accent = [System.Drawing.Color]::FromArgb(255, 124, 92, 255)
+    $g.DrawRectangle((New-Object System.Drawing.Pen $accent, 2.5), 6, 11, 20, 10)
+  }
   if ($online) { $dot = [System.Drawing.Color]::FromArgb(255, 34, 197, 94) } else { $dot = [System.Drawing.Color]::FromArgb(255, 148, 163, 184) }
-  $g.FillEllipse((New-Object System.Drawing.SolidBrush $dot), 21, 21, 10, 10)
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 11, 13, 18))), 19, 19, 13, 13)
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush $dot), 21, 21, 9, 9)
   $g.Dispose()
   return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 }

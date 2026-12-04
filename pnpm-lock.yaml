@@ -26,6 +26,9 @@ importers:
       esbuild:
         specifier: 0.25.12
         version: 0.25.12
+      resedit:
+        specifier: ^3.1.1
+        version: 3.1.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -221,6 +224,10 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  pe-library@2.0.3:
+    resolution: {integrity: sha512-+iR+uRyBpBfhnxgP2ia1hh1rQ2Gu+TzCV75E0nSql/pWGQw/BwY2QUaOWX8/qIsrQiqVdYaOIIYRfrBuRu4PXw==}
+    engines: {node: '>=20'}
+
   preact@10.29.8:
     resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
     peerDependencies:
@@ -228,6 +235,10 @@ packages:
     peerDependenciesMeta:
       preact-render-to-string:
         optional: true
+
+  resedit@3.1.1:
+    resolution: {integrity: sha512-YP6HNcXm2VIZN9Fl2iq8En3RpEfBFtKY2lKd1HLpnwjokr6nk39pnTO5Eby8OeQVjhRI4qZeUt4brWf43K/EGg==}
+    engines: {node: '>=20'}
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -366,7 +377,13 @@ snapshots:
       '@esbuild/win32-ia32': 0.25.12
       '@esbuild/win32-x64': 0.25.12
 
+  pe-library@2.0.3: {}
+
   preact@10.29.8: {}
+
+  resedit@3.1.1:
+    dependencies:
+      pe-library: 2.0.3
 
   typescript@5.9.3: {}
 

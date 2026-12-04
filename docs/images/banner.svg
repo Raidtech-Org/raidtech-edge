@@ -31,13 +31,16 @@
   <rect x="0.5" y="0.5" width="1199" height="319" rx="23.5" fill="none" stroke="#1d2230"/>
 
   <!-- logo + text -->
-  <g transform="translate(64 64) scale(0.5)">
-    <rect width="128" height="128" rx="28" fill="#141823"/>
-    <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#accent)" stroke-width="7"/>
-    <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#accent)"/>
-    <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".7"/>
-    <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".45"/>
-  </g>
+  <svg x="64" y="64" width="64" height="64" viewBox="56 64 384 384">
+  <defs>
+    <linearGradient id="rte-g" gradientUnits="userSpaceOnUse" x1="80" y1="72" x2="416" y2="440">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <path d="M336 112 H120 V400 H336 M120 256 H224" fill="none" stroke="url(#rte-g)" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="360" cy="256" r="56" fill="url(#rte-g)"/>
+  </svg>
   <text x="140" y="112" font-size="46" font-weight="800" fill="#ffffff" letter-spacing="-0.5">Raidtech Edge</text>
   <text x="64" y="172" font-size="22" font-weight="600" fill="#e8ecf4">Discord control panel &amp; touch hub</text>
   <text x="64" y="202" font-size="22" font-weight="600" fill="url(#accent)">for the CORSAIR XENEON EDGE</text>

@@ -96,13 +96,16 @@
   <rect x="660" y="62" width="500" height="346" rx="16" fill="#141823"/>
   <rect x="660" y="62" width="500" height="346" rx="16" fill="none" stroke="url(#accent)" stroke-width="1.5"/>
   <!-- logo -->
-  <g transform="translate(684 84) scale(0.3125)">
-    <rect width="128" height="128" rx="28" fill="#0b0d12"/>
-    <rect x="18" y="44" width="92" height="40" rx="10" fill="none" stroke="url(#accent)" stroke-width="7"/>
-    <rect x="30" y="56" width="16" height="16" rx="4" fill="url(#accent)"/>
-    <rect x="56" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".7"/>
-    <rect x="82" y="56" width="16" height="16" rx="4" fill="url(#accent)" opacity=".45"/>
-  </g>
+  <svg x="684" y="84" width="40" height="40" viewBox="56 64 384 384">
+  <defs>
+    <linearGradient id="rte-g" gradientUnits="userSpaceOnUse" x1="80" y1="72" x2="416" y2="440">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <path d="M336 112 H120 V400 H336 M120 256 H224" fill="none" stroke="url(#rte-g)" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="360" cy="256" r="56" fill="url(#rte-g)"/>
+  </svg>
   <text x="736" y="104" class="big">Raidtech Edge Hub</text>
   <text x="736" y="124" class="body">Windows app · one .exe · starts with Windows · tray icon</text>
 
