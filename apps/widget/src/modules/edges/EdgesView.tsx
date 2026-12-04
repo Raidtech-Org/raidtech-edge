@@ -17,8 +17,6 @@ import { dockLayout, saveDockLayout, useModules, withPinned } from "../registry.
 import type { GlancePerson, ModuleAlert, ModuleGlance, WidgetModule } from "../types.ts";
 import "./edges.css";
 
-type Filter = "all" | "live";
-
 /** Hold an icon this long to rearrange. */
 const LONG_PRESS_MS = 500;
 
@@ -95,17 +93,18 @@ function arrange(ids: string[], order: string[] = [], favorites: string[] = []):
 
 const favoritesFirst = (list: Slot[]) => [...list.filter((s) => s.favorite), ...list.filter((s) => !s.favorite)];
 
-/** Moves `dragId` to the place of `targetId`; it joins the target's group (favorites or not). */
-function moveOnto(list: Slot[], dragId: string, targetId: string): Slot[] {
-  const from = list.findIndex((s) => s.id === dragId);
-  const to = list.findIndex((s) => s.id === targetId);
-  if (from < 0 || to < 0 || from === to) return list;
-  const target = list[to]!;
-  const moved = { ...list[from]!, favorite: target.favorite };
-  const sameGroup = list[from]!.favorite === target.favorite;
-  const rest = list.filter((s) => s.id !== dragId);
-  rest.splice(rest.indexOf(target) + (sameGroup && from < to ? 1 : 0), 0, moved);
-  return favoritesFirst(rest);
+/**
+ * The two Edges at `from` and `to` swap places (the others do not move); each takes the other's group
+ * (favorites or not), so the favorites stay first.
+ */
+function swapAt(list: Slot[], from: number, to: number): Slot[] {
+  const a = list[from];
+  const b = list[to];
+  if (!a || !b || from === to) return list;
+  const next = [...list];
+  next[from] = { ...b, favorite: a.favorite };
+  next[to] = { ...a, favorite: b.favorite };
+  return next;
 }
 
 const orderKey = (list: Slot[]) => list.map((s) => `${s.id}${s.favorite ? "*" : ""}`).join(",");
@@ -128,17 +127,19 @@ interface Fit {
 /** Tries every number of rows and keeps the one with the biggest icons; one Edge alone gets ~60 % of the height. */
 function fitIcons(n: number, w: number, h: number): Fit {
   if (!n || !w || !h) return { size: 0, cell: 0 };
-  const max = Math.min(440, h * 0.6);
+  const max = Math.min(440, h * 0.56);
   let best = { size: 0, cols: 1 };
   for (let rows = 1; rows <= n; rows++) {
     const cols = Math.ceil(n / rows);
-    // Height of an Edge: icon + name + line of state + gaps, about 1.62 icons.
-    const size = Math.min((w / cols) * 0.62, h / rows / 1.62, max);
+    // Height of an Edge: icon + name + line of state + gaps, about 1.62 icons; plus room at the top
+    // for the rearrange keys that stick out of the first row (0.12 icon above and below, see .edges-grid).
+    const size = Math.min((w / cols) * 0.62, h / (rows * 1.62 + 0.24), max);
     if (size > best.size) best = { size, cols };
   }
   const size = Math.max(Math.floor(best.size), 72);
   // Each Edge gets its column's full width: the rows stay balanced (9 Edges: 5 + 4).
-  return { size, cell: Math.floor(w / best.cols) };
+  // (a pixel less: the grid's real width can be a fraction under its rounded clientWidth)
+  return { size, cell: Math.floor(w / best.cols) - 1 };
 }
 
 /* ---------- tiles ---------- */
@@ -150,20 +151,29 @@ function useGlance(m: WidgetModule): ModuleGlance {
 
 const tint = (color?: string) => (color ? { "--tile": color } : undefined);
 
-/** The server's icon, then as many avatars as fit in the width, the rest as "+N". */
-function People({ image, people, size, width }: { image?: string; people: GlancePerson[]; size: number; width: number }) {
-  const h = Math.round(Math.max(22, size * 0.2));
+/** At most this many circles of faces ("+N" included), as on the Edge Island. */
+const MAX_FACES = 4;
+
+/**
+ * Who is there, in a pill like the Edge Island: the server's icon, the channel's name, then a few faces
+ * (green ring on whoever speaks) and "+N" for the others. Fewer faces when the pill is narrow.
+ */
+function People({ image, label, people, size, width }: { image?: string; label?: string; people: GlancePerson[]; size: number; width: number }) {
+  const h = Math.round(Math.max(22, size * 0.17));
   const step = h * 0.72;
-  const room = width - 8 - (image ? h + h * 0.35 : 0);
-  const fit = Math.max(1, Math.floor((room - h) / step) + 1);
+  const pad = h * 0.18;
+  // What the faces may use: the pill's width, minus the server's icon and a minimum for the name.
+  const room = width - pad * 2 - (image ? h + pad : 0) - (label ? h * 2.4 + pad : 0);
+  const fit = Math.min(MAX_FACES, Math.max(1, Math.floor((room - h) / step) + 1));
   const shown = people.length > fit ? people.slice(0, fit - 1) : people;
   const more = people.length - shown.length;
   return (
-    <span class="edge-people" style={{ "--h": `${h}px` }}>
-      {image && <img class="edge-people-server" src={image} alt="" draggable={false} />}
-      <span class="edge-people-faces">
+    <span class="edge-voice" style={{ "--h": `${h}px`, maxWidth: `${Math.floor(width)}px` }}>
+      {image && <img class="edge-voice-server" src={image} alt="" draggable={false} />}
+      {label && <span class="edge-voice-label">{label}</span>}
+      <span class="edge-voice-faces">
         {shown.map((p, i) => (
-          <span key={i} class="edge-face" title={p.name}>
+          <span key={i} class={`edge-face${p.speaking ? " speaking" : ""}`} title={p.name}>
             {p.avatar ? <img src={p.avatar} alt="" draggable={false} /> : p.name.slice(0, 1).toUpperCase()}
           </span>
         ))}
@@ -177,13 +187,10 @@ interface TileProps {
   m: WidgetModule;
   fit: Fit;
   favorite: boolean;
-  pinned: boolean;
-  hidden: boolean;
   editing: boolean;
   placeholder: boolean;
   update?: CatalogItem;
   job?: StoreJob;
-  onLive(id: string, live: boolean): void;
   onPointerDown(e: PointerEvent): void;
   onClick(): void;
   onFavorite(): void;
@@ -194,9 +201,6 @@ function EdgeTile(p: TileProps) {
   const { m, fit } = p;
   const glance = useGlance(m);
   const live = glanceLive(glance);
-  useEffect(() => p.onLive(m.id, live), [m.id, live]);
-  useEffect(() => () => p.onLive(m.id, false), [m.id]);
-  if (p.hidden) return null;
 
   const busy = p.job && p.job.phase !== "error";
   const pct = Math.round((p.job?.progress ?? 0) * 100);
@@ -223,21 +227,18 @@ function EdgeTile(p: TileProps) {
       onClick={p.onClick}
       onKeyDown={(e) => e.key === "Enter" && p.onClick()}
     >
-      <span class={`edge-icon${live ? " live" : ""}`}>
-        <m.icon />
-        {m.useAlert && <AlertDot use={m.useAlert} />}
-        {busy && <span class="edge-ring" style={{ "--p": p.job!.phase === "downloading" ? pct : 100 }} />}
-        {!p.editing && !busy && p.update && (
-          <span class="edge-badge update" title={tr(`Update to ${p.update.version}`, `Mise à jour vers ${p.update.version}`)}>
-            <DownloadIcon />
-          </span>
-        )}
-        {!p.editing && (p.favorite || p.pinned) && (
-          <span class="edge-marks">
-            {p.favorite && <StarIcon filled />}
-            {p.pinned && <PinIcon filled />}
-          </span>
-        )}
+      {/* The icon wiggles in rearrange mode; the keys float over it, still. */}
+      <span class="edge-art">
+        <span class="edge-icon">
+          <m.icon />
+          {busy && <span class="edge-ring" style={{ "--p": p.job!.phase === "downloading" ? pct : 100 }} />}
+          {!p.editing && p.favorite && (
+            <span class="edge-marks">
+              <StarIcon filled />
+            </span>
+          )}
+        </span>
+        {!p.editing && m.useAlert && <AlertDot use={m.useAlert} />}
         {p.editing && (
           <>
             <button
@@ -266,8 +267,11 @@ function EdgeTile(p: TileProps) {
         )}
       </span>
       <span class="edge-name">{m.name}</span>
-      {!busy && g?.people?.length ? (
-        <People image={g.image} people={g.people} size={fit.size} width={Math.min(fit.cell, fit.size * 1.4)} />
+      {p.editing ? (
+        // Rearranging: no live state under the icons (the line keeps its room, nothing moves).
+        <span class="edge-line" />
+      ) : !busy && g?.people?.length ? (
+        <People image={g.image} label={g.label} people={g.people} size={fit.size} width={Math.min(fit.cell - 8, fit.size * 1.7)} />
       ) : (
         <span class={`edge-line ${lineClass}`}>{line}</span>
       )}
@@ -296,11 +300,6 @@ function StoreTile({ c, fit, job }: { c: CatalogItem; fit: Fit; job?: StoreJob }
       <span class="edge-icon">
         <CatalogIcon src={c.icon} />
         {busy && <span class="edge-ring" style={{ "--p": job.phase === "downloading" ? pct : 100 }} />}
-        {!busy && c.compatible && (
-          <span class="edge-badge update">
-            <DownloadIcon />
-          </span>
-        )}
       </span>
       <span class="edge-name">{localText(c.name) || c.id}</span>
       <span class="edge-line">{line}</span>
@@ -384,6 +383,8 @@ interface Press {
   scrolling?: boolean;
   lastOver?: string;
   startOrder: string;
+  /** The order when the drag started: each swap is made from it, so moving on only swaps two Edges. */
+  startList?: Slot[];
   timer?: number;
 }
 
@@ -399,10 +400,8 @@ export function EdgesView() {
   const { edges, pinned, layout } = useModules();
   const store = useStoreState();
   const { go, toast } = useNav();
-  const [filter, setFilter] = useState<Filter>("all");
   const [menu, setMenu] = useState<string>();
   const [editing, setEditing] = useState(false);
-  const [liveIds, setLiveIds] = useState<ReadonlySet<string>>(new Set());
   /** The order while a tile is dragged (the saved one otherwise). */
   const [dragOrder, setDragOrder] = useState<Slot[] | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
@@ -413,16 +412,6 @@ export function EdgesView() {
   const press = useRef<Press | null>(null);
   /** A click that ends a long press or a drag must not open the Edge. */
   const swallowClick = useRef(false);
-
-  const onLive = useRef((id: string, on: boolean) =>
-    setLiveIds((cur) => {
-      if (cur.has(id) === on) return cur;
-      const next = new Set(cur);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    }),
-  ).current;
 
   // The grid's size decides the icons' size.
   useLayoutEffect(() => {
@@ -455,13 +444,7 @@ export function EdgesView() {
   const editingRef = useRef(editing);
   editingRef.current = editing;
 
-  const liveCount = edges.filter((m) => liveIds.has(m.id)).length;
-  // Nothing is live any more: back to everything.
-  useEffect(() => {
-    if (filter === "live" && liveCount === 0) setFilter("all");
-  }, [filter, liveCount]);
-  const showStore = filter === "all";
-  const shownCount = filter === "live" ? liveCount : order.length + broken.length + available.length;
+  const shownCount = order.length + broken.length + available.length;
   const fit = fitIcons(shownCount, box.w, box.h);
 
   const toggleFavorite = (id: string) => {
@@ -491,6 +474,7 @@ export function EdgesView() {
     p.offY = Math.min(Math.max(y - r.top, 0), r.height);
     p.dragging = true;
     p.lastOver = undefined;
+    p.startList = orderRef.current;
     setDragOrder(orderRef.current);
     setGhost({ id: p.id, x: x - p.offX - origin().x, y: y - p.offY - origin().y, w: r.width, h: r.height });
   };
@@ -546,7 +530,12 @@ export function EdgesView() {
       if (target === p.lastOver) return;
       const first = p.lastOver === undefined;
       p.lastOver = target;
-      if (!first && target && target !== p.id) setDragOrder((cur) => cur && moveOnto(cur, p.id, target));
+      if (first || !target || !p.startList) return;
+      // The slot under the finger, swapped with the dragged Edge's starting slot (back over its own
+      // starting slot: everything is back in place).
+      const slot = orderRef.current.findIndex((s) => s.id === target);
+      const from = p.startList.findIndex((s) => s.id === p.id);
+      if (slot >= 0 && from >= 0) setDragOrder(swapAt(p.startList, from, slot));
     };
     const up = (ev: PointerEvent) => ev.pointerId === p.pointerId && finish(ev.type === "pointerup");
     const finish = (dropped: boolean) => {
@@ -584,10 +573,6 @@ export function EdgesView() {
         if (press.current !== p) return;
         p.held = true;
         swallowClick.current = true;
-        if (filter === "live") {
-          setMenu(id);
-          return;
-        }
         capture();
         setEditing(true);
         window.setTimeout(() => press.current === p && startDrag(p, p.x, p.y), 30);
@@ -614,28 +599,38 @@ export function EdgesView() {
     if (!editing) go(id);
   };
 
+  // An Edge that changes place glides from its old place to the new one (FLIP), with a little spring.
+  // Not when the icons change size (another count of Edges, a resize): everything would fly.
+  const places = useRef<{ size: number; at: Map<string, DOMRect> }>({ size: 0, at: new Map() });
+  const orderNow = orderKey(order);
+  useLayoutEffect(() => {
+    const tiles = [...(gridRef.current?.querySelectorAll<HTMLElement>(".edge[data-id]") ?? [])];
+    const at = new Map(tiles.map((el) => [el.dataset.id!, el.getBoundingClientRect()]));
+    const prev = places.current;
+    if (prev.size === fit.size) {
+      for (const el of tiles) {
+        const was = prev.at.get(el.dataset.id!);
+        const now = at.get(el.dataset.id!)!;
+        if (!was) continue;
+        const dx = was.left - now.left;
+        const dy = was.top - now.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+          duration: 340,
+          easing: "cubic-bezier(0.3, 1.35, 0.5, 1)",
+        });
+      }
+    }
+    places.current = { size: fit.size, at };
+  }, [orderNow, fit.size]);
+
   const menuModule = menu ? byId.get(menu) : undefined;
   const ghostModule = ghost ? byId.get(ghost.id) : undefined;
 
   return (
     <div class={`edges${editing ? " editing" : ""}`} ref={rootRef} style={{ "--s": `${fit.size}px` }}>
       <div class="edges-bar">
-        {editing ? (
-          <span class="edges-hint">{tr("Drag to rearrange · ★ favorite · ⋯ more", "Glisse pour réorganiser · ★ favori · ⋯ plus")}</span>
-        ) : (
-          liveCount > 0 && (
-            <div class="edges-filters" role="tablist">
-              <button role="tab" aria-selected={filter === "all"} class={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>
-                {tr("All", "Tous")}
-              </button>
-              <button role="tab" aria-selected={filter === "live"} class={filter === "live" ? "on" : ""} onClick={() => setFilter("live")}>
-                <span class="edges-live-dot" />
-                {tr("Live", "En direct")}
-                <span class="edges-count">{liveCount}</span>
-              </button>
-            </div>
-          )
-        )}
+        {editing && <span class="edges-hint">{tr("Drag to rearrange · ★ favorite · ⋯ more", "Glisse pour réorganiser · ★ favori · ⋯ plus")}</span>}
         {!editing && pendingUpdates.length > 0 && (
           <button class="launcher-btn primary" onClick={() => void updateAll()}>
             <DownloadIcon />
@@ -644,7 +639,7 @@ export function EdgesView() {
             </span>
           </button>
         )}
-        {order.length > 0 && filter === "all" && (
+        {order.length > 0 && (
           <button class={`launcher-btn${editing ? " primary" : ""}`} onClick={() => setEditing((v) => !v)}>
             {editing ? <CheckIcon /> : <ArrangeIcon />}
             <span>{editing ? tr("Done", "Terminé") : tr("Arrange", "Organiser")}</span>
@@ -669,13 +664,10 @@ export function EdgesView() {
                 m={m}
                 fit={fit}
                 favorite={s.favorite}
-                pinned={pinned.includes(m.id)}
-                hidden={filter === "live" && !liveIds.has(m.id)}
                 editing={editing}
                 placeholder={ghost?.id === m.id}
                 update={updates.get(m.id)}
                 job={jobs.get(m.id)}
-                onLive={onLive}
                 onPointerDown={(e) => onPointerDown(e, m.id)}
                 onClick={() => onClick(m.id)}
                 onFavorite={() => toggleFavorite(m.id)}
@@ -684,7 +676,6 @@ export function EdgesView() {
             );
           })}
         {fit.size > 0 &&
-          filter === "all" &&
           broken.map((p) => (
             <div key={`err:${p.id}`} class="edge broken" style={{ ...tint("#f87171"), width: `${fit.cell}px` }}>
               <span class="edge-icon">!</span>
@@ -692,7 +683,7 @@ export function EdgesView() {
               <span class="edge-line">{p.error}</span>
             </div>
           ))}
-        {fit.size > 0 && showStore && available.map((c) => <StoreTile key={`store:${c.id}`} c={c} fit={fit} job={jobs.get(c.id)} />)}
+        {fit.size > 0 && available.map((c) => <StoreTile key={`store:${c.id}`} c={c} fit={fit} job={jobs.get(c.id)} />)}
       </div>
 
       {ghost && ghostModule && (

@@ -24,51 +24,6 @@
   color: var(--muted);
   font-size: clamp(13px, 3cqh, 17px);
 }
-.edges-filters {
-  display: flex;
-  margin-right: auto;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.edges-filters button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  color: var(--muted);
-  font-size: clamp(14px, 3.2cqh, 18px);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.edges-filters button.on {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.edges-count {
-  min-width: 1.6em;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 0.8em;
-  text-align: center;
-}
-.edges-live-dot {
-  width: 0.55em;
-  height: 0.55em;
-  border-radius: 50%;
-  background: #f87171;
-  animation: edge-live 1.6s ease-in-out infinite;
-}
-@keyframes edge-live {
-  50% {
-    opacity: 0.35;
-  }
-}
 
 /* Centered rows; a row that is not full is centered too. */
 .edges-grid {
@@ -83,6 +38,9 @@
   justify-content: center;
   align-content: center;
   row-gap: calc(var(--s) * 0.1);
+  /* Room for the rearrange keys, which stick out above the icons of the first row (and the same
+     below, so the Edges stay centered). */
+  padding-block: calc(var(--s) * 0.12);
 }
 .edges-grid:empty::before {
   content: attr(data-empty);
@@ -113,13 +71,19 @@
   transform: scale(0.94);
 }
 
+/* The icon and what floats over it (alert, rearrange keys): the keys do not wiggle with the icon. */
+.edge-art {
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  margin-bottom: calc(var(--s) * 0.03);
+}
 .edge-icon {
   position: relative;
   display: grid;
   place-items: center;
   width: var(--s);
   height: var(--s);
-  margin-bottom: calc(var(--s) * 0.03);
   padding: calc(var(--s) * 0.2);
   border-radius: 26%;
   background: linear-gradient(160deg, color-mix(in srgb, var(--tile), #fff 12%), color-mix(in srgb, var(--tile) 78%, #000));
@@ -136,21 +100,20 @@
   object-fit: contain;
   pointer-events: none;
 }
-/* Live: a red ring around the icon. */
-.edge-icon.live {
-  box-shadow:
-    0 0 0 calc(var(--s) * 0.025) var(--bg),
-    0 0 0 calc(var(--s) * 0.05) #f87171,
-    0 0 calc(var(--s) * 0.25) color-mix(in srgb, #f87171 35%, transparent);
-  animation: edge-ring 1.8s ease-in-out infinite;
+/* The module's alert (red dot, or red badge with an icon) on the icon's corner, sized with it. */
+.edge-art > .alert-dot {
+  top: 4%;
+  right: 4%;
+  width: calc(var(--s) * 0.09);
+  max-width: none;
+  box-shadow: 0 0 0 calc(var(--s) * 0.02) var(--bg), 0 0 12px #ef4444;
+  z-index: 1;
 }
-@keyframes edge-ring {
-  50% {
-    box-shadow:
-      0 0 0 calc(var(--s) * 0.025) var(--bg),
-      0 0 0 calc(var(--s) * 0.05) color-mix(in srgb, #f87171 45%, transparent),
-      0 0 calc(var(--s) * 0.1) transparent;
-  }
+.edge-art > .alert-dot.with-icon {
+  top: -6%;
+  right: -6%;
+  width: calc(var(--s) * 0.26);
+  max-width: none;
 }
 /* Installing or updating: a ring that fills around the icon (--p: 0..100). */
 .edge-ring {
@@ -164,35 +127,17 @@
   pointer-events: none;
 }
 
-/* Corner badges: update (bottom right), favorite and dock (top left). */
-.edge-badge {
-  position: absolute;
-  right: calc(var(--s) * -0.06);
-  bottom: calc(var(--s) * -0.06);
-  display: grid;
-  place-items: center;
-  width: clamp(22px, calc(var(--s) * 0.24), 48px);
-  height: clamp(22px, calc(var(--s) * 0.24), 48px);
-  padding: 20%;
-  border-radius: 50%;
-  border: 3px solid var(--bg);
-  background: var(--accent);
-  color: #fff;
-}
-.edge-badge svg {
-  width: 100%;
-  height: 100%;
-}
+/* Favorite: a small star on the icon. */
 .edge-marks {
   position: absolute;
   top: calc(var(--s) * 0.06);
   left: calc(var(--s) * 0.06);
-  display: flex;
-  gap: 3px;
-  padding: 4px 6px;
+  display: grid;
+  place-items: center;
+  padding: 5px;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.35);
-  color: #fff;
+  background: rgb(0 0 0 / 0.3);
+  color: #fde047;
   pointer-events: none;
 }
 .edge-marks svg {
@@ -228,20 +173,38 @@
   color: var(--accent);
 }
 
-/* Who is there (Discord: the server's icon, then the avatars, overlapping). */
-.edge-people {
-  display: flex;
+/* Who is there, in a pill like the Edge Island: server's icon, channel's name, a few faces. */
+.edge-voice {
+  display: inline-flex;
   align-items: center;
-  gap: calc(var(--h) * 0.35);
-  height: var(--h);
+  gap: calc(var(--h) * 0.18);
+  min-width: 0;
+  padding: calc(var(--h) * 0.18);
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  animation: fade-in 0.25s ease-out;
 }
-.edge-people-server {
+.edge-voice-server {
+  flex: none;
   width: var(--h);
   height: var(--h);
   border-radius: 30%;
   object-fit: cover;
 }
-.edge-people-faces {
+.edge-voice-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 calc(var(--h) * 0.12);
+  color: var(--text);
+  font-size: calc(var(--h) * 0.46);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edge-voice-faces {
+  flex: none;
   display: flex;
 }
 .edge-face {
@@ -251,15 +214,21 @@
   height: var(--h);
   margin-left: calc(var(--h) * -0.28);
   border-radius: 50%;
-  border: 2px solid var(--bg);
+  border: 2px solid var(--surface);
   background: var(--surface-2);
   color: var(--text);
   font-size: calc(var(--h) * 0.42);
   font-weight: 700;
   overflow: hidden;
+  transition: box-shadow 0.15s;
 }
 .edge-face:first-child {
   margin-left: 0;
+}
+.edge-face.speaking {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 0 2px #23a55a;
 }
 .edge-face img {
   width: 100%;
@@ -317,35 +286,64 @@
 .edges.editing .edge.store {
   opacity: 0.35;
 }
+/* The keys float over the icon's corners: they pop in, then bob gently, out of step with each other. */
 .edge-key {
   position: absolute;
-  top: calc(var(--s) * -0.08);
+  top: calc(var(--s) * -0.1);
   display: grid;
   place-items: center;
-  width: clamp(40px, calc(var(--s) * 0.28), 60px);
-  height: clamp(40px, calc(var(--s) * 0.28), 60px);
+  width: clamp(40px, calc(var(--s) * 0.28), 64px);
+  height: clamp(40px, calc(var(--s) * 0.28), 64px);
   border-radius: 50%;
-  border: 3px solid var(--bg);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(8px);
   color: var(--text);
   touch-action: manipulation;
-  z-index: 1;
+  z-index: 2;
+  animation:
+    edge-key-in 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    edge-key-float 2.6s ease-in-out 0.42s infinite;
+  transition: scale 0.1s;
 }
 .edge-key svg {
-  width: 52%;
-  height: 52%;
+  width: 50%;
+  height: 50%;
 }
 .edge-key.fav {
-  left: calc(var(--s) * -0.08);
+  left: calc(var(--s) * -0.1);
 }
 .edge-key.fav.on {
   color: #facc15;
 }
+.edge-key.fav.on svg {
+  animation: edge-star 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
 .edge-key.more {
-  right: calc(var(--s) * -0.08);
+  right: calc(var(--s) * -0.1);
+  animation-delay: 0.06s, 0.48s;
+  animation-duration: 0.42s, 3.1s;
 }
 .edge-key:active {
-  scale: 0.9;
+  scale: 0.88;
+}
+@keyframes edge-key-in {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+@keyframes edge-key-float {
+  50% {
+    translate: 0 calc(var(--s) * -0.025);
+  }
+}
+@keyframes edge-star {
+  from {
+    scale: 0.4;
+    rotate: -60deg;
+  }
 }
 .edge.placeholder {
   opacity: 0.25;

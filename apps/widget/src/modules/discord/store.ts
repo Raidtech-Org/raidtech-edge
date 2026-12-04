@@ -202,7 +202,12 @@ export function useDiscordGlance(): ModuleGlance {
       text: `${ch.name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`,
       live: true,
       image: ch.guildIcon ? HUB_HTTP + ch.guildIcon : undefined,
-      people: ch.users.map((u) => ({ name: u.name, avatar: u.avatar ? HUB_HTTP + u.avatar : undefined })),
+      label: ch.name,
+      people: ch.users.map((u) => ({
+        name: u.name,
+        avatar: u.avatar ? HUB_HTTP + u.avatar : undefined,
+        speaking: u.speaking && !u.mute && !u.deaf,
+      })),
     };
   }
   if (state.unread > 0) return state.unread === 1 ? tr("1 unread", "1 non lu") : tr(`${state.unread} unread`, `${state.unread} non lus`);

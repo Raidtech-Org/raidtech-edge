@@ -34,20 +34,21 @@ export type ModuleAlert = boolean | { icon: () => JSX.Element; key: string; labe
 
 /**
  * Nothing to say (null), a line of text, or a line marked live: something is going on right now (a call, a
- * recording, a timer running). Live Edges show under the "Live" filter of the Edges app.
- * With `people`, the tile shows `image` (e.g. the server's icon) then as many of their avatars as fit, instead
- * of the text (which stays as its label).
+ * recording, a timer running): its line turns red in the Edges app.
+ * With `people`, the icon shows a pill instead of the text: `image` (e.g. the server's icon), `label` (e.g. the
+ * voice channel's name) and a few of their avatars, "+N" for the others (like the Edge Island).
  */
 export type ModuleGlance =
   | string
-  | { text: string; live?: boolean; image?: string; people?: GlancePerson[] }
+  | { text: string; live?: boolean; image?: string; label?: string; people?: GlancePerson[] }
   | null
   | undefined;
 
-/** Someone shown on an Edge's tile: avatar URL (absolute), else their initial. */
+/** Someone shown on an Edge's icon: avatar URL (absolute), else their initial; a green ring while speaking. */
 export interface GlancePerson {
   name: string;
   avatar?: string;
+  speaking?: boolean;
 }
 
 /** What an installed module's view.js gives to window.RaidtechEdge.register(). Name and icon come from its manifest. */

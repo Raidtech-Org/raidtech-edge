@@ -65,7 +65,7 @@
 
 ## v0.11 — The Edges app
 - [x] Installed modules are called "Edges"; the device is "the Xeneon" in the interface
-- [x] Edges app in the dock: every Edge as a tile with a line of live state (`useGlance`), All / Live (0.12.4: big app icons sized to fill the screen, the Store's Edges included, drag to sort and favorites like the Applications page, Discord shows the server and who is in voice)
+- [x] Edges app in the dock: every Edge as a tile with a line of live state (`useGlance`), (0.12.4: big app icons sized to fill the screen, the Store's Edges included, drag to sort and favorites like the Applications page, Discord shows the server and who is in voice)
 - [x] Pin an Edge to the dock (long press or ⋯: pin, update, see in the Store, uninstall); the others stay in the app
 - [x] An Edge outside the dock: its alert lights the Edges button, its island still shows
 - [ ] Discord with `useGlance` published in the catalogue (raidtech-edge-modules)

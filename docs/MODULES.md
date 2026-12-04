@@ -137,9 +137,10 @@ rearrange mode) get their own dock button.
 color (default: the accent).
 
 `useGlance` (optional, hub 0.11+) is a hook that returns one short line for the Edge's icon: `null`, a string, or
-`{ text, live: true }` while something happens right now (a call, a recording): live Edges show under **Live**.
-Hub 0.12.4+: add `image` (absolute URL, e.g. a server's icon) and `people` (`[{ name, avatar? }]`, absolute avatar
-URLs) to show who is there instead of the text (as many avatars as fit, the rest as "+N").
+`{ text, live: true }` while something happens right now (a call, a recording): the line turns red.
+Hub 0.12.4+: add `people` (`[{ name, avatar?, speaking? }]`, absolute avatar URLs) to show who is there instead of
+the text, in a pill like the Edge Island: `image` (absolute URL, e.g. a server's icon), `label` (e.g. the voice
+channel's name, 0.12.5+) and at most 4 faces, "+N" for the others; `speaking` draws a green ring (0.12.5+).
 `useAlert` still drives the red dot: an Edge outside the dock lights up the Edges button instead.
 
 `hub` is the interface's own hub connection (`hub.request`, `hub.on`, `HUB_HTTP`), `i18n` its `tr()` and language.
