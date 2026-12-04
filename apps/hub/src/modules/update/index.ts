@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { UPDATE_ID, type HubUpdateState } from "@raidtech/protocol";
+import { UPDATE_ID, type HubReleaseNotes, type HubUpdateState } from "@raidtech/protocol";
 import { tr } from "../../i18n.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
@@ -10,6 +10,9 @@ import { ModuleError } from "../../module.ts";
 /** Public repository whose GitHub releases carry RaidtechEdgeHub.exe. */
 export const REPO = "raidoudou/raidtech-edge";
 const LATEST_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+const LIST_URL = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
+/** Versions of notes shown at most when several releases were skipped. */
+const MAX_NOTES = 10;
 const ASSET_NAME = "raidtechedgehub.exe";
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const FIRST_CHECK_MS = 15_000;
@@ -33,6 +36,24 @@ export interface UpdateOptions {
 interface Release {
   version: string;
   asset?: { url: string; size: number; sha256?: string };
+  notes?: HubReleaseNotes;
+}
+
+interface GitHubRelease {
+  tag_name?: string;
+  body?: string | null;
+  draft?: boolean;
+  prerelease?: boolean;
+  assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string | null }[];
+}
+
+const FR_BLOCK = /<!--\s*fr\s*\r?\n([\s\S]*?)-->/i;
+
+/** A release body -> its English text (as shown on GitHub) and the French one hidden in `<!-- fr … -->`. */
+export function splitNotes(version: string, body: string | null | undefined): HubReleaseNotes {
+  const text = (body ?? "").replace(/\r\n/g, "\n");
+  const fr = FR_BLOCK.exec(text)?.[1]?.trim();
+  return { version, en: text.replace(FR_BLOCK, "").trim(), ...(fr ? { fr } : {}) };
 }
 
 /** "v1.10.2" -> [1, 10, 2]; anything after the numbers (-beta…) is ignored. */
@@ -87,6 +108,7 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     current();
     if (state.phase !== "downloading") delete state.progress;
     if (state.phase !== "error") delete state.message;
+    if (!state.notes?.length) delete state.notes;
     ctx?.broadcast("state", state);
   };
 
@@ -96,17 +118,39 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     const res = await doFetch(LATEST_URL, { headers, signal: AbortSignal.timeout(15_000) });
     if (res.status === 404) return undefined; // nothing published yet
     if (!res.ok) throw new Error(tr(`GitHub answered ${res.status}`, `GitHub a répondu ${res.status}`));
-    const data = (await res.json()) as {
-      tag_name?: string;
-      assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string | null }[];
-    };
+    const data = (await res.json()) as GitHubRelease;
     if (!data.tag_name) throw new Error(tr("Unexpected answer from GitHub", "Réponse GitHub inattendue"));
     const a = data.assets?.find((x) => x.name?.toLowerCase() === ASSET_NAME);
     const sha256 = a?.digest?.startsWith("sha256:") ? a.digest.slice(7).toLowerCase() : undefined;
+    const version = data.tag_name.replace(/^v/i, "");
     return {
-      version: data.tag_name.replace(/^v/i, ""),
+      version,
       asset: a?.browser_download_url ? { url: a.browser_download_url, size: a.size ?? 0, sha256 } : undefined,
+      notes: splitNotes(version, data.body),
     };
+  }
+
+  /**
+   * Notes of every published version between this one and `latest`, newest first, so skipped
+   * releases are not missed. Falls back to the latest release's own notes if the list fails.
+   */
+  async function fetchNotes(latest: Release): Promise<HubReleaseNotes[]> {
+    const fallback = latest.notes ? [latest.notes] : [];
+    try {
+      const res = await doFetch(LIST_URL, { headers, signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) return fallback;
+      const list = (await res.json()) as GitHubRelease[];
+      if (!Array.isArray(list)) return fallback;
+      const notes = list
+        .filter((r) => r.tag_name && !r.draft && !r.prerelease)
+        .map((r) => splitNotes(r.tag_name!.replace(/^v/i, ""), r.body))
+        .filter((n) => isNewer(n.version, opts.current) && !isNewer(n.version, latest.version))
+        .sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0))
+        .slice(0, MAX_NOTES);
+      return notes.length ? notes : fallback;
+    } catch {
+      return fallback;
+    }
   }
 
   async function check(manual: boolean) {
@@ -118,7 +162,8 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
       const latest = release?.version;
       const available = !!latest && isNewer(latest, opts.current);
       if (available) ctx?.log.info(`update available: ${latest}`);
-      set({ phase: "idle", latest, available, checkedAt: Date.now() });
+      const notes = available && release ? await fetchNotes(release) : undefined;
+      set({ phase: "idle", latest, available, checkedAt: Date.now(), notes });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       ctx?.log.warn(`update check failed: ${message}`);

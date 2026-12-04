@@ -560,6 +560,58 @@ code {
   color: var(--muted);
   font-size: clamp(14px, 2.7cqmin, 18px);
 }
+/* What's new in the update: its own scroll, so the update button stays in view. */
+.cp-notes {
+  min-height: 0;
+  max-height: 45cqh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  border-radius: calc(var(--radius) - 8px);
+  background: var(--surface-2);
+  font-size: clamp(14px, 2.7cqmin, 18px);
+  line-height: 1.4;
+}
+@container (width >= 1000px) {
+  .cp-hub-card:has(.cp-notes) {
+    overflow: hidden;
+  }
+  .cp-notes {
+    flex: 0 1 auto;
+    max-height: none;
+  }
+}
+.cp-notes section + section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface);
+}
+.cp-notes h4 {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 1em;
+}
+.cp-notes h5 {
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 0.95em;
+}
+.cp-notes p {
+  margin: 0 0 6px;
+}
+.cp-notes ul {
+  margin: 0 0 6px;
+  padding-left: 1.2em;
+}
+.cp-notes li + li {
+  margin-top: 4px;
+}
+.cp-notes code {
+  font-size: 0.9em;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface);
+}
 .hub-progress {
   height: 4px;
   border-radius: 2px;

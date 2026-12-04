@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { HubUpdateState } from "@raidtech/protocol";
 import { silentLogger } from "../src/log.ts";
 import type { ModuleContext } from "../src/module.ts";
-import { createUpdateModule, isNewer, isTrustedAssetUrl, REPO } from "../src/modules/update/index.ts";
+import { createUpdateModule, isNewer, isTrustedAssetUrl, REPO, splitNotes } from "../src/modules/update/index.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-update-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -15,14 +15,29 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const EXE = Buffer.concat([Buffer.from("MZ"), Buffer.alloc(1000, 7)]);
 const ASSET_URL = `https://github.com/${REPO}/releases/download/v0.4.0/RaidtechEdgeHub.exe`;
 
-function fakeFetch(opts: { tag?: string; status?: number; body?: Buffer; digest?: string; url?: string }): typeof fetch {
+type FakeRelease = { tag_name: string; body?: string; draft?: boolean; prerelease?: boolean };
+
+function fakeFetch(opts: {
+  tag?: string;
+  status?: number;
+  body?: Buffer;
+  digest?: string;
+  url?: string;
+  notes?: string;
+  list?: FakeRelease[] | "error";
+}): typeof fetch {
   const body = opts.body ?? EXE;
   return (async (input: string | URL) => {
     const url = String(input);
+    if (url.includes("/releases?")) {
+      if (opts.list === "error") return new Response("{}", { status: 500 });
+      return Response.json(opts.list ?? []);
+    }
     if (url.includes("api.github.com")) {
       if (opts.status) return new Response("{}", { status: opts.status });
       return Response.json({
         tag_name: opts.tag ?? "v0.4.0",
+        body: opts.notes ?? "",
         assets: [
           {
             name: "RaidtechEdgeHub.exe",
@@ -91,6 +106,46 @@ test("check reports an available update", async () => {
   assert.equal(s.available, true);
   assert.equal(s.latest, "0.4.0");
   assert.equal(s.phase, "idle");
+});
+
+test("splits the English notes from the hidden French ones", () => {
+  const n = splitNotes("1.0.0", "**New** thing.\r\n\r\n- a\r\n\r\n<!-- fr\r\n**Nouveau** truc.\r\n\r\n- a\r\n-->\r\n");
+  assert.deepEqual(n, { version: "1.0.0", en: "**New** thing.\n\n- a", fr: "**Nouveau** truc.\n\n- a" });
+  assert.deepEqual(splitNotes("1.0.0", "Only English"), { version: "1.0.0", en: "Only English" });
+  assert.deepEqual(splitNotes("1.0.0", null), { version: "1.0.0", en: "" });
+});
+
+test("check sends the notes of every skipped version, newest first", async () => {
+  const { mod } = setup(
+    fakeFetch({
+      tag: "v0.4.0",
+      list: [
+        { tag_name: "v0.4.0", body: "four\n<!-- fr\nquatre\n-->" },
+        { tag_name: "v0.5.0-beta", body: "beta", prerelease: true },
+        { tag_name: "v0.3.0", body: "current" },
+        { tag_name: "v0.3.1", body: "three one" },
+        { tag_name: "v0.3.5", body: "draft", draft: true },
+      ],
+    }),
+  );
+  const s = (await mod.handle("check", undefined)) as HubUpdateState;
+  assert.deepEqual(s.notes, [
+    { version: "0.4.0", en: "four", fr: "quatre" },
+    { version: "0.3.1", en: "three one" },
+  ]);
+});
+
+test("check falls back to the latest release's notes when the list fails", async () => {
+  const { mod } = setup(fakeFetch({ notes: "latest only", list: "error" }));
+  const s = (await mod.handle("check", undefined)) as HubUpdateState;
+  assert.deepEqual(s.notes, [{ version: "0.4.0", en: "latest only" }]);
+});
+
+test("no notes when up to date", async () => {
+  const { mod } = setup(fakeFetch({ tag: "v0.3.0", notes: "x" }));
+  const s = (await mod.handle("check", undefined)) as HubUpdateState;
+  assert.equal(s.available, false);
+  assert.equal(s.notes, undefined);
 });
 
 test("check with no release published", async () => {

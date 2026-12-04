@@ -269,6 +269,19 @@ export interface HubUpdateState {
   message?: string;
   /** Epoch ms of the last successful check. */
   checkedAt?: number;
+  /** What's new in each published version newer than `current`, newest first (while `available`). */
+  notes?: HubReleaseNotes[];
+}
+
+/**
+ * Release notes of one version, as Markdown. The release body on GitHub is in English; the French
+ * text rides in an HTML comment `<!-- fr … -->` at its end (hidden on GitHub). `fr` is missing when
+ * the release has none: show `en`.
+ */
+export interface HubReleaseNotes {
+  version: string;
+  en: string;
+  fr?: string;
 }
 
 // --- launcher -------------------------------------------------------------

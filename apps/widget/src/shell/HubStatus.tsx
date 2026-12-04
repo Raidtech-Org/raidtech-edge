@@ -7,6 +7,7 @@ import { locale, tr, useLang } from "../i18n.ts";
 import { CloseIcon, FolderIcon, ReloadIcon } from "../icons.tsx";
 import { inHubWindow } from "../screen.ts";
 import { useNav } from "./nav.ts";
+import { ReleaseNotes } from "./ReleaseNotes.tsx";
 
 const statusText = (s: Status) =>
   s === "online" ? tr("Connected", "Connecté") : s === "connecting" ? tr("Connecting…", "Connexion…") : tr("Not connected", "Non connecté");
@@ -160,6 +161,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
             </div>
 
             <p class={`hub-panel-line${update?.phase === "error" ? " error" : ""}`}>{line}</p>
+            {update?.available && update.notes && <ReleaseNotes notes={update.notes} lang={lang} />}
             {update?.phase === "downloading" && (
               <div class="hub-progress">
                 <span style={{ width: `${pct}%` }} />
