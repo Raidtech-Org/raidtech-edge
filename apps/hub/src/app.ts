@@ -17,7 +17,7 @@ import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
 import { getLang, getSetting, loadLang, onLangChange, saveSetting, setLang, tr } from "./i18n.ts";
 import { isExe, uiDir } from "./runtime.ts";
-import { startScreen, type EdgeScreen } from "./screen/index.ts";
+import { isIcueInstalled, startScreen, type EdgeScreen } from "./screen/index.ts";
 import { startHub } from "./server.ts";
 import { startTray, type TrayCommand } from "./tray/index.ts";
 import { VERSION } from "./version.ts";
@@ -128,9 +128,13 @@ export async function runHub(opts: RunOptions = {}) {
     throw err;
   }
 
-  // The interface on the XENEON EDGE in the hub's own window (no iCUE needed). On by default.
+  // The interface on the XENEON EDGE in the hub's own window (no iCUE needed). Until the user picks in the tray menu:
+  // on without iCUE, off when iCUE is installed (they use the iCUE widget, the window would cover it).
   let screen: EdgeScreen | undefined;
-  let screenOn = getSetting<unknown>("edgeScreen", true) !== false;
+  const saved = getSetting<unknown>("edgeScreen", undefined);
+  let screenOn = typeof saved === "boolean" ? saved : !isIcueInstalled();
+  if (typeof saved !== "boolean")
+    log.info(`interface on the XENEON EDGE: ${screenOn ? "on (iCUE not installed)" : "off (iCUE installed: iCUE widget)"}`);
   const setScreen = (on: boolean) => {
     screen?.close();
     screen = on

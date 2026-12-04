@@ -19,8 +19,9 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
   (`Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll`, from the
   `Microsoft.Web.WebView2` NuGet package, BSD license in `webview2/LICENSE.txt`) are in `apps/hub/src/screen/webview2/` and
   embedded in the exe. The WebView2 profile lives in `%APPDATA%\RaidtechEdge\webview2`.
-- The tray item **Show on the XENEON EDGE** turns it off (`"edgeScreen": false` in `settings.json`), for those who prefer the
-  iCUE widget. The hub restarts the helper when it crashes (up to 5 times per minute).
+- The tray item **Show on the XENEON EDGE** turns it on or off (`"edgeScreen"` in `settings.json`). Until it is used, the
+  window is on without iCUE and off when iCUE is installed (`Program Files\Corsair\<…iCUE…>\iCUE.exe`), so iCUE widget
+  users are not covered by it after updating. The hub restarts the helper when it crashes (up to 5 times per minute).
 
 ## Why two programs?
 

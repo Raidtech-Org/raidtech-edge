@@ -78,7 +78,32 @@ More modules are planned (temperatures, OBS…): see the [roadmap](docs/ROADMAP.
 
 ## Installation
 
-Requirements: Windows 10/11, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module. iCUE is optional.
+Requirements: Windows 10/11, a CORSAIR XENEON EDGE, and the Discord desktop app for the Discord module.
+
+### Choose how the Edge shows it
+
+Both ways use **Raidtech Edge Hub** (`RaidtechEdgeHub.exe`, step 1 below) and the same interface, and both get every
+update (the interface is served by the hub, see [Updates](#updates)). Only what draws it on the Edge differs:
+
+| | **A. Hub window, without iCUE** (recommended) | **B. iCUE widget** |
+|---|---|---|
+| What you install | `RaidtechEdgeHub.exe` only | `RaidtechEdgeHub.exe` + `raidtech-edge.icuewidget` in iCUE 5.47+ |
+| What draws the Edge | the hub's own window (Microsoft WebView2) | iCUE, next to your other iCUE widgets |
+| iCUE | not needed: **uninstall it** | required |
+
+> ⚠️ **PC freezes or crashes with the Edge?** Use **A** and **uninstall iCUE**. Some users (on AMD Radeon PCs in
+> particular) get full PC freezes, black screens or a graphics driver that has to be reinstalled while iCUE draws widgets on
+> the Edge. iCUE's widget renderer crashes, then the graphics driver hangs. Quitting iCUE is not enough when it starts with
+> Windows: uninstall it (Windows Settings → Apps). The Edge's touchscreen keeps working without it.
+
+**A. Without iCUE**: install the hub (step 1). The interface appears on the Edge by itself.
+
+**B. With iCUE**: install the hub (step 1), download **`raidtech-edge.icuewidget`** from the same
+[release](https://github.com/raidoudou/raidtech-edge/releases/latest), then in iCUE, XENEON EDGE Widgets section → **+** →
+pick the file. When iCUE is installed, the hub leaves the Edge to iCUE; the tray item **Show on the XENEON EDGE (without
+iCUE)** switches between A and B at any time.
+
+### Install the hub
 
 1. Download **`RaidtechEdgeHub.exe`** from the [latest release](https://github.com/raidoudou/raidtech-edge/releases/latest) and run it (nothing else to install: no Node.js, no administrator rights).
    It installs itself for your account in `%LOCALAPPDATA%\Programs\Raidtech Edge Hub`, adds itself to the Start menu,
@@ -87,9 +112,9 @@ Requirements: Windows 10/11, a CORSAIR XENEON EDGE, and the Discord desktop app 
    - If it crashes, it restarts by itself (logs: `%APPDATA%\RaidtechEdge\hub.log`).
    - The exe is not signed: Windows SmartScreen may ask for confirmation ("More info" → "Run anyway").
    - `RaidtechEdgeHub.exe --portable` runs it where it is, without installing anything.
-2. The interface appears on the XENEON EDGE by itself, in full screen. Touching it never takes the focus from the game
-   or app on your main screen; only a text field (chat, app search) takes the keyboard while you type, then gives the
-   focus back.
+2. Without iCUE (A), the interface appears on the XENEON EDGE by itself, in full screen. Touching it never takes the focus
+   from the game or app on your main screen; only a text field (chat, app search) takes the keyboard while you type, then
+   gives the focus back. With iCUE (B), import the widget as described above.
 3. An icon appears in the notification area. Right-click: edit apps, Discord settings, open the settings folder,
    view logs, **Show on the XENEON EDGE (without iCUE)**, **Start with Windows**, **Language**, quit. The dot turns green
    once the interface is connected.
@@ -97,12 +122,8 @@ Requirements: Windows 10/11, a CORSAIR XENEON EDGE, and the Discord desktop app 
 Touch works without iCUE: the Edge's touchscreen is a standard Windows touchscreen. If touches land on the wrong
 screen, Windows Settings → Display → **Calibrate the screen for pen or touch input** → Setup, and tap the Edge.
 
-**With iCUE instead** (optional): turn off **Show on the XENEON EDGE** in the tray menu, build the widget
-(`pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`), then in iCUE (5.47+), XENEON EDGE Widgets section → **+**
-→ pick the `.icuewidget` file.
-
-Build the exe from source: `pnpm install` then `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe`
-(Node.js 25.5+ needed to build; it is embedded in the exe).
+Build from source: `pnpm install`, then `pnpm hub:exe` → `apps/hub/dist/RaidtechEdgeHub.exe` (Node.js 25.5+ needed to
+build; it is embedded in the exe) and `pnpm package` → `apps/widget/dist/raidtech-edge.icuewidget`.
 
 ### Language
 
@@ -127,8 +148,9 @@ to open the hub panel (version, connection, language). "Check for updates" asks 
 The hub also checks by itself (at start, then every 6 h): a ring around the dot means a new version is available.
 This works with the installed copy; in dev mode (`pnpm hub`) or `--portable`, it can only check.
 
-Publishing a version: bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe`, then create a GitHub release tagged
-`vX.Y.Z` with `apps/hub/dist/RaidtechEdgeHub.exe` attached (exact file name).
+Publishing a version: bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe` and `pnpm package`, then create a
+GitHub release tagged `vX.Y.Z` with `apps/hub/dist/RaidtechEdgeHub.exe` and `apps/widget/dist/raidtech-edge.icuewidget`
+attached (exact file names).
 
 ### Launcher setup
 
@@ -185,8 +207,9 @@ sounds and answer calls from the Edge's touchscreen.
 you create yourself. It never reads your account token and never runs as a self-bot.
 
 **Do I need iCUE?** No. Raidtech Edge Hub shows the interface on the Edge in its own window and the Edge's touchscreen
-works without iCUE. Some users see full PC freezes with iCUE's widget renderer on the Edge, which is one reason the hub
-no longer depends on it. Without iCUE you lose iCUE's own features (its widgets, the Edge's settings in iCUE).
+works without iCUE. You can still use it as an iCUE widget if you prefer ([choose](#choose-how-the-edge-shows-it)).
+If your PC freezes with the Edge, run it without iCUE and uninstall iCUE. Without iCUE you lose iCUE's own features (its
+widgets, the Edge's settings in iCUE).
 
 **Does it work with the iCUE Discord widget or the Stream Deck?** It is independent: it does not need iCUE's Discord
 widget or a Stream Deck.

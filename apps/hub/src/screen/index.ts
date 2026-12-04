@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import type { Logger } from "../log.ts";
@@ -14,6 +15,18 @@ export interface ScreenOptions {
 
 export interface EdgeScreen {
   close(): void;
+}
+
+/** True when CORSAIR iCUE is installed (C:\Program Files\Corsair\<…iCUE…>\iCUE.exe). */
+export function isIcueInstalled(programFiles = process.env.ProgramFiles ?? "C:\\Program Files"): boolean {
+  const corsair = path.join(programFiles, "Corsair");
+  try {
+    return fs
+      .readdirSync(corsair, { withFileTypes: true })
+      .some((d) => d.isDirectory() && /icue/i.test(d.name) && fs.existsSync(path.join(corsair, d.name, "iCUE.exe")));
+  } catch {
+    return false;
+  }
 }
 
 /** After this many crashes within RESTART_WINDOW_MS, stop restarting (WebView2 missing, broken install…). */
