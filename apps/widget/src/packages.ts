@@ -44,6 +44,7 @@ export function registerFromPackage(def: ModuleRegistration) {
     hubModule: def.hubModule ?? def.id,
     View: def.View,
     useAlert: def.useAlert,
+    useGlance: def.useGlance,
     Island: def.Island,
   });
 }

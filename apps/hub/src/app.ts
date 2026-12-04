@@ -29,7 +29,7 @@ export function readDock(v: unknown): DockLayout {
   const ids = (x: unknown) =>
     Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))].slice(0, 64) : [];
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return { order: ids(o.order), hidden: ids(o.hidden) };
+  return { order: ids(o.order), hidden: ids(o.hidden), ...(Array.isArray(o.pinned) ? { pinned: ids(o.pinned) } : {}) };
 }
 
 /** Modules already brought back from the Store after they left the exe (done once each). */

@@ -547,8 +547,8 @@ function VolumePluginsWarning({ plugins }: { plugins: YtmVolumePlugin[] }) {
       {precise && (
         <p>
           {tr(
-            "“Precise Volume” does not know YouTube Music's volume curve: after the volume is set from the Edge, its mouse wheel and arrow keys start again from another number (bar at 65, one notch down: 33).",
-            "« Volume précis » ne connaît pas la courbe de volume de YouTube Music : après un réglage depuis l'Edge, sa molette et ses flèches repartent d'un autre chiffre (barre à 65, un cran vers le bas : 33).",
+            "“Precise Volume” does not know YouTube Music's volume curve: after the volume is set from the Xeneon, its mouse wheel and arrow keys start again from another number (bar at 65, one notch down: 33).",
+            "« Volume précis » ne connaît pas la courbe de volume de YouTube Music : après un réglage depuis le Xeneon, sa molette et ses flèches repartent d'un autre chiffre (barre à 65, un cran vers le bas : 33).",
           )}
         </p>
       )}
@@ -562,8 +562,8 @@ function VolumePluginsWarning({ plugins }: { plugins: YtmVolumePlugin[] }) {
       )}
       <p>
         {tr(
-          "The Edge cannot work around them. In YouTube Music: Plugins menu, untick them, then restart YouTube Music.",
-          "L'Edge ne peut pas les contourner. Dans YouTube Music : menu Plugins, décoche-les, puis redémarre YouTube Music.",
+          "The Xeneon cannot work around them. In YouTube Music: Plugins menu, untick them, then restart YouTube Music.",
+          "Le Xeneon ne peut pas les contourner. Dans YouTube Music : menu Plugins, décoche-les, puis redémarre YouTube Music.",
         )}
       </p>
     </div>
@@ -578,7 +578,7 @@ function LinkPanel({ session }: { session: MediaSession }) {
   const ytm = link.app === "ytm";
   const connect = () =>
     void run(connectPlayer(session.id)).then(() =>
-      toast(ytm ? tr("Allow the Edge in YouTube Music", "Autorise l'Edge dans YouTube Music") : tr("Sign in to Spotify in your PC's browser", "Connecte-toi à Spotify dans le navigateur du PC")),
+      toast(ytm ? tr("Allow the Xeneon in YouTube Music", "Autorise le Xeneon dans YouTube Music") : tr("Sign in to Spotify in your PC's browser", "Connecte-toi à Spotify dans le navigateur du PC")),
     );
   let text: string;
   let action: string | undefined;
@@ -605,7 +605,7 @@ function LinkPanel({ session }: { session: MediaSession }) {
       break;
     case "unauthorized":
       text = ytm
-        ? tr("Tap Link, then allow the Edge in YouTube Music, on the PC.", "Touche Relier, puis autorise l'Edge dans YouTube Music, sur le PC.")
+        ? tr("Tap Link, then allow the Xeneon in YouTube Music, on the PC.", "Touche Relier, puis autorise le Xeneon dans YouTube Music, sur le PC.")
         : tr("Tap Link: Spotify's sign-in opens in your PC's browser.", "Touche Relier : la connexion à Spotify s'ouvre dans le navigateur du PC.");
       action = tr("Link", "Relier");
       break;
@@ -691,7 +691,7 @@ function SettingsPanel({ session }: { session: MediaSession | undefined }) {
     if (key === "ytmExponentialVolume") {
       if (inApp === undefined)
         return followed
-          ? tr("Not measured yet, assumed on: it is measured when you set the volume from the Edge.", "Pas encore mesurée, supposée active : elle se mesure quand tu règles le volume depuis l'Edge.")
+          ? tr("Not measured yet, assumed on: it is measured when you set the volume from the Xeneon.", "Pas encore mesurée, supposée active : elle se mesure quand tu règles le volume depuis le Xeneon.")
           : tr("Set here (not measured yet).", "Réglé ici (pas encore mesurée).");
       if (followed) return inApp ? tr("Measured: on for your account.", "Mesurée : active sur ton compte.") : tr("Measured: off for your account.", "Mesurée : inactive sur ton compte.");
       return inApp ? tr("Set here: measured on for your account.", "Réglé ici : mesurée active sur ton compte.") : tr("Set here: measured off for your account.", "Réglé ici : mesurée inactive sur ton compte.");

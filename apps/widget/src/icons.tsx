@@ -238,6 +238,24 @@ export const PlusIcon = () => (
   </Svg>
 );
 
+/** Two stacked cards: the Edges app, where the installed Edges live. */
+export const EdgesIcon = () => (
+  <Svg>
+    <rect x="3.5" y="9" width="12" height="11.5" rx="2.5" />
+    <path d="M7 6.5V6a2.5 2.5 0 0 1 2.5-2.5H18A2.5 2.5 0 0 1 20.5 6v8.5A2.5 2.5 0 0 1 18 17h-.5" />
+    <path d="M9.5 13.5h4M9.5 16.5h2.5" />
+  </Svg>
+);
+
+/** Three dots: more actions. */
+export const MoreIcon = () => (
+  <Svg>
+    <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
+  </Svg>
+);
+
 /** A shopping bag: the Store. */
 export const StoreIcon = () => (
   <Svg>

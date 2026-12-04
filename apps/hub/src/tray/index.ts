@@ -41,7 +41,7 @@ const labels = () => ({
   folder: tr("Open the settings folder", "Ouvrir le dossier de configuration"),
   logs: tr("View logs", "Voir les journaux"),
   autostart: tr("Start with Windows", "Démarrer avec Windows"),
-  screen: tr("Show on the XENEON EDGE (without iCUE)", "Afficher sur le XENEON EDGE (sans iCUE)"),
+  screen: tr("Show on the Xeneon (without iCUE)", "Afficher sur le Xeneon (sans iCUE)"),
   language: tr("Language", "Langue"),
   langEn: "English",
   langFr: "Français",

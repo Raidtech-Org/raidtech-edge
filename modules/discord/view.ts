@@ -3,12 +3,13 @@
 import { DiscordIcon } from "../../apps/widget/src/icons.tsx";
 import { DiscordView } from "../../apps/widget/src/modules/discord/DiscordView.tsx";
 import { DiscordIsland } from "../../apps/widget/src/modules/discord/island.tsx";
-import { useDiscordAlert } from "../../apps/widget/src/modules/discord/store.ts";
+import { useDiscordAlert, useDiscordGlance } from "../../apps/widget/src/modules/discord/store.ts";
 
 window.RaidtechEdge!.register({
   id: "discord",
   View: DiscordView,
   Island: DiscordIsland,
   useAlert: useDiscordAlert,
+  useGlance: useDiscordGlance,
   icon: DiscordIcon,
 });

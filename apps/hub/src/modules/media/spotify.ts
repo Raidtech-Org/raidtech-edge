@@ -43,7 +43,7 @@ export const configTemplate = () =>
         "Spotify: see docs/PLAYERS.md on GitHub (raidoudou/raidtech-edge).",
         "1. https://developer.spotify.com/dashboard > Create app (Web API).",
         `2. Redirect URI: ${REDIRECT_URI}`,
-        "3. Paste the app's Client ID above, save, then tap Link on the Edge.",
+        "3. Paste the app's Client ID above, save, then tap Link on the Xeneon.",
       ],
     },
     null,
@@ -142,7 +142,7 @@ export class SpotifyClient {
     if (!res) throw new SpotifyError(tr("Link Spotify first", "Relie d'abord Spotify"));
     if (res.status === 204) return null;
     if (res.status === 401 || res.status === 403) {
-      throw new SpotifyError(tr("Link Spotify again: the Edge needs a new permission", "Relie Spotify à nouveau : l'Edge a besoin d'une nouvelle autorisation"));
+      throw new SpotifyError(tr("Link Spotify again: the Xeneon needs a new permission", "Relie Spotify à nouveau : le Xeneon a besoin d'une nouvelle autorisation"));
     }
     if (!res.ok) throw new SpotifyError(`Spotify: HTTP ${res.status}`);
     return res.json();
@@ -266,7 +266,7 @@ export class SpotifyClient {
   /** The browser comes back here after the sign-in. Returns the text of the page shown. */
   async callback(query: URLSearchParams): Promise<string> {
     const p = this.pending;
-    if (!p || query.get("state") !== p.state) return tr("This sign-in link expired. Tap Connect on the Edge again.", "Ce lien de connexion a expiré. Touche Connecter sur l'Edge à nouveau.");
+    if (!p || query.get("state") !== p.state) return tr("This sign-in link expired. Tap Connect on the Xeneon again.", "Ce lien de connexion a expiré. Touche Connecter sur le Xeneon à nouveau.");
     this.pending = undefined;
     const code = query.get("code");
     if (!code) {

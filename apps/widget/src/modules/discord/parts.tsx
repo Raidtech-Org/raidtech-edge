@@ -146,7 +146,7 @@ function AppearanceColumn(props: { scale: number; onScale(v: number): void }) {
         on={reactive}
         onToggle={() => setReactive(!reactive)}
       />
-      <Switch label={tr("Animations", "Animations")} hint={tr("Turn off if the Edge lags.", "À couper si l'Edge rame.")} on={animations} onToggle={() => setAnimations(!animations)} />
+      <Switch label={tr("Animations", "Animations")} hint={tr("Turn off if the Xeneon lags.", "À couper si le Xeneon rame.")} on={animations} onToggle={() => setAnimations(!animations)} />
       <span class="dc-field-label">{tr("Interface size", "Taille de l'interface")}</span>
       <div class="dc-segmented" role="radiogroup" aria-label={tr("Interface size", "Taille de l'interface")}>
         {SCALES.map(([s, en, fr]) => (
@@ -227,7 +227,7 @@ export function AudioSheet(props: {
       <Switch label={tr("Automatic gain", "Gain automatique")} on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
       <Switch
         label={tr("Streamer mode", "Mode streamer")}
-        hint={tr("Blurs messages and names on the Edge (useful when live).", "Floute les messages et les noms sur l'Edge (utile en live).")}
+        hint={tr("Blurs messages and names on the Xeneon (useful when live).", "Floute les messages et les noms sur le Xeneon (utile en live).")}
         on={streamer}
         onToggle={() => onStreamer(!streamer)}
       />

@@ -110,6 +110,11 @@ export interface DockLayout {
   order: string[];
   /** Module ids hidden from the dock (and from the home screen). */
   hidden: string[];
+  /**
+   * Installed modules ("Edges") that have their own button in the dock; the others are only in the Edges app
+   * (hub 0.11+). Absent: every installed module not in `hidden` is pinned (layouts saved before 0.11).
+   */
+  pinned?: string[];
 }
 
 // --- store ----------------------------------------------------------------

@@ -54,7 +54,7 @@ $logsItem = New-Object System.Windows.Forms.ToolStripMenuItem "Logs"
 $logsItem.add_Click({ Send-Command "open-logs" })
 $autoItem = New-Object System.Windows.Forms.ToolStripMenuItem "Start with Windows"
 $autoItem.add_Click({ Send-Command "toggle-autostart" })
-$screenItem = New-Object System.Windows.Forms.ToolStripMenuItem "Show on the XENEON EDGE"
+$screenItem = New-Object System.Windows.Forms.ToolStripMenuItem "Show on the Xeneon"
 $screenItem.add_Click({ Send-Command "toggle-screen" })
 $langItem = New-Object System.Windows.Forms.ToolStripMenuItem "Language"
 $langEn = New-Object System.Windows.Forms.ToolStripMenuItem "English"

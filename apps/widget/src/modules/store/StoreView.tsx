@@ -294,7 +294,7 @@ export function StoreView() {
                 ? tr("Reading the store…", "Lecture du store…")
                 : catalog?.error
                   ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
-                  : tr("No module in the store yet.", "Aucun module dans le store pour l'instant.")}
+                  : tr("No Edge in the Store yet.", "Aucun Edge dans le Store pour l'instant.")}
             </p>
           )}
         </div>
@@ -367,7 +367,7 @@ export function StoreView() {
               </Row>
             );
           })}
-          <p class="store-fine">{tr("Show, hide and order the dock: control panel (the time) → Modules.", "Afficher, masquer et ranger le dock : panneau de contrôle (l'heure) → Modules.")}</p>
+          <p class="store-fine">{tr("Your Edges are in the Edges app: long press one to pin it to the dock. Order the dock: control panel (the time) → Dock.", "Tes Edges sont dans l'app Edges : appui long sur l'un d'eux pour l'épingler au dock. Ranger le dock : panneau de contrôle (l'heure) → Dock.")}</p>
         </div>
       )}
 
@@ -387,7 +387,7 @@ export function StoreView() {
           {!updates.length && (
             <p class="store-empty">
               <CheckIcon />
-              {tr("Every installed module is up to date.", "Tous les modules installés sont à jour.")}
+              {tr("Every installed Edge is up to date.", "Tous les Edges installés sont à jour.")}
             </p>
           )}
         </div>

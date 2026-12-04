@@ -1,0 +1,323 @@
+/* ---------- Edges app ---------- */
+
+.edges {
+  --edges-gap: clamp(10px, 2.4cqmin, 22px);
+  --edges-btn: clamp(48px, 11cqh, 68px);
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edges-gap);
+  container-type: size;
+}
+
+.edges-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--edges-gap);
+}
+.edges-head h1 {
+  margin: 0;
+  font-size: clamp(22px, 6cqmin, 40px);
+  font-weight: 700;
+}
+.edges-sub {
+  color: var(--muted);
+  font-size: clamp(13px, 2.8cqmin, 18px);
+}
+.edges-filters {
+  display: flex;
+  margin-left: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.edges-filters button {
+  min-height: var(--edges-btn);
+  padding: 0 clamp(14px, 3cqmin, 26px);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: clamp(15px, 3cqmin, 20px);
+  white-space: nowrap;
+}
+.edges-filters button.on {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.edges-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(230px, 24cqw, 360px)), 1fr));
+  grid-auto-rows: minmax(clamp(96px, 30cqh, 200px), auto);
+  align-content: start;
+  gap: var(--edges-gap);
+}
+.edges-grid:empty::before {
+  content: attr(data-empty);
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: var(--pad);
+  color: var(--muted);
+  text-align: center;
+  font-size: clamp(14px, 3.4cqmin, 20px);
+}
+
+.edge-tile {
+  position: relative;
+  display: flex;
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--surface);
+  animation: fade-in 0.2s ease-out;
+}
+.edge-tile.live {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f87171 45%, transparent);
+}
+.edge-tile-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(14px, 3cqmin, 22px);
+  padding-right: calc(var(--edges-btn) + 4px);
+  border-radius: inherit;
+  text-align: left;
+  -webkit-touch-callout: none;
+  transition: transform 0.1s, background 0.15s;
+}
+.edge-tile-main:active:not(:disabled) {
+  transform: scale(0.98);
+  background: var(--surface-2);
+}
+.edge-tile-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 13cqh, 64px);
+  height: clamp(40px, 13cqh, 64px);
+  padding: clamp(8px, 2.6cqh, 14px);
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1.4em;
+}
+.edge-tile-icon svg,
+.edge-tile-icon img {
+  width: 100%;
+  height: 100%;
+}
+.edge-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.edge-tile-text strong {
+  font-size: clamp(16px, 3.4cqmin, 23px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edge-tile-text small {
+  color: var(--muted);
+  font-size: clamp(13px, 2.8cqmin, 17px);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.edge-tile-text small.live {
+  color: #fca5a5;
+}
+.edge-tile-text small.live::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: #f87171;
+  vertical-align: 0.08em;
+  animation: edge-live 1.6s ease-in-out infinite;
+}
+@keyframes edge-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+.edge-tile-text small.edge-tile-update {
+  color: var(--accent);
+}
+
+.edge-tile-pin {
+  position: absolute;
+  top: clamp(12px, 2.6cqmin, 18px);
+  right: calc(var(--edges-btn) + 2px);
+  width: clamp(16px, 3.4cqmin, 22px);
+  color: var(--accent);
+  pointer-events: none;
+}
+.edge-tile-more {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: var(--edges-btn);
+  height: var(--edges-btn);
+  border-radius: 50%;
+  color: var(--muted);
+}
+.edge-tile-more svg {
+  width: 50%;
+  height: 50%;
+}
+.edge-tile-more:active {
+  background: var(--surface-2);
+}
+.edge-tile-progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.edge-tile-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+
+.edge-tile.broken .edge-tile-icon {
+  background: color-mix(in srgb, #f87171 18%, transparent);
+  color: #f87171;
+}
+.edge-tile.suggestion .edge-tile-main {
+  padding-right: clamp(14px, 3cqmin, 22px);
+}
+.edge-install {
+  position: absolute;
+  top: clamp(14px, 3cqmin, 22px);
+  right: clamp(14px, 3cqmin, 22px);
+  width: clamp(22px, 5cqmin, 30px);
+  color: var(--accent);
+}
+
+.edge-add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(14px, 3cqmin, 22px);
+  border-radius: calc(var(--radius) - 4px);
+  border: 2px dashed var(--line);
+  text-align: left;
+}
+.edge-add:active {
+  background: var(--surface);
+}
+.edge-add-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 13cqh, 64px);
+  height: clamp(40px, 13cqh, 64px);
+  padding: clamp(8px, 2.6cqh, 14px);
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.edge-add-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Actions of an Edge: a sheet over the app. */
+.edge-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  animation: fade-in 0.15s ease-out;
+}
+.edge-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(92%, 520px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(12px, 2.6cqmin, 20px);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.edge-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 6px;
+}
+.edge-sheet-head .edge-tile-icon {
+  width: clamp(36px, 10cqh, 52px);
+  height: clamp(36px, 10cqh, 52px);
+}
+.edge-sheet-head strong {
+  flex: 1;
+  font-size: clamp(18px, 4cqmin, 26px);
+}
+.edge-sheet-close {
+  display: grid;
+  place-items: center;
+  width: var(--edges-btn);
+  height: var(--edges-btn);
+  border-radius: 50%;
+}
+.edge-sheet-close svg {
+  width: 45%;
+  height: 45%;
+}
+.edge-sheet-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--edges-btn);
+  padding: 0 16px;
+  border-radius: 14px;
+  font-size: clamp(15px, 3.2cqmin, 20px);
+  text-align: left;
+}
+.edge-sheet-btn svg {
+  flex: none;
+  width: clamp(20px, 4.4cqmin, 26px);
+  height: clamp(20px, 4.4cqmin, 26px);
+  color: var(--muted);
+}
+.edge-sheet-btn:active {
+  background: var(--surface);
+}
+.edge-sheet-btn.accent,
+.edge-sheet-btn.accent svg {
+  color: var(--accent);
+}
+.edge-sheet-btn.danger,
+.edge-sheet-btn.danger svg {
+  color: #f87171;
+}
+.edge-sheet-btn.danger.armed {
+  background: color-mix(in srgb, #f87171 18%, transparent);
+}

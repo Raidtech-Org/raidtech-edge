@@ -14,6 +14,8 @@ export interface WidgetModule {
   View: ComponentType;
   /** Hook: shows a red dot (true) or a red badge with an icon on the module's dock button and home card (e.g. Discord mic cut). */
   useAlert?: () => ModuleAlert;
+  /** Hook: one short line of live state on the module's tile in the Edges app (e.g. "#general · 4 in voice"). */
+  useGlance?: () => ModuleGlance;
   /**
    * Small live pill at the top of the screen while another module is shown (e.g. the Discord call):
    * renders null when there is nothing live. `onOpen` shows this module.
@@ -28,6 +30,12 @@ export interface WidgetModule {
 /** false: nothing; true: a red dot; an icon: a red badge with that icon (key: replays its pop-in when it changes). */
 export type ModuleAlert = boolean | { icon: () => JSX.Element; key: string; label?: string };
 
+/**
+ * Nothing to say (null), a line of text, or a line marked live: something is going on right now (a call, a
+ * recording, a timer running). Live Edges show under the "Live" filter of the Edges app.
+ */
+export type ModuleGlance = string | { text: string; live?: boolean } | null | undefined;
+
 /** What an installed module's view.js gives to window.RaidtechEdge.register(). Name and icon come from its manifest. */
 export interface ModuleRegistration {
   id: string;
@@ -36,5 +44,7 @@ export interface ModuleRegistration {
   hubModule?: string;
   icon?: () => JSX.Element;
   useAlert?: () => ModuleAlert;
+  /** Line of live state on its tile in the Edges app (SDK 1, Raidtech Edge Hub 0.11+; ignored before). */
+  useGlance?: () => ModuleGlance;
   Island?: ComponentType<{ onOpen(): void }>;
 }

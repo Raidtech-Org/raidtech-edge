@@ -63,6 +63,14 @@
 - [x] Discord leaves the exe: installed from the Store, and installed by itself for those who had set it up
 - [ ] Phase 4: unverified modules, isolated
 
+## v0.11 — The Edges app
+- [x] Installed modules are called "Edges"; the device is "the Xeneon" in the interface
+- [x] Edges app in the dock: every Edge as a tile with a line of live state (`useGlance`), All / Live / In the dock
+- [x] Pin an Edge to the dock (long press or ⋯: pin, update, see in the Store, uninstall); the others stay in the app
+- [x] An Edge outside the dock: its alert lights the Edges button, its island still shows
+- [ ] Discord with `useGlance` published in the catalogue (raidtech-edge-modules)
+- [ ] Validate on the device: long press, tiles, pinning
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)

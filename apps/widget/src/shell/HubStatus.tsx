@@ -5,7 +5,8 @@ import { useHubStatus, useNow } from "../hooks.ts";
 import { hub, type HubStatus as Status } from "../hub.ts";
 import { locale, tr, useLang } from "../i18n.ts";
 import { CloseIcon, DownIcon, FolderIcon, ReloadIcon, UpIcon } from "../icons.tsx";
-import { setDockLayout, useModules } from "../modules/registry.ts";
+import { isEdge, pinnedEdges, setDockLayout, useModules, withPinned } from "../modules/registry.ts";
+import type { WidgetModule } from "../modules/types.ts";
 import { localText, usePackages } from "../packages.ts";
 import { inHubWindow } from "../screen.ts";
 import { useNav } from "./nav.ts";
@@ -119,7 +120,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
 
   let line: string;
   if (status !== "online") line = tr("Start Raidtech Edge Hub on your PC.", "Lance Raidtech Edge Hub sur ton PC.");
-  else if (!update) line = tr("This hub cannot be updated from the Edge yet.", "Ce hub ne gère pas encore les mises à jour depuis l'Edge.");
+  else if (!update) line = tr("This hub cannot be updated from the Xeneon yet.", "Ce hub ne gère pas encore les mises à jour depuis le Xeneon.");
   else if (update.phase === "checking") line = tr("Checking for updates…", "Recherche d'une mise à jour…");
   else if (update.phase === "downloading") line = tr(`Downloading version ${update.latest}… ${pct} %`, `Téléchargement de la version ${update.latest}… ${pct} %`);
   else if (update.phase === "installing")
@@ -191,7 +192,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
               </SettingRow>
               {settings && inHubWindow() && (
                 <SettingRow
-                  title={tr("Keep the mouse off the Edge", "Bloquer la souris hors de l'Edge")}
+                  title={tr("Keep the mouse off the Xeneon", "Bloquer la souris hors du Xeneon")}
                   desc={tr(
                     "The cursor stops at the edge of the screen. Touch still works.",
                     "Le curseur s'arrête au bord de l'écran. Le tactile fonctionne toujours.",
@@ -199,7 +200,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
                 >
                   <Switch
                     on={settings.blockMouse}
-                    label={tr("Keep the mouse off the Edge", "Bloquer la souris hors de l'Edge")}
+                    label={tr("Keep the mouse off the Xeneon", "Bloquer la souris hors du Xeneon")}
                     onChange={(on) => change({ blockMouse: on })}
                   />
                 </SettingRow>
@@ -233,6 +234,9 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
   const { toast } = useNav();
   const store = hub.hasModule(STORE_ID);
   const ids = ordered.map((m) => m.id);
+  const pinned = pinnedEdges(layout);
+  // Pinned Edges are kept explicitly once the layout is touched here (see DockLayout.pinned).
+  const withIds = (next: Omit<DockLayout, "pinned">): DockLayout => ({ ...next, pinned });
 
   const commit = (next: DockLayout) => {
     setDockLayout(next); // at once
@@ -244,10 +248,14 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
     if (i < 0 || j < 0 || j >= ids.length) return;
     const order = [...ids];
     [order[i], order[j]] = [order[j]!, order[i]!];
-    commit({ order, hidden: layout.hidden });
+    commit(withIds({ order, hidden: layout.hidden }));
   };
-  const show = (id: string, on: boolean) =>
-    commit({ order: ids, hidden: on ? layout.hidden.filter((x) => x !== id) : [...new Set([...layout.hidden, id])] });
+  const show = (m: WidgetModule, on: boolean) =>
+    commit(
+      isEdge(m)
+        ? withPinned(layout, m.id, on)
+        : withIds({ order: ids, hidden: on ? layout.hidden.filter((x) => x !== m.id) : [...new Set([...layout.hidden, m.id])] }),
+    );
   const storeAction = (action: "rescan" | "open-folder") =>
     hub
       .request(STORE_ID, action, undefined, 30_000)
@@ -259,7 +267,7 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
   return (
     <section class="cp-card cp-modules">
       <div class="cp-modules-head">
-        <h3>{tr("Modules", "Modules")}</h3>
+        <h3>{tr("Dock", "Dock")}</h3>
         {store && (
           <div class="cp-modules-tools">
             <button class="cp-icon-btn" onClick={() => storeAction("rescan")} aria-label={tr("Read the modules folder again", "Relire le dossier des modules")}>
@@ -273,7 +281,7 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
       </div>
       {ordered.map((m, i) => {
         const pkg = m.source === "installed" ? packages.find((p) => p.id === m.id) : undefined;
-        const on = m.required || !layout.hidden.includes(m.id);
+        const on = m.required || (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id));
         return (
           <div key={m.id} class={`cp-mod${on ? "" : " off"}`}>
             <span class="cp-mod-icon">
@@ -283,7 +291,9 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
               <strong>{m.name}</strong>
               <small>
                 {pkg
-                  ? tr(`Installed · v${pkg.version}`, `Installé · v${pkg.version}`) + (pkg.overrides ? tr(" · replaces the built-in one", " · remplace celui intégré") : "")
+                  ? (isEdge(m) ? `Edge · v${pkg.version}` : tr(`Installed · v${pkg.version}`, `Installé · v${pkg.version}`)) +
+                    (pkg.overrides ? tr(" · replaces the built-in one", " · remplace celui intégré") : "") +
+                    (isEdge(m) && !on ? tr(" · in the Edges app", " · dans l'app Edges") : "")
                   : tr("Built-in", "Intégré")}
               </small>
             </div>
@@ -296,7 +306,11 @@ function ModulesSection({ layout, onChange }: { layout: DockLayout; onChange(doc
             {m.required ? (
               <span class="cp-mod-fixed">{tr("Always", "Toujours")}</span>
             ) : (
-              <Switch on={on} label={tr(`Show ${m.name} in the dock`, `Afficher ${m.name} dans le dock`)} onChange={(v) => show(m.id, v)} />
+              <Switch
+                on={on}
+                label={isEdge(m) ? tr(`Pin ${m.name} to the dock`, `Épingler ${m.name} au dock`) : tr(`Show ${m.name} in the dock`, `Afficher ${m.name} dans le dock`)}
+                onChange={(v) => show(m, v)}
+              />
             )}
           </div>
         );

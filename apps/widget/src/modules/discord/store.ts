@@ -3,7 +3,7 @@ import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotificati
 import { hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { HeadphonesIcon, MicIcon } from "../../icons.tsx";
-import type { ModuleAlert } from "../types.ts";
+import type { ModuleAlert, ModuleGlance } from "../types.ts";
 
 /**
  * Discord state shared by the view, the dock badge and the home card:
@@ -185,6 +185,24 @@ export function useDms() {
 
 const DeafIcon = () => HeadphonesIcon({ off: true });
 const MuteIcon = () => MicIcon({ off: true });
+
+/** Line on the Discord tile of the Edges app: the voice channel (live), else unread or what is missing. */
+export function useDiscordGlance(): ModuleGlance {
+  const { state } = useDiscord();
+  if (!state) return null;
+  if (state.status === "unconfigured") return tr("Not set up yet", "Pas encore configuré");
+  if (state.status === "offline") return tr("Discord is closed", "Discord est fermé");
+  if (state.status === "unauthorized") return tr("Authorization needed", "Autorisation à donner");
+  if (state.status !== "ready") return null;
+  if (state.ringing) return { text: tr(`Call: ${state.ringing.title}`, `Appel : ${state.ringing.title}`), live: true };
+  const ch = state.channel;
+  if (ch) {
+    const n = ch.users.length;
+    return { text: `${ch.name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`, live: true };
+  }
+  if (state.unread > 0) return state.unread === 1 ? tr("1 unread", "1 non lu") : tr(`${state.unread} unread`, `${state.unread} non lus`);
+  return tr("Not in a voice channel", "Pas en vocal");
+}
 
 /**
  * Red badge on the dock / home card: with the headset or mic icon while the sound or the mic

@@ -493,7 +493,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
     const target = path.join(opts.dir, id);
     quiet++;
     try {
-      if (!e) throw new Error(tr("this module is not in the store", "ce module n'est pas dans le store"));
+      if (!e) throw new Error(tr("this Edge is not in the Store", "cet Edge n'est pas dans le Store"));
       const reason = compat(e);
       if (reason) throw new Error(reason);
       setJob({ id, phase: "downloading", progress: 0 }, id);
@@ -506,7 +506,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
         }
       });
       const got = parseManifest(JSON.parse(fs.readFileSync(path.join(staging, "manifest.json"), "utf8")), opts.hubVersion);
-      if (got.id !== id) throw new Error(tr("the downloaded module is another one", "le module téléchargé en est un autre"));
+      if (got.id !== id) throw new Error(tr("the downloaded Edge is another one", "l'Edge téléchargé en est un autre"));
       fs.writeFileSync(path.join(staging, STORE_MARK), JSON.stringify({ commit: e.commit, version: e.version, installedAt: new Date().toISOString() }, null, 2));
 
       setJob({ id, phase: "installing" }, id);
@@ -547,7 +547,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
   /** Removes an installed module's code. Its data in modules-data stays. */
   async function uninstall(id: string): Promise<StoreState> {
     const l = loaded.get(id);
-    if (!l) throw new ModuleError(tr("this module is not installed", "ce module n'est pas installé"));
+    if (!l) throw new ModuleError(tr("this Edge is not installed", "cet Edge n'est pas installé"));
     quiet++;
     try {
       setJob({ id, phase: "removing" }, id);
@@ -570,9 +570,9 @@ export function createStoreModule(options: StoreOptions): StoreModule {
 
   /** Deletes the settings of a module that is not installed. */
   function eraseData(id: string): StoreState {
-    if (!opts.dataDir || !ID_RE.test(id)) throw new ModuleError(tr("unknown module", "module inconnu"));
+    if (!opts.dataDir || !ID_RE.test(id)) throw new ModuleError(tr("unknown Edge", "Edge inconnu"));
     if (loaded.has(id) || hub?.hasModule(id))
-      throw new ModuleError(tr("uninstall the module first", "désinstalle d'abord le module"));
+      throw new ModuleError(tr("uninstall the Edge first", "désinstalle d'abord l'Edge"));
     rmDir(path.join(opts.dataDir, id));
     log.info(`data of "${id}" erased`);
     changed();
@@ -672,9 +672,9 @@ export function createStoreModule(options: StoreOptions): StoreModule {
     async handle(action, payload) {
       const id = (payload as Partial<StoreIdPayload> | undefined)?.id;
       const needId = () => {
-        if (typeof id !== "string" || !ID_RE.test(id)) throw new ModuleError(tr("unknown module", "module inconnu"));
+        if (typeof id !== "string" || !ID_RE.test(id)) throw new ModuleError(tr("unknown Edge", "Edge inconnu"));
         if (jobs.get(id) && jobs.get(id)!.phase !== "error")
-          throw new ModuleError(tr("this module is already being installed or removed", "ce module est déjà en cours d'installation ou de suppression"));
+          throw new ModuleError(tr("this Edge is already being installed or removed", "cet Edge est déjà en cours d'installation ou de suppression"));
         jobs.delete(id);
         return id;
       };
