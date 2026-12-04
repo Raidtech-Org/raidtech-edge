@@ -129,6 +129,9 @@ menu, **starts with Windows** and runs in the background.
 
 - **On the Edge**: the interface fills the screen. Touching it never takes the focus from the game or app on your main
   screen; a text field (chat, app search) takes the keyboard while you type, then gives the focus back.
+- **Control panel**: tap the time at the bottom of the dock. Hub status, updates and settings: language, **Keep the
+  mouse off the Edge** (the cursor stops at the border of the Edge, touch still works; hub window only) and **Start with
+  Windows**.
 - **In the notification area**: right-click the hub icon for apps, Discord settings, the settings folder, logs,
   **Show on the XENEON EDGE**, **Start with Windows**, **Language** and Quit. The dot turns green once the Edge is connected.
 
@@ -146,7 +149,7 @@ menu, **starts with Windows** and runs in the background.
 
 ### Updates
 
-On the Edge, tap the time at the bottom of the dock to open the hub panel, then **Check for updates** → **Update**. The
+On the Edge, tap the time at the bottom of the dock to open the control panel, then **Check for updates** → **Update**. The
 hub downloads the new `RaidtechEdgeHub.exe` from the [releases](https://github.com/raidoudou/raidtech-edge/releases),
 checks its SHA-256, installs it and restarts; the Edge reloads on the new interface. It also checks by itself at start
 and every 6 hours: a ring around the dot means a new version is out. Running the new `.exe` by hand works too.

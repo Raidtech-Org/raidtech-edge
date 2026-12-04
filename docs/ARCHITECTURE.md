@@ -62,7 +62,7 @@ translated by the hub. The widget keeps the last language in `localStorage` so t
 apps/
   widget/            iCUE widget (Preact + esbuild)
     static/          the iCUE loader: index.html, manifest.json, translation.json, icon
-    src/shell/       dock, navigation, toasts, "hub missing" screen, hub panel (time, status, updates, language)
+    src/shell/       dock, navigation, toasts, "hub missing" screen, control panel (time, status, updates, settings)
     src/modules/     one view per module + registry.ts
     src/hub.ts       WebSocket client (auto reconnect, requests with timeout, events)
     src/i18n.ts      language (tr, locale)

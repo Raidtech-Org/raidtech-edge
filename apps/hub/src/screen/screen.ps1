@@ -1,7 +1,8 @@
 # Raidtech Edge Hub - the interface on the XENEON EDGE, in a WebView2 window (no iCUE needed).
 # Started by the hub:  screen.ps1 -Url <page> -Data <WebView2 profile folder>
 # Driven through stdin/stdout, one line per message:
-#   hub    -> screen : {"visible":true|false}, {"reload":true} (not sent by the hub today)
+#   hub    -> screen : {"blockMouse":true|false} (mouse kept off the XENEON EDGE, touch only),
+#                      {"visible":true|false}, {"reload":true} (these two are not sent by the hub today)
 #   screen -> hub    : "log <text>", "fatal <text>"
 # Exits by itself when stdin closes (hub stopped). The window code is in EdgeScreen.cs.
 param([Parameter(Mandatory = $true)][string]$Url, [Parameter(Mandatory = $true)][string]$Data)
@@ -42,6 +43,7 @@ $timer.add_Tick({
     try {
       $msg = $line | ConvertFrom-Json
       if ($null -ne $msg.visible) { $form.SetWanted([bool]$msg.visible) }
+      if ($null -ne $msg.blockMouse) { $form.SetBlockMouse([bool]$msg.blockMouse) }
       if ($msg.reload) { $form.Reload() }
     } catch { }
     $script:pending = $stdin.ReadLineAsync()

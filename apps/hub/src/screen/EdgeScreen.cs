@@ -5,10 +5,12 @@
 // - Never takes the focus when touched (WS_EX_NOACTIVATE, MA_NOACTIVATE, PA_NOACTIVATE): the game or app
 //   on the main screen keeps it. Exception: while a text field of the page has the focus ("keyboard mode"),
 //   the window becomes active so typing works, then gives the focus back to the previous window.
+// - Optionally keeps the mouse off the XENEON EDGE (MouseFence): the cursor stops at its border, touch still works.
 // - Talks to the hub through stdout (one line per event, "log ..." / "fatal ...").
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
@@ -29,8 +31,9 @@ public class EdgeScreenForm : Form {
 
   readonly WebView2 view;
   readonly string url, dataDir;
-  readonly Timer retry = new Timer();
-  bool wanted = true, keyboard, ready;
+  readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer();
+  readonly MouseFence fence = new MouseFence();
+  bool wanted = true, keyboard, ready, blockMouse;
   IntPtr previous = IntPtr.Zero;
 
   public Action<string> Send = delegate { };
@@ -75,17 +78,30 @@ public class EdgeScreenForm : Form {
     var screen = EdgeMonitor.Find();
     if (screen == null || !wanted) {
       if (Visible) { Hide(); Send(screen == null ? "log XENEON EDGE not found, window hidden" : "log window hidden"); }
-      return;
+    } else {
+      if (Bounds != screen.Bounds) Bounds = screen.Bounds;
+      if (!Visible) {
+        Show();
+        Send("log on " + screen.DeviceName + " " + screen.Bounds.Width + "x" + screen.Bounds.Height);
+        if (!ready) Start();
+      }
     }
-    if (Bounds != screen.Bounds) Bounds = screen.Bounds;
-    if (!Visible) {
-      Show();
-      Send("log on " + screen.DeviceName + " " + screen.Bounds.Width + "x" + screen.Bounds.Height);
-      if (!ready) Start();
-    }
+    UpdateFence();
   }
 
   public void SetWanted(bool on) { wanted = on; Place(); }
+
+  /// Mouse kept off the XENEON EDGE (touch only) while the window is on it.
+  public void SetBlockMouse(bool on) {
+    if (on == blockMouse) return;
+    blockMouse = on;
+    Send("log mouse " + (on ? "kept off the XENEON EDGE (touch only)" : "allowed on the XENEON EDGE"));
+    UpdateFence();
+  }
+
+  void UpdateFence() {
+    if (blockMouse && Visible) fence.Enable(Handle); else fence.Disable();
+  }
 
   public void Reload() { if (view.CoreWebView2 != null) view.CoreWebView2.Reload(); }
 
@@ -149,6 +165,141 @@ public class EdgeScreenForm : Form {
       if (GetForegroundWindow() == Handle && previous != IntPtr.Zero && IsWindow(previous)) SetForegroundWindow(previous);
       previous = IntPtr.Zero;
     }
+  }
+}
+
+/// Keeps the mouse off the monitor of a window: a low-level mouse hook on its own thread (so a busy page never
+/// slows the cursor down) swallows mouse input that would land on that monitor and puts the cursor back at
+/// its border. Touch input (mouse messages Windows makes from touch or pen, signature 0xFF5157xx) goes through.
+/// The thread is per-monitor DPI aware: hook, cursor and monitor coordinates are all physical pixels.
+public class MouseFence {
+  const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x200, WM_QUIT = 0x12, WM_APP = 0x8000;
+  const int MONITOR_DEFAULTTONULL = 0, MONITOR_DEFAULTTONEAREST = 2;
+  const ulong SIGNATURE_MASK = 0xFFFFFF00, TOUCH_OR_PEN = 0xFF515700;
+
+  [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
+  [StructLayout(LayoutKind.Sequential)] struct MSLLHOOKSTRUCT { public POINT pt; public int mouseData, flags, time; public UIntPtr dwExtraInfo; }
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public POINT pt; }
+  delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr mod, uint thread);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+  [DllImport("user32.dll")] static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint min, uint max, uint remove);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, uint msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, int flags);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+
+  readonly object gate = new object();
+  Thread thread;
+  uint threadId;
+  volatile IntPtr target;
+  // Used on the hook thread only.
+  RECT area;
+  bool hasArea, hasOutside;
+  POINT lastOutside;
+
+  /// Starts fencing the monitor of `hwnd`, or re-reads its bounds when already running (display change).
+  public void Enable(IntPtr hwnd) {
+    lock (gate) {
+      target = hwnd;
+      if (thread != null) { PostThreadMessage(threadId, WM_APP, IntPtr.Zero, IntPtr.Zero); return; }
+      var started = new ManualResetEvent(false);
+      thread = new Thread(() => Run(started));
+      thread.IsBackground = true;
+      thread.Start();
+      started.WaitOne(2000);
+    }
+  }
+
+  public void Disable() {
+    lock (gate) {
+      if (thread == null) return;
+      PostThreadMessage(threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+      thread = null;
+    }
+  }
+
+  void Run(ManualResetEvent started) {
+    try { SetThreadDpiAwarenessContext((IntPtr)(-4)); } catch (EntryPointNotFoundException) { } // per monitor v2 (Windows 10 1703+)
+    MSG msg;
+    PeekMessage(out msg, IntPtr.Zero, 0, 0, 0); // creates the queue before anyone posts to it
+    threadId = GetCurrentThreadId();
+    Refresh();
+    HookProc proc = OnMouse;
+    var hook = SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
+    started.Set();
+    if (hook == IntPtr.Zero) return;
+    while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
+      if (msg.message == WM_APP) Refresh();
+    }
+    UnhookWindowsHookEx(hook);
+    GC.KeepAlive(proc);
+  }
+
+  void Refresh() {
+    var mon = MonitorFromWindow(target, MONITOR_DEFAULTTONULL);
+    var info = new MONITORINFO();
+    info.cbSize = Marshal.SizeOf(info);
+    hasArea = mon != IntPtr.Zero && GetMonitorInfo(mon, ref info);
+    if (hasArea) area = info.rcMonitor;
+  }
+
+  bool Inside(POINT p) {
+    return hasArea && p.X >= area.Left && p.X < area.Right && p.Y >= area.Top && p.Y < area.Bottom;
+  }
+
+  /// `p` brought back onto the monitor of `from` (a point off the fenced monitor): the cursor slides along the border.
+  static POINT ClampTo(POINT p, POINT from) {
+    var info = new MONITORINFO();
+    info.cbSize = Marshal.SizeOf(info);
+    if (!GetMonitorInfo(MonitorFromPoint(from, MONITOR_DEFAULTTONEAREST), ref info)) return from;
+    var r = info.rcMonitor;
+    var q = new POINT();
+    q.X = Math.Max(r.Left, Math.Min(p.X, r.Right - 1));
+    q.Y = Math.Max(r.Top, Math.Min(p.Y, r.Bottom - 1));
+    return q;
+  }
+
+  /// Center of the main monitor: where the cursor goes when it is on the fenced one with nowhere known to go back to.
+  static POINT MainCenter() {
+    var info = new MONITORINFO();
+    info.cbSize = Marshal.SizeOf(info);
+    var p = new POINT();
+    if (GetMonitorInfo(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), ref info)) {
+      p.X = (info.rcMonitor.Left + info.rcMonitor.Right) / 2;
+      p.Y = (info.rcMonitor.Top + info.rcMonitor.Bottom) / 2;
+    }
+    return p;
+  }
+
+  IntPtr OnMouse(int code, IntPtr wParam, IntPtr lParam) {
+    if (code >= 0 && hasArea) {
+      var e = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
+      bool touch = ((ulong)e.dwExtraInfo & SIGNATURE_MASK) == TOUCH_OR_PEN;
+      if (!touch) {
+        if (!Inside(e.pt)) {
+          if ((int)wParam == WM_MOUSEMOVE) { lastOutside = e.pt; hasOutside = true; }
+        } else {
+          // A move onto the fenced monitor, or a click / wheel there (cursor left on it by a touch): swallowed.
+          POINT from;
+          GetCursorPos(out from);
+          var to = !Inside(from) ? ClampTo(e.pt, from) : hasOutside ? lastOutside : MainCenter();
+          if (!Inside(to)) SetCursorPos(to.X, to.Y);
+          return (IntPtr)1;
+        }
+      }
+    }
+    return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
   }
 }
 

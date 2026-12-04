@@ -7,12 +7,28 @@ import { after, before, test } from "node:test";
 import WebSocket from "ws";
 import { getLang, setLang } from "../src/i18n.ts";
 import { silentLogger } from "../src/log.ts";
-import { createUiModule } from "../src/modules/ui/index.ts";
+import type { UiSettings } from "@raidtech/protocol";
+import { createUiModule, type UiSettingsSource } from "../src/modules/ui/index.ts";
 import { startHub, type Hub } from "../src/server.ts";
 
 let hub: Hub;
 let tmp: string;
 let uiDir: string;
+
+// Settings as app.ts keeps them: here, in memory.
+let current: UiSettings = { blockMouse: false };
+const listeners = new Set<(s: UiSettings) => void>();
+const settings: UiSettingsSource = {
+  get: () => current,
+  set(patch) {
+    current = { ...current, ...patch };
+    for (const fn of listeners) fn(current);
+  },
+  onChange(fn) {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  },
+};
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-ui-"));
@@ -20,7 +36,7 @@ before(async () => {
   fs.mkdirSync(uiDir);
   fs.writeFileSync(path.join(uiDir, "app.js"), "console.log(1)");
   fs.writeFileSync(path.join(tmp, "secret.js"), "nope");
-  hub = await startHub({ port: 0, host: "127.0.0.1", version: "test", dataDir: tmp, modules: [createUiModule(uiDir, 50)], log: silentLogger });
+  hub = await startHub({ port: 0, host: "127.0.0.1", version: "test", dataDir: tmp, modules: [createUiModule(uiDir, 50, settings)], log: silentLogger });
 });
 
 after(async () => {
@@ -73,6 +89,23 @@ test("language: English in hello, set-lang tells every widget", async () => {
   assert.equal(frames.find((f) => f.event === "lang")?.payload?.lang, "fr");
   assert.equal(getLang(), "fr");
   setLang("en");
+  ws.close();
+});
+
+test("settings: read, change (unknown keys ignored), every widget is told", async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`);
+  const frames: { t: string; id?: number; ok?: boolean; data?: unknown; event?: string; payload?: unknown }[] = [];
+  ws.on("message", (raw) => frames.push(JSON.parse(raw.toString())));
+  await new Promise((r) => ws.on("open", r));
+  const res = async (id: number) => {
+    for (let i = 0; i < 100 && !frames.some((f) => f.id === id); i++) await new Promise((r) => setTimeout(r, 10));
+    return frames.find((f) => f.id === id);
+  };
+  ws.send(JSON.stringify({ t: "req", id: 1, module: "ui", action: "settings" }));
+  assert.deepEqual((await res(1))?.data, { blockMouse: false });
+  ws.send(JSON.stringify({ t: "req", id: 2, module: "ui", action: "set-settings", payload: { blockMouse: true, evil: 1 } }));
+  assert.deepEqual((await res(2))?.data, { blockMouse: true });
+  assert.deepEqual(frames.find((f) => f.event === "settings")?.payload, { blockMouse: true });
   ws.close();
 });
 

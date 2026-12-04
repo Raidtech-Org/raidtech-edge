@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { LANGS, UI_ID, UPDATE_ID, type HubUpdateState, type Lang } from "@raidtech/protocol";
+import type { ComponentChildren } from "preact";
+import { LANGS, UI_ID, UPDATE_ID, type HubUpdateState, type Lang, type UiSettings } from "@raidtech/protocol";
 import { useHubStatus, useNow } from "../hooks.ts";
 import { hub, type HubStatus as Status } from "../hub.ts";
 import { locale, tr, useLang } from "../i18n.ts";
 import { CloseIcon } from "../icons.tsx";
+import { inHubWindow } from "../screen.ts";
 import { useNav } from "./nav.ts";
 
 const statusText = (s: Status) =>
@@ -24,7 +26,7 @@ function useUpdateState() {
   return state;
 }
 
-/** Bottom of the dock: the time, next to the Raidtech Edge Hub status button (opens the hub panel). */
+/** Bottom of the dock: the time, next to the Raidtech Edge Hub status (opens the control panel). */
 export function DockFooter() {
   const status = useHubStatus();
   const now = useNow(1000);
@@ -59,12 +61,56 @@ export function DockFooter() {
   );
 }
 
+/** Hub settings shown in the control panel (undefined while offline or on hubs older than 0.9). */
+function useUiSettings() {
+  const status = useHubStatus();
+  const [settings, setSettings] = useState<UiSettings>();
+  useEffect(() => {
+    if (status !== "online") return setSettings(undefined);
+    hub.request<UiSettings>(UI_ID, "settings").then(setSettings, () => setSettings(undefined));
+    return hub.on<UiSettings>(UI_ID, "settings", setSettings);
+  }, [status]);
+  return [settings, setSettings] as const;
+}
+
+function Switch({ on, onChange, label }: { on: boolean; onChange(on: boolean): void; label: string }) {
+  return (
+    <button class={`cp-switch${on ? " on" : ""}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
+      <span />
+    </button>
+  );
+}
+
+function SettingRow({ title, desc, children }: { title: string; desc?: string; children: ComponentChildren }) {
+  return (
+    <div class="cp-row">
+      <div class="cp-row-text">
+        <strong>{title}</strong>
+        {desc && <small>{desc}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The control panel, opened from the time at the bottom of the dock: Raidtech Edge Hub, updates and settings. */
 function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpdateState; onClose(): void }) {
   const { toast } = useNav();
   const lang = useLang();
+  const [settings, setSettings] = useUiSettings();
   const act = (action: "check" | "install") =>
     hub.request(UPDATE_ID, action, undefined, action === "check" ? 20_000 : 5000).catch((e: Error) => toast(e.message, "error"));
   const pickLang = (l: Lang) => l !== lang && hub.request(UI_ID, "set-lang", { lang: l }).catch((e: Error) => toast(e.message, "error"));
+  const change = (patch: Partial<UiSettings>) => {
+    if (settings) setSettings({ ...settings, ...patch }); // at once: the hub confirms (or corrects) right after
+    hub
+      .request<UiSettings>(UI_ID, "set-settings", patch, 10_000)
+      .then(setSettings)
+      .catch((e: Error) => {
+        toast(e.message, "error");
+        hub.request<UiSettings>(UI_ID, "settings").then(setSettings, () => {});
+      });
+  };
 
   const busy = update && (update.phase === "checking" || update.phase === "downloading" || update.phase === "installing");
   const pct = Math.round((update?.progress ?? 0) * 100);
@@ -86,54 +132,88 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
 
   return (
     <div class="hub-panel-backdrop" onClick={onClose}>
-      <div class="hub-panel" onClick={(e) => e.stopPropagation()}>
+      <div class="hub-panel" role="dialog" aria-label={tr("Control panel", "Panneau de contrôle")} onClick={(e) => e.stopPropagation()}>
         <div class="hub-panel-head">
-          <span class={`hub-dot ${status}`} />
-          <div>
-            <strong>Raidtech Edge Hub</strong>
-            <small>
-              {statusText(status)}
-              {status === "online" && hub.hubVersion && ` · v${hub.hubVersion}`}
-            </small>
-          </div>
+          <h2>{tr("Control panel", "Panneau de contrôle")}</h2>
           <button class="hub-panel-close" onClick={onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
         </div>
 
-        <p class={`hub-panel-line${update?.phase === "error" ? " error" : ""}`}>{line}</p>
-        {update?.phase === "downloading" && (
-          <div class="hub-progress">
-            <span style={{ width: `${pct}%` }} />
-          </div>
-        )}
-
-        {update && status === "online" && (
-          <div class="hub-panel-actions">
-            {update.available && update.canInstall && (
-              <button class="hub-panel-btn primary" disabled={!!busy} onClick={() => act("install")}>
-                {tr(`Update to ${update.latest}`, `Mettre à jour vers ${update.latest}`)}
-              </button>
-            )}
-            <button class="hub-panel-btn" disabled={!!busy} onClick={() => act("check")}>
-              {tr("Check for updates", "Rechercher une mise à jour")}
-            </button>
-            {update.available && !update.canInstall && update.reason && <p class="hub-panel-note">{update.reason}</p>}
-          </div>
-        )}
-
-        {status === "online" && (
-          <div class="hub-panel-lang">
-            <span>{tr("Language", "Langue")}</span>
-            <div class="hub-seg" role="radiogroup" aria-label={tr("Language", "Langue")}>
-              {LANGS.map((l) => (
-                <button key={l} role="radio" aria-checked={lang === l} class={lang === l ? "on" : ""} onClick={() => pickLang(l)}>
-                  {LANG_NAMES[l]}
-                </button>
-              ))}
+        <div class="cp-body">
+          <section class="cp-card">
+            <div class="cp-hub">
+              <span class={`hub-dot ${status}`} />
+              <div>
+                <strong>Raidtech Edge Hub</strong>
+                <small>
+                  {statusText(status)}
+                  {status === "online" && hub.hubVersion && ` · v${hub.hubVersion}`}
+                </small>
+              </div>
             </div>
-          </div>
-        )}
+
+            <p class={`hub-panel-line${update?.phase === "error" ? " error" : ""}`}>{line}</p>
+            {update?.phase === "downloading" && (
+              <div class="hub-progress">
+                <span style={{ width: `${pct}%` }} />
+              </div>
+            )}
+
+            {update && status === "online" && (
+              <div class="hub-panel-actions">
+                {update.available && update.canInstall && (
+                  <button class="hub-panel-btn primary" disabled={!!busy} onClick={() => act("install")}>
+                    {tr(`Update to ${update.latest}`, `Mettre à jour vers ${update.latest}`)}
+                  </button>
+                )}
+                <button class="hub-panel-btn" disabled={!!busy} onClick={() => act("check")}>
+                  {tr("Check for updates", "Rechercher une mise à jour")}
+                </button>
+                {update.available && !update.canInstall && update.reason && <p class="hub-panel-note">{update.reason}</p>}
+              </div>
+            )}
+          </section>
+
+          {status === "online" && (
+            <section class="cp-card cp-settings">
+              <h3>{tr("Settings", "Paramètres")}</h3>
+              <SettingRow title={tr("Language", "Langue")}>
+                <div class="hub-seg" role="radiogroup" aria-label={tr("Language", "Langue")}>
+                  {LANGS.map((l) => (
+                    <button key={l} role="radio" aria-checked={lang === l} class={lang === l ? "on" : ""} onClick={() => pickLang(l)}>
+                      {LANG_NAMES[l]}
+                    </button>
+                  ))}
+                </div>
+              </SettingRow>
+              {settings && inHubWindow() && (
+                <SettingRow
+                  title={tr("Keep the mouse off the Edge", "Bloquer la souris hors de l'Edge")}
+                  desc={tr(
+                    "The cursor stops at the edge of the screen. Touch still works.",
+                    "Le curseur s'arrête au bord de l'écran. Le tactile fonctionne toujours.",
+                  )}
+                >
+                  <Switch
+                    on={settings.blockMouse}
+                    label={tr("Keep the mouse off the Edge", "Bloquer la souris hors de l'Edge")}
+                    onChange={(on) => change({ blockMouse: on })}
+                  />
+                </SettingRow>
+              )}
+              {settings?.autostart !== undefined && (
+                <SettingRow title={tr("Start with Windows", "Démarrer avec Windows")}>
+                  <Switch
+                    on={settings.autostart}
+                    label={tr("Start with Windows", "Démarrer avec Windows")}
+                    onChange={(on) => change({ autostart: on })}
+                  />
+                </SettingRow>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

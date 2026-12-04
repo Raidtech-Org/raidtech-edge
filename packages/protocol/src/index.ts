@@ -81,10 +81,20 @@ export function isRequest(value: unknown): value is RequestMessage {
 // action "set-lang" (UiLangPayload) -> null   (interface language, saved by the hub)
 // event  "changed" -> { version: number }   (bundle rebuilt: widgets reload)
 // event  "lang"    -> UiLangPayload          (language changed from the Edge or the tray)
+// action "settings" -> UiSettings             (hub settings shown in the control panel; hub 0.9+)
+// action "set-settings" (Partial<UiSettings>) -> UiSettings
+// event  "settings" -> UiSettings             (changed from the Edge or the tray)
 export const UI_ID = "ui";
 
 export interface UiLangPayload {
   lang: Lang;
+}
+
+export interface UiSettings {
+  /** While the hub's window shows the interface on the XENEON EDGE, the mouse cannot go onto it (touch only). */
+  blockMouse: boolean;
+  /** Raidtech Edge Hub starts with Windows (absent when the hub cannot tell). */
+  autostart?: boolean;
 }
 
 // --- update ---------------------------------------------------------------

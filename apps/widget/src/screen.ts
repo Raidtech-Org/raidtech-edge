@@ -26,6 +26,9 @@ function isTextField(el: Element | null): boolean {
   return el instanceof HTMLElement && el.isContentEditable;
 }
 
+/** True inside the hub's own window on the XENEON EDGE (false inside iCUE or a browser). */
+export const inHubWindow = () => !!window.chrome?.webview;
+
 export function connectScreenWindow() {
   const bridge = window.chrome?.webview;
   if (!bridge) return;

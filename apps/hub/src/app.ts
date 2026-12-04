@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { HUB_PORT } from "@raidtech/protocol";
+import { HUB_PORT, type UiSettings } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
 import { consoleSink, createLogger, fileSink, type Logger } from "./log.ts";
 import type { HubModule } from "./module.ts";
@@ -11,7 +11,7 @@ import { createDiscordModule } from "./modules/discord/index.ts";
 import { createLauncherModule } from "./modules/launcher/index.ts";
 import { createMediaModule } from "./modules/media/index.ts";
 import { createSystemModule } from "./modules/system/index.ts";
-import { createUiModule } from "./modules/ui/index.ts";
+import { createUiModule, type UiSettingsSource } from "./modules/ui/index.ts";
 import { createUpdateModule } from "./modules/update/index.ts";
 import { isInstalledCopy, launchDetached } from "./install.ts";
 import { dataDir } from "./paths.ts";
@@ -77,8 +77,49 @@ export async function runHub(opts: RunOptions = {}) {
   log.info(`Raidtech Edge Hub v${VERSION}${isExe() ? ` (${process.execPath})` : ""} — data: ${home}`);
   log.info(`language: ${loadLang(home)}`);
 
+  let tray: ReturnType<typeof startTray>;
+  let autostart: boolean | undefined;
+  let screen: EdgeScreen | undefined;
+  let blockMouse = getSetting<unknown>("blockMouse", false) === true;
+
+  // Settings changed from the control panel on the Edge (or the tray): every widget is told.
+  const settingsListeners = new Set<(s: UiSettings) => void>();
+  const uiSettings = (): UiSettings => ({ blockMouse, ...(autostart === undefined ? {} : { autostart }) });
+  const settingsChanged = () => {
+    const s = uiSettings();
+    for (const fn of settingsListeners) fn(s);
+  };
+  const changeAutostart = async (on: boolean) => {
+    try {
+      await setAutostart(on);
+      autostart = await isAutostartEnabled();
+      log.info(`start with Windows: ${autostart ? "on" : "off"}`);
+      tray?.update({ autostart });
+    } catch (err) {
+      log.error("cannot change autostart:", err);
+    }
+    settingsChanged();
+  };
+  const settings: UiSettingsSource = {
+    get: uiSettings,
+    async set(patch) {
+      if (patch.blockMouse !== undefined && patch.blockMouse !== blockMouse) {
+        blockMouse = patch.blockMouse;
+        saveSetting("blockMouse", blockMouse);
+        log.info(`mouse on the XENEON EDGE: ${blockMouse ? "blocked (touch only)" : "allowed"}`);
+        screen?.setBlockMouse(blockMouse);
+        settingsChanged();
+      }
+      if (patch.autostart !== undefined && patch.autostart !== autostart) await changeAutostart(patch.autostart);
+    },
+    onChange(fn) {
+      settingsListeners.add(fn);
+      return () => void settingsListeners.delete(fn);
+    },
+  };
+
   const modules: HubModule[] = [
-    createUiModule(uiDir()),
+    createUiModule(uiDir(), undefined, settings),
     createLauncherModule(),
     createSystemModule(),
     createDiscordModule(),
@@ -95,8 +136,6 @@ export async function runHub(opts: RunOptions = {}) {
     ...(await loadExternalModules(path.join(home, "modules"), log)),
   ];
 
-  let tray: ReturnType<typeof startTray>;
-  let autostart = false;
   let clients = 0;
   const describe = (n: number) => ({
     online: n > 0,
@@ -130,7 +169,6 @@ export async function runHub(opts: RunOptions = {}) {
 
   // The interface on the XENEON EDGE in the hub's own window (no iCUE needed). Until the user picks in the tray menu:
   // on without iCUE, off when iCUE is installed (they use the iCUE widget, the window would cover it).
-  let screen: EdgeScreen | undefined;
   const saved = getSetting<unknown>("edgeScreen", undefined);
   let screenOn = typeof saved === "boolean" ? saved : !isIcueInstalled();
   if (typeof saved !== "boolean")
@@ -138,7 +176,7 @@ export async function runHub(opts: RunOptions = {}) {
   const setScreen = (on: boolean) => {
     screen?.close();
     screen = on
-      ? startScreen({ url: `http://localhost:${HUB_PORT}/m/ui/index.html`, dataDir: home, log: log.child("screen") })
+      ? startScreen({ url: `http://localhost:${HUB_PORT}/m/ui/index.html`, dataDir: home, blockMouse, log: log.child("screen") })
       : undefined;
   };
 
@@ -170,15 +208,7 @@ export async function runHub(opts: RunOptions = {}) {
       case "open-logs":
         return open("notepad.exe", logFile);
       case "toggle-autostart":
-        try {
-          await setAutostart(!autostart);
-          autostart = await isAutostartEnabled();
-          log.info(`start with Windows: ${autostart ? "on" : "off"}`);
-          tray?.update({ autostart });
-        } catch (err) {
-          log.error("cannot change autostart:", err);
-        }
-        return;
+        return changeAutostart(!autostart);
       case "toggle-screen":
         screenOn = !screenOn;
         saveSetting("edgeScreen", screenOn);
@@ -196,6 +226,7 @@ export async function runHub(opts: RunOptions = {}) {
   };
   tray = startTray(onCommand, log);
   autostart = await isAutostartEnabled();
+  settingsChanged();
   tray?.update({ ...describe(clients), autostart, screen: screenOn });
   onLangChange((lang) => {
     log.info(`language: ${lang}`);

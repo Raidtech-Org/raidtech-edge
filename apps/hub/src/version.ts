@@ -1,2 +1,2 @@
 /** Version of Raidtech Edge Hub (shown in logs, sent to widgets, written to the Windows uninstall entry). */
-export const VERSION = "0.8.1";
+export const VERSION = "0.9.0";

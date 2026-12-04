@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { LANGS, UI_ID, type Lang, type UiLangPayload } from "@raidtech/protocol";
+import { LANGS, UI_ID, type Lang, type UiLangPayload, type UiSettings } from "@raidtech/protocol";
 import { getLang, onLangChange, setLang } from "../../i18n.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
@@ -27,10 +27,19 @@ const TYPES: Record<string, string> = {
 /** Files whose change triggers a widget reload. */
 const WATCHED = ["app.js", "app.css"];
 
-export function createUiModule(uiDir: string, pollMs = 500): HubModule {
+/** The hub settings shown in the control panel on the Edge (owned by app.ts). */
+export interface UiSettingsSource {
+  get(): UiSettings;
+  set(patch: Partial<UiSettings>): Promise<void> | void;
+  /** Called on every change, from the Edge or the tray. Returns the unsubscribe function. */
+  onChange(fn: (settings: UiSettings) => void): () => void;
+}
+
+export function createUiModule(uiDir: string, pollMs = 500, settings?: UiSettingsSource): HubModule {
   let ctx: ModuleContext;
   let timer: NodeJS.Timeout | undefined;
   let offLang: (() => void) | undefined;
+  let offSettings: (() => void) | undefined;
   let version = Date.now();
   const root = path.resolve(uiDir);
   const watched = WATCHED.map((f) => path.join(root, f));
@@ -57,15 +66,28 @@ export function createUiModule(uiDir: string, pollMs = 500): HubModule {
       for (const file of watched) fs.watchFile(file, { interval: pollMs, persistent: false }, onChange);
       // Language changed (here or from the tray): every widget switches at once.
       offLang = onLangChange((lang) => ctx.broadcast("lang", { lang } satisfies UiLangPayload));
+      offSettings = settings?.onChange((s) => ctx.broadcast("settings", s));
     },
 
     stop() {
       for (const file of watched) fs.unwatchFile(file, onChange);
       clearTimeout(timer);
       offLang?.();
+      offSettings?.();
     },
 
-    handle(action, payload) {
+    async handle(action, payload) {
+      if (action === "settings" || action === "set-settings") {
+        if (!settings) throw new ModuleError("no settings on this hub");
+        if (action === "set-settings") {
+          const p = (payload ?? {}) as Partial<UiSettings>;
+          const patch: Partial<UiSettings> = {};
+          if (typeof p.blockMouse === "boolean") patch.blockMouse = p.blockMouse;
+          if (typeof p.autostart === "boolean") patch.autostart = p.autostart;
+          await settings.set(patch);
+        }
+        return settings.get();
+      }
       if (action === "version") return { version };
       if (action === "lang") return { lang: getLang() };
       if (action === "set-lang") {

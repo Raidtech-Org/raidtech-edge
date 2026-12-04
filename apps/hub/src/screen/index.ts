@@ -10,10 +10,13 @@ export interface ScreenOptions {
   url: string;
   /** Hub data folder: the WebView2 profile goes in <dataDir>\webview2. */
   dataDir: string;
+  /** The mouse cannot go onto the XENEON EDGE while the window is on it (touch still works). */
+  blockMouse?: boolean;
   log: Logger;
 }
 
 export interface EdgeScreen {
+  setBlockMouse(on: boolean): void;
   close(): void;
 }
 
@@ -45,7 +48,11 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
   let child: ChildProcess | undefined;
   let closed = false;
   let timer: NodeJS.Timeout | undefined;
+  let blockMouse = !!opts.blockMouse;
   const crashes: number[] = [];
+  const send = (msg: object) => {
+    if (child?.stdin?.writable) child.stdin.write(JSON.stringify(msg) + "\n");
+  };
 
   const launch = () => {
     const proc = spawn(
@@ -68,6 +75,8 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
       { stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
     );
     child = proc;
+    proc.stdin?.on("error", () => {}); // helper gone: the exit handler restarts it
+    if (blockMouse) send({ blockMouse });
     proc.on("error", (err) => log.warn(`screen unavailable: ${err.message}`));
     proc.stderr?.on("data", (d) => log.warn(`screen: ${String(d).trim()}`));
     readline.createInterface({ input: proc.stdout! }).on("line", (line) => {
@@ -95,6 +104,10 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
   log.info("showing the interface on the XENEON EDGE");
 
   return {
+    setBlockMouse(on) {
+      blockMouse = on;
+      send({ blockMouse });
+    },
     close() {
       closed = true;
       clearTimeout(timer);
