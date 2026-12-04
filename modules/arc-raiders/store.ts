@@ -1,0 +1,126 @@
+// Edge side: the schedule shared by the view, the island, the alert dot and the Edges tile
+// (one subscription and one request, whatever the number of components).
+import { useEffect, useReducer } from "preact/hooks";
+import { useNow } from "../../apps/widget/src/hooks.ts";
+import { hub } from "../../apps/widget/src/hub.ts";
+import { locale, tr } from "../../apps/widget/src/i18n.ts";
+import { ARC_ID, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
+
+/** A favorite event shows its reminder from this long before it starts… */
+export const REMIND_MS = 5 * 60_000;
+/** …until this long after. */
+export const STARTED_MS = 2 * 60_000;
+
+let state: ArcState | undefined;
+let started = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((cb) => cb());
+
+function set(s: ArcState) {
+  state = s;
+  emit();
+}
+
+function refresh() {
+  if (hub.status !== "online") return;
+  hub.request<ArcState>(ARC_ID, "state").then(set, () => {});
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  hub.on<ArcState>(ARC_ID, "state", set);
+  hub.onStatus(() => {
+    if (hub.status === "online") refresh();
+    else {
+      state = undefined;
+      emit();
+    }
+  });
+  refresh();
+}
+
+export function useArc() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    start();
+    const cb = () => bump(undefined);
+    listeners.add(cb);
+    cb();
+    return () => void listeners.delete(cb);
+  }, []);
+  return state;
+}
+
+export const arcRequest = (action: string, payload?: unknown) =>
+  hub.request<ArcState>(ARC_ID, action, payload, 25_000).then((s) => {
+    set(s);
+    return s;
+  });
+
+/** Reminders closed by hand (until the page reloads). */
+const dismissed = new Set<string>();
+export const eventKey = (e: ArcEvent) => `${e.map}|${e.name}|${e.start}`;
+export function dismiss(e: ArcEvent) {
+  dismissed.add(eventKey(e));
+  emit();
+}
+
+/** The favorite event about to start (or just started), if any: the soonest one. */
+export function reminderOf(s: ArcState | undefined, now: number): ArcEvent | undefined {
+  if (!s?.favorites.length) return undefined;
+  return s.events.find(
+    (e) => isFavorite(s.favorites, e) && now >= e.start - REMIND_MS && now < e.start + STARTED_MS && !dismissed.has(eventKey(e)),
+  );
+}
+
+export function useReminder() {
+  const s = useArc();
+  const now = useNow(1000).getTime();
+  return { reminder: reminderOf(s, now), now };
+}
+
+export const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+
+/** "12 min", "1 h 05", "45 s". */
+export function span(ms: number) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.ceil(s / 60);
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** "3:07" for the island's countdown. */
+export const countdown = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+export const REGION_NAMES: Record<string, () => string> = {
+  europe: () => tr("Europe", "Europe"),
+  "north-america": () => tr("North America", "Amérique du Nord"),
+  brazil: () => tr("Brazil", "Brésil"),
+  "east-asia": () => tr("East Asia", "Asie de l'Est"),
+  oceania: () => tr("Oceania", "Océanie"),
+};
+
+/** Line on the Edges tile: a favorite in progress (live), else the next favorite, else what is on now. */
+export function useArcGlance() {
+  const s = useArc();
+  const now = useNow(30_000).getTime();
+  if (!s) return null;
+  if (!s.events.length) return s.error ? tr("Schedule unavailable", "Planning indisponible") : null;
+  const favs = s.events.filter((e) => isFavorite(s.favorites, e));
+  const live = favs.find((e) => e.start <= now && e.end > now);
+  if (live) return { text: tr(`${live.name} · ${live.map} · ${span(live.end - now)} left`, `${live.name} · ${live.map} · encore ${span(live.end - now)}`), live: true };
+  const next = favs.find((e) => e.start > now);
+  if (next) return tr(`${next.name} · ${next.map} in ${span(next.start - now)}`, `${next.name} · ${next.map} dans ${span(next.start - now)}`);
+  const on = s.events.filter((e) => e.start <= now && e.end > now).length;
+  return on === 1 ? tr("1 condition on now", "1 condition en cours") : tr(`${on} conditions on now`, `${on} conditions en cours`);
+}
+
+/** Red dot while a favorite is about to start. */
+export function useArcAlert() {
+  return !!useReminder().reminder;
+}

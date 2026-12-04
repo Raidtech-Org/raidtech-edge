@@ -1,0 +1,23 @@
+{
+  "id": "arc-raiders",
+  "name": "ARC Raiders",
+  "version": "1.0.0",
+  "description": {
+    "en": "ARC Raiders map conditions for your region, now and over the next hours, with a reminder before your favorites start. Data from MetaForge. Unofficial.",
+    "fr": "Les conditions des cartes d'ARC Raiders dans ta région, en cours et pour les prochaines heures, avec un rappel avant tes favoris. Données MetaForge. Non officiel."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.12.4",
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg"
+    }
+  }
+}

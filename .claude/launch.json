@@ -18,6 +18,17 @@
       },
       "port": 47822,
       "url": "http://localhost:47822"
+    },
+    {
+      "name": "hub-dev-2",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],
+      "env": {
+        "RAIDTECH_HUB_PORT": "47823",
+        "RAIDTECH_EDGE_HOME": ".dev-home-2"
+      },
+      "port": 47823,
+      "url": "http://localhost:47823"
     }
   ]
 }
