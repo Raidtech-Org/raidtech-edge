@@ -101,9 +101,17 @@
 .isl-btn:active {
   transform: scale(0.92);
 }
+/* Mic and hang up: the island is small, so the glyphs fill the button and are drawn thicker. */
 .isl-btn svg {
-  width: 52%;
-  height: 52%;
+  width: 66%;
+  height: 66%;
+  stroke-width: 2.2;
+}
+/* The handset is a thin outline: filled it reads at a glance, and a bit wider still. */
+.isl-btn.leave svg {
+  width: 76%;
+  height: 76%;
+  fill: currentColor;
 }
 .isl-btn.danger {
   background: #da373c;
@@ -187,18 +195,42 @@
   gap: 4px;
   padding-right: 22px;
 }
+.island.event {
+  max-width: min(520px, 60cqw);
+}
 .isl-evt-text {
-  font-weight: 650;
+  display: grid;
+  min-width: 0;
+  padding-left: 6px;
+  line-height: 1.2;
+  text-align: left;
+}
+.isl-evt-text strong,
+.isl-evt-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.isl-evt-text strong {
+  font-weight: 700;
   font-size: calc(var(--isl-h) * 0.27);
+  color: #fff;
+}
+.isl-evt-text small {
+  font-weight: 600;
+  font-size: calc(var(--isl-h) * 0.22);
 }
 .island.event.join {
   box-shadow: 0 0 0 1.5px rgb(35 165 90 / 0.8), 0 10px 30px rgb(0 0 0 / 0.55);
 }
-.island.event.join .isl-evt-text {
+.island.event.join .isl-evt-text small {
   color: #3ddc84;
 }
 .island.event.leave .isl-evt-text {
-  color: rgb(255 255 255 / 0.6);
+  opacity: 0.7;
+}
+.island.event.leave .isl-evt-text small {
+  color: rgb(255 255 255 / 0.7);
 }
 
 /* Incoming call: the caller's face with a phone, Answer (pulsing) / Decline. */

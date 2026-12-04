@@ -131,7 +131,10 @@ function useIslandView(onOpen: () => void): VNode | null {
           <Face src={evt.user.avatar} name={evt.user.name} />
           <span class="isl-burst" aria-hidden="true" />
         </span>
-        <span class="isl-evt-text">{evt.kind === "join" ? tr("joined", "a rejoint") : tr("left", "a quitté")}</span>
+        <span class="isl-evt-text">
+          <strong>{evt.user.name}</strong>
+          <small>{evt.kind === "join" ? tr("joined the call", "a rejoint l'appel") : tr("left the call", "a quitté l'appel")}</small>
+        </span>
       </button>
     );
   }
