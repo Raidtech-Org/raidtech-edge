@@ -1,14 +1,14 @@
 {
   "id": "arc-raiders",
   "name": "RaiderFlare",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "description": {
     "en": "An unofficial Edge for ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo and carry load, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites. Map conditions from Embark (MetaForge as a backup). Not affiliated with Embark Studios.",
     "fr": "Un Edge non officiel pour ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions et ton poids porté, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris. Conditions des cartes par Embark (MetaForge en secours). Sans lien avec Embark Studios."
   },
   "author": "raidoudou",
   "sdk": 1,
-  "minHub": "0.12.4",
+  "minHub": "0.14.0",
   "hub": "hub.js",
   "view": "view.js",
   "style": "view.css",
