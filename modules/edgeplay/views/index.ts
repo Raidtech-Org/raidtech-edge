@@ -3,6 +3,9 @@
 import type { ComponentType } from "preact";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { ViewId } from "../types.ts";
+import { Featured } from "./Featured.tsx";
+import { Grid } from "./Grid.tsx";
+import { List } from "./List.tsx";
 import { Shelf } from "./Shelf.tsx";
 import type { ViewProps } from "./types.ts";
 
@@ -18,14 +21,14 @@ export interface ViewEntry {
 // Views not built yet show the shelf.
 export const VIEWS: Record<ViewId, ViewEntry> = {
   featured: {
-    View: Shelf,
+    View: Featured,
     group: "classic",
     lead: true,
     name: () => tr("Featured", "À la une"),
     line: () => tr("Your last game big, Play right there", "Ton dernier jeu en grand, Jouer à portée"),
   },
   grid: {
-    View: Shelf,
+    View: Grid,
     group: "classic",
     lead: false,
     name: () => tr("Full grid", "Grille complète"),
@@ -46,7 +49,7 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     line: () => tr("One big cover in the middle, swipe for the next", "Une grande jaquette au centre, glisse pour la suivante"),
   },
   list: {
-    View: Shelf,
+    View: List,
     group: "classic",
     lead: false,
     name: () => tr("List", "Liste"),
