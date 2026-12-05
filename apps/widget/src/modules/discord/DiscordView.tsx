@@ -187,7 +187,7 @@ function Ready({ state }: { state: DiscordState }) {
       data-tab={mainTab}
       data-theme={theme}
       ref={root}
-      style={scale !== 1 ? { zoom: scale } : undefined}
+      style={scale !== 1 ? { zoom: scale, "--dc-zoom": scale } : undefined}
     >
       <ControlColumn state={state} onSettings={openAudio} onSounds={() => setSheet({ kind: "sounds" })} />
 
