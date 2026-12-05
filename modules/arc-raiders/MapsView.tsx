@@ -1,0 +1,174 @@
+// Map conditions by map, after the game's destination screen: the maps as labels on a relief (drawn here, not
+// the game's map), the conditions in progress beside each with a countdown ring (red near the end), and a cream
+// destination card for the chosen map.
+import { useMemo, useState } from "preact/hooks";
+import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
+import { tr } from "../../apps/widget/src/i18n.ts";
+import { useNav } from "../../apps/widget/src/shell/nav.ts";
+import { arcRequest, clock, span } from "./store.ts";
+import { favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
+import { Tag } from "./ui.tsx";
+
+/** Under this, a condition ends soon: its ring turns red, like the game's timers. */
+const SOON_MS = 15 * 60_000;
+/** Upcoming conditions on the card (it scrolls when they don't fit). */
+const NEXT = 10;
+
+/** Countdown ring: the arc left is the time left. */
+export function Ring({ e, now }: { e: ArcEvent; now: number }) {
+  const left = Math.max(0, Math.min(1, (e.end - now) / Math.max(1, e.end - e.start)));
+  const c = 2 * Math.PI * 9;
+  return (
+    <svg class={`ar-ring${e.end - now < SOON_MS ? " soon" : ""}`} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <circle class="ar-ring-left" cx="12" cy="12" r="9" stroke-dasharray={`${(left * c).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 12 12)" />
+    </svg>
+  );
+}
+
+export const Icon = ({ e }: { e: ArcEvent }) => (e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <b>{e.label.slice(0, 1)}</b>);
+
+/** Contour lines of our own, a few hills around the screen, and a warm glow in the middle. */
+export function Relief() {
+  const paths = useMemo(() => {
+    const hills: [number, number, number][] = [
+      [0.18, 0.3, 0.2],
+      [0.46, 0.55, 0.26],
+      [0.78, 0.22, 0.18],
+      [0.68, 0.85, 0.2],
+      [0.1, 0.9, 0.16],
+    ];
+    const out: string[] = [];
+    hills.forEach(([cx, cy, r], h) => {
+      for (let k = 1; k <= 7; k++) {
+        const rr = (r * k) / 7;
+        let d = "";
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const wobble = 1 + 0.12 * Math.sin(a * 3 + h * 1.7 + k * 0.6) + 0.06 * Math.sin(a * 7 + h);
+          const x = (cx + rr * wobble * Math.cos(a) * 1.6) * 1000;
+          const y = (cy + rr * wobble * Math.sin(a)) * 1000;
+          d += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        }
+        out.push(d + "Z");
+      }
+    });
+    return out;
+  }, []);
+  return (
+    <svg class="ar-relief" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+      {paths.map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHours(): void }) {
+  const { toast } = useNav();
+  const live = (id: string) => s.events.filter((e) => e.mapId === id && e.start <= now && e.end > now);
+  const coming = (id: string) => s.events.filter((e) => e.mapId === id && e.start > now);
+  const maps = s.maps;
+  const first = maps.find((m) => live(m.id).some((e) => isFavorite(s.favorites, e))) ?? maps.find((m) => live(m.id).length) ?? maps[0];
+  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const sel = maps.find((m) => m.id === picked) ?? first;
+  const fail = (err: Error) => toast(err.message, "error");
+
+  const toggleEvent = (e: ArcEvent) => {
+    const key = favEvent(e.name);
+    const on = !s.favorites.includes(key);
+    arcRequest("favorite", { key, on }).then(() => toast(on ? tr(`${e.label}: reminder on`, `${e.label} : rappel activé`) : tr(`${e.label}: reminder off`, `${e.label} : rappel désactivé`)), fail);
+  };
+  const mapOn = sel ? s.favorites.includes(favMap(sel.id)) : false;
+  const toggleMap = () => sel && arcRequest("favorite", { key: favMap(sel.id), on: !mapOn }).catch(fail);
+
+  const now_ = sel ? live(sel.id) : [];
+  const next = sel ? coming(sel.id).slice(0, NEXT) : [];
+
+  return (
+    <div class="ar-maps">
+      <Relief />
+      <i class="ar-glow" />
+      <ul class="ar-dests">
+        {maps.map((m) => {
+          const cur = live(m.id);
+          const nx = coming(m.id)[0];
+          return (
+            <li key={m.id}>
+              <button class={`ar-dest${sel?.id === m.id ? " on" : ""}`} onClick={() => setPicked(m.id)}>
+                <i class="ar-dest-dot" />
+                <span class="ar-dest-name">{m.label}</span>
+                {cur.map((e) => (
+                  <span key={e.name} class={`ar-dest-cond${isFavorite(s.favorites, e) ? " fav" : ""}`} title={e.label}>
+                    <Icon e={e} />
+                    <Ring e={e} now={now} />
+                  </span>
+                ))}
+                {!cur.length && nx && <small class="ar-dest-next">{tr(`${nx.label} in ${span(nx.start - now)}`, `${nx.label} dans ${span(nx.start - now)}`)}</small>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {sel && (
+        <aside class="ar-card">
+          <div class="ar-card-top">
+            <Relief />
+            {now_.some((e) => e.category === "major") ? <Tag kind="red">{tr("Major condition", "Condition majeure")}</Tag> : now_.length ? <Tag>{tr("Minor condition", "Condition mineure")}</Tag> : <Tag kind="dark">{tr("Quiet", "Calme")}</Tag>}
+            <span class="ar-card-icons">
+              {now_.map((e) => (
+                <Icon key={e.name} e={e} />
+              ))}
+            </span>
+          </div>
+          <div class="ar-card-body">
+            <small class="ar-card-kicker">{tr("Destination", "Destination")}</small>
+            <h2>{sel.label}</h2>
+            <div class="ar-card-list">
+              {now_.length ? (
+                now_.map((e) => (
+                  <button key={e.name} class="ar-card-row" onClick={() => toggleEvent(e)}>
+                    <span class="ar-card-icon">
+                      <Icon e={e} />
+                    </span>
+                    <span class="ar-card-text">
+                      <strong>{e.label}</strong>
+                      <small>{tr(`ends in ${span(e.end - now)}`, `fin dans ${span(e.end - now)}`)}</small>
+                    </span>
+                    <Ring e={e} now={now} />
+                    {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                  </button>
+                ))
+              ) : (
+                <p class="ar-card-empty">{tr("No condition right now.", "Aucune condition en ce moment.")}</p>
+              )}
+              {next.length > 0 && <h3>{tr("Coming up", "À venir")}</h3>}
+              {next.map((e) => (
+                <button key={`${e.name}${e.start}`} class="ar-card-row next" onClick={() => toggleEvent(e)}>
+                  <span class="ar-card-time">{clock(e.start)}</span>
+                  <span class="ar-card-icon">
+                    <Icon e={e} />
+                  </span>
+                  <span class="ar-card-text">
+                    <strong>{e.label}</strong>
+                    <small>{tr(`in ${span(e.start - now)}`, `dans ${span(e.start - now)}`)}</small>
+                  </span>
+                  {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                </button>
+              ))}
+            </div>
+            <div class="ar-card-actions">
+              <button class="ar-pill dark" onClick={onHours}>
+                {tr("List view", "Vue liste")}
+              </button>
+              <button class={`ar-pill yellow${mapOn ? " on" : ""}`} onClick={toggleMap}>
+                {mapOn ? tr("Reminders on ✓", "Rappels activés ✓") : tr("Remind me on this map", "Rappels sur cette carte")}
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}

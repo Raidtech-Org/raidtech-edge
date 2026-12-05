@@ -1629,3 +1629,434 @@
 .ar-camera-mode.on small {
   color: var(--ar-muted);
 }
+
+/* ---------- conditions by map, after the game's destination screen ---------- */
+
+.ar-maps {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(380px, 28cqw, 520px);
+  gap: var(--ar-gap);
+  overflow: hidden;
+  border-radius: 12px;
+  background: radial-gradient(ellipse 60% 80% at 40% 50%, #2a2a2c, #12151d 70%);
+}
+/* Our own relief: contour lines over the whole view, a warm glow where the maps meet. */
+.ar-relief {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ar-relief path {
+  fill: none;
+  stroke: rgb(232 220 200 / 0.09);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.ar-glow {
+  position: absolute;
+  left: 22%;
+  top: 30%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 150 40 / 0.32), rgb(255 120 20 / 0.08) 45%, transparent 70%);
+  pointer-events: none;
+}
+
+/* The maps, as the game's labels: a white dot in a dark ring, a big name, the conditions in progress beside. */
+.ar-dests {
+  position: relative;
+  margin: 0;
+  padding: clamp(8px, 2cqmin, 18px) clamp(14px, 3cqmin, 30px);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+  overflow: auto;
+}
+.ar-dest {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(10px, 2cqmin, 16px);
+  max-width: 100%;
+  min-height: clamp(44px, 9cqh, 64px);
+  padding: 4px 18px 4px 6px;
+  border-radius: 999px;
+  color: #fff;
+  text-align: left;
+}
+.ar-dest-dot {
+  position: relative;
+  flex: none;
+  width: clamp(30px, 6cqmin, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(10 12 18 / 0.75);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.12);
+}
+.ar-dest-dot::after {
+  content: "";
+  position: absolute;
+  inset: 26%;
+  border-radius: 50%;
+  background: #f4f1ea;
+}
+.ar-dest-name {
+  font-size: clamp(18px, 4.4cqmin, 32px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-dest.on {
+  background: rgb(10 12 18 / 0.55);
+  box-shadow: inset 0 0 0 2px #f4f1ea;
+}
+.ar-dest:active {
+  background: rgb(255 255 255 / 0.1);
+}
+.ar-dest-cond {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.ar-dest-cond img,
+.ar-dest-cond b {
+  width: clamp(26px, 5.4cqmin, 38px);
+  height: clamp(26px, 5.4cqmin, 38px);
+  object-fit: contain;
+  filter: brightness(0) invert(1) drop-shadow(0 1px 3px rgb(0 0 0 / 0.8));
+}
+.ar-dest-cond.fav img {
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.8));
+}
+.ar-dest-next {
+  color: var(--ar-muted);
+  font-size: clamp(12px, 2.4cqmin, 16px);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  white-space: nowrap;
+}
+
+/* Countdown ring: white, then orange-red when it ends soon (the game's red timers). */
+.ar-ring {
+  flex: none;
+  width: clamp(24px, 5cqmin, 34px);
+  height: clamp(24px, 5cqmin, 34px);
+}
+.ar-ring circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.22);
+  stroke-width: 3;
+}
+.ar-ring .ar-ring-left {
+  stroke: #f4f1ea;
+  stroke-linecap: round;
+}
+.ar-ring.soon circle {
+  stroke: rgb(255 72 28 / 0.3);
+}
+.ar-ring.soon .ar-ring-left {
+  stroke: #ff4a1c;
+}
+
+/* The destination card: a dark top in place of the game's picture, then cream. */
+.ar-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: clamp(8px, 1.6cqmin, 14px) clamp(8px, 1.6cqmin, 14px) clamp(8px, 1.6cqmin, 14px) 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--ar-cream);
+  color: var(--ar-ink);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+.ar-card-top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: clamp(70px, 15cqh, 110px);
+  padding: 12px 14px;
+  background: radial-gradient(ellipse at 70% 40%, #3b3f4c, #141824 75%);
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%);
+  overflow: hidden;
+}
+.ar-card-top .ar-relief path {
+  stroke: rgb(255 255 255 / 0.12);
+}
+.ar-card-icons {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+.ar-card-icons img {
+  width: clamp(34px, 7cqmin, 52px);
+  height: clamp(34px, 7cqmin, 52px);
+  object-fit: contain;
+}
+.ar-card-top .ar-tag {
+  position: relative;
+}
+.ar-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px clamp(14px, 2.6cqmin, 22px) clamp(14px, 2.6cqmin, 20px);
+}
+.ar-card-kicker {
+  color: #6b6f7a;
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ar-card-body h2 {
+  margin: 0 0 8px;
+  font-family: var(--ar-head);
+  font-size: clamp(18px, 4cqmin, 28px);
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+.ar-card-body h3 {
+  margin: 6px 0 0;
+  color: #6b6f7a;
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ar-card-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+}
+.ar-card-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: clamp(42px, 8.5cqh, 56px);
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--ar-ink);
+  text-align: left;
+}
+.ar-card-row:active {
+  background: rgb(18 23 38 / 0.08);
+}
+.ar-card-row .ar-check {
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+}
+.ar-card-row .ar-check::after {
+  left: 5px;
+  top: 2px;
+}
+.ar-card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 7cqmin, 44px);
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--ar-ink);
+}
+.ar-card-icon img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+.ar-card-icon b {
+  color: #fff;
+}
+.ar-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.ar-card-text strong {
+  font-size: clamp(13px, 2.7cqmin, 17px);
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-card-text small {
+  color: #5a5e68;
+  font-size: clamp(11px, 2.3cqmin, 14px);
+}
+.ar-card-row .ar-ring circle {
+  stroke: rgb(18 23 38 / 0.15);
+}
+.ar-card-row .ar-ring .ar-ring-left {
+  stroke: var(--ar-ink);
+}
+.ar-card-row .ar-ring.soon .ar-ring-left {
+  stroke: #ff4a1c;
+}
+.ar-card-time {
+  flex: none;
+  width: 3.2em;
+  font-family: var(--ar-mono);
+  font-size: clamp(13px, 2.6cqmin, 16px);
+  font-weight: 700;
+}
+.ar-card-empty {
+  margin: 8px 0;
+  color: #5a5e68;
+  text-align: center;
+}
+.ar-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+.ar-pill {
+  min-height: clamp(40px, 8cqh, 50px);
+  border-radius: 999px;
+  font-size: clamp(13px, 2.6cqmin, 16px);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.ar-pill.dark {
+  background: var(--ar-ink);
+  color: #fff;
+}
+.ar-pill.yellow {
+  background: var(--ar-yellow);
+  color: var(--ar-ink);
+}
+.ar-pill:active {
+  filter: brightness(1.15);
+}
+
+@container (aspect-ratio < 1) {
+  .ar-maps {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ar-dests {
+    gap: 6px;
+  }
+  .ar-card {
+    margin: 0 10px 10px;
+  }
+  .ar-dest-name {
+    font-size: 22px;
+  }
+}
+/* Landscape: both buttons on one line, more room for the list. */
+@container (aspect-ratio >= 1) {
+  .ar-card-actions {
+    flex-direction: row;
+  }
+  .ar-card-actions .ar-pill {
+    flex: 1;
+    padding: 0 10px;
+  }
+}
+
+/* ---------- list view: one cream card per hour on the relief ---------- */
+
+.ar-hours {
+  display: block;
+}
+.ar-hours-row {
+  position: relative;
+  height: 100%;
+  display: flex;
+  gap: var(--ar-gap);
+  padding: clamp(8px, 1.6cqmin, 14px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: x proximity;
+}
+.ar-hour-card {
+  flex: none;
+  width: clamp(280px, 24cqw, 400px);
+  margin: 0;
+  scroll-snap-align: start;
+}
+.ar-hour-card .ar-card-top {
+  height: auto;
+  min-height: clamp(56px, 11cqh, 76px);
+  align-items: center;
+  padding: 10px 14px 16px;
+}
+.ar-hour-when {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+}
+.ar-hour-when .ar-dest-dot {
+  width: clamp(24px, 4.6cqmin, 32px);
+}
+.ar-hour-when strong {
+  font-family: var(--ar-mono);
+  font-size: clamp(18px, 3.8cqmin, 26px);
+  font-weight: 700;
+}
+.ar-hour-card.live .ar-hour-when strong {
+  font-family: inherit;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.ar-hour-card .ar-card-top small {
+  position: relative;
+  color: #c9cfdb;
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ar-hour-card.live .ar-card-top {
+  background: radial-gradient(ellipse at 70% 40%, #6a4a22, #1d1a1a 75%);
+}
+.ar-hour-card .ar-card-list {
+  padding: 8px 10px 12px;
+}
+.ar-hour-card .ar-card-row .ar-tag {
+  flex: none;
+}
+
+@container (aspect-ratio < 1) {
+  .ar-hours-row {
+    flex-direction: column;
+    scroll-snap-type: y proximity;
+  }
+  .ar-hour-card {
+    width: auto;
+  }
+  .ar-hour-card .ar-card-list {
+    overflow: visible;
+  }
+}

@@ -6,6 +6,7 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { GearIcon, ReloadIcon, StarIcon } from "../../apps/widget/src/icons.tsx";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
+import { Icon, MapsView, Relief, Ring } from "./MapsView.tsx";
 import { RaidSettings, RaidView } from "./RaidView.tsx";
 import { REGION_NAMES, arcRequest, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
@@ -16,22 +17,6 @@ import "./arc.css";
 const HOURS = 12;
 
 type Page = "raid" | "conditions";
-
-function EventCard({ e, fav, onTap }: { e: ArcEvent; fav: boolean; onTap(): void }) {
-  return (
-    <button class={`ar-event${fav ? " fav" : ""}${e.category === "major" ? " major" : ""}`} onClick={onTap}>
-      <span class="ar-event-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <b>{e.label.slice(0, 1)}</b>}</span>
-      <span class="ar-event-text">
-        <span class="ar-event-tags">
-          {e.category === "major" ? <Tag kind="red">{tr("Major", "Majeure")}</Tag> : <Tag>{tr("Minor", "Mineure")}</Tag>}
-        </span>
-        <strong>{e.label}</strong>
-        <small>{e.map}</small>
-      </span>
-      {fav && <i class="ar-check" />}
-    </button>
-  );
-}
 
 function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: number }) {
   const { toast } = useNav();
@@ -62,37 +47,45 @@ function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: n
       </div>
     );
 
+  // Same pieces as the map view: the relief behind, one cream card per hour with a dark top, rows with rings.
   return (
-    <div class="ar-timeline">
-      {[...slots.entries()].map(([start, list]) => {
-        const live = start === 0;
-        const ends = Math.min(...list.map((e) => e.end));
-        return (
-          <section key={start} class={`ar-hour${live ? " live" : ""}`}>
-            <header>
-              {live ? (
-                <>
-                  <strong>
-                    <i class="ar-diamond" />
-                    {tr("Now", "En cours")}
-                  </strong>
-                  <small>{tr(`ends in ${span(ends - now)}`, `fin dans ${span(ends - now)}`)}</small>
-                </>
-              ) : (
-                <>
-                  <strong>{clock(start)}</strong>
-                  <small>{tr(`in ${span(start - now)}`, `dans ${span(start - now)}`)}</small>
-                </>
-              )}
-            </header>
-            <div class="ar-hour-list">
-              {list.map((e) => (
-                <EventCard key={`${e.mapId}|${e.name}`} e={e} fav={isFavorite(s.favorites, e)} onTap={() => toggle(e)} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+    <div class="ar-maps ar-hours">
+      <Relief />
+      <i class="ar-glow" />
+      <div class="ar-hours-row">
+        {[...slots.entries()].map(([start, list]) => {
+          const live = start === 0;
+          const ends = Math.min(...list.map((e) => e.end));
+          return (
+            <section key={start} class={`ar-card ar-hour-card${live ? " live" : ""}`}>
+              <div class="ar-card-top">
+                <Relief />
+                <span class="ar-hour-when">
+                  <i class="ar-dest-dot" />
+                  <strong>{live ? tr("Now", "En cours") : clock(start)}</strong>
+                </span>
+                <small>{live ? tr(`ends in ${span(ends - now)}`, `fin dans ${span(ends - now)}`) : tr(`in ${span(start - now)}`, `dans ${span(start - now)}`)}</small>
+              </div>
+              <div class="ar-card-list">
+                {list.map((e) => (
+                  <button key={`${e.mapId}|${e.name}`} class="ar-card-row" onClick={() => toggle(e)}>
+                    <span class="ar-card-icon">
+                      <Icon e={e} />
+                    </span>
+                    <span class="ar-card-text">
+                      <strong>{e.label}</strong>
+                      <small>{e.map}</small>
+                    </span>
+                    {e.category === "major" && <Tag kind="red">{tr("Major", "Majeure")}</Tag>}
+                    {live && <Ring e={e} now={now} />}
+                    {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -141,6 +134,7 @@ export function ArcView() {
   const [page, setPage] = useState<Page>(active ? "raid" : "conditions");
   const [settings, setSettings] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
+  const [byHour, setByHour] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // A match starts (or the camera comes out): show the raid page by itself (the player can go back to the conditions).
@@ -218,13 +212,20 @@ export function ArcView() {
       {!s ? (
         <div class="ar-empty">{tr("Loading…", "Chargement…")}</div>
       ) : s.events.length ? (
-        <Timeline s={s} onlyFavs={onlyFavs} now={now} />
+        byHour ? (
+          <Timeline s={s} onlyFavs={onlyFavs} now={now} />
+        ) : (
+          <MapsView s={s} now={now} onHours={() => setByHour(true)} />
+        )
       ) : (
         <div class="ar-empty">{s.error ? tr("The schedule could not be downloaded.", "Le planning n'a pas pu être téléchargé.") : tr("Downloading the schedule…", "Téléchargement du planning…")}</div>
       )}
       <Hints
         hints={[
-          { key: <StarIcon filled={onlyFavs} />, label: onlyFavs ? tr("Favorites only", "Favoris seulement") : tr("All conditions", "Toutes les conditions"), on: onlyFavs, onPress: () => setOnlyFavs(!onlyFavs) },
+          { key: "Tab", label: byHour ? tr("Map view", "Vue carte") : tr("List view", "Vue liste"), on: true, onPress: () => setByHour(!byHour) },
+          ...(byHour
+            ? [{ key: <StarIcon filled={onlyFavs} />, label: onlyFavs ? tr("Favorites only", "Favoris seulement") : tr("All conditions", "Toutes les conditions"), on: onlyFavs, onPress: () => setOnlyFavs(!onlyFavs) }]
+            : []),
           { key: <ReloadIcon />, label: tr("Refresh", "Actualiser"), disabled: busy, onPress: reload },
           { key: <GearIcon />, label: tr("Reminders", "Rappels"), onPress: () => setSettings(true) },
         ]}
