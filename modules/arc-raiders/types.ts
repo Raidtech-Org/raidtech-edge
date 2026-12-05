@@ -91,6 +91,8 @@ export interface RaidOptions {
   hidden: RaidKey[];
   /** Entrance and highlight animations (off: everything still, apart from what shows a change of state). */
   animations: boolean;
+  /** The radar behind the pages, an arc of the game's colors crossing it now and then. */
+  radar: boolean;
 }
 
 export interface ArcChoice {

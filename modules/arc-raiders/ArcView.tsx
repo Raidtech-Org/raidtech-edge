@@ -6,6 +6,7 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
+import { ArcBackdrop } from "./RadarBackdrop.tsx";
 import { DisplaySection, RaidSettings, RaidView } from "./RaidView.tsx";
 import { REGION_NAMES, arcRequest, calmClass, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
@@ -170,10 +171,11 @@ export function ArcView() {
   );
 
   if (page === "raid") {
-    const options = s?.raid ?? { autoOpen: true, hidden: [], animations: true };
+    const options = s?.raid ?? { autoOpen: true, hidden: [], animations: true, radar: true };
     if (settings)
       return (
         <div class={root}>
+        <ArcBackdrop />
           <Top onBack={() => setSettings(false)} title={tr("Raid page", "Page Raid")} right={linkBadge} />
           <RaidSettings options={options} />
           <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} />
@@ -199,6 +201,7 @@ export function ArcView() {
   if (settings && s)
     return (
       <div class={root}>
+        <ArcBackdrop />
         <Top onBack={() => setSettings(false)} title={tr("Reminders", "Rappels")} right={right} />
         <ConditionsSettings s={s} />
         <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} right={credit(s)} />
@@ -214,6 +217,7 @@ export function ArcView() {
 
   return (
     <div class={root}>
+        <ArcBackdrop />
       <Top tabs={tabs} current="conditions" onTab={go} right={right} />
       {!s ? (
         <div class="ar-empty">{tr("Loading…", "Chargement…")}</div>

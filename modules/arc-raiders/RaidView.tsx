@@ -8,6 +8,7 @@ import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, raidSince, setLatched, useRaid } from "./store.ts";
 import { PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
+import { ArcBackdrop } from "./RadarBackdrop.tsx";
 import { Section, SettingsPage, Tag, Toggle, pad3 } from "./ui.tsx";
 
 /** Known emotes (the game sends its internal names). */
@@ -383,6 +384,7 @@ export function RaidView({ top, hints, hidden, calm }: { top: ComponentChildren;
   if (!r || !(inRaid(r) || inCamera(r)))
     return (
       <div class={`ar${calm}`}>
+        <ArcBackdrop />
         {top}
         <Waiting r={r} />
         {hints}
@@ -411,6 +413,7 @@ export function RaidView({ top, hints, hidden, calm }: { top: ComponentChildren;
 
   return (
     <div class={`ar${calm}${isDown(r) ? " is-down" : ""}${(s.flashBlindness ?? 0) > 0 ? " blinded" : ""}`}>
+      <ArcBackdrop />
       {top}
       <div class={`ar-raid${withKeys ? "" : " no-keys"}${withEmotes ? "" : " no-emotes"}`}>
         <Vitals r={r} />
@@ -450,10 +453,15 @@ export function RaidView({ top, hints, hidden, calm }: { top: ComponentChildren;
 /** Both settings pages end with this: the animations, on or off (for every page of this Edge and its island). */
 export function DisplaySection({ options }: { options: RaidOptions }) {
   const { toast } = useNav();
+  const save = (o: Partial<RaidOptions>) => arcRequest("raid-options", o).catch((err: Error) => toast(err.message, "error"));
   const on = options.animations !== false;
+  const radar = options.radar !== false;
   return (
     <Section title={tr("Display", "Affichage")}>
-      <Toggle label={tr("Animations", "Animations")} on={on} onPress={() => arcRequest("raid-options", { animations: !on }).catch((err: Error) => toast(err.message, "error"))} />
+      <div class="ar-toggles">
+        <Toggle label={tr("Animations", "Animations")} on={on} onPress={() => save({ animations: !on })} />
+        <Toggle label={tr("Radar background", "Fond radar")} on={radar} onPress={() => save({ radar: !radar })} />
+      </div>
     </Section>
   );
 }
