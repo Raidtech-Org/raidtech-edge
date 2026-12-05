@@ -3,6 +3,7 @@
 import type { ComponentType } from "preact";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { ViewId } from "../types.ts";
+import { Cartridges } from "./Cartridges.tsx";
 import { Carousel } from "./Carousel.tsx";
 import { Featured } from "./Featured.tsx";
 import { Grid } from "./Grid.tsx";
@@ -58,7 +59,7 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     line: () => tr("One line per game, with its facts and Play", "Une ligne par jeu, ses infos et Jouer"),
   },
   cartridges: {
-    View: Shelf,
+    View: Cartridges,
     group: "creative",
     lead: false,
     name: () => tr("Cartridges", "Cartouches"),
