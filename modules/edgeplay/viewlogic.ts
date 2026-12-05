@@ -21,6 +21,8 @@ export function leadFirst(list: GameView[], runningId: string | undefined, hidde
 export interface ViewMemory {
   selected?: string;
   offset?: number;
+  /** Lunes: the games around the centre in their orbit order (a swap only exchanges two of them). */
+  ring?: string[];
   slot?: string;
   scroll?: number;
 }

@@ -907,3 +907,129 @@
     min-width: 0;
   }
 }
+
+/* ---------- Lunes: a centre game and equal moons on one orbit, placed by script (translate only) ---------- */
+
+.ep-moons {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  /* the drag along the orbit is ours: the browser must not pan */
+  touch-action: none;
+  user-select: none;
+}
+/* Too small for an orbit: the list, which scrolls. */
+.ep-moons.fallback {
+  display: flex;
+  flex-direction: column;
+  touch-action: auto;
+}
+.ep-orbit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ep-orbit ellipse {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.08);
+  stroke-width: 2;
+}
+.ep-gate line {
+  stroke: var(--ep-muted);
+  stroke-opacity: 0.5;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* No transition: the frame loop moves them while gliding, calm or not. */
+.ep-moon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  justify-content: center;
+}
+.ep-moon.centre {
+  z-index: 2;
+}
+.ep-moon.away {
+  pointer-events: none;
+}
+.ep-moon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.ep-moon-disc {
+  flex: none;
+  border-radius: 50%;
+}
+.ep-moon-core {
+  position: relative;
+  flex: none;
+}
+.ep-moon-core .ep-moon-disc {
+  width: 100%;
+  height: 100%;
+}
+/* The badges sit on the disc's corners: not clipped by the circle. */
+.ep-moon-badges {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.ep-moon.running .ep-moon-disc {
+  box-shadow: 0 0 0 3px var(--ep-green), 0 0 22px rgb(47 210 122 / 0.45);
+}
+.ep-moon-name {
+  display: block;
+  max-width: 100%;
+  padding: 0 0.8em;
+  border-radius: 999px;
+  background: rgb(8 10 14 / 0.8);
+  box-shadow: inset 0 0 0 1px var(--ep-line);
+  color: var(--ep-text);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ep-moon-name.big {
+  font-weight: 750;
+}
+/* How far through the library the orbit is: a thin ring around the centre. */
+.ep-moon-progress {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.ep-moon-progress circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.ep-moon-progress .track {
+  stroke: rgb(255 255 255 / 0.1);
+}
+.ep-moon-progress .done {
+  /* not green: the running game's ring is */
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-linecap: round;
+}
+.ep-turn {
+  z-index: 5;
+}
+/* A swap: the two games pop in their new places (one shot, 280 ms). */
+.ep-moon-pop {
+  animation: ep-moon-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes ep-moon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}

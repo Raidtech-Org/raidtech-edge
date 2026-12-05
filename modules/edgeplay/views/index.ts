@@ -9,6 +9,7 @@ import { Featured } from "./Featured.tsx";
 import { Grid } from "./Grid.tsx";
 import { Horizon } from "./Horizon.tsx";
 import { List } from "./List.tsx";
+import { Moons } from "./Moons.tsx";
 import { Shelf } from "./Shelf.tsx";
 import type { ViewProps } from "./types.ts";
 
@@ -21,7 +22,6 @@ export interface ViewEntry {
   line(): string;
 }
 
-// Views not built yet show the shelf.
 export const VIEWS: Record<ViewId, ViewEntry> = {
   featured: {
     View: Featured,
@@ -73,7 +73,7 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     line: () => tr("Games orbit a planet, the top one is picked", "Les jeux en orbite, celui du sommet est choisi"),
   },
   moons: {
-    View: Shelf,
+    View: Moons,
     group: "creative",
     lead: true,
     name: () => tr("Moons", "Lunes"),
