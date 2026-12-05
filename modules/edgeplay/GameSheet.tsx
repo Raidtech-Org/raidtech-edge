@@ -5,8 +5,8 @@ import { useNow } from "../../apps/widget/src/hooks.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { getLang, tr } from "../../apps/widget/src/i18n.ts";
 import { BackIcon, DownloadIcon, EyeOffIcon, PlayIcon, ScreenIcon, StarIcon } from "../../apps/widget/src/icons.tsx";
-import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { formatAgo, formatClock, formatDuration, formatSize } from "./format.ts";
+import { usePlay } from "./play.ts";
 import { useAct } from "./store.ts";
 import type { GameView, Running } from "./types.ts";
 
@@ -19,7 +19,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Switch({ kind, on, label, icon, onPress }: { kind: string; on: boolean; label: string; icon: preact.ComponentChildren; onPress(): void }) {
+export function Switch({ kind, on, label, icon, onPress }: { kind: string; on: boolean; label: string; icon: preact.ComponentChildren; onPress(): void }) {
   return (
     <button class={`ep-switch ${kind}${on ? " on" : ""}`} role="switch" aria-checked={on} onClick={onPress}>
       {icon}
@@ -31,9 +31,8 @@ function Switch({ kind, on, label, icon, onPress }: { kind: string; on: boolean;
 
 export function GameSheet({ game, running, calm, onBack }: { game: GameView; running: Running | null; calm: string; onBack(): void }) {
   const act = useAct();
-  const { toast } = useNav();
+  const { play, busy } = usePlay();
   const now = useNow(1000).getTime();
-  const [busy, setBusy] = useState(false);
   const [heroBroken, setHeroBroken] = useState(false);
   const [logoBroken, setLogoBroken] = useState(false);
   const lang = getLang();
@@ -42,12 +41,6 @@ export function GameSheet({ game, running, calm, onBack }: { game: GameView; run
   // The hero banner, else the cover stretched behind (blurred, except in Lite mode).
   const hero = !heroBroken && game.hero ? game.hero : game.cover;
   const fromCover = hero === game.cover;
-
-  const play = () => {
-    setBusy(true);
-    if (!live) toast(tr(`Starting ${game.name}…`, `Lancement de ${game.name}…`));
-    void act("launch", { id: game.id }).finally(() => setBusy(false));
-  };
 
   return (
     <div class={`ep ep-sheet${calm}`}>
@@ -81,7 +74,7 @@ export function GameSheet({ game, running, calm, onBack }: { game: GameView; run
               {tr("Running", "En cours")} · {formatClock(now - live.since)}
             </span>
           )}
-          <button class={`ep-play${live ? " front" : ""}`} onClick={play} disabled={busy}>
+          <button class={`ep-play${live ? " front" : ""}`} onClick={() => play(game)} disabled={busy}>
             {live ? <ScreenIcon /> : <PlayIcon />}
             {live ? tr("Bring to front", "Mettre devant") : tr("Play", "Jouer")}
           </button>

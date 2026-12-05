@@ -111,33 +111,24 @@
   cursor: default;
 }
 
-/* ---------- the shelf: a row of portrait covers across the screen, a grid when it stands up ---------- */
-
-.ep-shelf {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: var(--ep-gap);
-  /* room for the running game's glow */
-  padding: 6px;
-  margin: -6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-.ep-tile {
+.ep-gear {
+  display: grid;
+  place-items: center;
   flex: none;
-  height: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--ep-r);
-  scroll-snap-align: start;
-  transition: transform 0.15s;
+  width: var(--ep-touch);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ep-panel);
+  box-shadow: inset 0 0 0 1px var(--ep-line);
+  color: var(--ep-text);
 }
-.ep-tile:active {
-  transform: scale(0.97);
+.ep-gear svg {
+  width: 44%;
+  height: 44%;
 }
+
+/* ---------- a game's cover (every view, the island): art or letter tile, badges, running ---------- */
+
 .ep-cover {
   position: relative;
   display: block;
@@ -210,9 +201,6 @@
   color: var(--ep-amber);
 }
 
-.ep-tile.running .ep-cover {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
-}
 .ep-playing {
   position: absolute;
   inset: auto 0 0 0;
@@ -274,18 +262,6 @@
     flex: 1;
     justify-content: center;
   }
-  .ep-shelf {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 29cqw, 280px), 1fr));
-    align-content: start;
-    overflow-x: hidden;
-    overflow-y: auto;
-    scroll-snap-type: y proximity;
-  }
-  .ep-tile {
-    width: 100%;
-    height: auto;
-  }
 }
 @container (aspect-ratio >= 1) and (width < 900px) {
   .ep-title {
@@ -309,6 +285,14 @@
 .ep-sheet {
   padding: 0;
   gap: 0;
+  /* rises from the bottom (one-shot; off when calm) */
+  animation: ep-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes ep-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8%);
+  }
 }
 .ep-hero {
   position: absolute;
@@ -577,6 +561,159 @@
   }
 }
 
+/* ---------- Settings: illustrated view cards (one row lying, one column standing), the Animations switch ---------- */
+
+.ep-settings .ep-back {
+  position: static;
+  flex: none;
+  background: var(--ep-panel);
+  box-shadow: inset 0 0 0 1px var(--ep-line);
+  backdrop-filter: none;
+}
+.ep-set-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 3cqmin, 30px);
+  /* room for the active card's ring */
+  padding: 4px;
+  margin: -4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.ep-set-sec h2 {
+  margin: 0 0 clamp(8px, 1.6cqmin, 14px);
+  color: var(--ep-muted);
+  font-size: clamp(13px, 2.4cqmin, 18px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ep-set-groups {
+  display: flex;
+  gap: clamp(16px, 3cqmin, 36px);
+  /* room for the active card's ring */
+  padding: 4px;
+  margin: -4px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.ep-set-group {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2cqmin, 12px);
+}
+/* five classic cards, three creative: the width shared 5:3, never below the cards' minimum (then the row scrolls) */
+.ep-set-group:first-child {
+  flex: 5 0 0;
+}
+.ep-set-group:last-child {
+  flex: 3 0 0;
+}
+.ep-set-group h3 {
+  margin: 0;
+  font-size: clamp(15px, 2.8cqmin, 22px);
+  font-weight: 750;
+}
+.ep-cards {
+  display: flex;
+  gap: var(--ep-gap);
+}
+.ep-card {
+  flex: 1 0 clamp(170px, 10.5cqw, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 64px;
+  padding: clamp(6px, 1.2cqmin, 10px);
+  border-radius: var(--ep-r);
+  background: var(--ep-panel);
+  box-shadow: inset 0 0 0 1px var(--ep-line);
+  text-align: left;
+}
+.ep-card.on {
+  box-shadow: inset 0 0 0 1px transparent, 0 0 0 3px var(--ep-green);
+  background: rgb(47 210 122 / 0.1);
+}
+/* the drawing fills a 32:9 box (absolute, so its SVG default size never widens the card) */
+.ep-card-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 32 / 9;
+  margin-bottom: 4px;
+}
+.ep-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--ep-r) - 4px);
+}
+.ep-card-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: clamp(22px, 4cqmin, 32px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ep-green);
+  color: #04170c;
+}
+.ep-card-check svg {
+  width: 62%;
+  height: 62%;
+  stroke-width: 3;
+}
+.ep-card strong {
+  font-size: clamp(15px, 2.7cqmin, 21px);
+  font-weight: 750;
+}
+.ep-card small {
+  color: var(--ep-muted);
+  font-size: clamp(12px, 2.1cqmin, 16px);
+  line-height: 1.25;
+}
+.ep-set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ep-gap);
+}
+.ep-switch.anim.on svg {
+  color: var(--ep-green);
+}
+.ep-set-note {
+  margin: 0;
+  color: var(--ep-muted);
+  font-size: clamp(13px, 2.4cqmin, 18px);
+}
+
+@container (aspect-ratio < 1) {
+  .ep-set-groups {
+    flex-direction: column;
+    padding: 0;
+    margin: 0;
+    overflow-x: visible;
+  }
+  .ep-set-group:first-child,
+  .ep-set-group:last-child {
+    flex: none;
+  }
+  .ep-cards {
+    flex-direction: column;
+  }
+  .ep-card {
+    flex: none;
+  }
+}
+
 /* ---------- island: the game being played and its clock ---------- */
 
 .ep-isl {
@@ -646,8 +783,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Lite mode: no blur, nothing that loops ---------- */
+/* ---------- calm (Lite mode or Animations off): no blur, no motion (the press dip stays: it is feedback) ---------- */
 
+.ep-calm,
 .ep-calm *,
 .ep-calm *::before,
 .ep-calm *::after {

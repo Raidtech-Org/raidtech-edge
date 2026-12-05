@@ -1,6 +1,6 @@
 import { tr } from "../../apps/widget/src/i18n.ts";
-import { Cover, SessionClock } from "./EdgePlayView.tsx";
 import { runningGame, useCalm, useEdgePlay } from "./store.ts";
+import { Cover, SessionClock } from "./views/parts.tsx";
 
 /** While a game runs and another Edge is on screen: its cover, its name and the session clock; a tap opens EdgePlay. */
 export function EdgePlayIsland({ onOpen }: { onOpen(): void }) {

@@ -1,0 +1,81 @@
+/* ---------- the views (one section each) and their shared motion ---------- */
+
+/* The stage holds the current view under the top bar. Entrances are one-shot, transform/opacity only, ≤ 400 ms,
+   and stop at once when calm (.ep-calm in edgeplay.css). */
+.ep-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Switching view: the new one fades and slides in. */
+.ep-swap {
+  animation: ep-swap 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes ep-swap {
+  from {
+    opacity: 0;
+    transform: translateX(3%);
+  }
+}
+/* Opening the library: items marked .ep-in (style --i: index) arrive with a short stagger. 240 ms + at most 160 ms
+   of delay. "backwards" only, so nothing overrides the press dip once they have arrived. */
+.ep-arrive .ep-in {
+  animation: ep-arrive 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 20ms);
+}
+@keyframes ep-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+/* A pressed game dips (state feedback: a transition, kept when calm). */
+.ep-press {
+  transition: transform 0.15s;
+}
+.ep-press:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Étagère: a row of portrait covers across the screen, a grid when it stands up ---------- */
+
+.ep-shelf {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--ep-gap);
+  /* room for the running game's glow */
+  padding: 6px;
+  margin: -6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ep-tile {
+  flex: none;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--ep-r);
+  scroll-snap-align: start;
+}
+.ep-tile.running .ep-cover {
+  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+}
+
+@container (aspect-ratio < 1) {
+  .ep-shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 29cqw, 280px), 1fr));
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: y proximity;
+  }
+  .ep-tile {
+    width: 100%;
+    height: auto;
+  }
+}
