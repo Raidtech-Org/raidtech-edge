@@ -193,8 +193,8 @@ function fakeGitHub() {
   const files = new Map<string, Buffer>();
   let catalog: unknown = { schema: 1, modules: [], revoked: [] };
   const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-  const publish = (id: string, version: string, commit: string, answer: string, opts: { corrupt?: boolean; minHub?: string } = {}) => {
-    const m = { id, name: { en: "Weather", fr: "Météo" }, version, author: "me", sdk: 1, minHub: opts.minHub ?? "0.10.0", hub: "hub.js", view: "view.js", icon: "icon.svg" };
+  const publish = (id: string, version: string, commit: string, answer: string, opts: { corrupt?: boolean; minHub?: string; addonOf?: string; addonOfMin?: string; name?: string } = {}) => {
+    const m = { id, name: opts.name ? { en: opts.name, fr: opts.name } : { en: "Weather", fr: "Météo" }, version, author: "me", sdk: 1, minHub: opts.minHub ?? "0.10.0", hub: "hub.js", view: "view.js", icon: "icon.svg", addonOf: opts.addonOf, addonOfMin: opts.addonOfMin };
     const content: Record<string, Buffer> = {
       "manifest.json": Buffer.from(JSON.stringify(m)),
       "hub.js": Buffer.from(`module.exports = () => ({ info: { id: "${id}", name: "W", version: "${version}" }, handle: () => "${answer}" });`),
@@ -216,6 +216,76 @@ function fakeGitHub() {
   }) as typeof fetch;
   return { doFetch, publish, setCatalog: (c: unknown) => (catalog = c) };
 }
+
+/** A catalogue with a parent 1.0.0 and an add-on that needs parent >= 1.1.0; returns helpers. */
+async function addonSetup() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-addon-"));
+  const dir = path.join(home, "modules");
+  const dataDir = path.join(home, "modules-data");
+  const gh = fakeGitHub();
+  const parent1 = gh.publish("parent", "1.0.0", COMMIT1, "p1", { name: "Parent" });
+  const parent11 = gh.publish("parent", "1.1.0", COMMIT2, "p2", { name: "Parent" });
+  const addon = gh.publish("addon", "1.0.0", COMMIT1, "a", { addonOf: "parent", addonOfMin: "1.1.0" });
+  gh.setCatalog({ schema: 1, modules: [parent1, addon], revoked: [] });
+  const st = createStoreModule({ dir, dataDir, hubVersion: "0.10.0", log: silentLogger, watch: false, catalog: { fetch: gh.doFetch, autoCheck: false } });
+  const loadedAtStart = await st.loadAll();
+  const h = await startHub({ port: 0, host: "127.0.0.1", version: "0.10.0", dataDir: home, modules: [st, ...loadedAtStart.modules], log: silentLogger });
+  st.attach(h);
+  const call = (action: string, id?: string) => st.handle(action, id ? { id } : undefined) as Promise<StoreState>;
+  const item = (id: string) => st.state().catalog!.modules.find((m) => m.id === id)!;
+  const installed = async (id: string, version: string) => {
+    await call("install", id);
+    await until(() => st.state().packages.find((p) => p.id === id)?.version === version && !st.state().jobs!.some((j) => j.id === id));
+  };
+  const close = async () => {
+    await h.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  };
+  return { gh, parent11, addon, st, call, item, installed, close, dir, dataDir, parent1 };
+}
+
+test("an add-on needs its parent", async () => {
+  const s = await addonSetup();
+  try {
+    await s.call("check");
+    assert.equal(s.item("addon").addonOf, "parent");
+    assert.equal(s.item("addon").compatible, false);
+    assert.match(s.item("addon").reason!, /parent/i);
+    await assert.rejects(s.call("install", "addon"), /parent/i);
+
+    await s.installed("parent", "1.0.0");
+    assert.equal(s.item("addon").compatible, false);
+    assert.match(s.item("addon").reason!, /1\.1\.0/);
+    await assert.rejects(s.call("install", "addon"), /1\.1\.0/);
+
+    s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
+    await s.call("check");
+    await s.installed("parent", "1.1.0");
+    assert.equal(s.item("addon").compatible, true);
+    await s.installed("addon", "1.0.0");
+    assert.equal(s.st.state().packages.find((p) => p.id === "addon")!.addonOf, "parent");
+  } finally {
+    await s.close();
+  }
+});
+
+test("uninstalling the parent removes its add-ons", async () => {
+  const s = await addonSetup();
+  try {
+    s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
+    await s.call("check");
+    await s.installed("parent", "1.1.0");
+    await s.installed("addon", "1.0.0");
+    fs.mkdirSync(path.join(s.dataDir, "addon"), { recursive: true });
+    fs.writeFileSync(path.join(s.dataDir, "addon", "config.json"), "{}");
+    const after = await s.call("uninstall", "parent");
+    assert.deepEqual(after.packages.map((p) => p.id), []);
+    assert.ok(!fs.existsSync(path.join(s.dir, "addon")));
+    assert.ok(fs.existsSync(path.join(s.dataDir, "addon")));
+  } finally {
+    await s.close();
+  }
+});
 
 test("catalogue: install, update, revoke, uninstall, erase data", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-catalog-"));
