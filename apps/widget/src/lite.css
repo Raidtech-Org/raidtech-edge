@@ -16,6 +16,14 @@ html.lite .shell::after {
   animation-iteration-count: infinite !important;
 }
 
+/* Kept: what says "still working" (a spinner stopped after one turn looks like a freeze). */
+html.lite .store-refresh:disabled svg,
+html.lite .store-btn.busy.indeterminate::before,
+html.lite .media-link-dot.connecting,
+html.lite .media-link-chip.connecting .media-link-dot {
+  animation-iteration-count: infinite !important;
+}
+
 /* Media: the 70 px blurred artwork behind the player goes; panels get more opaque to stay readable. */
 html.lite .media-bg {
   display: none;
