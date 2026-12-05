@@ -9,5 +9,5 @@ window.RaidtechEdge!.register({
   Island: ArcIsland,
   useAlert: useArcAlert,
   useGlance: useArcGlance,
-  color: "#c8442f",
+  color: "#0e1322",
 });

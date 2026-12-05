@@ -1,4 +1,4 @@
-// The ARC Raiders Edge, drawn after the game's menus: a Raid page (live from the game) and a Conditions page
+// RaiderFlare, the ARC Raiders Edge, drawn after the game's menus: a Raid page (live from the game) and a Conditions page
 // (map conditions for the next hours), each with its settings.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useNow } from "../../apps/widget/src/hooks.ts";
@@ -126,7 +126,7 @@ function ConditionsSettings({ s }: { s: ArcState }) {
 }
 
 const credit = (s: ArcState) =>
-  `${s.source === "metaforge" ? tr("Data: MetaForge (Embark unavailable)", "Données : MetaForge (Embark indisponible)") : tr("Data: Embark Studios", "Données : Embark Studios")} · ${tr("unofficial Edge", "Edge non officiel")}`;
+  `${s.source === "metaforge" ? tr("Data: MetaForge (Embark unavailable)", "Données : MetaForge (Embark indisponible)") : tr("Data: Embark Studios", "Données : Embark Studios")} · ${tr("unofficial Edge for ARC Raiders", "Edge non officiel pour ARC Raiders")}`;
 
 export function ArcView() {
   useLang();
@@ -186,7 +186,7 @@ export function ArcView() {
         hidden={options.hidden}
         calm={calmClass(s)}
         top={<Top tabs={tabs} current="raid" onTab={go} right={linkBadge} />}
-        hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")} />}
+        hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("RaiderFlare, an unofficial Edge for ARC Raiders, not affiliated with Embark Studios", "RaiderFlare, Edge non officiel pour ARC Raiders, sans lien avec Embark Studios")} />}
       />
     );
   }
