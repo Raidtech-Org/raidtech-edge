@@ -1,6 +1,6 @@
 # EdgePlay (game launcher Edge) — design
 
-Date: 2026-12-05. Status: awaiting approval. Name: **EdgePlay** (user's pick), module id **`edgeplay`** (fixed: the
+Date: 2026-12-05. Status: approved. Name: **EdgePlay** (user's pick), module id **`edgeplay`** (fixed: the
 data folder, art URLs and Store entry depend on it). No game launcher named EdgePlay turned up in a web search.
 
 ## Why
