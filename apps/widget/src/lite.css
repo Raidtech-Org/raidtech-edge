@@ -1,0 +1,28 @@
+/*
+ * Lite mode (hub setting, off by default): lighter on the graphics card for the Xeneon.
+ * No backdrop blur, no big blurred artwork, and looping animations play once then stop.
+ * Edges follow it with useLite() or their own `html.lite` rules.
+ */
+
+html.lite *,
+html.lite *::before,
+html.lite *::after {
+  animation-iteration-count: 1 !important;
+  backdrop-filter: none !important;
+}
+
+/* Kept: iCUE paints pushed updates only while this runs (see styles.css). */
+html.lite .shell::after {
+  animation-iteration-count: infinite !important;
+}
+
+/* Media: the 70 px blurred artwork behind the player goes; panels get more opaque to stay readable. */
+html.lite .media-bg {
+  display: none;
+}
+html.lite .media-panel {
+  background: rgb(10 12 18 / 0.85);
+}
+html.lite .media-board {
+  background: rgb(10 12 18 / 0.97);
+}

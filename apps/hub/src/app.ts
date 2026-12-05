@@ -84,10 +84,11 @@ export async function runHub(opts: RunOptions = {}) {
   let screen: EdgeScreen | undefined;
   let blockMouse = getSetting<unknown>("blockMouse", false) === true;
   let dock = readDock(getSetting<unknown>("dock", undefined));
+  let lite = getSetting<unknown>("lite", false) === true;
 
   // Settings changed from the control panel on the Edge (or the tray): every widget is told.
   const settingsListeners = new Set<(s: UiSettings) => void>();
-  const uiSettings = (): UiSettings => ({ blockMouse, dock, ...(autostart === undefined ? {} : { autostart }) });
+  const uiSettings = (): UiSettings => ({ blockMouse, dock, lite, ...(autostart === undefined ? {} : { autostart }) });
   const settingsChanged = () => {
     const s = uiSettings();
     for (const fn of settingsListeners) fn(s);
@@ -111,6 +112,12 @@ export async function runHub(opts: RunOptions = {}) {
         saveSetting("blockMouse", blockMouse);
         log.info(`mouse on the XENEON EDGE: ${blockMouse ? "blocked (touch only)" : "allowed"}`);
         screen?.setBlockMouse(blockMouse);
+        settingsChanged();
+      }
+      if (patch.lite !== undefined && patch.lite !== lite) {
+        lite = patch.lite;
+        saveSetting("lite", lite);
+        log.info(`lite mode: ${lite ? "on" : "off"}`);
         settingsChanged();
       }
       if (patch.dock !== undefined) {

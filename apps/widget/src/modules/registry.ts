@@ -168,6 +168,17 @@ export function syncDockLayout() {
   });
 }
 
+/** Follows the hub's Lite mode: the `lite` class on <html> (styles in lite.css, Edges read it with useLite). Call once. */
+export function syncLite() {
+  const apply = (s?: UiSettings) => s && document.documentElement.classList.toggle("lite", s.lite === true);
+  hub.on<UiSettings>(UI_ID, "settings", apply);
+  let was = hub.status;
+  hub.onStatus(() => {
+    if (hub.status === "online" && was !== "online") hub.request<UiSettings>(UI_ID, "settings").then(apply, () => {});
+    was = hub.status;
+  });
+}
+
 /** Re-renders when modules are installed, removed or rearranged. */
 export function useModules() {
   const [, bump] = useReducer((n: number) => n + 1, 0);

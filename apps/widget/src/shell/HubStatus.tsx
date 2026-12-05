@@ -210,6 +210,17 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
                   />
                 </SettingRow>
               )}
+              {settings && (
+                <SettingRow
+                  title={tr("Lite mode", "Mode léger")}
+                  desc={tr(
+                    "Lighter on the graphics card: no blur, no looping animations. Try it if the Xeneon lags or freezes.",
+                    "Plus léger pour la carte graphique : sans flou ni animations en boucle. À essayer si le Xeneon rame ou se fige.",
+                  )}
+                >
+                  <Switch on={settings.lite === true} label={tr("Lite mode", "Mode léger")} onChange={(on) => change({ lite: on })} />
+                </SettingRow>
+              )}
               {hub.hasModule(STORE_ID) && (
                 <SettingRow
                   title={tr("Edges folder", "Dossier des Edges")}

@@ -109,6 +109,23 @@ test("settings: read, change (unknown keys ignored), every widget is told", asyn
   ws.close();
 });
 
+test("settings: lite mode is a boolean, other values are ignored", async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`);
+  const frames: { t: string; id?: number; data?: unknown; event?: string; payload?: unknown }[] = [];
+  ws.on("message", (raw) => frames.push(JSON.parse(raw.toString())));
+  await new Promise((r) => ws.on("open", r));
+  const res = async (id: number) => {
+    for (let i = 0; i < 100 && !frames.some((f) => f.id === id); i++) await new Promise((r) => setTimeout(r, 10));
+    return frames.find((f) => f.id === id);
+  };
+  ws.send(JSON.stringify({ t: "req", id: 1, module: "ui", action: "set-settings", payload: { lite: true } }));
+  assert.equal(((await res(1))?.data as UiSettings).lite, true);
+  assert.equal((frames.find((f) => f.event === "settings")?.payload as UiSettings).lite, true);
+  ws.send(JSON.stringify({ t: "req", id: 2, module: "ui", action: "set-settings", payload: { lite: "no" } }));
+  assert.equal(((await res(2))?.data as UiSettings).lite, true);
+  ws.close();
+});
+
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`);
   const changed = new Promise<unknown>((resolve) => {

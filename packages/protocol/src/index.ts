@@ -103,6 +103,8 @@ export interface UiSettings {
   autostart?: boolean;
   /** Order and visibility of the modules in the dock, shared by every screen (absent on hubs older than 0.10). */
   dock?: DockLayout;
+  /** Lite mode: no blur and no looping animations, lighter on the graphics card (absent on hubs older than 0.13 = off). */
+  lite?: boolean;
 }
 
 export interface DockLayout {

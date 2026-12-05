@@ -25,6 +25,29 @@ export function useNow(ms = 1000) {
   return now;
 }
 
+const liteListeners = new Set<() => void>();
+let liteObserver: MutationObserver | undefined;
+const isLite = () => document.documentElement.classList.contains("lite");
+
+/**
+ * The hub's Lite mode (no blur, no looping animations), as the `lite` class on <html>.
+ * Edges get it from the shared hooks; on hubs older than 0.13 it does not exist (check typeof first).
+ */
+export function useLite(): boolean {
+  const [lite, setLite] = useState(isLite);
+  useEffect(() => {
+    const fn = () => setLite(isLite());
+    liteListeners.add(fn);
+    if (!liteObserver) {
+      liteObserver = new MutationObserver(() => liteListeners.forEach((f) => f()));
+      liteObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    }
+    fn();
+    return () => void liteListeners.delete(fn);
+  }, []);
+  return lite;
+}
+
 /** Tiny per-viewer persistence; localStorage can throw or be missing in some hosts. */
 export function loadPref<T>(key: string, fallback: T): T {
   try {
