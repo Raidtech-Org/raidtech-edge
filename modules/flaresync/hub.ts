@@ -4,7 +4,7 @@
 // Notepad (action open-keys), read again when saved. They never leave the hub: the Edge only gets FlareState.
 // Refresh: every 10 minutes, on `state` when the data is older than 2 minutes, on `refresh`, and after a match
 // (`match-ended`: the rounds alone at +1, +2, +3, +5 min until a new one shows, then everything). A full refresh is
-// 7 user requests (8 with a second stash page); our own budget is 56 per rolling hour, ArcTracker allows 500.
+// 7 user requests (8 with a second stash page); our own budget is 50 per rolling hour, ArcTracker allows 500.
 // Public data (items, quests, hideout, projects) is cached in public.json for 24 h, the last good state in
 // state.json, item pictures in img\ (only from cdn.arctracker.io, served as /m/flaresync/img/<itemId>).
 import { spawn } from "node:child_process";
@@ -81,6 +81,15 @@ const hhmm = (t: number) => {
 };
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/**
+ * What the Edge may show of an error: our own translated ArcTracker messages, else a generic line. Raw texts
+ * (a JS error, ArcTracker's own words on a 401/403) stay in the hub's log.
+ */
+const shownError = (err: unknown) =>
+  err instanceof ApiError && (err.kind === "http" || err.kind === "unreachable" || err.kind === "rate-limited")
+    ? err.message
+    : tr("unexpected error, see the hub log", "erreur inattendue, voir le journal du hub");
 
 function keysTemplate() {
   return JSON.stringify({
@@ -204,6 +213,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   let stopped = false;
   /** Pictures that failed: not asked again for an hour. */
   const imgFailed = new Map<string, number>();
+  let imgWrites = 0;
 
   const api = createApi({ fetch: doFetch, keys: () => keys, now });
   const file = (name: string) => path.join(ctx.dir, name);
@@ -250,7 +260,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     try {
       const [items, quests, hideout, projects] = await Promise.all(Object.values(PUBLIC_CALLS).map((p) => api.getPublic(p)));
       const next = toPublicData({ items, quests, hideout, projects });
-      if (!next.items.size) throw new Error(tr("ArcTracker: no items in its answer", "ArcTracker : aucun objet dans sa réponse"));
+      if (!next.items.size) throw new ApiError("http", tr("ArcTracker: no items in its answer", "ArcTracker : aucun objet dans sa réponse"));
       pub = next;
       pubAt = now();
       try {
@@ -276,7 +286,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     try {
       await ensurePublic();
     } catch (err) {
-      state = { ...state, error: errText(err) };
+      state = { ...state, error: shownError(err) };
       ctx.log.warn("public data:", errText(err));
       return;
     }
@@ -310,7 +320,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
           return;
         }
         ctx.log.warn(`${name}: ${errText(err)}`);
-        state = { ...state, error: errText(err) };
+        state = { ...state, error: shownError(err) };
         return;
       }
     }
@@ -339,7 +349,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
         await doRefresh();
       } catch (err) {
         ctx.log.error("refresh failed:", err);
-        state = { ...state, error: errText(err) };
+        state = { ...state, error: shownError(err) };
       } finally {
         inflight = undefined;
         if (!stopped) {
@@ -405,7 +415,16 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
         body = Buffer.from(await r.arrayBuffer());
         if (!body.length || body.length > IMG_MAX) throw new Error(`size ${body.length}`);
         fs.mkdirSync(path.dirname(local), { recursive: true });
-        fs.writeFileSync(local, body);
+        // A temp file then a rename: a stop mid-write never leaves a cut picture that would be served for good, and
+        // two requests for the same picture each write their own temp file.
+        const tmp = `${local}.${process.pid}.${++imgWrites}.tmp`;
+        try {
+          fs.writeFileSync(tmp, body);
+          fs.renameSync(tmp, local);
+        } catch (err) {
+          fs.rmSync(tmp, { force: true });
+          throw err;
+        }
       } catch (err) {
         imgFailed.set(id, now());
         ctx.log.warn(`picture of ${id}: ${errText(err)}`);

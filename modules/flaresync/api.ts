@@ -151,7 +151,7 @@ export function createApi(opts: ApiOptions): Api {
       } catch (err) {
         throw unreachable(err);
       }
-      if (!res.ok) throw new ApiError("http", `ArcTracker: HTTP ${res.status}`, { status: res.status });
+      if (!res.ok) throw new ApiError("http", tr(`ArcTracker answered ${res.status}`, `ArcTracker a répondu ${res.status}`), { status: res.status });
       try {
         return await res.json();
       } catch {
@@ -193,7 +193,7 @@ export function createApi(opts: ApiOptions): Api {
           throw new ApiError("app-key-rejected", e.message || "HTTP 403", { status: 403 });
         throw new ApiError("scope-missing", e.message || "HTTP 403", { status: 403, scopes });
       }
-      if (!res.ok) throw new ApiError("http", `ArcTracker: HTTP ${res.status}`, { status: res.status });
+      if (!res.ok) throw new ApiError("http", tr(`ArcTracker answered ${res.status}`, `ArcTracker a répondu ${res.status}`), { status: res.status });
       let body: unknown;
       try {
         body = await res.json();

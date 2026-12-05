@@ -221,7 +221,12 @@ export function ArcView() {
       </FrameContext.Provider>
     );
 
-  const link =!r || r.link === "closed" ? ["off", tr("Game not running", "Jeu fermé")] : r.link === "busy" ? ["busy", tr("Link busy", "Liaison occupée")] : ["on", tr("Connected to the game", "Connecté au jeu")];
+  const link =
+    !r || r.link === "closed"
+      ? ["off", tr("Game not running", "Jeu fermé")]
+      : r.link === "busy"
+        ? ["busy", tr("Link busy", "Liaison occupée")]
+        : ["on", tr("Connected to the game", "Connecté au jeu")];
   const linkBadge = (
     <span class={`ar-link ${link[0]}`}>
       <i />

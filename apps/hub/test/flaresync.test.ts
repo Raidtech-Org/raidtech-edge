@@ -114,6 +114,24 @@ test("verdicts: recycle when materials beat value", () => {
   assert.equal(v.materials, 400);
 });
 
+test("verdicts: a tie between value and materials is sell", () => {
+  const p = pub();
+  p.items.set("tie", item("tie", 400, { plate: 1 }));
+  const u = user({ stash: [{ itemId: "tie", qty: 1 }], loadout: [] });
+  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "tie")!;
+  assert.equal(v.materials, 400);
+  assert.equal(v.kind, "sell");
+});
+
+test("verdicts: a recycle material missing from the items is valued 0", () => {
+  const p = pub();
+  p.items.set("odd", item("odd", 10, { plate: 1, unknown_mat: 50 }));
+  const u = user({ stash: [{ itemId: "odd", qty: 1 }], loadout: [] });
+  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "odd")!;
+  assert.equal(v.materials, 400);
+  assert.equal(v.kind, "recycle");
+});
+
 test("verdicts: still-needed item is keep, sorted by stack value, unknown ids absent", () => {
   const p = pub();
   const u = user({ stash: [{ itemId: "fabric", qty: 12 }, { itemId: "gem", qty: 1 }, { itemId: "nope", qty: 9 }], loadout: [] });
@@ -668,6 +686,18 @@ test("hub: /img/<id> serves the cached picture, only from cdn.arctracker.io", as
   assert.equal((await getImg(h, "/img/nope")).handled, false, "unknown item");
   assert.equal((await getImg(h, "/img/..%2Fkeys.json")).handled, false);
   assert.ok(!h.arc.calls.some((c) => c.path.includes("gem")));
+  // Written through a temp file then renamed: only the picture is left in img\.
+  assert.deepEqual(fs.readdirSync(path.join(h.dir, "img")), ["fabric.png"]);
+  await h.mod.stop?.();
+});
+
+test("hub: an HTTP error reaches the Edge as our own translated line, not ArcTracker's text", async () => {
+  const h = setupHub();
+  await h.start();
+  h.arc.routes.set("/api/v2/user/profile", () => errBody(500, "INTERNAL", "stack trace here"));
+  h.clock.t += 3 * 60_000;
+  const s = (await h.mod.handle("refresh", null)) as FlareState;
+  assert.equal(s.error, "ArcTracker answered 500");
   await h.mod.stop?.();
 });
 // Fix round 1: our hourly budget and no tick loop while blocked.
