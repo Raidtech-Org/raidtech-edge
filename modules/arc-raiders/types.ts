@@ -6,8 +6,8 @@ export const ARC_ID = "arc-raiders";
 export const ARC_REGIONS = ["europe", "north-america", "brazil", "east-asia", "oceania"] as const;
 export type ArcRegion = (typeof ARC_REGIONS)[number];
 
-/** Where the schedule shown comes from: Embark first, then ARC Tracker, then MetaForge. */
-export type ArcSource = "embark" | "arctracker" | "metaforge";
+/** Where the schedule shown comes from: Embark first, then MetaForge. */
+export type ArcSource = "embark" | "metaforge";
 
 /** PlayerStatus codes of the game. */
 export const PLAYER = { unknown: 0, alive: 1, downed: 2, crawling: 3, dead: 4, defeated: 5 } as const;
@@ -54,7 +54,7 @@ export interface ArcRaid {
 
 /** One map condition for one hour. Names are already in the interface's language. */
 export interface ArcEvent {
-  /** The condition's English name: its id (same in both sources), e.g. "Matriarch". */
+  /** The condition's English name: its id (same in every source), e.g. "Matriarch". */
   name: string;
   /** Shown name, e.g. "Matriarche". */
   label: string;

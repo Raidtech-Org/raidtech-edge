@@ -3,12 +3,10 @@
 //
 // Sources, in order:
 // - Embark, https://arcraiders.com/external-api/map-conditions (what their Stream Deck plugin reads: every region
-//   at once, about a day and a half ahead, official icons).
-// - ARC Tracker, https://arctracker.io/api/map-events?region=… (the next 24 hours by UTC hour, with the game's
-//   names in every language and minor/major). Public, not in their API docs: it may change. Also read once a
-//   day for the conditions' and maps' names in French.
-// - MetaForge, https://metaforge.app/api/arc-raiders/events-schedule?region=… (about a day and a half), when ARC
-//   Tracker fails too. Free tier: 20 requests a minute, credit required.
+//   at once, about a day and a half ahead, official icons, English names).
+// - MetaForge, https://metaforge.app/api/arc-raiders/events-schedule?region=… (about a day and a half), when Embark
+//   fails. Free tier: 20 requests a minute, credit required.
+// The French names are in BASE_LABELS: a condition not in it shows in English (and is logged) until an update.
 // We only ask every 30 minutes and keep the last schedule.
 //
 // It also keeps the live raid link with the game (./gamelink.ts) while the hub runs.
@@ -21,20 +19,17 @@ import { ACTIONS, createGameLink, type ArcAction } from "./gamelink.ts";
 import { ARC_ID, ARC_REGIONS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState } from "./types.ts";
 
 const EMBARK = "https://arcraiders.com/external-api/map-conditions";
-const ARCTRACKER = "https://arctracker.io/api/map-events";
 const METAFORGE = "https://metaforge.app/api/arc-raiders/events-schedule";
 /** Pictures are only fetched from there (prefix of the file name we serve them under). */
-const ICON_HOSTS: Record<string, string> = { "arcraiders.com": "ek", "cdn.arctracker.io": "at", "static.metaforge.app": "mf" };
+const ICON_HOSTS: Record<string, string> = { "arcraiders.com": "ek", "static.metaforge.app": "mf" };
 const REFRESH_MS = 30 * 60_000;
 /** After a failure, try again sooner. */
 const RETRY_MS = 5 * 60_000;
 const HOUR = 3600_000;
 /** Kept and sent to the Edge: the hour in progress and the next day. */
 const AHEAD_MS = 26 * HOUR;
-const ICON_FILE = /^(ek|at|mf)-[a-z0-9][a-z0-9_.-]{0,80}\.(svg|webp|png|jpe?g)$/i;
+const ICON_FILE = /^(ek|mf)-[a-z0-9][a-z0-9_.-]{0,80}\.(svg|webp|png|jpe?g)$/i;
 const UA = "RaidtechEdge-ARC/1.2";
-/** Names learnt from ARC Tracker are read again after this long. */
-const LABELS_MS = 24 * HOUR;
 
 /** A condition in one hour, whatever the source. */
 interface Slot {
@@ -52,10 +47,8 @@ interface Cache {
   events: Slot[];
 }
 
-/** Names in the game's languages and categories, learnt from ARC Tracker (kept for when MetaForge is used). */
+/** French names and categories (labels.json of older versions, learnt from ARC Tracker, adds to them). */
 interface Labels {
-  /** When ARC Tracker last answered. */
-  at?: number;
   events: Record<string, { fr?: string; category?: "major" | "minor"; icon?: string }>;
   maps: Record<string, { en?: string; fr?: string }>;
 }
@@ -65,7 +58,7 @@ interface Settings {
   favorites?: string[];
 }
 
-/** What we know without ARC Tracker (from its data, December 2026). */
+/** The game's French names, every condition seen up to December 2026 (seasonal ones included). */
 const BASE_LABELS: Labels = {
   maps: {
     "dam-battleground": { en: "Dam Battlegrounds", fr: "Champ de bataille du Barrage" },
@@ -92,10 +85,20 @@ const BASE_LABELS: Labels = {
     "Launch Tower Loot": { fr: "Butin de la tour de lancement", category: "minor" },
     "Bird City": { fr: "Cité des Oiseaux", category: "minor" },
     Redirection: { fr: "Redirection", category: "minor" },
+    Beachcombing: { fr: "Fouille de plage", category: "minor" },
+    "Lush Blooms": { fr: "Floraisons luxuriantes", category: "minor" },
+    "Prospecting Probes": { fr: "Sondes de prospection", category: "minor" },
+    Sandcombing: { fr: "Chasse aux trésors dans le sable", category: "minor" },
+    "Sifting for Trinkets": { fr: "À la recherche de petits trésors", category: "minor" },
+    Derecho: { fr: "Derecho", category: "major" },
+    "High Winds": { fr: "Grand vent", category: "major" },
+    Windswept: { fr: "Battu par le vent", category: "major" },
+    "Lost in Transit": { fr: "Perdu en transit", category: "major" },
+    "Special Delivery": { fr: "Livraison spéciale", category: "major" },
   },
 };
 
-/** Embark's and MetaForge's map names → ARC Tracker's ids (the others are the name in lower case with dashes). */
+/** Embark's and MetaForge's map names → our ids (the others are the name in lower case with dashes). */
 const MAP_IDS: Record<string, string> = {
   Dam: "dam-battleground",
   "Dam Battlegrounds": "dam-battleground",
@@ -145,61 +148,6 @@ async function getJson(url: string): Promise<unknown> {
 const reason = (err: unknown) =>
   err instanceof Error && err.name === "TimeoutError" ? tr("not responding", "ne répond pas") : err instanceof Error ? err.message : String(err);
 
-/**
- * ARC Tracker: `fullRotation` gives, for each UTC hour, each map's minor and major condition ("None" when there is
- * none) for the next 24 hours from the hour in progress (`currentHour`). Also learns names and categories.
- */
-function fromArcTracker(raw: unknown, labels: Labels): Slot[] {
-  const r = raw as {
-    currentHour?: unknown;
-    scheduleAvailable?: unknown;
-    fullRotation?: unknown;
-    eventTypes?: Record<string, { displayName?: unknown; icon?: unknown; category?: unknown; localizations?: Record<string, unknown> }>;
-    maps?: Record<string, { displayName?: unknown; localizations?: Record<string, unknown> }>;
-  };
-  if (r?.scheduleAvailable === false) return [];
-  if (!Array.isArray(r?.fullRotation) || typeof r.currentHour !== "number") throw new Error(tr("unexpected answer", "réponse inattendue"));
-
-  const icons: Record<string, string> = {};
-  for (const t of Object.values(r.eventTypes ?? {})) {
-    const en = str(t?.displayName);
-    if (!en || en === "None") continue;
-    const icon = str(t.icon, 300);
-    if (icon) icons[en] = icon;
-    const category = t.category === "major" || t.category === "minor" ? t.category : undefined;
-    labels.events[en] = { ...labels.events[en], fr: str(t.localizations?.fr) ?? labels.events[en]?.fr, category: category ?? labels.events[en]?.category, icon };
-  }
-  for (const [id, m] of Object.entries(r.maps ?? {})) {
-    if (!/^[a-z0-9-]{1,40}$/.test(id)) continue;
-    labels.maps[id] = {
-      en: str(m?.localizations?.en) ?? str(m?.displayName) ?? labels.maps[id]?.en,
-      fr: str(m?.localizations?.fr) ?? labels.maps[id]?.fr,
-    };
-  }
-
-  // The hour in progress, in UTC, as ARC Tracker counts it (our clock may be a little off around the hour).
-  const now = Date.now();
-  let base = Math.floor(now / HOUR) * HOUR;
-  const drift = (((r.currentHour - new Date(base).getUTCHours()) % 24) + 24) % 24;
-  if (drift === 1) base += HOUR;
-  else if (drift === 23) base -= HOUR;
-
-  const out: Slot[] = [];
-  for (const h of r.fullRotation as { hour?: unknown; maps?: Record<string, { minor?: unknown; major?: unknown }> }[]) {
-    if (typeof h?.hour !== "number" || h.hour < 0 || h.hour > 23 || !h.maps) continue;
-    const start = base + (((h.hour - r.currentHour + 24) % 24) * HOUR);
-    for (const [mapId, m] of Object.entries(h.maps)) {
-      if (!/^[a-z0-9-]{1,40}$/.test(mapId)) continue;
-      for (const kind of ["major", "minor"] as const) {
-        const name = str(m?.[kind]);
-        if (!name || name === "None") continue;
-        out.push({ name, mapId, start, end: start + HOUR, iconUrl: icons[name] ?? null });
-      }
-    }
-  }
-  return out;
-}
-
 function fromMetaForge(raw: unknown): Slot[] {
   const list = (raw as { data?: unknown })?.data;
   if (!Array.isArray(list)) throw new Error(tr("unexpected answer", "réponse inattendue"));
@@ -247,6 +195,8 @@ export default function createArcRaidersModule(): HubModule {
   let inflight: Promise<void> | undefined;
   let offLang: (() => void) | undefined;
   let game: ReturnType<typeof createGameLink> | undefined;
+  /** Conditions already logged as having no French name. */
+  const untranslated = new Set<string>();
   /** Served picture name → its URL (only these are served). */
   const icons = new Map<string, string>();
 
@@ -304,16 +254,7 @@ export default function createArcRaidersModule(): HubModule {
     }
   }
 
-  /** ARC Tracker's answer, learning its names (French, categories, icons). */
-  async function arcTracker(q: string) {
-    const learnt = structuredClone(labels);
-    const events = fromArcTracker(await getJson(ARCTRACKER + q), learnt);
-    labels = { ...learnt, at: Date.now() };
-    writeJson(file("labels.json"), labels);
-    return events;
-  }
-
-  /** Embark, else ARC Tracker, else MetaForge. Throws with every reason when none has a schedule. */
+  /** Embark, else MetaForge. Throws with every reason when none has a schedule. */
   async function download(region: ArcRegion): Promise<{ source: ArcSource; events: Slot[] }> {
     const q = `?region=${encodeURIComponent(region)}`;
     const failed: string[] = [];
@@ -323,11 +264,8 @@ export default function createArcRaidersModule(): HubModule {
         const learnt = structuredClone(labels);
         const events = fromEmbark(await getJson(EMBARK), region, learnt);
         labels = learnt;
-        // The French names come from ARC Tracker: once a day, without waiting for it.
-        if (events.length && Date.now() - (labels.at ?? 0) > LABELS_MS) void arcTracker(q).then(() => push(), () => {});
         return events;
       }],
-      ["arctracker", "ARC Tracker", () => arcTracker(q)],
       ["metaforge", "MetaForge", async () => fromMetaForge(await getJson(METAFORGE + q))],
     ];
     for (const [source, label, get] of sources) {
@@ -354,6 +292,11 @@ export default function createArcRaidersModule(): HubModule {
         cache = { region, source, fetchedAt: Date.now(), events: sortSlots(events) };
         remember(cache.events);
         writeJson(file("schedule.json"), cache);
+        for (const name of new Set(events.map((e) => e.name)))
+          if (!labels.events[name]?.fr && !untranslated.has(name)) {
+            untranslated.add(name);
+            ctx.log.info(`no French name for the condition "${name}": shown in English`);
+          }
         error = null;
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);
@@ -408,7 +351,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.2.1" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.2.2" },
 
     start(context) {
       ctx = context;
@@ -427,8 +370,8 @@ export default function createArcRaidersModule(): HubModule {
       const l = readJson<Labels>(file("labels.json"));
       if (l?.events && l.maps) labels = { events: { ...labels.events, ...l.events }, maps: { ...labels.maps, ...l.maps } };
       const c = readJson<Cache>(file("schedule.json"));
-      // 1.0's cache had no source nor map ids: download again.
-      if (c && isRegion(c.region) && Array.isArray(c.events) && c.source && c.events.every((e) => typeof e.mapId === "string")) {
+      // 1.0's cache had no source nor map ids, 1.1's could come from ARC Tracker: download again.
+      if (c && isRegion(c.region) && Array.isArray(c.events) && (c.source === "embark" || c.source === "metaforge") && c.events.every((e) => typeof e.mapId === "string")) {
         cache = c;
         remember(c.events);
       }

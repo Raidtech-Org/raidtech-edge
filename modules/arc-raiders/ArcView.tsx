@@ -209,10 +209,8 @@ function Conditions({ pages }: { pages: ComponentChildren }) {
       )}
       <div class="arc-credit">
         {s.source === "metaforge"
-          ? tr("Data: MetaForge · metaforge.app/arc-raiders (Embark and ARC Tracker unavailable)", "Données : MetaForge · metaforge.app/arc-raiders (Embark et ARC Tracker indisponibles)")
-          : s.source === "arctracker"
-            ? tr("Data: ARC Tracker · arctracker.io (Embark unavailable)", "Données : ARC Tracker · arctracker.io (Embark indisponible)")
-            : tr("Data: Embark Studios · arcraiders.com, names by ARC Tracker", "Données : Embark Studios · arcraiders.com, noms par ARC Tracker")}
+          ? tr("Data: MetaForge · metaforge.app/arc-raiders (Embark unavailable)", "Données : MetaForge · metaforge.app/arc-raiders (Embark indisponible)")
+          : tr("Data: Embark Studios · arcraiders.com", "Données : Embark Studios · arcraiders.com")}
         {" · "}
         {tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")}
       </div>
