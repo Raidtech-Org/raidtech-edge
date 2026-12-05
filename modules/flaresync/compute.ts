@@ -20,7 +20,7 @@ const ref = itemRef;
 
 function haveMap(user: UserData): Map<string, number> {
   const have = new Map<string, number>();
-  for (const e of [...user.stash, ...user.loadout]) have.set(e.itemId, (have.get(e.itemId) ?? 0) + e.qty);
+  for (const e of [...user.stash, ...(user.overflow ?? []), ...user.loadout]) have.set(e.itemId, (have.get(e.itemId) ?? 0) + e.qty);
   return have;
 }
 
@@ -55,10 +55,13 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
   }
   for (const pr of pub.projects) {
     const done = user.projectPhasesDone.get(pr.id) ?? 0;
+    const sub = user.projectSubmitted?.get(pr.id);
     for (const ph of pr.phases) {
       if (ph.phase <= done) continue;
       const label: Text = { en: `${pr.name.en} ${ph.phase}`, ...(pr.name.fr !== undefined ? { fr: `${pr.name.fr} ${ph.phase}` } : {}) };
-      for (const r of ph.requirements) add(r, { kind: "project", label, step: ph.phase - done });
+      // The phase being worked on: what is already handed in is no longer needed.
+      const given = sub?.phase === ph.phase ? sub.items : undefined;
+      for (const r of ph.requirements) add({ itemId: r.itemId, qty: r.qty - (given?.get(r.itemId) ?? 0) }, { kind: "project", label, step: ph.phase - done });
     }
   }
   // Nearest needs first on every item (the Edge shows the first few as chips).
@@ -193,9 +196,10 @@ export function popupsBetween(prev: FlareState | undefined, next: FlareState): F
   const now = newestRaid(next.raids);
   if (now && now.id !== was?.id) {
     // The slug goes along so the Edge names the map in its language (the text is only a fallback).
+    const where = now.mapLabel ?? now.map;
     out.push({
-      key: `raid:${now.id}`, kind: "raid", map: now.map,
-      text: { en: `New raid on ${now.map}`, fr: `Nouveau raid sur ${now.map}` },
+      key: `raid:${now.id}`, kind: "raid", map: now.map, ...(now.mapLabel ? { mapLabel: now.mapLabel } : {}),
+      text: { en: `New raid on ${where}`, fr: `Nouveau raid sur ${where}` },
     });
   }
   return out;

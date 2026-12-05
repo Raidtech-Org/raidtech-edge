@@ -184,6 +184,7 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
     stations, popups: [],
   };
   if (profile) state.profile = profile;
+  if (user.syncedAt !== undefined) state.syncedAt = user.syncedAt;
   return state;
 }
 
@@ -556,10 +557,11 @@ function isSavedState(v: unknown): v is FlareState {
   return ["needed", "owned", "verdicts", "quests", "raids", "stations"].every((k) => Array.isArray(s[k])) && typeof s.fetchedAt === "number";
 }
 
-/** The stash's `meta` says there is a second page (several spellings tried), or the first one is full. */
+/** The stash's `meta` or `data.pagination` says there is a second page (several spellings tried), or the first one is full. */
 function morePages(meta: unknown, data: unknown): boolean {
-  const m = meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {};
-  const p = m.pagination && typeof m.pagination === "object" ? (m.pagination as Record<string, unknown>) : m;
+  const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+  const m = obj(meta) ?? {};
+  const p = obj(m.pagination) ?? obj(obj(data)?.pagination) ?? m;
   const pages = Number(p.totalPages ?? p.total_pages ?? p.pages ?? p.lastPage ?? p.last_page);
   if (Number.isFinite(pages)) return pages > 1;
   if (p.hasMore === true || p.has_more === true || p.hasNextPage === true) return true;

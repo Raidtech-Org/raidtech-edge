@@ -63,7 +63,7 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
         {last ? (
           <>
             <div class="fs-last-map">
-              <strong>{mapName(last.map)}</strong>
+              <strong>{mapName(last.map, last.mapLabel)}</strong>
               <Outcome r={last} />
             </div>
             <RaidStats r={last} keys={["profit", "value", "xp", "kills"]} />

@@ -347,6 +347,139 @@ test("toUserData: documented shapes, slugs, unknown ids kept, odd shapes skipped
   assert.ok(warnings.some((w) => w.includes("stash")));
 });
 
+// The real /api/v2/user/* shapes (December 2026), with made-up values: each endpoint's `data`.
+const SYNCED = "2026-12-05T11:30:00.000Z";
+const REAL_USER = {
+  profile: { userId: "u-000", username: "Tester", playerLevel: 3, memberSince: "2026-01-01T00:00:00.000Z", isSubscribed: false },
+  stash: {
+    items: [
+      { itemId: "fabric", name: "Fabric", quantity: 4, slotIndex: 0, category: "material", durabilityPercent: null, attachments: [] },
+      { itemId: "gem", name: "Gem", quantity: 1, slotIndex: 1, category: "valuable", durabilityPercent: null, attachments: [] },
+    ],
+    currencies: { credits: null, cred: null, raiderTokens: null, xp: null },
+    slots: { used: 2, max: 10 },
+    pagination: { page: 1, perPage: 500, total: 2, totalPages: 1 },
+    syncedAt: SYNCED, value: 5700, categories: ["material", "valuable"],
+    overflow: [{ itemId: "fabric", name: "Fabric", quantity: 6 }],
+    source: "app",
+  },
+  loadout: {
+    loadout: {
+      augment: { itemId: "shard", name: "Shard", quantity: 1, slotIndex: 0 }, shield: null, weapon1: null,
+      weapon2: { itemId: "gem", name: "Gem", quantity: 1, slotIndex: 0 },
+      backpack: [{ itemId: "fabric", name: "Fabric", quantity: 1, slotIndex: 0 }], quickItems: [], safePocket: [],
+      augmentedSlots: [], slotCounts: { backpack: 4 }, other: [],
+    },
+    syncedAt: "2026-12-05T11:00:00.000Z", changedAt: "2026-12-05T10:00:00.000Z", value: 900, source: "app",
+  },
+  quests: {
+    quests: [
+      { id: "q_a", name: "Quest A", trader: "Shani", completed: true },
+      { id: "q_b", name: "Quest B", trader: "Celeste", completed: false },
+    ],
+    summary: { total: 2, completed: 1, incomplete: 1 },
+  },
+  hideout: { modules: [{ id: "med_station", name: "Medical Lab", currentLevel: 1, maxLevel: 2 }], summary: { total: 1 } },
+  projects: {
+    projects: [{
+      id: "live", name: "Live", completedPhases: 0, totalPhases: 2, fullyCompleted: false,
+      phases: [
+        { phase: 1, name: "One", completed: false, requirements: [{ itemId: "fabric", required: 3, submitted: 2 }] },
+        { phase: 2, name: "Two", completed: false, categoryRequirements: [{ category: "x", required: 5, submitted: 0 }] },
+      ],
+    }],
+    summary: { totalProjects: 1, fullyCompletedProjects: 0, incompleteProjects: 1 },
+  },
+  rounds: {
+    rounds: [
+      {
+        id: "rid-2", roundId: "round-2", map: "the-spaceport", mapName: "Spaceport", outcome: "died", durationMs: 754_000,
+        valueBroughtIn: 3000, valueExtracted: 0, netValue: -3000, kills: 3, arcKills: 2, playerKills: 1, playerDowns: 0,
+        damage: 410, score: 120, isLegacy: false, roundEndedAt: "2026-12-05T11:00:00.000Z", roundEndedAtPrecision: "halfhour",
+        seasonNumber: 1, syncedAt: "2026-12-05T11:20:00.000Z",
+        lootedItems: { items: [{ itemId: "fabric", quantity: 2 }, { itemId: "gem", qty: 1 }, { name: "no id" }], screenshotUrl: null, totalValue: 5600, status: "done" },
+      },
+      {
+        id: "rid-1", roundId: "round-1", map: "pendola-pass", mapName: "Pendola Pass", outcome: "extracted", durationMs: 1_500_000,
+        valueBroughtIn: 1000, valueExtracted: 9000, netValue: 8000, kills: 0, arcKills: 0, playerKills: 0, playerDowns: 0,
+        damage: 0, score: 50, isLegacy: false, roundEndedAt: "2026-12-04T20:30:00.000Z", roundEndedAtPrecision: "halfhour",
+        seasonNumber: 1, syncedAt: "2026-12-04T21:00:00.000Z", lootedItems: [],
+      },
+    ],
+    pagination: { total: 2, limit: 50, offset: 0 },
+  },
+};
+
+test("toUserData: the real user shapes (synthetic values)", () => {
+  const p = toPublicData({ items: PUBLIC["/api/items"], quests: PUBLIC["/api/quests"], hideout: PUBLIC["/api/hideout"], projects: PUBLIC["/api/projects"] });
+  const warnings: string[] = [];
+  const { user: u, profile } = toUserData(structuredClone(REAL_USER), p, (m) => warnings.push(m));
+  assert.equal(warnings.length, 0, warnings.join("; "));
+  assert.deepEqual(profile, { name: "Tester", level: 3 });
+  // Quests: `completed: true` by `id`.
+  assert.deepEqual([...u.questsDone], ["q_a"]);
+  // Stash slots, overflow apart, loadout gear.
+  assert.deepEqual(u.stash, [{ itemId: "fabric", qty: 4 }, { itemId: "gem", qty: 1 }]);
+  assert.deepEqual(u.overflow, [{ itemId: "fabric", qty: 6 }]);
+  assert.deepEqual(u.loadout.map((e) => e.itemId).sort(), ["fabric", "gem", "shard"]);
+  assert.equal(u.stations.get("med_station"), 1);
+  // Projects: phase 1 under way, 2 of its 3 fabric handed in.
+  assert.equal(u.projectPhasesDone.get("live"), 0);
+  assert.deepEqual(u.projectSubmitted?.get("live"), { phase: 1, items: new Map([["fabric", 2]]) });
+  // The newest syncedAt of stash, loadout and rounds.
+  assert.equal(u.syncedAt, Date.parse(SYNCED));
+  // Rounds.
+  const r2 = u.rounds.find((r) => r.id === "rid-2")!;
+  assert.equal(r2.at, Date.parse("2026-12-05T11:00:00.000Z"));
+  assert.equal(r2.map, "the-spaceport");
+  assert.equal(r2.mapLabel, "Spaceport");
+  assert.equal(r2.outcome, "died");
+  assert.equal(r2.durationS, 754);
+  assert.equal(r2.profit, -3000);
+  assert.equal(r2.value, 0);
+  assert.deepEqual([r2.kills, r2.arcKills, r2.playerKills, r2.damage], [3, 2, 1, 410]);
+  assert.deepEqual(r2.loot.map((l) => [l.id, l.qty]), [["fabric", 2], ["gem", 1]]);
+  const r1 = u.rounds.find((r) => r.id === "rid-1")!;
+  assert.equal(r1.outcome, "extracted");
+  assert.equal(r1.profit, 8000);
+  assert.equal(r1.value, 9000);
+  assert.deepEqual(r1.loot, []);
+
+  // What it means for the pages: q_a's 1 old book and 5 fabric are no longer needed; the project's phase 1 asks
+  // for 1 more fabric (3 - 2 handed in); 4 + 6 overflow + 1 loadout fabric owned.
+  const live = { ...p, projects: p.projects.filter((x) => x.id === "live") };
+  const { needed, owned } = neededItems(live, u);
+  assert.ok(![...needed, ...owned].some((n) => n.id === "old_books"));
+  const fabric = [...needed, ...owned].find((n) => n.id === "fabric")!;
+  assert.deepEqual(fabric.reasons.map((r) => [r.label.en, r.qty]), [["Live 1", 1]]);
+  assert.equal(fabric.have, 11);
+});
+
+test("neededItems: what is handed in for the current project phase only", () => {
+  const p = pub();
+  p.projects = [{ id: "pr", name: { en: "Exp" }, phases: [
+    { phase: 1, requirements: [{ itemId: "bolt", qty: 9 }] },
+    { phase: 2, requirements: [{ itemId: "bolt", qty: 4 }, { itemId: "plate", qty: 2 }] },
+    { phase: 3, requirements: [{ itemId: "plate", qty: 5 }] },
+  ] }];
+  const u = user({ stations: new Map([["st1", 3]]), projectPhasesDone: new Map([["pr", 1]]), projectSubmitted: new Map([["pr", { phase: 2, items: new Map([["bolt", 4], ["plate", 1]]) }]]) });
+  const all = [...neededItems(p, u).needed, ...neededItems(p, u).owned];
+  assert.ok(!all.some((n) => n.id === "bolt"), "phase 2's bolts all handed in, phase 1 done");
+  const plate = all.find((n) => n.id === "plate")!;
+  assert.deepEqual(plate.reasons.map((r) => [r.label.en, r.qty]), [["Exp 2", 1], ["Exp 3", 5]]);
+  // Submissions told for a phase already done change nothing.
+  const stale = user({ stations: new Map([["st1", 3]]), projectPhasesDone: new Map([["pr", 1]]), projectSubmitted: new Map([["pr", { phase: 1, items: new Map([["plate", 5]]) }]]) });
+  assert.equal(neededItems(p, stale).needed.find((n) => n.id === "plate")!.need, 7);
+});
+
+test("popupsBetween: a raid pop-up's fallback text uses the API's map name", () => {
+  const raid = { id: "r1", map: "the-spaceport", mapLabel: "Spaceport", at: 1, outcome: "died" as const, loot: [] };
+  const [r] = popupsBetween(state(), state({ raids: [raid] }));
+  assert.equal(r!.map, "the-spaceport");
+  assert.equal(r!.mapLabel, "Spaceport");
+  assert.equal(r!.text.en, "New raid on Spaceport");
+});
+
 test("parseKeys: trims quotes, detects swaps, wrong prefixes and bad JSON", () => {
   const ok = parseKeys('{"appKey":" \\"arc_k1_x\\" ","userKey":"arc_u1_y"}');
   assert.equal(ok.setup, "ok");
@@ -658,6 +791,38 @@ test("hub: match-ended retries at +1, +2, +3, +5 min until a new round, then a f
   assert.equal(s.raids[0]!.id, "r9");
   assert.ok(userCalls(h.arc).length >= before + 1 + 7, "full refresh after the new round");
   assert.ok(retries[2]!.cleared && retries[3]!.cleared, "remaining retries cancelled");
+  await h.mod.stop?.();
+});
+
+test("hub: real user shapes → syncedAt, raids by roundEndedAt, a new round found after the match", async () => {
+  const arc = fakeArc();
+  for (const [name, data] of Object.entries(REAL_USER)) arc.routes.set(`/api/v2/user/${name}`, () => env(structuredClone(data)));
+  const h = setupHub({ arc });
+  await h.start();
+  const s = await st(h);
+  assert.equal(s.setup, "ok");
+  assert.equal(s.syncedAt, Date.parse(SYNCED));
+  assert.equal(s.completedQuests, 1);
+  assert.deepEqual(s.raids.map((r) => r.id), ["rid-2", "rid-1"]);
+  assert.equal(s.raidSummary!.profit, 5000);
+  assert.deepEqual(s.raidSummary!.perMap, { "the-spaceport": 1, "pendola-pass": 1 });
+  assert.equal(s.counters!.stash, 2, "the overflow is not a stash slot");
+  // After a match: the rounds alone until a new one shows, by the round's `id`.
+  await h.mod.handle("match-ended", null);
+  const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);
+  h.clock.t += 60_000;
+  retries[0]!.fn();
+  await h.mod.idle();
+  assert.equal((await st(h)).raids[0]!.id, "rid-2", "same rounds: nothing new");
+  const newer = { ...REAL_USER.rounds.rounds[0]!, id: "rid-3", roundId: "round-3", roundEndedAt: "2026-12-05T11:30:00.000Z", map: "stella-montis", mapName: "Stella Montis" };
+  const limit = (u: URL) => Number(u.searchParams.get("limit") ?? 50);
+  arc.routes.set("/api/v2/user/rounds", (u) => env({ rounds: [newer, ...REAL_USER.rounds.rounds].slice(0, limit(u)), pagination: { total: 3, limit: limit(u), offset: 0 } }));
+  h.clock.t += 60_000;
+  retries[1]!.fn();
+  await h.mod.idle();
+  const next = await st(h);
+  assert.equal(next.raids[0]!.id, "rid-3");
+  assert.deepEqual(next.popups.map((p) => [p.key, p.map, p.text.en]), [["raid:rid-3", "stella-montis", "New raid on Stella Montis"]]);
   await h.mod.stop?.();
 });
 

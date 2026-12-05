@@ -1,9 +1,11 @@
 // FlareSync: ArcTracker's answers → the normalized shapes of types.ts.
 //
 // Public data: shapes read on https://arctracker.io/api/* in December 2026 (items as an array under `items`;
-// quests, hideout modules and projects as records keyed by id). User data: only the documented outline is known
-// (an envelope's `data`, the stash under `data.items`), so every field is optional, several names are tried,
-// and nothing here throws: an entry we can't read is skipped, a section we can't read at all is logged.
+// quests, hideout modules and projects as records keyed by id). User data: shapes read on the real /api/v2/user/*
+// answers in December 2026 (stash items + overflow + syncedAt, quests[].completed, projects' phases with
+// requirements[].submitted, rounds with roundEndedAt / durationMs / netValue / valueExtracted / mapName). Every field
+// stays optional, several names are tried, and nothing here throws: an entry we can't read is skipped, a section we
+// can't read at all is logged.
 import { itemRef } from "./compute.ts";
 import type { PubItem, PubProject, PubQuest, PubStation, PublicData, RaidRow, Requirement, Text, UserData } from "./types.ts";
 
@@ -298,6 +300,45 @@ function levelsOf(v: unknown, listKeys: readonly string[], idKeys: readonly stri
   return out;
 }
 
+/** Per project, what is already handed in for its first phase not done: { phase, itemId -> submitted }. */
+function submittedOf(v: unknown, projectOf: (s: string) => string, itemOf: (s: string) => string) {
+  const out = new Map<string, { phase: number; items: Map<string, number> }>();
+  for (const [k, e] of entries(section(v, ["projects", "progress"]))) {
+    if (!isObj(e) || !Array.isArray(e.phases)) continue;
+    const raw = str(pick(e, ["projectId", "project_id", "id", "slug"])) ?? k;
+    if (!raw) continue;
+    const open = (e.phases as unknown[])
+      .filter((p): p is Obj => isObj(p) && num(p.phase) !== undefined && p.completed !== true && p.done !== true && p.isCompleted !== true)
+      .sort((a, b) => num(a.phase)! - num(b.phase)!)[0];
+    if (!open) continue;
+    const items = new Map<string, number>();
+    for (const r of values(open.requirements)) {
+      if (!isObj(r)) continue;
+      const itemId = str(pick(r, ["itemId", "item_id", "id"]));
+      const n = num(pick(r, ["submitted", "delivered", "handedIn", "contributed"]));
+      if (itemId && n !== undefined && n > 0) items.set(itemOf(itemId), (items.get(itemOf(itemId)) ?? 0) + n);
+    }
+    if (items.size) out.set(projectOf(raw), { phase: num(open.phase)!, items });
+  }
+  return out;
+}
+
+/** When the account was last synced from the game (ms): the latest `syncedAt` among the sections that give one. */
+function syncedOf(raw: UserRaw): number | undefined {
+  let best: number | undefined;
+  const see = (v: unknown) => {
+    const t = typeof v === "string" ? time(v) : undefined; // ISO only: a bare number could be anything
+    if (t !== undefined && (best === undefined || t > best)) best = t;
+  };
+  for (const s of [raw.stash, raw.loadout, raw.rounds]) {
+    if (!isObj(s)) continue;
+    see(s.syncedAt);
+    if (isObj(s.data)) see(s.data.syncedAt);
+  }
+  for (const r of values(section(raw.rounds, ["rounds"]))) if (isObj(r)) see(r.syncedAt);
+  return best;
+}
+
 function outcomeOf(v: unknown): RaidRow["outcome"] {
   const s = (str(v) ?? "").toLowerCase();
   if (/extract|surviv|success|escaped/.test(s)) return "extracted";
@@ -324,26 +365,35 @@ export function toRounds(v: unknown, pub: PublicData): RaidRow[] {
     if (!id) continue;
     const m = e.map;
     const map = (isObj(m) ? str(pick(m, ["slug", "id"])) ?? text(m.name)?.en : str(pick(e, ["map", "mapSlug", "map_slug", "mapId", "mapName"]))) ?? "unknown";
-    const at = time(pick(e, ["endedAt", "ended_at", "finishedAt", "startedAt", "started_at", "createdAt", "created_at", "date", "timestamp", "playedAt"])) ?? 0;
+    const at = time(pick(e, ["roundEndedAt", "endedAt", "ended_at", "finishedAt", "startedAt", "started_at", "createdAt", "created_at", "date", "timestamp", "playedAt"])) ?? 0;
     const row: RaidRow = { id, map, at, outcome: outcomeOf(pick(e, ["outcome", "result", "status"])), loot: [] };
+    const mapLabel = str(e.mapName, 60) ?? (isObj(m) ? text(m.name)?.en : undefined);
+    if (mapLabel && mapLabel !== map) row.mapLabel = mapLabel;
     const killer = pick(e, ["killedBy", "killed_by", "killer"]);
     const killedBy = isObj(killer) ? str(pick(killer, ["name", "displayName", "type"])) ?? text(killer.name)?.en : str(killer);
     if (killedBy) row.killedBy = killedBy;
+    const ms = num(pick(e, ["durationMs", "duration_ms"]));
     const nums: [keyof RaidRow, unknown][] = [
-      ["durationS", pick(e, ["durationS", "durationSeconds", "duration_s", "duration"])],
-      ["profit", pick(e, ["profit", "netProfit", "net_profit", "net"])],
-      ["value", pick(e, ["value", "lootValue", "loot_value", "totalValue", "extractedValue"])],
+      ["durationS", ms !== undefined ? ms / 1000 : pick(e, ["durationS", "durationSeconds", "duration_s", "duration"])],
+      // Profit: what the raid earned net of what was brought in; value: what was brought back out.
+      ["profit", pick(e, ["netValue", "profit", "netProfit", "net_profit", "net"])],
+      ["value", pick(e, ["valueExtracted", "value", "lootValue", "loot_value", "totalValue", "extractedValue"])],
       ["xp", pick(e, ["xp", "xpGained", "xp_gained", "experience"])],
       ["kills", sumOf(pick(e, ["kills", "killCount", "kill_count"]))],
+      ["arcKills", pick(e, ["arcKills", "arc_kills"])],
+      ["playerKills", pick(e, ["playerKills", "player_kills"])],
       ["damage", sumOf(pick(e, ["damage", "damageDealt", "damage_dealt", "totalDamage"]))],
     ];
     for (const [k, x] of nums) {
       const n = num(x);
       if (n !== undefined) (row as unknown as Record<string, number>)[k] = n;
     }
-    for (const l of values(pick(e, ["loot", "lootedItems", "looted_items", "items"]))) {
+    // The loot as a list, or as { items: [...], totalValue, status, screenshotUrl }.
+    const lootRaw = pick(e, ["loot", "lootedItems", "looted_items", "items"]);
+    const lootList = isObj(lootRaw) && lootRaw.items !== undefined ? lootRaw.items : lootRaw;
+    for (const l of values(lootList)) {
       if (!isObj(l)) continue;
-      const lid = str(pick(l, ["id", ...ITEM_ID_KEYS])) ?? (isObj(l.item) ? str(pick(l.item, ["id", ...ITEM_ID_KEYS])) : undefined);
+      const lid = str(pick(l, [...ITEM_ID_KEYS, "id"])) ?? (isObj(l.item) ? str(pick(l.item, ["id", ...ITEM_ID_KEYS])) : undefined);
       const qty = num(pick(l, QTY_KEYS)) ?? 1;
       if (lid && qty > 0) row.loot.push({ ...itemRef(pub, itemOf(lid)), qty });
     }
@@ -380,13 +430,21 @@ export function toUserData(raw: UserRaw, pub: PublicData, warn: (msg: string) =>
   };
 
   const stash = guard("stash", raw.stash, () => stashOf(raw.stash, itemOf, known), (t) => t.length === 0) ?? [];
+  // Items past the stash's slots (`overflow`): still the player's.
+  const overflowRaw = isObj(raw.stash) ? raw.stash.overflow ?? (isObj(raw.stash.data) ? raw.stash.data.overflow : undefined) : undefined;
+  const overflow = Array.isArray(overflowRaw) ? guard("stash overflow", undefined, () => stashOf(overflowRaw, itemOf, known), () => false) ?? [] : [];
   const loadout = guard("loadout", raw.loadout, () => loadoutOf(raw.loadout, itemOf, known), (t) => t.length === 0) ?? [];
   const q = guard("quests", raw.quests, () => questsOf(raw.quests, questOf), (t) => t.done.size === 0 && t.progress.size === 0) ?? { done: new Set<string>(), progress: new Map<string, number>() };
   const stations = guard("hideout", raw.hideout, () => levelsOf(raw.hideout, ["modules", "hideoutModules", "hideout", "stations", "levels"], ["moduleId", "module_id", "stationId", "station_id", "id", "slug"], ["level", "currentLevel", "current_level", "upgradeLevel"], stationOf), (t) => t.size === 0) ?? new Map<string, number>();
   const projectPhasesDone = guard("projects", raw.projects, () => levelsOf(raw.projects, ["projects", "progress"], ["projectId", "project_id", "id", "slug"], ["completedPhases", "phasesCompleted", "phases_completed", "completed_phases", "phasesDone"], projectOf, true), (t) => t.size === 0) ?? new Map<string, number>();
+  const projectSubmitted = guard("project submissions", undefined, () => submittedOf(raw.projects, projectOf, itemOf), () => false) ?? new Map();
   const rounds = guard("rounds", raw.rounds, () => toRounds(raw.rounds, pub), (t) => t.length === 0) ?? [];
   const profile = guard("profile", raw.profile, () => profileOf(raw.profile), (t) => t === undefined);
+  const syncedAt = guard("syncedAt", undefined, () => syncedOf(raw), () => false);
 
   const user: UserData = { stash, loadout, questsDone: q.done, questProgress: q.progress, stations, projectPhasesDone, rounds };
+  if (overflow.length) user.overflow = overflow;
+  if (projectSubmitted.size) user.projectSubmitted = projectSubmitted;
+  if (syncedAt !== undefined) user.syncedAt = syncedAt;
   return profile ? { user, profile } : { user };
 }

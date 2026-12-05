@@ -150,10 +150,16 @@ export function ago(ms: number) {
   return tr(`${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} j`);
 }
 
-/** "fetched 4 min ago" / "récupéré il y a 4 min": our own fetch time (ArcTracker gives no sync time). */
+/** "fetched 4 min ago" / "récupéré il y a 4 min": our own fetch time, when ArcTracker gives no sync time. */
 export function fetchedLabel(fetchedAt: number, now: number) {
   const a = ago(now - fetchedAt);
   return a ? tr(`fetched ${a} ago`, `récupéré il y a ${a}`) : tr("fetched just now", "récupéré à l'instant");
+}
+
+/** "synced 4 min ago" / "synchronisé il y a 4 min": when ArcTracker last synced the account from the game. */
+export function syncedLabel(syncedAt: number, now: number) {
+  const a = ago(now - syncedAt);
+  return a ? tr(`synced ${a} ago`, `synchronisé il y a ${a}`) : tr("synced just now", "synchronisé à l'instant");
 }
 
 /** 12 345 / 12,345 */
@@ -175,12 +181,16 @@ const MAP_ALIASES: Record<string, string> = {
   "the-blue-gate": "blue-gate",
 };
 
-/** A map as the API names it (`stella_montis`, `dam`, "The Blue Gate"…) in the Edge's language. */
-export function mapName(slug: string | undefined): string {
-  if (!slug) return "";
+/**
+ * A map as the API names it (`stella_montis`, `the-spaceport`, "The Blue Gate"…) in the Edge's language. A map we
+ * don't know: the API's own display name (`label`) if it gave one, else the slug made readable.
+ */
+export function mapName(slug: string | undefined, label?: string): string {
+  if (!slug) return label ?? "";
   const key = slug.trim().toLowerCase().replace(/[\s_]+/g, "-");
   const known = MAPS[key] ?? MAPS[MAP_ALIASES[key] ?? ""];
   if (known) return txt(known);
+  if (label) return label;
   // Unknown map: "new_map" → "New Map".
   return slug
     .replace(/[_-]+/g, " ")

@@ -17,14 +17,16 @@ export interface NeededItem extends ItemRef { need: number; have: number; reason
 /** `spare` (keep only): how many the stash holds beyond every remaining need, which can go. */
 export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qty: number; sell: number; materials: number; stackValue: number; spare?: number }
 export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; steps: { text: Text; done: boolean }[]; rewards: (ItemRef & { qty: number })[] }
-export interface RaidRow { id: string; map: string; at: number; durationS?: number; outcome: "extracted" | "died" | "unknown"; killedBy?: string; profit?: number; value?: number; xp?: number; kills?: number; damage?: number; loot: (ItemRef & { qty: number })[] }
+/** `map`: the API's slug ("the-spaceport"); `mapLabel`: its display name when it gives one ("Spaceport"). */
+export interface RaidRow { id: string; map: string; mapLabel?: string; at: number; durationS?: number; outcome: "extracted" | "died" | "unknown"; killedBy?: string; profit?: number; value?: number; xp?: number; kills?: number; arcKills?: number; playerKills?: number; damage?: number; loot: (ItemRef & { qty: number })[] }
 export interface StationRow { id: string; name: Text; level: number; max: number }
-/** `map`: the raid's map slug (raid pop-ups), which the Edge names in its language; `text` is the fallback. */
-export interface FlarePopup { key: string; kind: "quest-step" | "quest-ready" | "station" | "raid"; text: Text; map?: string }
+/** `map`: the raid's map slug (raid pop-ups), which the Edge names in its language; `mapLabel`, `text`: fallbacks. */
+export interface FlarePopup { key: string; kind: "quest-step" | "quest-ready" | "station" | "raid"; text: Text; map?: string; mapLabel?: string }
 export type FlareSetup = "keys-missing" | "keys-invalid" | "app-key-rejected" | "user-key-rejected" | "scope-missing" | "ok";
 export interface FlareState {
   setup: FlareSetup; setupDetail?: Text; missingScopes?: string[];
-  fetchedAt?: number; error?: string; retryAt?: number;
+  /** `syncedAt`: when ArcTracker last synced the account from the game (ms), when the API says. */
+  fetchedAt?: number; syncedAt?: number; error?: string; retryAt?: number;
   profile?: { name: string; level: number };
   counters?: { ready: number; quests: number; toFind: number; toFindItems: number; stash: number; stashValue: number };
   needed: NeededItem[]; owned: NeededItem[]; verdicts: Verdict[]; quests: QuestRow[]; completedQuests: number;
@@ -91,6 +93,8 @@ export interface PublicData {
 
 export interface UserData {
   stash: { itemId: string; qty: number }[];
+  /** Items past the stash's slots: owned, not counted in the stash's size. */
+  overflow?: { itemId: string; qty: number }[];
   loadout: { itemId: string; qty: number }[];
   questsDone: Set<string>;
   /** questId -> number of objectives done. */
@@ -99,5 +103,9 @@ export interface UserData {
   stations: Map<string, number>;
   /** projectId -> number of phases done. */
   projectPhasesDone: Map<string, number>;
+  /** projectId -> its first phase not done and what is already handed in for it (itemId -> quantity). */
+  projectSubmitted?: Map<string, { phase: number; items: Map<string, number> }>;
   rounds: RaidRow[];
+  /** When ArcTracker last synced the account (ms). */
+  syncedAt?: number;
 }

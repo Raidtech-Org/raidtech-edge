@@ -12,7 +12,7 @@ import { Quests } from "./pages/Quests.tsx";
 import { Raids } from "./pages/Raids.tsx";
 import { SellRecycle } from "./pages/SellRecycle.tsx";
 import { SetupPage } from "./SetupPage.tsx";
-import { clock, fetchedLabel, flareRequest, loadFlare, useFlare } from "./store.ts";
+import { clock, fetchedLabel, flareRequest, loadFlare, syncedLabel, useFlare } from "./store.ts";
 import type { FlareState } from "./types.ts";
 import "./flaresync.css";
 
@@ -47,15 +47,18 @@ const RefreshIcon = () => (
   </Svg>
 );
 
-/** "fetched X ago" (or the error): the only part that follows the clock, so it alone re-renders every 15 s. */
+/** "synced X ago" (else "fetched X ago", or the error): the only part that follows the clock, so it alone re-renders every 15 s. */
 function Freshness({ s }: { s: FlareState }) {
   useLang();
   useNow(15_000);
+  // Date.now(), not the tick: it may be up to 15 s old, and a fresh state would read "1 h" for 2 h.
   const status = s.error
     ? tr(`Not updated: ${s.error}`, `Pas à jour : ${s.error}`)
-    : s.fetchedAt
-      ? fetchedLabel(s.fetchedAt, Date.now()) // the tick may be up to 15 s old: a fresh state would read "1 h" for 2 h
-      : tr("Fetching your account…", "Récupération de ton compte…");
+    : s.syncedAt
+      ? syncedLabel(s.syncedAt, Date.now())
+      : s.fetchedAt
+        ? fetchedLabel(s.fetchedAt, Date.now())
+        : tr("Fetching your account…", "Récupération de ton compte…");
   return <span class={`ar-updated${s.error ? " error" : ""}`}>{status}</span>;
 }
 

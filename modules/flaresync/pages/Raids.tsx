@@ -17,12 +17,14 @@ export function Outcome({ r }: { r: RaidRow }) {
   return t ? <span class={`fs-tag ${r.outcome === "extracted" ? "green" : "red"}`}>{t}</span> : null;
 }
 
-type StatKey = "profit" | "value" | "xp" | "kills" | "damage" | "durationS";
+type StatKey = "profit" | "value" | "xp" | "kills" | "arcKills" | "playerKills" | "damage" | "durationS";
 const LABEL: Record<StatKey, () => string> = {
   profit: () => tr("Profit", "Profit"),
   value: () => tr("Value brought back", "Valeur ramenée"),
   xp: () => tr("XP", "XP"),
   kills: () => tr("Kills", "Éliminations"),
+  arcKills: () => tr("ARC destroyed", "ARC détruits"),
+  playerKills: () => tr("Raiders eliminated", "Raiders éliminés"),
   damage: () => tr("Damage", "Dégâts"),
   durationS: () => tr("Duration", "Durée"),
 };
@@ -53,11 +55,11 @@ function Detail({ r }: { r: RaidRow }) {
   return (
     <section class="fs-card fs-raid-detail">
       <div class={`fs-banner ${r.outcome === "extracted" ? "green" : r.outcome === "died" ? "red" : ""}`}>
-        <strong>{mapName(r.map)}</strong>
+        <strong>{mapName(r.map, r.mapLabel)}</strong>
         {t && <span>{t}</span>}
         <small>{when(r.at)}</small>
       </div>
-      <RaidStats r={r} keys={["profit", "value", "xp", "kills", "damage", "durationS"]} />
+      <RaidStats r={r} keys={["profit", "value", "xp", "kills", "arcKills", "playerKills", "damage", "durationS"]} />
       <h4 class="fs-sub">{tr("Loot", "Butin")}</h4>
       {r.loot.length ? (
         <ul class="fs-loot">
@@ -89,6 +91,7 @@ export function Raids({ s }: { s: FlareState }) {
   const withProfit = s.raids.filter((r) => has(r.profit));
   const sum = s.raidSummary;
   const perMap = Object.entries(sum?.perMap ?? {}).sort((a, b) => b[1] - a[1]);
+  const labels = new Map(s.raids.filter((r) => r.mapLabel).map((r) => [r.map, r.mapLabel]));
 
   return (
     <div class="fs-raids">
@@ -118,7 +121,7 @@ export function Raids({ s }: { s: FlareState }) {
             <div class="fs-maps">
               {perMap.map(([m, n]) => (
                 <span key={m} class="fs-chip static">
-                  {mapName(m)}
+                  {mapName(m, labels.get(m))}
                   <em>{num(n)}</em>
                 </span>
               ))}
@@ -134,7 +137,7 @@ export function Raids({ s }: { s: FlareState }) {
             <li key={r.id}>
               <button class={`fs-raid${r.id === sel.id ? " on" : ""}`} onClick={() => pick(r.id)}>
                 <span class="fs-raid-where">
-                  <strong>{mapName(r.map)}</strong>
+                  <strong>{mapName(r.map, r.mapLabel)}</strong>
                   <small>{[when(r.at), has(r.durationS) ? duration(r.durationS) : ""].filter(Boolean).join(" · ")}</small>
                 </span>
                 <Outcome r={r} />

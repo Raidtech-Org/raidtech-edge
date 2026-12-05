@@ -4,9 +4,12 @@ import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { currentPopup, dropPopup, mapName, txt, useFlare, useLite } from "./store.ts";
 import type { FlarePopup } from "./types.ts";
 
-/** A raid pop-up names its map in the Edge's language ("stella_montis" → "Stella Montis"); others use the hub's text. */
-const popupText = (p: FlarePopup) =>
-  p.kind === "raid" && p.map ? tr(`New raid on ${mapName(p.map)}`, `Nouveau raid sur ${mapName(p.map)}`) : txt(p.text);
+/** A raid pop-up names its map in the Edge's language ("the-spaceport" → "Port spatial"); others use the hub's text. */
+const popupText = (p: FlarePopup) => {
+  if (p.kind !== "raid" || !p.map) return txt(p.text);
+  const m = mapName(p.map, p.mapLabel);
+  return tr(`New raid on ${m}`, `Nouveau raid sur ${m}`);
+};
 
 const KIND: Record<FlarePopup["kind"], () => string> = {
   "quest-step": () => tr("Quest progress", "Quête avancée"),
