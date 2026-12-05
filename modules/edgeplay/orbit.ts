@@ -110,25 +110,25 @@ export function pointAt(plan: OrbitPlan, u: number): [number, number] {
 }
 
 /**
- * Arc length (from the gate, clockwise, in [0, length)) of the orbit point in the direction of (x, y) seen from the
- * ellipse's centre: where a finger at (x, y) sits along the orbit. The centre itself gives 0.
+ * Arc length (from the gate, clockwise, in [0, length)) of the orbit point nearest to (x, y): where a finger at (x, y)
+ * grabs the orbit. Garbage gives 0.
  */
-export function arcAt(plan: OrbitPlan, x: number, y: number): number {
-  const { cum, length } = tableOf(plan);
-  const e = plan.ellipse;
-  if (!(length > 0) || !(e.rx > 0) || !(e.ry > 0)) return 0;
-  const dx = (x - e.cx) / e.rx;
-  const dy = (y - e.cy) / e.ry;
-  if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return 0;
-  // Samples are evenly spaced in the ellipse parameter t, starting at t = π/2 (the bottom).
-  let s = ((Math.atan2(dy, dx) - Math.PI / 2) / (2 * Math.PI)) % 1;
-  if (s < 0) s += 1;
-  const f = s * SAMPLES;
-  const i = Math.min(SAMPLES - 1, Math.floor(f));
-  const v = cum[i]! + (cum[i + 1]! - cum[i]!) * (f - i);
-  return v >= length ? 0 : v;
+export function nearestArc(plan: OrbitPlan, x: number, y: number): number {
+  // A plan with no orbit (fallback) has length 0.
+  if (!(plan.length > 0)) return 0;
+  const { cum, xs, ys, length } = tableOf(plan);
+  if (!(length > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return 0;
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < SAMPLES; i++) {
+    const d = (xs[i]! - x) ** 2 + (ys[i]! - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return cum[best]!;
 }
-
 function plateRect(x: number, y: number, size: number, labelW: number, labelH: number, gap: number, m: number): Rect {
   const half = Math.max(size, labelW) / 2;
   return { x0: x - half - m, x1: x + half + m, y0: y - size / 2 - m, y1: y + size / 2 + gap + labelH + m };

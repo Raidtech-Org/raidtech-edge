@@ -12,7 +12,7 @@ export const TURN_BTN = 64;
 /** Longest glide (ms): momentum and settle in one decelerating move that lands on a place. */
 export const GLIDE_MS = 400;
 /** A flick never carries the orbit further than this many places. */
-export const MAX_THROW = 12;
+export const MAX_THROW = 8;
 
 /**
  * The games around the centre, in their order on the orbit. Keeps the previous order for games still there (so a swap
@@ -72,6 +72,19 @@ export function arcDelta(from: number, to: number, length: number): number {
   if (d > length / 2) d -= length;
   else if (d <= -length / 2) d += length;
   return d;
+}
+
+/**
+ * The finger moved (dx, dy) px while holding the orbit at arc `u`: the arc it carries the orbit along (clockwise > 0) is
+ * that movement projected on the orbit's direction at `u`. Never more than the finger moved, wherever the finger is
+ * (across the centre game too), so the moons follow the finger and never spin ahead of it.
+ */
+export function dragArc(plan: OrbitPlan, u: number, dx: number, dy: number): number {
+  if (!(plan.length > 0) || !Number.isFinite(dx) || !Number.isFinite(dy)) return 0;
+  const [x0, y0] = pointAt(plan, u - 1);
+  const [x1, y1] = pointAt(plan, u + 1);
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  return len > 0 ? (dx * (x1 - x0) + dy * (y1 - y0)) / len : 0;
 }
 
 /** The finger moved the orbit `du` px of arc clockwise: moons follow it, so the offset goes back by du / spacing. */

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arcAt, centerRect, moonRect, overlap, placeMoons, planOrbit, pointAt } from "../../../modules/edgeplay/orbit.ts";
+import { centerRect, moonRect, overlap, placeMoons, planOrbit, pointAt, nearestArc } from "../../../modules/edgeplay/orbit.ts";
 import {
   arcDelta,
+  dragArc,
   dragPlaces,
   GLIDE_MS,
   glideAt,
@@ -30,37 +31,61 @@ const SIZES: [number, number][] = [
   [900, 360],
 ];
 
-test("arcAt: the finger on an orbit point reads that point's arc length", () => {
+test("nearestArc: a finger on (or just off) the orbit grabs that place", () => {
   for (const [w, h] of SIZES) {
     const plan = planOrbit(w, h);
     if (plan.fallback) continue;
+    const e = plan.ellipse;
     for (let k = 0; k < 40; k++) {
       const u = (plan.length * k) / 40;
       const [x, y] = pointAt(plan, u);
-      const got = arcAt(plan, x, y);
-      const d = Math.abs(arcDelta(u, got, plan.length));
-      assert.ok(d < 1, `${w}x${h} u=${u} read ${got}`);
-      // Further out along the same direction reads the same place.
-      const e = plan.ellipse;
-      const far = arcAt(plan, e.cx + (x - e.cx) * 1.7, e.cy + (y - e.cy) * 1.7);
-      assert.ok(Math.abs(arcDelta(u, far, plan.length)) < 1);
+      assert.ok(Math.abs(arcDelta(u, nearestArc(plan, x, y), plan.length)) < 3, `${w}x${h} u=${u}`);
+      // A few px outside the orbit, away from its centre.
+      const n = Math.hypot(x - e.cx, y - e.cy) || 1;
+      const off = nearestArc(plan, x + ((x - e.cx) / n) * 6, y + ((y - e.cy) / n) * 6);
+      assert.ok(Math.abs(arcDelta(u, off, plan.length)) < 12, `${w}x${h} u=${u} off`);
     }
-    assert.equal(arcAt(plan, plan.ellipse.cx, plan.ellipse.cy), 0);
-    assert.equal(arcAt(plan, Number.NaN, 3), 0);
+    assert.equal(nearestArc(plan, Number.NaN, 3), 0);
   }
-  assert.equal(arcAt(planOrbit(0, 0), 10, 10), 0);
+  assert.equal(nearestArc(planOrbit(0, 0), 10, 10), 0);
 });
 
-test("arcAt: clockwise on screen grows the arc (the gate is at the bottom)", () => {
-  const plan = planOrbit(2560, 620);
+/** Feeds a straight finger move of `steps` x (sx, sy) px from (x, y) the way Moons does; returns the arc carried. */
+function swipe(plan: ReturnType<typeof planOrbit>, x: number, y: number, sx: number, sy: number, steps: number): number {
+  let u = nearestArc(plan, x, y);
+  let total = 0;
+  for (let i = 0; i < steps; i++) {
+    const du = dragArc(plan, u, sx, sy);
+    u = (u + du) % plan.length;
+    total += du;
+  }
+  return total;
+}
+
+test("a swipe across the centre game moves the orbit by the finger's travel, not half an orbit", () => {
+  for (const [w, h] of [[2560, 720], [2371, 560], [1280, 560], [720, 2560], [639, 2214]] as [number, number][]) {
+    const plan = planOrbit(w, h);
+    if (plan.fallback) continue;
+    const c = plan.center;
+    const spacing = placeSpacing(plan, 200);
+    // 150 px through the centre game: horizontal, vertical and diagonal, both ways, in 10 px moves.
+    for (const [sx, sy] of [[10, 0], [-10, 0], [0, 10], [0, -10], [7, 7], [-7, 7]] as [number, number][]) {
+      const moved = swipe(plan, c.x - sx * 7.5, c.y - sy * 7.5, sx, sy, 15);
+      assert.ok(Math.abs(moved) <= 150 + 1e-6, `${w}x${h} (${sx},${sy}): ${moved} px of arc`);
+      assert.ok(Math.abs(moved) / spacing < 2, `${w}x${h} (${sx},${sy}): ${moved / spacing} places`);
+    }
+  }
+});
+
+test("dragging along the orbit carries it 1:1", () => {
+  const plan = planOrbit(2560, 720);
+  // Along the top, left to right, is clockwise on screen: the arc grows by the finger's travel.
   const e = plan.ellipse;
-  const bottom = arcAt(plan, e.cx, e.cy + e.ry);
-  const left = arcAt(plan, e.cx - e.rx, e.cy);
-  const top = arcAt(plan, e.cx, e.cy - e.ry);
-  assert.ok(Math.min(bottom, plan.length - bottom) < 1);
-  assert.ok(left > 0 && left < top);
+  const moved = swipe(plan, e.cx - 100, e.cy - e.ry, 10, 0, 20);
+  assert.ok(Math.abs(moved - 200) < 2, `${moved}`);
+  assert.equal(dragArc(plan, 0, Number.NaN, 1), 0);
+  assert.equal(dragArc(planOrbit(0, 0), 0, 5, 5), 0);
 });
-
 test("ring order: list order without the centre, kept across updates", () => {
   const ids = ["a", "b", "c", "d", "e"];
   assert.deepEqual(ringOrder(ids, "a"), ["b", "c", "d", "e"]);

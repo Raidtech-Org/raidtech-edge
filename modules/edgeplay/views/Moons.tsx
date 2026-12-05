@@ -5,12 +5,12 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HUB_HTTP } from "../../../apps/widget/src/hub.ts";
 import { tr } from "../../../apps/widget/src/i18n.ts";
-import { arcAt, placeMoons, planOrbit, pointAt } from "../orbit.ts";
+import { nearestArc, placeMoons, planOrbit, pointAt } from "../orbit.ts";
 import type { GameView } from "../types.ts";
 import { pickSelected } from "../viewlogic.ts";
 import { List } from "./List.tsx";
 import {
-  arcDelta,
+  dragArc,
   dragPlaces,
   glideAt,
   glideMs,
@@ -54,10 +54,10 @@ interface Drag {
   id: number;
   x0: number;
   y0: number;
-  left: number;
-  top: number;
-  /** Arc length under the finger at the last reading. */
+  /** Where the finger holds the orbit (arc length) and its last position (client px). */
   u: number;
+  px: number;
+  py: number;
   /** Past the tap slop: the orbit follows the finger (and the click it ends with is swallowed). */
   on: boolean;
   /** The finger caught a glide: it must settle even if this turns out to be a tap. */
@@ -178,6 +178,8 @@ export function Moons(props: ViewProps) {
     ? {
         onPointerDown: (e: PointerEvent) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
+          // The rotate buttons are not a grab: pressing one must not catch the glide it is adding a step to.
+          if ((e.target as Element | null)?.closest?.(".ep-turn")) return;
           const el = ref.current;
           if (!el || !plan) return;
           dragged.current = false;
@@ -190,9 +192,9 @@ export function Moons(props: ViewProps) {
             id: e.pointerId,
             x0: e.clientX,
             y0: e.clientY,
-            left: r.left,
-            top: r.top,
-            u: arcAt(plan, e.clientX - r.left, e.clientY - r.top),
+            u: nearestArc(plan, e.clientX - r.left, e.clientY - r.top),
+            px: e.clientX,
+            py: e.clientY,
             on: false,
             caught,
             samples: [{ t: now, offset: memory.offset ?? 0 }],
@@ -214,9 +216,11 @@ export function Moons(props: ViewProps) {
               /* the pointer is already gone */
             }
           }
-          const u = arcAt(plan, e.clientX - d.left, e.clientY - d.top);
-          memory.offset = (memory.offset ?? 0) + dragPlaces(arcDelta(d.u, u, plan.length), spacing);
-          d.u = u;
+          const du = dragArc(plan, d.u, e.clientX - d.px, e.clientY - d.py);
+          d.px = e.clientX;
+          d.py = e.clientY;
+          d.u = (d.u + du) % plan.length;
+          memory.offset = (memory.offset ?? 0) + dragPlaces(du, spacing);
           d.samples.push({ t: performance.now(), offset: memory.offset });
           if (d.samples.length > 16) d.samples.shift();
           redraw((x) => x + 1);
