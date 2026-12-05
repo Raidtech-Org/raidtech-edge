@@ -5,12 +5,12 @@ import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { GameView } from "../types.ts";
 import { Banner } from "./banner.tsx";
 import { gridLayout } from "./gridlayout.ts";
-import { Badges, SessionClock } from "./parts.tsx";
+import { Badges, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
 function Tile({ game, index, running, since, onOpen }: { game: GameView; index: number; running: boolean; since: number; onOpen(): void }) {
   return (
-    <button class={`ep-gtile ep-in ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
+    <button class={`ep-gtile${inClass(index)} ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
       <span class="ep-cover">
         <Banner game={game} src={game.header} />
         <Badges game={game} />

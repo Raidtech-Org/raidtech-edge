@@ -71,7 +71,7 @@ export function GameSheet({ game, running, calm, onBack }: { game: GameView; run
           {live && (
             <span class="ep-live">
               <i class="ep-dot" />
-              {tr("Running", "En cours")} · {formatClock(now - live.since)}
+              {tr("Playing", "En jeu")} · {formatClock(now - live.since)}
             </span>
           )}
           <button class={`ep-play${live ? " front" : ""}`} onClick={() => play(game)} disabled={busy}>

@@ -4,7 +4,7 @@ import { getLang, tr } from "../../../apps/widget/src/i18n.ts";
 import { PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatAgo, formatDuration, formatSize } from "../format.ts";
 import type { GameView } from "../types.ts";
-import { Badges, Cover, SessionClock } from "./parts.tsx";
+import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
 function Line({ game, index, running, since, busy, onOpen, onPlay }: { game: GameView; index: number; running: boolean; since: number; busy: boolean; onOpen(): void; onPlay(): void }) {
@@ -14,7 +14,7 @@ function Line({ game, index, running, since, busy, onOpen, onPlay }: { game: Gam
   const size = game.sizeOnDisk > 0 ? formatSize(game.sizeOnDisk, lang) : "—";
   const live = tr("Playing", "En jeu");
   return (
-    <div class={`ep-line ep-in${running ? " running" : ""}`} style={{ "--i": index }}>
+    <div class={`ep-line${inClass(index)}${running ? " running" : ""}`} style={{ "--i": index }}>
       <button class="ep-line-main" onClick={onOpen} aria-label={game.name}>
         <span class="ep-line-cover">
           <span class="ep-cover">

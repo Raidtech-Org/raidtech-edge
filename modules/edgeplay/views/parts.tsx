@@ -7,6 +7,9 @@ import { DownloadIcon, StarIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatClock } from "../format.ts";
 import type { GameView } from "../types.ts";
 
+/** The library's arrival stagger is for the first screenful: later items just appear (no hundreds of animations). */
+export const inClass = (i: number) => (i < 16 ? " ep-in" : "");
+
 /** A deep, stable tint per game for its letter tile. */
 export function tint(name: string) {
   let h = 0;

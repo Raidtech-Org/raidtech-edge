@@ -5,7 +5,7 @@ import { tr } from "../../../apps/widget/src/i18n.ts";
 import { FileIcon, PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
-import { Badges, Cover, SessionClock } from "./parts.tsx";
+import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
 /** The cartridge: grip ridges, the cover as its label, the name under it, contacts at the bottom. */
@@ -71,7 +71,7 @@ export function Cartridges({ games, running, memory, open, play, busy }: ViewPro
         {games.map((g, i) => (
           <button
             key={g.id}
-            class={`ep-rack-item ep-in ep-press${running?.id === g.id ? " running" : ""}${g.id === inSlot?.id ? " seated" : ""}`}
+            class={`ep-rack-item${inClass(i)} ep-press${running?.id === g.id ? " running" : ""}${g.id === inSlot?.id ? " seated" : ""}`}
             style={{ "--i": i }}
             aria-label={g.name}
             aria-pressed={g.id === inSlot?.id}
@@ -99,7 +99,7 @@ export function Cartridges({ games, running, memory, open, play, busy }: ViewPro
               <span class="ep-cinfo-facts">
                 {isRun ? (
                   <>
-                    <i class="ep-dot" /> {tr("Running", "En cours")} · <SessionClock since={running?.since ?? 0} />
+                    <i class="ep-dot" /> {tr("Playing", "En jeu")} · <SessionClock since={running?.since ?? 0} />
                   </>
                 ) : (
                   `${tr("Playtime", "Temps de jeu")} · ${played}`

@@ -84,7 +84,7 @@ export function Dock({ game, running, since, busy, onPlay, class: cls, style }: 
       <span class="ep-dock-facts">
         {running ? (
           <>
-            <i class="ep-dot" /> {tr("Running", "En cours")} · <SessionClock since={since} />
+            <i class="ep-dot" /> {tr("Playing", "En jeu")} · <SessionClock since={since} />
           </>
         ) : (
           `${tr("Playtime", "Temps de jeu")} · ${played}`

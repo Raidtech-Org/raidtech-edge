@@ -7,12 +7,12 @@ import { PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatAgo, formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
 import { Banner } from "./banner.tsx";
-import { Badges, Cover, SessionClock } from "./parts.tsx";
+import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
 function SmallTile({ game, index, running, since, onOpen }: { game: GameView; index: number; running: boolean; since: number; onOpen(): void }) {
   return (
-    <button class={`ep-ftile ep-in ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
+    <button class={`ep-ftile${inClass(index)} ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
       <span class="ep-cover">
         <Cover game={game} />
         <Badges game={game} />
@@ -36,7 +36,7 @@ function Hero({ game, running, since, busy, onOpen, onPlay }: { game: GameView; 
     <div class={`ep-feat-hero ep-in${running ? " running" : ""}`} style={{ "--i": 0 }}>
       <button class="ep-feat-art" onClick={onOpen} aria-label={game.name}>
         <span class="ep-cover">
-          <Banner game={game} src={game.hero ?? game.header} />
+          <Banner game={game} src={[game.hero, game.header]} />
           <Badges game={game} />
         </span>
       </button>
@@ -60,7 +60,7 @@ function Hero({ game, running, since, busy, onOpen, onPlay }: { game: GameView; 
           {running && (
             <span class="ep-live">
               <i class="ep-dot" />
-              {tr("Running", "En cours")} · <SessionClock since={since} />
+              {tr("Playing", "En jeu")} · <SessionClock since={since} />
             </span>
           )}
           <button class={`ep-play ep-feat-play${running ? " front" : ""}`} onClick={onPlay} disabled={busy}>

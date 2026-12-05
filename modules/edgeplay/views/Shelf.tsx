@@ -2,12 +2,12 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { GameView } from "../types.ts";
-import { Badges, Cover, SessionClock } from "./parts.tsx";
+import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
 function Tile({ game, index, running, since, onOpen }: { game: GameView; index: number; running: boolean; since: number; onOpen(): void }) {
   return (
-    <button class={`ep-tile ep-in ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
+    <button class={`ep-tile${inClass(index)} ep-press${running ? " running" : ""}`} style={{ "--i": index }} onClick={onOpen} aria-label={game.name}>
       <span class="ep-cover">
         <Cover game={game} />
         <Badges game={game} />

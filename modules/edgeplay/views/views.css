@@ -30,6 +30,16 @@
     transform: translateY(14px) scale(0.97);
   }
 }
+/* The moons only fade and shrink in (never past their box, never shifted). */
+.ep-arrive .ep-moon-btn.ep-in {
+  animation-name: ep-arrive-moon;
+}
+@keyframes ep-arrive-moon {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
 /* A pressed game dips (state feedback: a transition, kept when calm). */
 .ep-press {
   transition: transform 0.15s;
@@ -961,6 +971,7 @@
   align-items: center;
   min-width: 0;
   max-width: 100%;
+  padding: 0;
 }
 .ep-moon-disc {
   flex: none;

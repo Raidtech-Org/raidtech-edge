@@ -32,13 +32,18 @@ import { Badges, Cover, SessionClock } from "./parts.tsx";
 import { TAP_SLOP } from "./stepmath.ts";
 import type { ViewProps } from "./types.ts";
 
-/** The game's hero cropped to the disc, else its cover, else the letter tile. */
-function MoonArt({ game }: { game: GameView }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [game.hero]);
-  if (game.hero && !broken)
-    return <img class="ep-cover-img" src={HUB_HTTP + game.hero} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} />;
-  return <Cover game={game} small />;
+/**
+ * The art cropped to the disc: the centre game its hero, an orbit moon (a small disc that glides) its header, then its
+ * cover, else the letter tile. A broken file falls to the next one.
+ */
+function MoonArt({ game, big }: { game: GameView; big?: boolean }) {
+  const list = (big ? [game.hero, game.header, game.cover] : [game.header, game.cover]).filter((s): s is string => !!s);
+  const [failed, setFailed] = useState(0);
+  const key = list.join("|");
+  useEffect(() => setFailed(0), [key]);
+  const src = list[failed];
+  if (src) return <img class="ep-cover-img" src={HUB_HTTP + src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed((n) => n + 1)} />;
+  return <Cover game={{ ...game, cover: undefined }} small />;
 }
 
 function TurnIcon({ back }: { back: boolean }) {
@@ -227,6 +232,10 @@ export function Moons(props: ViewProps) {
         },
         onPointerUp: (e: PointerEvent) => finish(e, true),
         onPointerCancel: (e: PointerEvent) => finish(e, false),
+        // A finger that caught a glide and slid off before the slop never started a drag: settle on a place anyway.
+        onPointerLeave: (e: PointerEvent) => {
+          if (drag.current && !drag.current.on) finish(e, false);
+        },
         onLostPointerCapture: (e: PointerEvent) => finish(e, false),
         // A drag must not swap a moon or open the centre. Keyboard clicks (detail 0) are never a drag's.
         onClickCapture: (e: MouseEvent) => {
@@ -322,7 +331,7 @@ export function Moons(props: ViewProps) {
           <button key={centre.id} class={`ep-moon-btn ep-press${intro ? " ep-in" : ""}${pop(centre.id)}`} aria-label={centre.name} onClick={() => open(centre.id)}>
             <span class="ep-moon-core" style={{ width: `${c.size}px`, height: `${c.size}px` }}>
               <span class="ep-cover ep-moon-disc">
-                <MoonArt game={centre} />
+                <MoonArt game={centre} big />
                 {isRun(centre) && (
                   <span class="ep-playing">
                     <i class="ep-dot" />
