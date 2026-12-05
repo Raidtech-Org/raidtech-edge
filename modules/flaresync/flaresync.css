@@ -1173,6 +1173,11 @@ html.lite .fs-img {
   animation-name: fs-isl-fade;
   animation-duration: 0.3s;
 }
+/* RaiderFlare's animations off (or Lite): no fade either. */
+.ar-calm .ar-top .fs-isl,
+.ar-top .fs-isl.fs-calm {
+  animation: none;
+}
 @keyframes fs-isl-fade {
   from {
     opacity: 0;

@@ -103,6 +103,7 @@ const seen = new Set<string>();
 const popups = createPopupQueue({
   ms: POPUP_MS,
   max: MAX_QUEUE,
+  maxAgeMs: FRESH_MS,
   timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (h) => window.clearTimeout(h as number), now: () => Date.now() },
   onChange: emit,
 });

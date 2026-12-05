@@ -125,7 +125,12 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
       );
     const hints: AddonHint[] = [{ icon: <RefreshIcon />, label: tr("Try again", "Réessayer"), onPress: retryFlare }];
     return (
-      <Frame hints={hints} right={<span class="ar-updated error">{tr("FlareSync is not running", "FlareSync ne tourne pas")}</span>}>
+      <Frame hints={hints} right={
+          <span class="ar-updated error">
+            {problem === "not-running" ? tr("FlareSync is not running", "FlareSync ne tourne pas") : tr("FlareSync does not answer", "FlareSync ne répond pas")}
+          </span>
+        }
+      >
         <div class="fs fs-center">
           <div class="fs-down" role="alert">
             <strong>

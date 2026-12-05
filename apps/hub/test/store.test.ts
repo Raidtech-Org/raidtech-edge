@@ -296,23 +296,70 @@ test("uninstalling the parent removes its add-ons", async () => {
   }
 });
 
-test("the parent uninstalled while its add-on downloads: the add-on does not land alone", async () => {
+test("the parent cannot be uninstalled while its add-on installs; afterwards it takes the add-on along, data kept", async () => {
   const s = await addonSetup();
   try {
     s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
     await s.call("check");
     await s.installed("parent", "1.1.0");
+    fs.mkdirSync(path.join(s.dataDir, "addon"), { recursive: true });
+    fs.writeFileSync(path.join(s.dataDir, "addon", "config.json"), "{}");
     const release = s.gh.hold("addon");
     await s.call("install", "addon");
     await until(() => s.st.state().jobs!.some((j) => j.id === "addon" && j.phase === "downloading"));
-    await s.call("uninstall", "parent");
+    await assert.rejects(s.call("uninstall", "parent"), /Wait for Weather to finish installing/);
+    assert.ok(s.st.state().packages.some((p) => p.id === "parent"), "the parent stays");
     release();
-    await until(() => s.st.state().jobs!.some((j) => j.id === "addon" && j.phase === "error"));
-    const job = s.st.state().jobs!.find((j) => j.id === "addon")!;
-    assert.match(job.message ?? "", /parent/i);
+    await until(() => s.st.state().packages.find((p) => p.id === "addon")?.version === "1.0.0" && !s.st.state().jobs!.some((j) => j.id === "addon"));
+    // Done installing: now the parent goes, with its add-on; the add-on's data stays.
+    const after = await s.call("uninstall", "parent");
+    assert.deepEqual(after.packages.map((p) => p.id), []);
+    assert.ok(!fs.existsSync(path.join(s.dir, "addon")));
+    assert.ok(fs.existsSync(path.join(s.dataDir, "addon", "config.json")), "the add-on's data survives");
+  } finally {
+    await s.close();
+  }
+});
+
+test("while the parent is being uninstalled, its add-on cannot start installing", async () => {
+  const s = await addonSetup();
+  try {
+    s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
+    await s.call("check");
+    await s.installed("parent", "1.1.0");
+    const removing = s.call("uninstall", "parent"); // its "removing" job is set at once
+    await assert.rejects(s.call("install", "addon"), /Requires Parent/);
+    await removing;
     assert.deepEqual(s.st.state().packages.map((p) => p.id), []);
-    assert.ok(!fs.existsSync(path.join(s.dir, "addon")), "no add-on folder");
-    assert.ok(!fs.existsSync(path.join(s.dir, ".staging-addon")), "no staging folder");
+    assert.ok(!fs.existsSync(path.join(s.dir, "addon")));
+  } finally {
+    await s.close();
+  }
+});
+
+test("updating the parent and its add-on at the same time: both succeed", async () => {
+  const s = await addonSetup();
+  try {
+    s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
+    await s.call("check");
+    await s.installed("parent", "1.1.0");
+    await s.installed("addon", "1.0.0");
+    const COMMIT3 = "c".repeat(40);
+    const parent12 = s.gh.publish("parent", "1.2.0", COMMIT3, "p3", { name: "Parent" });
+    const addon101 = s.gh.publish("addon", "1.0.1", COMMIT3, "a2", { addonOf: "parent", addonOfMin: "1.1.0" });
+    s.gh.setCatalog({ schema: 1, modules: [parent12, addon101], revoked: [] });
+    await s.call("check");
+    const release = s.gh.hold("parent", "addon");
+    await s.call("install", "parent");
+    await s.call("install", "addon");
+    await until(() => s.st.state().jobs!.filter((j) => j.phase === "downloading").length === 2);
+    release();
+    await until(() => !s.st.state().jobs!.some((j) => j.phase !== "error") && s.st.state().packages.length === 2);
+    const st = s.st.state();
+    assert.deepEqual(st.jobs!.filter((j) => j.phase === "error"), [], "no failed job");
+    assert.equal(st.packages.find((p) => p.id === "parent")!.version, "1.2.0");
+    assert.equal(st.packages.find((p) => p.id === "addon")!.version, "1.0.1");
+    assert.ok(fs.existsSync(path.join(s.dir, "addon", "manifest.json")));
   } finally {
     await s.close();
   }

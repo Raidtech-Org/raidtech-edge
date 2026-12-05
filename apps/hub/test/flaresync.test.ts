@@ -985,7 +985,7 @@ const pop = (key: string): FlarePopup => ({ key, kind: "quest-step", text: { en:
 test("popup queue: no island on screen → the pop-up waits, its 6 s run only while one shows it", () => {
   const { timers, advance, running } = fakePopupTimers();
   let changes = 0;
-  const q = createPopupQueue({ ms: 6000, max: 4, timers, onChange: () => changes++ });
+  const q = createPopupQueue({ ms: 6000, max: 4, maxAgeMs: 120_000, timers, onChange: () => changes++ });
   q.add([pop("a")]);
   assert.equal(q.current()?.key, "a");
   assert.equal(running(), 0, "no island: no timer");
@@ -1008,7 +1008,7 @@ test("popup queue: no island on screen → the pop-up waits, its 6 s run only wh
 
 test("popup queue: newest first, at most 4 waiting, the next follows; drop closes at once; two islands count once each", () => {
   const { timers, advance } = fakePopupTimers();
-  const q = createPopupQueue({ ms: 6000, max: 4, timers, onChange: () => {} });
+  const q = createPopupQueue({ ms: 6000, max: 4, maxAgeMs: 120_000, timers, onChange: () => {} });
   const a = q.watch();
   const b = q.watch();
   q.add(["1", "2", "3", "4", "5", "6"].map(pop));
@@ -1024,4 +1024,28 @@ test("popup queue: newest first, at most 4 waiting, the next follows; drop close
   b();
   advance(60_000);
   assert.equal(q.current()?.key, "3", "no island left: it waits");
+});
+
+test("popup queue: pop-ups no island showed within 2 minutes are dropped unseen; one already on screen is not", () => {
+  const { timers, advance } = fakePopupTimers();
+  const q = createPopupQueue({ ms: 6000, max: 4, maxAgeMs: 120_000, timers, onChange: () => {} });
+  q.add([pop("old1"), pop("old2")]);
+  advance(60 * 60_000); // an hour on the FlareSync tab: no island
+  assert.equal(q.current(), undefined, "old news is not offered");
+  q.add([pop("fresh")]);
+  assert.equal(q.current()?.key, "fresh", "the stale ones are cleared out, the new one is in front");
+  const unwatch = q.watch();
+  advance(2000);
+  unwatch(); // seen, then hidden for long
+  advance(60 * 60_000);
+  const u1 = q.watch();
+  assert.equal(q.current()?.key, "fresh", "a pop-up already shown keeps its remaining time");
+  advance(4000);
+  assert.equal(q.current(), undefined);
+  u1();
+  // Waiting unseen for less than the limit: still shown.
+  q.add([pop("soon")]);
+  advance(90_000);
+  q.watch();
+  assert.equal(q.current()?.key, "soon");
 });
