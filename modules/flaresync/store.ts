@@ -118,7 +118,8 @@ export function startFlare() {
   hub.onStatus(() => {
     if (hub.status === "online") loadFlare();
     else {
-      inMatch = false; // no end of match from a lost connection      state = undefined;
+      inMatch = false; // no end of match from a lost connection
+      state = undefined;
       emit();
     }
   });
