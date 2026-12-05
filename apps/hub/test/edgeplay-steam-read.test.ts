@@ -126,13 +126,55 @@ test("findSteamArt finds hashed subfolder and old flat names", () => {
     const cache = path.join(root, "appcache", "librarycache");
     write(path.join(cache, "1808500", "deadbeef", "library_600x900.jpg"), "x");
     write(path.join(cache, "1808500_library_hero.jpg"), "x");
-    assert.ok(findSteamArt(root, "1808500", "library_600x900.jpg")?.endsWith("library_600x900.jpg"));
+    assert.ok(findSteamArt(root, "1808500", "cover")?.endsWith("library_600x900.jpg"));
     assert.equal(
-      findSteamArt(root, "1808500", "library_hero.jpg"),
+      findSteamArt(root, "1808500", "hero"),
       path.join(cache, "1808500_library_hero.jpg"),
     );
-    assert.equal(findSteamArt(root, "1808500", "logo.png"), undefined);
-    assert.equal(findSteamArt(root, "1", "logo.png"), undefined);
+    assert.equal(findSteamArt(root, "1808500", "logo"), undefined);
+    assert.equal(findSteamArt(root, "1", "logo"), undefined);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("findSteamArt: capsule-only cover, localized names, hero ignores blur", () => {
+  const root = tmp();
+  try {
+    const cache = path.join(root, "appcache", "librarycache");
+    write(path.join(cache, "1091500", "h1", "library_capsule.jpg"), "x");
+    write(path.join(cache, "1091500", "h1", "library_hero.jpg"), "x");
+    assert.ok(findSteamArt(root, "1091500", "cover")?.endsWith("library_capsule.jpg"));
+    assert.ok(findSteamArt(root, "1091500", "hero")?.endsWith("library_hero.jpg"));
+
+    for (const n of ["library_capsule_french.jpg", "logo_french.png", "library_header_french.jpg", "library_hero_blur_french.jpg"]) {
+      write(path.join(cache, "553850", "h2", n), "x");
+    }
+    assert.ok(findSteamArt(root, "553850", "cover")?.endsWith("library_capsule_french.jpg"));
+    assert.ok(findSteamArt(root, "553850", "logo")?.endsWith("logo_french.png"));
+    assert.equal(findSteamArt(root, "553850", "hero"), undefined);
+    write(path.join(cache, "553850", "h2", "library_hero.jpg"), "x");
+    assert.ok(findSteamArt(root, "553850", "hero")?.endsWith("library_hero.jpg"));
+
+    // Preference: library_600x900 beats library_capsule.
+    write(path.join(cache, "1091500", "h1", "library_600x900.jpg"), "x");
+    assert.ok(findSteamArt(root, "1091500", "cover")?.endsWith("library_600x900.jpg"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("readSteam: the manifest's LastPlayed wins when larger than localconfig's", async () => {
+  const root = tmp();
+  try {
+    write(path.join(root, "steamapps", "appmanifest_5.acf"), manifest("5", "Game", "Game"));
+    write(
+      path.join(root, "userdata", "7", "config", "localconfig.vdf"),
+      `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" { "5" { "Playtime" "10" "LastPlayed" "1600000000" } } } } } }`,
+    );
+    const games = await readSteam({ steamPath: root, userId: "7" });
+    assert.equal(games[0]!.lastPlayed, 1700000000 * 1000);
+    assert.equal(games[0]!.playtimeMin, 10);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

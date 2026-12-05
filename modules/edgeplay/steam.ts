@@ -18,8 +18,6 @@ export interface SteamPaths {
   userId?: string;
 }
 
-type ArtFile = "library_600x900.jpg" | "library_hero.jpg" | "logo.png";
-
 function isFile(p: string): boolean {
   try {
     return fs.statSync(p).isFile();
@@ -36,23 +34,65 @@ function readText(p: string): string | undefined {
   }
 }
 
-/** appcache\librarycache\<appid>\ (and its hash subfolders), then the old flat <appid>_<file>. */
-export function findSteamArt(steamPath: string, appid: string, file: ArtFile): string | undefined {
+type ArtKind = "cover" | "hero" | "logo";
+
+/** Accepted names per kind, best first. Localized games use suffixed names (library_capsule_french.jpg). */
+const ART_NAMES: Record<ArtKind, { exact: string[]; suffixed: RegExp }> = {
+  cover: { exact: ["library_600x900.jpg", "library_capsule.jpg"], suffixed: /^library_capsule_.+\.jpg$/i },
+  hero: { exact: ["library_hero.jpg"], suffixed: /^library_hero_(?!blur).+\.jpg$/i },
+  logo: { exact: ["logo.png"], suffixed: /^logo_.+\.png$/i },
+};
+
+interface ArtFiles {
+  cache: string;
+  appid: string;
+  files: { dir: string; name: string }[];
+}
+
+/** Lists the per-app folder and its hash subfolders once. */
+function listArt(steamPath: string, appid: string): ArtFiles {
   const cache = path.join(steamPath, "appcache", "librarycache");
-  const dir = path.join(cache, appid);
-  const direct = path.join(dir, file);
-  if (isFile(direct)) return direct;
+  const root = path.join(cache, appid);
+  const files: { dir: string; name: string }[] = [];
   try {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const nested = path.join(dir, entry.name, file);
-      if (isFile(nested)) return nested;
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      if (entry.isFile()) {
+        files.push({ dir: root, name: entry.name });
+      } else if (entry.isDirectory()) {
+        const dir = path.join(root, entry.name);
+        try {
+          for (const sub of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (sub.isFile()) files.push({ dir, name: sub.name });
+          }
+        } catch {
+          // Unreadable subfolder.
+        }
+      }
     }
   } catch {
     // No per-app folder.
   }
-  const flat = path.join(cache, `${appid}_${file}`);
-  return isFile(flat) ? flat : undefined;
+  return { cache, appid, files };
+}
+
+function pickArt(listing: ArtFiles, kind: ArtKind): string | undefined {
+  const { exact, suffixed } = ART_NAMES[kind];
+  for (const name of exact) {
+    const hit = listing.files.find((f) => f.name.toLowerCase() === name);
+    if (hit) return path.join(hit.dir, hit.name);
+  }
+  const hit = listing.files.find((f) => suffixed.test(f.name));
+  if (hit) return path.join(hit.dir, hit.name);
+  for (const name of exact) {
+    const flat = path.join(listing.cache, `${listing.appid}_${name}`);
+    if (isFile(flat)) return flat;
+  }
+  return undefined;
+}
+
+/** appcache\librarycache\<appid>\ (and its hash subfolders), then the old flat <appid>_<file>. */
+export function findSteamArt(steamPath: string, appid: string, kind: ArtKind): string | undefined {
+  return pickArt(listArt(steamPath, appid), kind);
 }
 
 function libraries(steamPath: string): string[] {
@@ -110,9 +150,10 @@ export async function readSteam(paths: SteamPaths | null): Promise<Game[]> {
       const lastPlayed = Math.max(manifest.lastPlayed ?? 0, played?.lastPlayed ?? 0);
       if (lastPlayed > 0) game.lastPlayed = lastPlayed;
       if (played?.playtimeMin !== undefined) game.playtimeMin = played.playtimeMin;
-      const cover = findSteamArt(steamPath, manifest.appid, "library_600x900.jpg");
-      const hero = findSteamArt(steamPath, manifest.appid, "library_hero.jpg");
-      const logo = findSteamArt(steamPath, manifest.appid, "logo.png");
+      const art = listArt(steamPath, manifest.appid);
+      const cover = pickArt(art, "cover");
+      const hero = pickArt(art, "hero");
+      const logo = pickArt(art, "logo");
       if (cover) game.art.cover = cover;
       if (hero) game.art.hero = hero;
       if (logo) game.art.logo = logo;
