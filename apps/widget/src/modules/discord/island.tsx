@@ -11,7 +11,7 @@ import { useHold } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
 import { POPUP_MS, dismissPopup, requestOpen, useDiscord } from "./store.ts";
-import { useAnimations } from "./themes.ts";
+import { useCalm } from "./themes.ts";
 import "./island.css";
 
 const ignore = () => {};
@@ -220,7 +220,7 @@ const EXIT_MS = 380;
  * message and event, and shrinks away into the top of the screen when there is nothing left.
  */
 export function DiscordIsland({ onOpen }: { onOpen(): void }) {
-  const [animations] = useAnimations();
+  const calm = useCalm();
   const node = useIslandView(onOpen);
   const key = node ? String(node.key) : null;
   const wrap = useRef<HTMLDivElement>(null);
@@ -248,7 +248,7 @@ export function DiscordIsland({ onOpen }: { onOpen(): void }) {
   }, [ghost]);
 
   return (
-    <div ref={wrap} class={`isl-wrap${animations ? "" : " calm"}`}>
+    <div ref={wrap} class={`isl-wrap${calm ? " calm" : ""}`}>
       {node
         ? cloneElement(node, { class: `${(node.props as { class?: string }).class ?? ""}${morph ? " morph" : ""}` })
         : ghost && <div class="island ghost" style={{ width: `${ghost.w}px`, height: `${ghost.h}px` }} aria-hidden="true" />}

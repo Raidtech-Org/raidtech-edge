@@ -10,7 +10,7 @@ import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, Soundboa
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { StreamsButton } from "./streams.tsx";
 import { dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
-import { reactiveClasses, useAnimations, useReactive, useTheme } from "./themes.ts";
+import { reactiveClasses, useCalm, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
 function Message({ title, text, children }: { title: string; text?: string; children?: preact.ComponentChildren }) {
@@ -130,7 +130,7 @@ function Ready({ state }: { state: DiscordState }) {
   const [compact] = useCompact();
   const [theme] = useTheme();
   const [reactive] = useReactive();
-  const [animations] = useAnimations();
+  const calm = useCalm();
   const [scale, setScale] = useState(() => {
     const v = loadPref<number>(SCALE, DEFAULT_SCALE);
     return SCALES.some(([s]) => s === v) ? v : DEFAULT_SCALE;
@@ -183,7 +183,7 @@ function Ready({ state }: { state: DiscordState }) {
 
   return (
     <div
-      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}${compact ? " compact" : ""}${animations ? "" : " calm"}${reactive ? ` ${reactiveClasses(state)}` : ""}`}
+      class={`discord${chatCard && !showBig ? " has-chat" : ""}${streamer ? " streamer" : ""}${compact ? " compact" : ""}${calm ? " calm" : ""}${reactive ? ` ${reactiveClasses(state)}` : ""}`}
       data-tab={mainTab}
       data-theme={theme}
       ref={root}

@@ -1,4 +1,5 @@
 import type { DiscordState } from "@raidtech/protocol";
+import * as hooks from "../../hooks.ts";
 import { useSharedPref } from "../../hooks.ts";
 
 /**
@@ -25,6 +26,14 @@ export const useTheme = () => {
 export const useReactive = () => useSharedPref("discord.reactive", true);
 /** Entrance / transition animations (off: everything appears at once; useful if the Edge lags). */
 export const useAnimations = () => useSharedPref("discord.animations", true);
+
+// The hub's Lite mode (hubs before 0.13 have no useLite: treated as off).
+const useLite: () => boolean = typeof hooks.useLite === "function" ? hooks.useLite : () => false;
+/** Calm (no animations): Animations off in the settings, or the hub's Lite mode on. */
+export const useCalm = () => {
+  const [animations] = useAnimations();
+  return useLite() || !animations;
+};
 
 /** Root classes of the reactive mode, from the call state. */
 export function reactiveClasses(state: DiscordState) {
