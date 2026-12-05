@@ -16,7 +16,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { getLang, onLangChange, tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { ACTIONS, createGameLink, type ArcAction } from "./gamelink.ts";
-import { ARC_ID, ARC_REGIONS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState } from "./types.ts";
+import { ARC_ID, ARC_REGIONS, RAID_KEYS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState, type RaidKey } from "./types.ts";
 
 const EMBARK = "https://arcraiders.com/external-api/map-conditions";
 const METAFORGE = "https://metaforge.app/api/arc-raiders/events-schedule";
@@ -56,7 +56,10 @@ interface Labels {
 interface Settings {
   region?: ArcRegion;
   favorites?: string[];
+  autoOpen?: boolean;
+  hidden?: RaidKey[];
 }
+const isRaidKey = (v: unknown): v is RaidKey => typeof v === "string" && (RAID_KEYS as readonly string[]).includes(v);
 
 /** The game's French names, every condition seen up to December 2026 (seasonal ones included). */
 const BASE_LABELS: Labels = {
@@ -187,7 +190,7 @@ const sortSlots = (s: Slot[]) => s.sort((a, b) => a.start - b.start || a.mapId.l
 
 export default function createArcRaidersModule(): HubModule {
   let ctx: ModuleContext;
-  let settings: Required<Settings> = { region: "europe", favorites: [] };
+  let settings: Required<Settings> = { region: "europe", favorites: [], autoOpen: true, hidden: [] };
   let cache: Cache | undefined;
   let labels: Labels = structuredClone(BASE_LABELS);
   let error: string | null = null;
@@ -240,6 +243,7 @@ export default function createArcRaidersModule(): HubModule {
         eventLabel,
       ),
       source: mine?.source ?? null,
+      raid: { autoOpen: settings.autoOpen, hidden: settings.hidden },
       fetchedAt: mine?.fetchedAt ?? null,
       error,
     };
@@ -351,13 +355,15 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.2.2" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.3.0" },
 
     start(context) {
       ctx = context;
       const saved = readJson<Settings>(file("settings.json"));
       if (saved) {
         if (isRegion(saved.region)) settings.region = saved.region;
+        if (typeof saved.autoOpen === "boolean") settings.autoOpen = saved.autoOpen;
+        if (Array.isArray(saved.hidden)) settings.hidden = [...new Set(saved.hidden.filter(isRaidKey))];
         if (Array.isArray(saved.favorites)) {
           // 1.0 kept maps by MetaForge's name ("map:Dam"): now by id.
           const favs = saved.favorites
@@ -409,6 +415,19 @@ export default function createArcRaidersModule(): HubModule {
           if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i > 7) throw new ModuleError(tr("unknown emote", "emote inconnue"));
           if (!game?.emote(i)) throw new ModuleError(tr("The game is not connected", "Le jeu n'est pas connecté"));
           return true;
+        }
+        case "raid-dial": {
+          const d = p.delta;
+          if (typeof d !== "number" || !Number.isInteger(d) || d < -20 || d > 20 || d === 0) throw new ModuleError(tr("invalid dial turn", "rotation invalide"));
+          if (!game?.dial(d)) throw new ModuleError(tr("The game is not connected", "Le jeu n'est pas connecté"));
+          return true;
+        }
+        case "raid-options": {
+          if (typeof p.autoOpen === "boolean") settings.autoOpen = p.autoOpen;
+          if (Array.isArray(p.hidden)) settings.hidden = [...new Set(p.hidden.filter(isRaidKey))];
+          saveSettings();
+          push();
+          return state();
         }
         case "refresh":
           await fetchSchedule();

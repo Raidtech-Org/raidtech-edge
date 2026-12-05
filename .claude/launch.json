@@ -29,6 +29,18 @@
       },
       "port": 47823,
       "url": "http://localhost:47823"
+    },
+    {
+      "name": "hub-dev-arc-fake",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],
+      "env": {
+        "RAIDTECH_HUB_PORT": "47823",
+        "RAIDTECH_EDGE_HOME": ".dev-home-2",
+        "RAIDTECH_ARC_PIPE": "\\\\.\\pipe\\arc-raiders-test"
+      },
+      "port": 47823,
+      "url": "http://localhost:47823"
     }
   ]
 }

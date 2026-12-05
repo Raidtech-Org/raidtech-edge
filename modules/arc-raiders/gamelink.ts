@@ -4,9 +4,12 @@
 import net from "node:net";
 import type { ArcRaid } from "./types.ts";
 
-const PIPE = "\\\\.\\pipe\\arc-raiders";
+/** RAIDTECH_ARC_PIPE: another pipe name, to test against a stand-in for the game. */
+const PIPE = process.env.RAIDTECH_ARC_PIPE || "\\\\.\\pipe\\arc-raiders";
 
-const T = { ActionEvent: 0x01, StatQuery: 0x02, StatStatus: 0x03, StatStatus16: 0x04, EmoteEvent: 0x05, EmoteSlot: 0x06 } as const;
+const T = { ActionEvent: 0x01, StatQuery: 0x02, StatStatus: 0x03, StatStatus16: 0x04, EmoteEvent: 0x05, EmoteSlot: 0x06, DialEvent: 0x07 } as const;
+/** The photo camera's dial: adjusts what CameraLensMode selects. */
+const DIAL_LENS = 0x01;
 
 /** Stat id → field of ArcRaid.stats. */
 const STATS: Record<number, keyof ArcRaid["stats"]> = {
@@ -27,6 +30,12 @@ const STATS: Record<number, keyof ArcRaid["stats"]> = {
   0x0f: "partyOpen",
   0x10: "proximityVoice",
   0x11: "proximityOpen",
+  0x12: "cameraActive",
+  0x13: "cameraLens",
+  0x14: "cameraAutoFocus",
+  0x15: "cameraFocal",
+  0x16: "cameraAperture",
+  0x17: "cameraFocus",
   0x18: "hud",
 };
 
@@ -40,6 +49,9 @@ export const ACTIONS = {
   "proximity-talk": 0x07,
   inventory: 0x0b,
   hud: 0x0c,
+  "camera-next": 0x08,
+  "camera-prev": 0x09,
+  "camera-autofocus": 0x0a,
 } as const;
 export type ArcAction = keyof typeof ACTIONS;
 
@@ -99,8 +111,8 @@ export function createGameLink({ onChange, log }: GameLinkOptions) {
       const value = type === T.StatStatus16 ? (p.length >= 3 ? p.readUInt16LE(1) : undefined) : p[1];
       if (value === undefined || raid.stats[key] === value) return;
       raid = { ...raid, stats: { ...raid.stats, [key]: value } };
-      // Entering / leaving a match or going down: at once, the rest a few times a second.
-      push(key === "inMatch" || key === "playerStatus");
+      // Entering / leaving a match, going down or taking the camera: at once, the rest a few times a second.
+      push(key === "inMatch" || key === "playerStatus" || key === "cameraActive");
     } else if (type === T.EmoteSlot) {
       const i = p[0]!;
       if (i > 7) return;
@@ -200,6 +212,10 @@ export function createGameLink({ onChange, log }: GameLinkOptions) {
     },
     emote(index: number) {
       return send([T.EmoteEvent, 1, index]);
+    },
+    /** Turns the camera's dial by `delta` notches (−128 to 127). */
+    dial(delta: number) {
+      return send([T.DialEvent, 2, DIAL_LENS, delta & 0xff]);
     },
   };
 }

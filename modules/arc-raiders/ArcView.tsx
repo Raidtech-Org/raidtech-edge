@@ -5,8 +5,8 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { BackIcon, GearIcon, ReloadIcon, StarIcon } from "../../apps/widget/src/icons.tsx";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
-import { RaidView } from "./RaidView.tsx";
-import { REGION_NAMES, arcRequest, clock, inRaid, span, useArc, useRaid } from "./store.ts";
+import { RaidSettings, RaidView } from "./RaidView.tsx";
+import { REGION_NAMES, arcRequest, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
 import "./arc.css";
 
@@ -223,14 +223,21 @@ type Page = "raid" | "conditions";
 export function ArcView() {
   useLang();
   const r = useRaid();
+  const s = useArc();
   const live = inRaid(r);
-  const [page, setPage] = useState<Page>(live ? "raid" : "conditions");
-  // A match starts: show the raid page by itself (the player can go back to the conditions).
-  const was = useRef(live);
+  const active = live || inCamera(r);
+  const [page, setPage] = useState<Page>(active ? "raid" : "conditions");
+  const [settings, setSettings] = useState(false);
+  // A match starts (or the camera comes out): show the raid page by itself (the player can go back to the conditions).
+  const was = useRef(active);
   useEffect(() => {
-    if (live && !was.current) setPage("raid");
-    was.current = live;
-  }, [live]);
+    takeMatchStart(); // this Edge is on screen already: nothing for the island to open
+    if (active && !was.current) {
+      setPage("raid");
+      setSettings(false);
+    }
+    was.current = active;
+  }, [active]);
 
   const pages = (
     <div class="arc-tabs arc-pages">
@@ -246,13 +253,30 @@ export function ArcView() {
 
   if (page === "conditions") return <Conditions pages={pages} />;
   const status = !r || r.link === "closed" ? tr("Game not running", "Jeu fermé") : r.link === "busy" ? tr("Link busy", "Liaison occupée") : tr("Connected to the game", "Connecté au jeu");
+  const options = s?.raid ?? { autoOpen: true, hidden: [] };
+  if (settings)
+    return (
+      <div class="arc">
+        <div class="arc-head">
+          <button class="arc-round" onClick={() => setSettings(false)} aria-label={tr("Back", "Retour")}>
+            <BackIcon />
+          </button>
+          <h1>{tr("Raid page", "Page Raid")}</h1>
+        </div>
+        <RaidSettings options={options} />
+      </div>
+    );
   return (
     <RaidView
+      hidden={options.hidden}
       header={
         <div class="arc-head">
           {pages}
-          <h1>{live ? tr("In raid", "En raid") : tr("Raid", "Raid")}</h1>
+          <h1>{live ? tr("In raid", "En raid") : inCamera(r) ? tr("Camera", "Appareil photo") : tr("Raid", "Raid")}</h1>
           <span class={`arc-status${r?.link === "open" ? " ok" : ""}`}>{status}</span>
+          <button class="arc-round" onClick={() => setSettings(true)} aria-label={tr("Raid page settings", "Réglages de la page Raid")}>
+            <GearIcon />
+          </button>
         </div>
       }
     />

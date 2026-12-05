@@ -476,7 +476,7 @@
 .raid-keys {
   grid-area: keys;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
   grid-auto-rows: 1fr;
   gap: 8px;
 }
@@ -821,4 +821,137 @@
 .raid-isl-voice svg {
   width: clamp(20px, 4cqmin, 26px);
   height: clamp(20px, 4cqmin, 26px);
+}
+
+/* Hidden keys or emotes: the rest takes the room. */
+.raid-grid.no-emotes {
+  grid-template-rows: 1fr;
+  grid-template-areas: "vitals mid keys";
+}
+.raid-grid.no-keys {
+  grid-template-columns: 1.4fr 1fr;
+  grid-template-areas:
+    "vitals mid"
+    "emotes emotes";
+}
+.raid-grid.no-keys.no-emotes {
+  grid-template-areas: "vitals mid";
+}
+
+/* Ammo: orange at a quarter of the magazine, red when empty. */
+.ammo-low .raid-ammo strong,
+.ammo-low .raid-ammo span {
+  color: #fb923c;
+}
+.ammo-empty .raid-ammo strong,
+.ammo-empty .raid-ammo span {
+  color: #f87171;
+}
+.ammo-empty .raid-ammo span {
+  font-weight: 700;
+  animation: arc-blink 1s ease-in-out infinite;
+}
+.raid-mid.ammo-low {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #fb923c 60%, transparent);
+}
+.raid-mid.ammo-empty {
+  box-shadow: inset 0 0 0 2px #ef4444;
+}
+.raid-isl-ammo strong.ammo-low {
+  color: #fb923c;
+}
+.raid-isl-ammo strong.ammo-empty {
+  color: #f87171;
+}
+
+/* Photo camera in hand. */
+.raid-camera {
+  grid-area: keys;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.raid-camera-modes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.raid-camera-mode {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.raid-camera-mode small {
+  font-size: clamp(12px, 2.4cqmin, 16px);
+}
+.raid-camera-mode strong {
+  color: var(--text);
+  font-size: clamp(18px, 4.4cqmin, 30px);
+  font-variant-numeric: tabular-nums;
+}
+.raid-camera-mode.on {
+  background: color-mix(in srgb, var(--arc-hot, #f2a93b) 20%, var(--surface-2));
+  box-shadow: inset 0 0 0 2px var(--arc-hot, #f2a93b);
+  color: var(--arc-hot, #f2a93b);
+}
+.raid-camera-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1.2fr;
+  gap: 8px;
+}
+.raid-dial {
+  border-radius: 14px;
+  background: var(--surface-2);
+  font-size: clamp(28px, 7cqmin, 48px);
+  font-weight: 700;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+}
+.raid-dial:active {
+  transform: scale(0.95);
+  background: color-mix(in srgb, var(--arc-hot, #f2a93b) 25%, var(--surface-2));
+}
+
+@container (aspect-ratio < 1) {
+  .raid-grid.no-emotes {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "vitals vitals"
+      "mid mid"
+      "keys keys";
+  }
+  .raid-grid.no-keys {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "vitals vitals"
+      "mid mid"
+      "emotes emotes";
+  }
+  .raid-grid.no-keys.no-emotes {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "vitals vitals"
+      "mid mid";
+  }
+  .raid-camera-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .raid-camera-row .raid-key:last-child {
+    grid-column: span 2;
+  }
+  .raid-camera-row .raid-dial {
+    order: -1;
+  }
+  .raid-camera-modes {
+    flex: 0 0 22%;
+  }
 }

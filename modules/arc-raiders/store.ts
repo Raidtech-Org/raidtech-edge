@@ -36,8 +36,38 @@ function setRaid(r: ArcRaid | undefined) {
     if (r?.link === "open") releaseLatched();
     else latched.clear();
   }
+  // A match starts (seen while connected, not on the first state after a reload): the Edge may show itself.
+  if (raid?.link === "open" && raid.stats.inMatch !== 1 && inRaid(r)) matchStarted = true;
+  trackAmmo(raid, r);
   raid = r;
   raidListeners.forEach((cb) => cb());
+}
+
+/** Set when a match starts, cleared by whoever shows the raid (the island opening the Edge, or the Edge itself). */
+let matchStarted = false;
+export function takeMatchStart() {
+  const was = matchStarted;
+  matchStarted = false;
+  return was;
+}
+
+/**
+ * The game sends no magazine size: the fullest the magazine was since the last reload or weapon change stands in
+ * for it. A rise is a reload or another weapon; a drop of more than 5 rounds at once (more than a burst), another weapon too.
+ */
+let magazine = 0;
+function trackAmmo(before: ArcRaid | undefined, after: ArcRaid | undefined) {
+  const a = after?.stats.ammo;
+  const b = before?.stats.ammo;
+  if (a === undefined) magazine = 0;
+  else if (b === undefined || a > b || b - a > 5) magazine = a;
+}
+/** "empty" at 0 rounds, "low" at a quarter of the magazine or less (magazines of 4 rounds and more). */
+export function ammoLevel(r: ArcRaid | undefined): "ok" | "low" | "empty" {
+  const a = r?.stats.ammo;
+  if (a === undefined) return "ok";
+  if (a === 0) return "empty";
+  return magazine >= 4 && a <= Math.max(1, Math.round(magazine / 4)) ? "low" : "ok";
 }
 
 export function useRaid() {
@@ -72,6 +102,9 @@ function releaseLatched() {
   latched.clear();
 }
 export const raidEmote = (index: number) => hub.request(ARC_ID, "raid-emote", { index }, 3000);
+export const raidDial = (delta: number) => hub.request(ARC_ID, "raid-dial", { delta }, 3000);
+/** The camera is in hand (in a match or not). */
+export const inCamera = (r: ArcRaid | undefined) => r?.link === "open" && r.stats.cameraActive === 1;
 
 function start() {
   if (started) return;

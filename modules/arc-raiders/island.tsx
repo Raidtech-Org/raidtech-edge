@@ -1,7 +1,8 @@
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
-import { countdown, dismiss, inRaid, isDown, useRaid, useReminder } from "./store.ts";
+import { useEffect } from "preact/hooks";
+import { ammoLevel, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import type { ArcRaid } from "./types.ts";
 
@@ -29,7 +30,7 @@ function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
           </span>
         )}
         <span class="raid-isl-ammo">
-          <strong class={s.ammo === 0 ? "empty-mag" : ""}>{s.ammo ?? "–"}</strong>
+          <strong class={`ammo-${ammoLevel(r)}`}>{s.ammo ?? "–"}</strong>
           <small>/ {s.ammoReserve ?? "–"}</small>
         </span>
       </button>
@@ -40,7 +41,13 @@ function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
 /** While another Edge is on screen: the raid in progress, else a favorite condition starting in a few minutes. */
 export function ArcIsland({ onOpen }: { onOpen(): void }) {
   const r = useRaid();
+  const s = useArc();
   const { reminder: e, now } = useReminder();
+  const live = inRaid(r);
+  // A match starts while another Edge is shown: show this one, if the player wants it.
+  useEffect(() => {
+    if (live && takeMatchStart() && s?.raid.autoOpen !== false) onOpen();
+  }, [live]);
   if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} />;
   if (!e) return null;
   const left = e.start - now;

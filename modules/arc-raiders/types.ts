@@ -47,6 +47,17 @@ export interface ArcRaid {
     proximityOpen: number;
     /** 0 full, 1 crosshair and prompts, 2 crosshair only, 3 hidden. */
     hud: number;
+    /** Photo camera in hand: 0 no, 1 yes. */
+    cameraActive: number;
+    /** What the camera's dial adjusts: 0 none, 1 focal length, 2 focus distance, 3 aperture. */
+    cameraLens: number;
+    cameraAutoFocus: number;
+    /** Millimetres. */
+    cameraFocal: number;
+    /** f-stop × 10 (28 = f/2.8), 0 unknown. */
+    cameraAperture: number;
+    /** Centimetres, 65535 = infinity. */
+    cameraFocus: number;
   }>;
   /** Emotes equipped in slots 0–7 (game's internal names), null for an empty slot. */
   emotes: (string | null)[];
@@ -69,6 +80,17 @@ export interface ArcEvent {
   end: number;
 }
 
+/** Raid page keys that can be hidden ("emotes" is the row of emotes). */
+export const RAID_KEYS = ["flashlight", "map", "inventory", "party-talk", "proximity-talk", "hud", "ping-audience", "emote-loudness", "emotes"] as const;
+export type RaidKey = (typeof RAID_KEYS)[number];
+
+export interface RaidOptions {
+  /** Show the ARC Raiders Edge by itself when a match starts. */
+  autoOpen: boolean;
+  /** Keys not shown on the raid page. */
+  hidden: RaidKey[];
+}
+
 export interface ArcChoice {
   id: string;
   label: string;
@@ -84,6 +106,7 @@ export interface ArcState {
   maps: ArcChoice[];
   names: ArcChoice[];
   source: ArcSource | null;
+  raid: RaidOptions;
   /** When the schedule was last downloaded (ms), null before the first one. */
   fetchedAt: number | null;
   /** Last download failed with both sources: the message (the cached schedule is still served). */
