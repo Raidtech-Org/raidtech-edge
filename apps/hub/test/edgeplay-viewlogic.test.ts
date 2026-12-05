@@ -20,8 +20,10 @@ test("leadFirst picks the most recent whatever the sort", () => {
 test("leadFirst leaves the hidden tab and an unplayed library alone", () => {
   const list = [g("a", 10), g("b", 20)];
   assert.deepEqual(ids(leadFirst(list, "b", true)), ["a", "b"]);
+  assert.notEqual(leadFirst(list, "b", true), list);
   const none = [g("a"), g("b")];
   assert.deepEqual(ids(leadFirst(none, undefined, false)), ["a", "b"]);
+  assert.notEqual(leadFirst(none, undefined, false), none);
   assert.deepEqual(ids(leadFirst(none, "zzz", false)), ["a", "b"]);
   assert.deepEqual(leadFirst([], undefined, false), []);
 });

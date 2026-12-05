@@ -3,7 +3,7 @@ import type { GameView } from "./types.ts";
 
 /** Moves the lead game (running, else most recently played) to index 0; a new array, the rest keep their order. */
 export function leadFirst(list: GameView[], runningId: string | undefined, hiddenTab: boolean): GameView[] {
-  if (hiddenTab) return list;
+  if (hiddenTab) return list.slice();
   let lead = runningId ? list.findIndex((g) => g.id === runningId) : -1;
   if (lead < 0) {
     let best = 0;
