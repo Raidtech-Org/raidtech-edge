@@ -90,7 +90,9 @@
 - [x] Sort (recent / playtime / A-Z) and Surprise me
 - [x] Launch through Steam / Epic; a game already open is brought to the front
 - [x] Session timer in the Edge, the Island and the Edges tile
-- [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout
+- [x] 0.2.0: eight views, Classic (Featured, Full grid, Shelf, Carousel, List) and Creative (Cartridges, Horizon, Moons), picked on a Settings page (gear in the top bar) with an illustrated card per view
+- [x] 0.2.0: Animations switch in Settings; one-shot animations only, off in Lite mode
+- [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout, the eight views
 - [ ] Publish in the catalogue (raidtech-edge-modules)
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
 

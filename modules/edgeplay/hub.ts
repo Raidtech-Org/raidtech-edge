@@ -354,7 +354,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
   }
 
   return {
-    info: { id: EDGEPLAY_ID, name: "EdgePlay", version: "0.1.0" },
+    info: { id: EDGEPLAY_ID, name: "EdgePlay", version: "0.2.0" },
 
     start(context) {
       ctx = context;
