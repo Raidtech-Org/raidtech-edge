@@ -5,7 +5,8 @@ import { useEffect, useRef } from "preact/hooks";
 import { locale, tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon, PingIcon, ProximityIcon } from "./raidIcons.tsx";
-import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, setLatched, useRaid } from "./store.ts";
+import { useNow } from "../../apps/widget/src/hooks.ts";
+import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, raidSince, setLatched, useRaid } from "./store.ts";
 import { PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
 import { Opt, Row, Section, Tag, pad3 } from "./ui.tsx";
 
@@ -69,11 +70,31 @@ function Vitals({ r }: { r: ArcRaid }) {
   const down = isDown(r);
   const out = st === PLAYER.dead || st === PLAYER.defeated;
   const load = s.encumbrance;
+  const since = raidSince();
+  const now = useNow(30_000).getTime();
   return (
     <section class={`ar-panel ar-vitals${down ? " down" : ""}${out ? " out" : ""}`}>
-      <div class="ar-name" role={down ? "alert" : undefined}>
-        <i class="ar-marker" />
-        <strong>{down ? tr("Downed", "À terre") : out ? (st === PLAYER.dead ? tr("Dead", "Mort") : tr("Out of the match", "Éliminé")) : tr("Raider", "Raider")}</strong>
+      <div class="ar-id" role={down ? "alert" : undefined}>
+        <span class="ar-avatar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="9" r="4" fill="currentColor" />
+            <path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="ar-id-text">
+          <strong>{tr("Raider", "Raider")}</strong>
+          <small class={`ar-id-status${down ? " down" : out ? " out" : ""}`}>
+            {down
+              ? tr("Downed", "À terre")
+              : out
+                ? st === PLAYER.dead
+                  ? tr("Dead", "Mort")
+                  : tr("Out of the match", "Éliminé")
+                : since
+                  ? tr(`Raid in progress (${Math.max(1, Math.round((now - since) / 60_000))} min)`, `Raid en cours (${Math.max(1, Math.round((now - since) / 60_000))} min)`)
+                  : tr("Raid in progress", "Raid en cours")}
+          </small>
+        </span>
         {down && (
           <span class="ar-heart">
             <HeartIcon />
@@ -156,14 +177,15 @@ function voiceClass(state?: number, open?: number) {
 }
 
 /** An inventory slot used as a key: icon in the middle, name at the bottom, cream when on (like a selected slot). */
-function Slot({ icon, label, sub, on, cls = "", onPress }: { icon: ComponentChildren; label: string; sub?: string; on?: boolean; cls?: string; onPress(): void }) {
+function Slot({ icon, label, sub, on, toggle, cls = "", onPress }: { icon: ComponentChildren; label: string; sub?: string; on?: boolean; toggle?: boolean; cls?: string; onPress(): void }) {
   return (
-    <button class={`ar-slot${on ? " on" : ""}${cls}`} onClick={onPress} aria-pressed={on}>
+    <button class={`ar-slot${on ? " on" : ""}${toggle ? " toggle" : ""}${cls}`} onClick={onPress} aria-pressed={on}>
       <span class="ar-slot-icon">{icon}</span>
       <span class="ar-slot-foot">
         <strong>{label}</strong>
         {sub && <small>{sub}</small>}
       </span>
+      {toggle && <i class={`ar-switch${on ? " on" : ""}`} aria-hidden="true" />}
     </button>
   );
 }
@@ -196,7 +218,7 @@ function TalkSlot({ action, icon, label, cls }: { action: string; icon: Componen
 
   return (
     <button
-      class={`ar-slot talk${latched ? " latched" : ""}${cls}`}
+      class={`ar-slot talk toggle${latched ? " latched" : ""}${cls}`}
       aria-pressed={latched}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -212,8 +234,9 @@ function TalkSlot({ action, icon, label, cls }: { action: string; icon: Componen
       <span class="ar-slot-icon">{icon}</span>
       <span class="ar-slot-foot">
         <strong>{label}</strong>
-        <small>{latched ? tr("open · tap to close", "ouvert · toucher pour couper") : tr("tap: on · hold: talk", "toucher : activer · maintenir : parler")}</small>
+        <small>{latched ? tr("Open", "Ouvert") : tr("Hold to talk", "Maintenir pour parler")}</small>
       </span>
+      <i class={`ar-switch${latched ? " on" : ""}`} aria-hidden="true" />
     </button>
   );
 }
@@ -355,7 +378,7 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
   const show = (k: RaidKey) => !hidden.includes(k);
 
   const keys = [
-    show("flashlight") && <Slot key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} sub={s.flashlight === 1 ? tr("On", "Allumée") : tr("Off", "Éteinte")} on={s.flashlight === 1} onPress={press("flashlight")} />,
+    show("flashlight") && <Slot key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} sub={s.flashlight === 1 ? tr("On", "Oui") : tr("Off", "Non")} on={s.flashlight === 1} toggle onPress={press("flashlight")} />,
     show("map") && <Slot key="map" icon={<MapIcon />} label={tr("Map", "Carte")} onPress={press("map")} />,
     show("inventory") && <Slot key="inv" icon={<BackpackIcon />} label={tr("Inventory", "Inventaire")} onPress={press("inventory")} />,
     show("party-talk") && <TalkSlot key="party" action="party-talk" icon={<PartyIcon />} label={tr("Party", "Groupe")} cls={voiceClass(s.partyVoice, s.partyOpen)} />,

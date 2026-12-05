@@ -39,9 +39,15 @@ function setRaid(r: ArcRaid | undefined) {
   // A match starts (seen while connected, not on the first state after a reload): the Edge may show itself.
   if (raid?.link === "open" && raid.stats.inMatch !== 1 && inRaid(r)) matchStarted = true;
   trackAmmo(raid, r);
+  if (!inRaid(r)) since = 0;
+  else if (!since) since = Date.now();
   raid = r;
   raidListeners.forEach((cb) => cb());
 }
+
+/** When the match in progress was first seen (0: not in a match). Seen, not started: after a reload it counts from the reload. */
+let since = 0;
+export const raidSince = () => since;
 
 /** Set when a match starts, cleared by whoever shows the raid (the island opening the Edge, or the Edge itself). */
 let matchStarted = false;

@@ -1417,3 +1417,209 @@
 .raid-isl-ammo.ammo-empty strong {
   color: #e2271e;
 }
+
+/* ---------- windows like the game's system menu: Raider and Quick use ---------- */
+
+/* A rounded navy window over the blurred background, framed rows inside. */
+.ar-vitals,
+.ar-keys {
+  border: 0;
+  border-radius: 12px;
+  background: rgb(19 25 40 / 0.82);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 18px 40px rgb(0 0 0 / 0.35);
+  padding: clamp(12px, 2.4cqmin, 20px);
+}
+.ar-vitals {
+  justify-content: flex-start;
+  gap: clamp(6px, 1.4cqmin, 10px);
+}
+/* The profile card: lighter, an avatar, a name and a yellow status line. */
+.ar-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(8px, 1.8cqmin, 14px) 16px;
+  border: 1px solid rgb(214 222 240 / 0.28);
+  border-radius: 6px;
+  background: #283041;
+}
+.ar-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 8cqmin, 54px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #48506a;
+  color: #c9cfdb;
+  overflow: hidden;
+  flex: none;
+}
+.ar-avatar svg {
+  width: 72%;
+  height: 72%;
+  margin-top: 18%;
+}
+.ar-id-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.ar-id-text strong {
+  font-size: clamp(15px, 3cqmin, 20px);
+  font-weight: 500;
+}
+.ar-id-status {
+  color: var(--ar-yellow);
+  font-size: clamp(12px, 2.5cqmin, 16px);
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-id-status.down {
+  color: #ff6a62;
+  animation: ar-blink 1.1s ease-in-out infinite;
+}
+.ar-id-status.out {
+  color: var(--ar-muted);
+}
+.ar-vitals.down {
+  box-shadow: 0 0 0 2px var(--ar-red), 0 0 24px rgb(226 39 30 / 0.3);
+}
+/* Each bar in a framed row, label like the menu's "GROUPE OUVERT". */
+.ar-vitals .ar-bar {
+  padding: clamp(6px, 1.4cqmin, 10px) 14px clamp(8px, 1.6cqmin, 12px);
+  border: 1px solid rgb(214 222 240 / 0.22);
+  border-radius: 5px;
+  background: rgb(8 11 20 / 0.35);
+}
+.ar-vitals .ar-bar-label {
+  color: #fff;
+  font-size: clamp(12px, 2.6cqmin, 17px);
+  font-weight: 600;
+}
+.ar-vitals-more {
+  display: contents;
+}
+
+/* Quick use: menu rows, icon then label, the state on the right (a switch for what turns on and off). */
+.ar-keys .ar-slots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ar-keys .ar-slot {
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(10px, 2cqmin, 16px);
+  padding: 0 clamp(12px, 2.2cqmin, 18px);
+  border: 1px solid rgb(214 222 240 / 0.32);
+  border-radius: 5px;
+  background: rgb(8 11 20 / 0.35);
+  text-align: left;
+}
+.ar-keys .ar-slot-icon {
+  flex: none;
+  color: #c9cfdb;
+}
+.ar-keys .ar-slot-icon svg {
+  width: clamp(24px, 5cqmin, 34px);
+  height: clamp(24px, 5cqmin, 34px);
+}
+.ar-keys .ar-slot-foot {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+}
+.ar-keys .ar-slot-foot strong {
+  font-size: clamp(13px, 2.7cqmin, 18px);
+  font-weight: 600;
+}
+.ar-keys .ar-slot-foot small {
+  color: #fff;
+  font-size: clamp(12px, 2.5cqmin, 17px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.ar-keys .ar-slot.on {
+  background: rgb(255 255 255 / 0.08);
+  border-color: #fff;
+  color: var(--ar-text);
+}
+.ar-keys .ar-slot.on .ar-slot-icon {
+  color: var(--ar-yellow);
+}
+.ar-keys .ar-slot.on .ar-slot-foot {
+  background: none;
+}
+.ar-keys .ar-slot.on .ar-slot-foot small {
+  color: #fff;
+}
+.ar-keys .ar-slot::before {
+  display: none;
+}
+.ar-keys .ar-slot.talking {
+  background: rgb(43 212 108 / 0.14);
+}
+.ar-keys .ar-slot.latched .ar-slot-foot small,
+.ar-keys .ar-slot.talking .ar-slot-foot small {
+  color: var(--ar-green);
+}
+/* The menu's switch: light track, dark knob with a cross; on, yellow with a check on the right. */
+.ar-switch {
+  position: relative;
+  flex: none;
+  width: clamp(46px, 9cqmin, 58px);
+  height: clamp(26px, 5cqmin, 32px);
+  border-radius: 999px;
+  background: #c9cdd4;
+  transition: background 0.15s;
+}
+.ar-switch::before {
+  content: "×";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #2b303b;
+  color: #fff;
+  font-size: 0.95em;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.ar-switch.on {
+  background: var(--ar-yellow);
+}
+.ar-switch.on::before {
+  content: "✓";
+  transform: translateX(calc(clamp(46px, 9cqmin, 58px) - clamp(26px, 5cqmin, 32px)));
+}
+.ar-slot.latched .ar-switch.on {
+  background: var(--ar-green);
+}
+/* Voice rows: the hint under the name, the switch says open or not. */
+.ar-keys .ar-slot.talk .ar-slot-foot {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.ar-keys .ar-slot.talk .ar-slot-foot small {
+  max-width: 100%;
+  color: var(--ar-muted);
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 600;
+  text-transform: none;
+}
