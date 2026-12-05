@@ -36,36 +36,6 @@ public static class RtFront {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
   delegate bool EnumProc(IntPtr h, IntPtr l);
 
-  [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IPropertyStore {
-    [PreserveSig] int GetCount(out uint c);
-    [PreserveSig] int GetAt(uint i, out PropKey k);
-    [PreserveSig] int GetValue(ref PropKey k, out PropVariant v);
-    [PreserveSig] int SetValue(ref PropKey k, ref PropVariant v);
-    [PreserveSig] int Commit();
-  }
-  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PropKey { public Guid fmtid; public uint pid; }
-  [StructLayout(LayoutKind.Explicit)] struct PropVariant { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public long pad1; [FieldOffset(16)] public long pad2; }
-  [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore ps);
-  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant v);
-
-  // AppUserModelID of a window (set on Store apps' frame windows and by some desktop apps).
-  public static string Aumid(IntPtr h) {
-    try {
-      Guid iid = typeof(IPropertyStore).GUID;
-      IPropertyStore ps;
-      if (SHGetPropertyStoreForWindow(h, ref iid, out ps) != 0 || ps == null) return null;
-      try {
-        PropKey key = new PropKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
-        PropVariant v;
-        if (ps.GetValue(ref key, out v) != 0) return null;
-        string s = (v.vt == 31 && v.p != IntPtr.Zero) ? Marshal.PtrToStringUni(v.p) : null;
-        PropVariantClear(ref v);
-        return s;
-      } finally { Marshal.ReleaseComObject(ps); }
-    } catch { return null; }
-  }
-
   // Real app windows, front to back (no tool windows, popups, hidden or cloaked windows, desktop or taskbar).
   public static List<IntPtr> AppWindows() {
     var list = new List<IntPtr>();
@@ -87,27 +57,11 @@ public static class RtFront {
 
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process, ref uint length, System.Text.StringBuilder id);
-
-  // AppUserModelID of the window's process (packaged desktop apps: their windows often carry none).
-  public static string ProcessAumid(IntPtr h) {
-    uint pid;
-    GetWindowThreadProcessId(h, out pid);
-    IntPtr p = OpenProcess(0x1000 /* QUERY_LIMITED_INFORMATION */, false, pid);
-    if (p == IntPtr.Zero) return null;
-    try {
-      uint len = 512;
-      var sb = new System.Text.StringBuilder((int)len);
-      return GetApplicationUserModelId(p, ref len, sb) == 0 ? sb.ToString() : null;
-    } finally { CloseHandle(p); }
-  }
 
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, System.Text.StringBuilder name, ref uint size);
 
-  // Full path of the executable of the window's process (null when Windows refuses).
-  public static string ProcessPath(IntPtr h) {
-    uint pid;
-    GetWindowThreadProcessId(h, out pid);
+  // Full path of a process's executable (null when Windows refuses, e.g. a system process).
+  public static string ProcessPathById(uint pid) {
     IntPtr p = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
     if (p == IntPtr.Zero) return null;
     try {
@@ -117,10 +71,11 @@ public static class RtFront {
     } finally { CloseHandle(p); }
   }
 
-  public static string ClassName(IntPtr h) {
-    var cls = new System.Text.StringBuilder(128);
-    GetClassName(h, cls, 128);
-    return cls.ToString();
+  // Full path of the executable of the window's process.
+  public static string ProcessPath(IntPtr h) {
+    uint pid;
+    GetWindowThreadProcessId(h, out pid);
+    return ProcessPathById(pid);
   }
 
   public static string ProcessName(IntPtr h) {
@@ -134,7 +89,7 @@ public static class RtFront {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Never "the app": the Edge's host and input helpers.
-$script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node")
+$script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper")
 $script:before = @{}
 
 function Test-Skip([IntPtr]$h) {
@@ -183,7 +138,7 @@ function Test-Ours([IntPtr]$h, [string[]]$dirs) {
 
 # Index of the first folder with a running process inside it, -1 for none.
 function Get-Running([string[]]$dirs) {
-  $paths = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch { $null } } | Where-Object { $_ })
+  $paths = @([System.Diagnostics.Process]::GetProcesses() | ForEach-Object { [RtFront]::ProcessPathById([uint32]$_.Id) } | Where-Object { $_ })
   for ($i = 0; $i -lt $dirs.Count; $i++) {
     foreach ($p in $paths) {
       if (Test-InDirs $p @($dirs[$i])) { return $i }
