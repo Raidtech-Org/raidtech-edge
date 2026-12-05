@@ -165,43 +165,51 @@
   align-items: center;
   gap: 10px;
   min-height: clamp(42px, 8cqh, 54px);
-  padding: 0 14px 0 6px;
+  padding: 0 18px 0 6px;
   border-radius: 999px;
-  color: var(--ar-soft);
+  background: #f4f1ea;
+  color: var(--ar-ink);
   font-size: clamp(13px, 2.5cqmin, 17px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
+  transition: background 0.15s, transform 0.1s;
 }
-.ar-hint kbd {
-  display: inline-grid;
+.ar-hint-ico {
+  flex: none;
+  display: grid;
   place-items: center;
-  min-width: 1.9em;
-  height: 1.6em;
-  padding: 0 6px;
-  border-radius: 3px;
-  background: #7c7f87;
-  color: #23262d;
-  font: inherit;
-  font-size: 0.9em;
-}
-.ar-hint kbd svg {
-  width: 1.05em;
-  height: 1.05em;
-}
-.ar-hint.on {
-  background: #fff;
-  color: var(--ar-ink);
-}
-.ar-hint.on kbd {
+  width: clamp(30px, 6cqh, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: var(--ar-ink);
   color: #fff;
 }
-.ar-hint:active {
-  background: rgb(255 255 255 / 0.12);
+.ar-hint-ico svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.ar-hint:disabled kbd svg {
+.ar-hint-ico svg .dot,
+.ar-hint-ico svg.filled path {
+  fill: currentColor;
+}
+.ar-hint.on {
+  background: var(--ar-yellow);
+}
+.ar-hint.on .ar-hint-ico {
+  color: var(--ar-yellow);
+}
+.ar-hint:active {
+  background: #d9d5cc;
+  transform: scale(0.97);
+}
+.ar-hint:disabled .ar-hint-ico svg {
   animation: ar-spin 1s linear infinite;
 }
 .ar-hints-right {
@@ -2124,4 +2132,119 @@
   .ar-hour-card .ar-card-list {
     overflow: visible;
   }
+}
+
+/* ---------- favorites: star on the rows, favorite in progress on the map labels ---------- */
+
+.ar-star {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 6.4cqmin, 42px);
+  aspect-ratio: 1;
+  border: 2px solid var(--ar-ink);
+  border-radius: 8px;
+  color: var(--ar-ink);
+}
+.ar-star svg {
+  width: 64%;
+  height: 64%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ar-star.on {
+  background: var(--ar-ink);
+  color: var(--ar-yellow);
+}
+.ar-star.on svg {
+  fill: currentColor;
+}
+
+/* Not picked: the hover sheen of the game (as on the quick use slots) runs round the label. */
+.ar-dest.fav {
+  position: relative;
+  background: rgb(10 12 18 / 0.5);
+}
+.ar-dest.fav::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--ar-ang),
+    #f4f1ea 0deg 200deg,
+    #1c2030 225deg,
+    #8b2cf0 250deg,
+    #b03af5 268deg,
+    #39c6f2 292deg,
+    #f4f1ea 320deg 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: ar-sheen 2.6s linear infinite;
+}
+
+/* Picked: the label turns yellow, a FAVORI tag, and a light sweeping across. */
+.ar-dest.fav.on {
+  overflow: hidden;
+  background: var(--ar-yellow);
+  box-shadow: none;
+  color: var(--ar-ink);
+}
+.ar-dest.fav.on::after {
+  inset: 0;
+  padding: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  -webkit-mask: none;
+  mask: none;
+  animation: ar-sweep 2.8s ease-in-out infinite;
+}
+@keyframes ar-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  60%,
+  to {
+    background-position: -30% 0;
+  }
+}
+.ar-dest.fav.on .ar-dest-name {
+  text-shadow: none;
+}
+.ar-dest.fav.on .ar-dest-dot {
+  background: var(--ar-ink);
+  box-shadow: none;
+}
+.ar-dest.fav.on .ar-dest-dot::after {
+  background: var(--ar-yellow);
+}
+.ar-dest.fav.on .ar-dest-cond img,
+.ar-dest.fav.on .ar-dest-cond b {
+  filter: brightness(0);
+}
+.ar-dest.fav.on .ar-ring circle {
+  stroke: rgb(12 15 24 / 0.25);
+}
+.ar-dest.fav.on .ar-ring .ar-ring-left {
+  stroke: var(--ar-ink);
+}
+.ar-dest.fav.on .ar-ring.soon .ar-ring-left {
+  stroke: #d1200a;
+}
+.ar-dest-fav {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--ar-ink);
+  color: var(--ar-yellow);
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }

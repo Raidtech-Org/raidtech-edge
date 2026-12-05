@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
-import { GearIcon, ReloadIcon, StarIcon } from "../../apps/widget/src/icons.tsx";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
-import { Icon, MapsView, Relief, Ring } from "./MapsView.tsx";
+import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
 import { RaidSettings, RaidView } from "./RaidView.tsx";
 import { REGION_NAMES, arcRequest, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
-import { Hints, Opt, Row, Section, Tag, Top, type Tab } from "./ui.tsx";
+import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, Opt, RefreshIcon, Row, Section, SlidersIcon, StarIcon, Tag, Top, type Tab } from "./ui.tsx";
 import "./arc.css";
 
 /** Hours shown ahead (the hour in progress included). */
@@ -78,7 +77,7 @@ function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: n
                     </span>
                     {e.category === "major" && <Tag kind="red">{tr("Major", "Majeure")}</Tag>}
                     {live && <Ring e={e} now={now} />}
-                    {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                    <Star on={isFavorite(s.favorites, e)} />
                   </button>
                 ))}
               </div>
@@ -171,14 +170,14 @@ export function ArcView() {
         <div class="ar">
           <Top onBack={() => setSettings(false)} title={tr("Raid page", "Page Raid")} right={linkBadge} />
           <RaidSettings options={options} />
-          <Hints hints={[{ key: "Échap", label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} />
+          <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} />
         </div>
       );
     return (
       <RaidView
         hidden={options.hidden}
         top={<Top tabs={tabs} current="raid" onTab={go} right={linkBadge} />}
-        hints={<Hints hints={[{ key: <GearIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")} />}
+        hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")} />}
       />
     );
   }
@@ -195,7 +194,7 @@ export function ArcView() {
       <div class="ar">
         <Top onBack={() => setSettings(false)} title={tr("Reminders", "Rappels")} right={right} />
         <ConditionsSettings s={s} />
-        <Hints hints={[{ key: "Échap", label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} right={credit(s)} />
+        <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} right={credit(s)} />
       </div>
     );
 
@@ -222,12 +221,12 @@ export function ArcView() {
       )}
       <Hints
         hints={[
-          { key: "Tab", label: byHour ? tr("Map view", "Vue carte") : tr("List view", "Vue liste"), on: true, onPress: () => setByHour(!byHour) },
+          { icon: byHour ? <MapIcon /> : <ListIcon />, label: byHour ? tr("Map view", "Vue carte") : tr("List view", "Vue liste"), onPress: () => setByHour(!byHour) },
           ...(byHour
-            ? [{ key: <StarIcon filled={onlyFavs} />, label: onlyFavs ? tr("Favorites only", "Favoris seulement") : tr("All conditions", "Toutes les conditions"), on: onlyFavs, onPress: () => setOnlyFavs(!onlyFavs) }]
+            ? [{ icon: <StarIcon filled={onlyFavs} />, label: onlyFavs ? tr("Favorites only", "Favoris seulement") : tr("All conditions", "Toutes les conditions"), on: onlyFavs, onPress: () => setOnlyFavs(!onlyFavs) }]
             : []),
-          { key: <ReloadIcon />, label: tr("Refresh", "Actualiser"), disabled: busy, onPress: reload },
-          { key: <GearIcon />, label: tr("Reminders", "Rappels"), onPress: () => setSettings(true) },
+          { icon: <RefreshIcon />, label: tr("Refresh", "Actualiser"), disabled: busy, onPress: reload },
+          { icon: <BellIcon />, label: tr("Reminders", "Rappels"), onPress: () => setSettings(true) },
         ]}
         right={s ? credit(s) : undefined}
       />

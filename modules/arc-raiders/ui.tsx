@@ -46,20 +46,70 @@ export function Top({ tabs, current, onTab, onBack, title, right }: {
 }
 
 export interface Hint {
-  key: ComponentChildren;
+  icon: ComponentChildren;
   label: string;
   on?: boolean;
   disabled?: boolean;
   onPress(): void;
 }
 
-/** The game's bottom line of key caps and labels: here every one is a button. */
+/** Line icons of our own for the bottom buttons, in the stroke of the rest. */
+const Svg = ({ children }: { children: ComponentChildren }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    {children}
+  </svg>
+);
+export const ListIcon = () => (
+  <Svg>
+    <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+    <circle class="dot" cx="4.6" cy="6.5" r="1.4" />
+    <circle class="dot" cx="4.6" cy="12" r="1.4" />
+    <circle class="dot" cx="4.6" cy="17.5" r="1.4" />
+  </Svg>
+);
+export const MapIcon = () => (
+  <Svg>
+    <path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5z" />
+    <path d="M9 4v13.5M15 6.5V20" />
+  </Svg>
+);
+export const BellIcon = () => (
+  <Svg>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" />
+    <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+  </Svg>
+);
+export const SlidersIcon = () => (
+  <Svg>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+);
+export const BackIcon = () => (
+  <Svg>
+    <path d="M19.5 12h-14M11 6l-6 6 6 6" />
+  </Svg>
+);
+export const RefreshIcon = () => (
+  <Svg>
+    <path d="M19.5 11A7.5 7.5 0 0 0 6 7.2L4.5 9M4.5 13A7.5 7.5 0 0 0 18 16.8l1.5-1.8" />
+    <path d="M4.5 4.5V9H9M19.5 19.5V15H15" />
+  </Svg>
+);
+export const StarIcon = ({ filled }: { filled?: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" class={filled ? "filled" : ""}>
+    <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />
+  </svg>
+);
+
+/** The bottom line of buttons, as the game's white pills: an icon in a dark disc, a label. Yellow when on. */
 export function Hints({ hints, right }: { hints: Hint[]; right?: ComponentChildren }) {
   return (
     <footer class="ar-hints">
       {hints.map((h, i) => (
         <button key={i} class={`ar-hint${h.on ? " on" : ""}`} onClick={h.onPress} disabled={h.disabled} aria-pressed={h.on}>
-          <kbd>{h.key}</kbd>
+          <i class="ar-hint-ico">{h.icon}</i>
           {h.label}
         </button>
       ))}

@@ -7,7 +7,7 @@ import { tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { arcRequest, clock, span } from "./store.ts";
 import { favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
-import { Tag } from "./ui.tsx";
+import { StarIcon, Tag } from "./ui.tsx";
 
 /** Under this, a condition ends soon: its ring turns red, like the game's timers. */
 const SOON_MS = 15 * 60_000;
@@ -26,7 +26,14 @@ export function Ring({ e, now }: { e: ArcEvent; now: number }) {
   );
 }
 
-export const Icon = ({ e }: { e: ArcEvent }) => (e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <b>{e.label.slice(0, 1)}</b>);
+/** The favorite switch at the end of a condition row (the whole row toggles it): outlined, or dark with a yellow star. */
+export const Star = ({ on }: { on: boolean }) => (
+  <span class={`ar-star${on ? " on" : ""}`} aria-label={on ? tr("Favorite", "Favori") : tr("Add to favorites", "Mettre en favori")}>
+    <StarIcon filled={on} />
+  </span>
+);
+
+export const Icon =({ e }: { e: ArcEvent }) => (e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : <b>{e.label.slice(0, 1)}</b>);
 
 /** Contour lines of our own, a few hills around the screen, and a warm glow in the middle. */
 export function Relief() {
@@ -93,9 +100,11 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
         {maps.map((m) => {
           const cur = live(m.id);
           const nx = coming(m.id)[0];
+          // A favorite on now: the game's hover sheen runs round the label, or the label turns yellow when picked.
+          const fav = cur.some((e) => isFavorite(s.favorites, e));
           return (
             <li key={m.id}>
-              <button class={`ar-dest${sel?.id === m.id ? " on" : ""}`} onClick={() => setPicked(m.id)}>
+              <button class={`ar-dest${sel?.id === m.id ? " on" : ""}${fav ? " fav" : ""}`} onClick={() => setPicked(m.id)}>
                 <i class="ar-dest-dot" />
                 <span class="ar-dest-name">{m.label}</span>
                 {cur.map((e) => (
@@ -104,6 +113,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                     <Ring e={e} now={now} />
                   </span>
                 ))}
+                {fav && sel?.id === m.id && <span class="ar-dest-fav">{tr("Favorite", "Favori")}</span>}
                 {!cur.length && nx && <small class="ar-dest-next">{tr(`${nx.label} in ${span(nx.start - now)}`, `${nx.label} dans ${span(nx.start - now)}`)}</small>}
               </button>
             </li>
@@ -137,7 +147,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                       <small>{tr(`ends in ${span(e.end - now)}`, `fin dans ${span(e.end - now)}`)}</small>
                     </span>
                     <Ring e={e} now={now} />
-                    {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                    <Star on={isFavorite(s.favorites, e)} />
                   </button>
                 ))
               ) : (
@@ -154,7 +164,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                     <strong>{e.label}</strong>
                     <small>{tr(`in ${span(e.start - now)}`, `dans ${span(e.start - now)}`)}</small>
                   </span>
-                  {isFavorite(s.favorites, e) && <i class="ar-check" />}
+                  <Star on={isFavorite(s.favorites, e)} />
                 </button>
               ))}
             </div>

@@ -70,7 +70,7 @@ const BASE_LABELS: Labels = {
     "blue-gate": { en: "Blue Gate", fr: "Portail bleu" },
     "stella-montis": { en: "Stella Montis", fr: "Stella Montis" },
     "riven-tides": { en: "Riven Tides", fr: "Riven Tides" },
-    "pendola-pass": { en: "Pendola Pass", fr: "Pendola Pass" },
+    "pendola-pass": { en: "Pendola Pass", fr: "Col de Pendola" },
   },
   events: {
     "Night Raid": { fr: "Raid nocturne", category: "major" },
@@ -355,7 +355,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.1" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.2" },
 
     start(context) {
       ctx = context;
@@ -374,7 +374,10 @@ export default function createArcRaidersModule(): HubModule {
         }
       }
       const l = readJson<Labels>(file("labels.json"));
-      if (l?.events && l.maps) labels = { events: { ...labels.events, ...l.events }, maps: { ...labels.maps, ...l.maps } };
+      // What was learnt adds to the names built in, which win (a name corrected here replaces the one saved before).
+      const over = <T extends object>(saved: Record<string, T>, base: Record<string, T>) =>
+        Object.fromEntries([...new Set([...Object.keys(saved), ...Object.keys(base)])].map((k) => [k, { ...saved[k], ...base[k] }]));
+      if (l?.events && l.maps) labels = { events: over(l.events, labels.events), maps: over(l.maps, labels.maps) };
       const c = readJson<Cache>(file("schedule.json"));
       // 1.0's cache had no source nor map ids, 1.1's could come from ARC Tracker: download again.
       if (c && isRegion(c.region) && Array.isArray(c.events) && (c.source === "embark" || c.source === "metaforge") && c.events.every((e) => typeof e.mapId === "string")) {
