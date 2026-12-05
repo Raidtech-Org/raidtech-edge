@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="Raidtech Edge: Discord control panel and touch hub for the CORSAIR XENEON EDGE" width="100%">
+  <img src="docs/images/banner.svg" alt="Raidtech Edge: the free touch hub for the CORSAIR XENEON EDGE" width="100%">
 </p>
 
 <p align="center">
@@ -24,6 +24,12 @@ Deck for Discord. It also shows what is playing on your PC and launches your app
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window. **iCUE is not needed**
 (it can still run as an iCUE widget if you prefer). Free, open source, no account.
+
+<p align="center">
+  <img src="docs/images/raidtech-edge-demo.gif" alt="Raidtech Edge on the Xeneon Edge: the home screen with the EdgeCord and RaiderFlare islands, the Edges app, EdgeCord in a voice call, RaiderFlare in a raid and the Store" width="100%">
+</p>
+
+<p align="center"><sub>Demo with made-up people, messages and raid. <a href="docs/images/raidtech-edge-demo.mp4">Full-size video (2560 × 720)</a></sub></p>
 
 > ⚠️ **Work in progress.** Only **EdgeCord** (Discord) is finished; the other modules are previews and may change.
 > Feedback and bug reports are welcome in the [issues](https://github.com/raidoudou/raidtech-edge/issues).
