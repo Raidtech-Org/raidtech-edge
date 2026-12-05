@@ -1,4 +1,4 @@
-import type { ComponentType, JSX } from "preact";
+import type { ComponentChildren, ComponentType, JSX } from "preact";
 
 /**
  * The widget-side half of a module. Built-in ones are listed in ./registry.ts; installed ones call
@@ -72,4 +72,38 @@ export interface ModuleRegistration {
   Island?: ComponentType<{ onOpen(): void }>;
   /** Brand color (CSS color) of its tile in the Edges app (Raidtech Edge Hub 0.12.4+; ignored before). */
   color?: string;
+}
+
+/** The frame a parent Edge draws around its add-on's page: hint buttons and something on the right of its bar. */
+export interface AddonFrameProps {
+  hints?: AddonHint[];
+  right?: ComponentChildren;
+  children: ComponentChildren;
+}
+
+/** A button in the add-on's frame. */
+export interface AddonHint {
+  icon: ComponentChildren;
+  label: string;
+  on?: boolean;
+  disabled?: boolean;
+  onPress(): void;
+}
+
+/** What the parent gives its add-on's page. */
+export interface AddonViewProps {
+  Frame: ComponentType<AddonFrameProps>;
+  inRaid?: boolean;
+}
+
+/** What an add-on module's view.js gives to window.RaidtechEdge.registerAddon(): a tab in another Edge, no dock button. */
+export interface AddonRegistration {
+  /** The add-on's module id (its hub module). */
+  id: string;
+  /** Id of the Edge it plugs into. */
+  parent: string;
+  tab: { label: () => string };
+  View: ComponentType<AddonViewProps>;
+  /** Pill shown by the parent's island when the parent has nothing live; onOpen opens the parent on this tab. */
+  Island?: ComponentType<{ onOpen(): void }>;
 }

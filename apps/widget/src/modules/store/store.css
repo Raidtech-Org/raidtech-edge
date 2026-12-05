@@ -283,6 +283,28 @@
   display: flex;
   gap: 8px;
 }
+/* An add-on: under its parent in the Installed tab, in the "Add-ons" section of its parent's card. */
+.store-row.addon {
+  margin-left: clamp(20px, 5cqmin, 40px);
+}
+.store-row.off .store-icon,
+.store-row.off strong {
+  opacity: 0.5;
+}
+.store-row.off small {
+  color: #f5b342;
+  white-space: normal;
+}
+.store-addons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.store-addons h3 {
+  margin: 0;
+  font-size: clamp(15px, 2.9cqmin, 19px);
+  color: var(--muted);
+}
 .store-update-all {
   align-self: flex-start;
 }

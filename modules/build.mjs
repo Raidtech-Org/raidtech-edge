@@ -32,6 +32,7 @@ const norm = (p) => path.resolve(p).toLowerCase();
 const inside = (file, dir) => norm(file).startsWith(norm(dir) + path.sep);
 
 const VIEW_SHARED = {
+  [norm(path.join(widgetSrc, "addons.ts"))]: "addons",
   [norm(path.join(widgetSrc, "hub.ts"))]: "hub",
   [norm(path.join(widgetSrc, "hooks.ts"))]: "hooks",
   [norm(path.join(widgetSrc, "i18n.ts"))]: "i18n",
