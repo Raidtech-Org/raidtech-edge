@@ -77,6 +77,11 @@
 - [x] Every app on the home screen; the control panel loses its Dock section (Edges folder moves to Settings)
 - [ ] Validate on the device: long press and drag with a finger
 
+## v0.13 — Lite mode and crash logs
+- [x] Lite mode in the control panel (off by default): no blur, looping animations play once (loading indicators keep moving), EdgeCord and RaiderFlare go calm, RaiderFlare's radar still
+- [x] hub.log moves to hub.old.log past 1 MB (checked while running); a crash's reason and the worker's stderr go to hub.log
+- [ ] Validate on the device: does Lite mode stop the AMD driver freezes?
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)
