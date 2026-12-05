@@ -51,6 +51,12 @@ test("manifest checks", () => {
   assert.throws(() => parseManifest(manifest({ style: "view.js" }), "0.10.0"), /style/);
   assert.throws(() => parseManifest(manifest({ name: { fr: "Bonjour" } }), "0.10.0"), /name/);
   assert.throws(() => parseManifest({ ...manifest(), hub: undefined }, "0.10.0"), /neither/);
+  assert.equal(parseManifest(manifest({ addonOf: "arc-raiders", addonOfMin: "1.7.0" }), "0.10.0").addonOf, "arc-raiders");
+  assert.equal(parseManifest(manifest({ addonOf: "arc-raiders" }), "0.10.0").addonOfMin, undefined);
+  assert.throws(() => parseManifest(manifest({ addonOf: "Bad Id" }), "0.10.0"), /addonOf/);
+  assert.throws(() => parseManifest(manifest({ addonOf: "hello" }), "0.10.0"), /addonOf/); // its own id
+  assert.throws(() => parseManifest(manifest({ addonOfMin: "1.0.0" }), "0.10.0"), /addonOfMin/); // without addonOf
+  assert.throws(() => parseManifest(manifest({ addonOf: "x", addonOfMin: "v1" }), "0.10.0"), /addonOfMin/);
   assert.deepEqual(parseManifest(manifest({ name: { en: "Hello", fr: "Bonjour" } }), "0.10.0").name, { en: "Hello", fr: "Bonjour" });
 });
 

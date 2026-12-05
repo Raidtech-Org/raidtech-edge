@@ -169,6 +169,10 @@ export interface ModuleManifest {
   style?: string;
   /** SVG or PNG icon, for the dock when the view gives none. */
   icon?: string;
+  /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
+  addonOf?: string;
+  /** Oldest version of that Edge it needs. */
+  addonOfMin?: string;
 }
 
 /** An installed module, as the store reports it. */
@@ -188,6 +192,8 @@ export interface PackageInfo {
   icon?: string;
   /** It replaces a built-in module with the same id. */
   overrides?: boolean;
+  /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
+  addonOf?: string;
   /** Why it is not running (bad manifest, too new, failed to start…). */
   error?: string;
 }
@@ -203,6 +209,8 @@ export interface CatalogItem {
   verified: boolean;
   /** Path on the hub of its icon. */
   icon?: string;
+  /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
+  addonOf?: string;
   /** Bytes to download. */
   size: number;
   /** Version installed on this PC, if any. */

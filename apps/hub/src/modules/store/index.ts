@@ -125,6 +125,9 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
   if (m.view !== undefined && !String(m.view).endsWith(".js")) throw bad("view");
   if (m.icon !== undefined && !/\.(svg|png|webp)$/i.test(String(m.icon))) throw bad("icon");
   if (m.hub === undefined && m.view === undefined) throw new Error(tr("manifest.json names neither hub nor view", "manifest.json n'indique ni hub ni view"));
+  if (m.addonOf !== undefined && (typeof m.addonOf !== "string" || !ID_RE.test(m.addonOf) || m.addonOf === m.id)) throw bad("addonOf");
+  if (m.addonOfMin !== undefined && (m.addonOf === undefined || typeof m.addonOfMin !== "string" || !/^\d+(\.\d+)*/.test(m.addonOfMin)))
+    throw bad("addonOfMin");
   return {
     id: m.id,
     name: m.name,
@@ -137,6 +140,8 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     view: m.view as string | undefined,
     style: m.style as string | undefined,
     icon: m.icon as string | undefined,
+    addonOf: m.addonOf as string | undefined,
+    addonOfMin: m.addonOfMin as string | undefined,
   };
 }
 
