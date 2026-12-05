@@ -18,12 +18,14 @@
   <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
-**Raidtech Edge** turns the **CORSAIR XENEON EDGE** 14.5" touchscreen into a **Discord control panel**: voice channel,
-who is speaking, mute / deafen, channels, chat, direct messages, soundboard and notifications, all by touch, like a Stream
-Deck for Discord. It also shows what is playing on your PC and launches your apps.
+**Raidtech Edge** puts a touch interface on the **CORSAIR XENEON EDGE**, the 14.5" touchscreen: what is playing on
+your PC, your apps, system stats, and the modules you add from the Store. Those modules are called Edges.
+[EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
+[RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid, and you can
+[write your own](docs/MODULES.md). Install only the ones you want.
 
-A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window. **iCUE is not needed**
-(it can still run as an iCUE widget if you prefer). Free, open source, no account.
+A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
+(it can still run as an iCUE widget if you prefer). It is free and open source, with no account to create.
 
 <p align="center">
   <img src="docs/images/raidtech-edge-demo.gif" alt="Raidtech Edge on the Xeneon Edge: the home screen with the EdgeCord and RaiderFlare islands, the Edges app, EdgeCord in a voice call, RaiderFlare in a raid and the Store" width="100%">
@@ -31,54 +33,68 @@ A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in i
 
 <p align="center"><sub>Demo with made-up people, messages and raid. <a href="docs/images/raidtech-edge-demo.mp4">Full-size video (2560 × 720)</a></sub></p>
 
-> ⚠️ **Work in progress.** Only **EdgeCord** (Discord) is finished; the other modules are previews and may change.
+> [!NOTE]
+> Raidtech Edge is a work in progress. EdgeCord is finished; the other modules are previews and may change.
 > Feedback and bug reports are welcome in the [issues](https://github.com/raidoudou/raidtech-edge/issues).
 
-> 🧊 **PC freezes or crashes with the Edge?** Run Raidtech Edge without iCUE and uninstall iCUE:
-> see [Choose how the Edge shows it](#choose-how-the-edge-shows-it).
+> [!WARNING]
+> PC freezes or crashes with the Edge? Run Raidtech Edge without iCUE and uninstall iCUE, as explained in
+> [Choose how the Edge shows it](#choose-how-the-edge-shows-it).
 
 ## Quick start
 
-1. Download **[`RaidtechEdgeHub.exe`](https://github.com/raidoudou/raidtech-edge/releases/latest)** and run it. No
-   administrator rights, nothing else to install.
+1. Download [`RaidtechEdgeHub.exe`](https://github.com/raidoudou/raidtech-edge/releases/latest) and run it. It needs no
+   administrator rights and nothing else to install.
 2. The interface appears on the XENEON EDGE. Touch it. (iCUE installed? See [Choose how the Edge shows it](#choose-how-the-edge-shows-it).)
-3. For Discord, open the **Store** on the Edge, install **EdgeCord**, then follow the [Discord setup](docs/DISCORD.md)
-   (5 minutes, once).
+3. Optional: open the **Store** on the Edge to add Edges. For Discord, install EdgeCord, then follow the
+   [Discord setup](docs/DISCORD.md) (5 minutes, once).
 
-The interface is in **English**; **French** is one tap away (see [Language](#language)).
+The interface is in English, and French is one tap away (see [Language](#language)).
 
 ## Features
 
-### Store
+### Built in
 
-The **Store** on the Edge installs the modules you want from the
-[module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. Every file is
-checked (SHA-256) before it is installed. A removed module keeps its settings: reinstall it and they are back.
-Built in: **Home**, **Store**, **Apps**, **Media** and **System**. Everything else, Discord included, comes from the Store.
+| Module | Status | What it does |
+|---|---|---|
+| **Media** | New | What plays on the PC (Spotify, YouTube Music, a browser tab, VLC…): artwork, play / pause, seek, shuffle / repeat, synced lyrics, volume mixer per app, queue and playlists for YouTube Music and Spotify ([players](docs/PLAYERS.md)) |
+| **Home** | Preview | Clock, date, mini stats, now playing, shortcuts to the modules |
+| **Apps** | Preview | Your apps on a grid, launched or brought to the front with one tap |
+| **System** | Preview | CPU, RAM, computer name, uptime |
+| **Store** | | Installs, updates and removes Edges (below) |
 
-Each Store Edge has its own page:
+More are planned, such as temperatures and OBS: see the [roadmap](docs/ROADMAP.md). Each feature is a module that
+plugs in without touching the rest, and you can [write your own](docs/MODULES.md) and publish it in the Store.
+
+### Edges from the Store
+
+Everything that is not built in comes from the Store, which installs modules from the
+[module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. It checks each
+file's SHA-256 before installing it. A removed module keeps its settings, so they are back if you reinstall it.
+
+Each Edge has its own page:
 
 | Edge | For | What it does |
 |---|---|---|
-| [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island (below) |
+| [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 
 Both are unofficial and not affiliated with Discord or Embark Studios.
 
-### EdgeCord, for Discord ✅ (from the Store)
+### EdgeCord, for Discord
 
-- **Voice**: your voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
-- **Channels**: favorite and recent voice channels, every server with who is inside, join with one tap
-- **Chat**: voice channel chat or any text channel, images, GIFs, replies, reactions, send messages and quick replies
-- **Direct messages** and group DMs, **incoming calls** (answer / decline), mention and DM **notifications**
-- **Soundboard**, camera, screen share, microphone / output device, noise suppression, echo cancellation
-- **Streamer mode** (blurs messages and names), themes, adjustable size for the touchscreen
-- Official local RPC with your own Discord application: **no token grabbing, no self-bot** ([setup](docs/DISCORD.md))
+- Voice: your voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
+- Channels: favorite and recent voice channels, every server with who is inside, join with one tap
+- Chat: voice channel chat or any text channel, images, GIFs, replies, reactions, sending messages and quick replies
+- Direct messages and group DMs, incoming calls (answer / decline), notifications for mentions and DMs
+- Soundboard, camera, screen share, microphone / output device, noise suppression, echo cancellation
+- Streamer mode (blurs messages and names), themes, adjustable size for the touchscreen
 
-#### Edge Island
+EdgeCord talks to Discord through its official local RPC, with a Discord application you create yourself
+([setup](docs/DISCORD.md)). It never reads your token and never runs as a self-bot.
 
-While another module is on screen, Discord lives in a small black pill at the top of the Edge, like a phone's dynamic
-island. It drops in from the top edge, morphs like a liquid drop and slips back when there is nothing to show.
+While another module is on screen, EdgeCord keeps Discord in the **Edge Island**, a small black pill at the top of the
+Edge that drops in when there is something to show and slips back after:
 
 | When | The island shows |
 |---|---|
@@ -87,19 +103,7 @@ island. It drops in from the top edge, morphs like a liquid drop and slips back 
 | A DM or a mention arrives | The sender and the start of the message for a few seconds; tap it to read the conversation |
 | Someone joins or leaves | Their face for a moment: "joined" with a green shock wave, "left" fading to grey |
 
-Tap the faces to open Discord. The **Animations** switch in Discord's settings stills the island; streamer mode blurs it.
-
-### Other modules
-
-| Module | Status | What it does |
-|---|---|---|
-| **Media** | 🧪 New | What plays on the PC (Spotify, YouTube Music, a browser tab, VLC…): artwork, play / pause, seek, shuffle / repeat, synced lyrics, volume mixer per app, queue and playlists for YouTube Music and Spotify ([players](docs/PLAYERS.md)) |
-| **Home** | 🚧 Preview | Clock, date, mini stats, now playing, shortcuts to the modules |
-| **Apps** | 🚧 Preview | Your apps on a grid, launched or brought to the front with one tap |
-| **System** | 🚧 Preview | CPU, RAM, computer name, uptime |
-
-More are planned (temperatures, OBS…): see the [roadmap](docs/ROADMAP.md). Everything is **modular**: each feature is
-a module added without touching the rest, and you can [write your own](docs/MODULES.md) and publish it in the Store.
+Tap the faces to open Discord. The Animations switch in EdgeCord's settings stills the island, and streamer mode blurs it.
 
 ## How it works
 
@@ -108,8 +112,8 @@ a module added without touching the rest, and you can [write your own](docs/MODU
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on
-  the Edge in its own borderless window (Microsoft WebView2, part of Windows 10/11), which **never takes the focus from
-  your game**. iCUE can load the same page as a widget.
+  the Edge in its own borderless window (Microsoft WebView2, part of Windows 10/11), which never takes the focus from
+  your game. iCUE can load the same page as a widget.
 - **Raidtech Edge Hub** (`apps/hub`, "the hub") is the Windows app that does the work: one `.exe`, a tray icon, modules.
   It only listens on `localhost:47821`.
 - **The protocol** (`packages/protocol`) defines the JSON messages they exchange.
@@ -122,18 +126,19 @@ You need Windows 10 or 11 and a CORSAIR XENEON EDGE; EdgeCord also needs the Dis
 
 ### Choose how the Edge shows it
 
-Both ways use **Raidtech Edge Hub** and the same interface, and **both get every update** (the interface is served by
-the hub). Only what draws it on the Edge differs:
+Both ways run Raidtech Edge Hub and show the same interface. The hub serves that interface, so both get every update;
+the difference is what draws it on the Edge:
 
 | | **A · The hub's window** (recommended) | **B · An iCUE widget** |
 |---|---|---|
 | Install | `RaidtechEdgeHub.exe` | `RaidtechEdgeHub.exe` + `raidtech-edge.icuewidget` |
 | Draws the Edge | the hub, in its own window | iCUE 5.47+, next to your other iCUE widgets |
-| iCUE | not needed: **uninstall it** | required |
+| iCUE | not needed: uninstall it | required |
 
-> ⚠️ **PC freezes or crashes with the Edge? Use A and uninstall iCUE.** Some users, on AMD Radeon PCs in particular, get
-> full freezes, black screens or a graphics driver to reinstall while iCUE draws widgets on the Edge: iCUE's widget
-> renderer crashes, then the graphics driver hangs. Quitting iCUE is not enough since it starts with Windows: uninstall it
+> [!WARNING]
+> PC freezes or crashes with the Edge? Use A and uninstall iCUE. Some users, on AMD Radeon PCs in particular, get full
+> freezes, black screens or a graphics driver to reinstall while iCUE draws widgets on the Edge: iCUE's widget renderer
+> crashes, then the graphics driver hangs. Quitting iCUE is not enough because it starts with Windows, so uninstall it
 > (Windows Settings → Apps). The Edge's touchscreen keeps working without it.
 
 - **A · Without iCUE**: [install the hub](#install-the-hub). The interface appears on the Edge by itself.
@@ -148,14 +153,14 @@ switches between A and B at any time.
 
 Download **`RaidtechEdgeHub.exe`** from the [latest release](https://github.com/raidoudou/raidtech-edge/releases/latest)
 and run it. It installs itself for your account (`%LOCALAPPDATA%\Programs\Raidtech Edge Hub`), adds itself to the Start
-menu, **starts with Windows** and runs in the background.
+menu, starts with Windows and runs in the background.
 
-- **On the Edge**: the interface fills the screen. Touching it never takes the focus from the game or app on your main
-  screen; a text field (chat, app search) takes the keyboard while you type, then gives the focus back.
-- **Control panel**: tap the time at the bottom of the dock. Hub status, updates and settings: language, **Keep the
-  mouse off the Edge** (the cursor stops at the border of the Edge, touch still works; hub window only) and **Start with
-  Windows**.
-- **In the notification area**: right-click the hub icon for apps, Discord settings, the settings folder, logs,
+- On the Edge, the interface fills the screen. Touching it never takes the focus from the game or app on your main
+  screen. A text field (chat, app search) takes the keyboard while you type, then gives the focus back.
+- The control panel opens when you tap the time at the bottom of the dock. It shows the hub status and updates, and
+  holds the settings: language, **Keep the mouse off the Edge** (the cursor stops at the border of the Edge while touch
+  still works; hub window only) and **Start with Windows**.
+- In the notification area, right-click the hub icon for apps, Discord settings, the settings folder, logs,
   **Show on the XENEON EDGE**, **Start with Windows**, **Language** and Quit. The dot turns green once the Edge is connected.
 
 <details markdown="1">
@@ -219,27 +224,30 @@ shortcut, a folder, a file or a URI (`steam://…`, `ms-settings:`…). `%VAR%` 
 
 ## FAQ
 
-**Can I control Discord from the CORSAIR XENEON EDGE?**
-Yes, that is what EdgeCord, the Discord Edge from the Store, does: mute / deafen, join voice channels, read and send messages, play soundboard
-sounds and answer calls from the touchscreen.
-
 **Do I need iCUE?**
 No. The hub shows the interface in its own window and the Edge's touchscreen works without iCUE. You can still use it as
 an iCUE widget ([choose](#choose-how-the-edge-shows-it)). Without iCUE you lose iCUE's own widgets and Edge settings.
+
+**Do I need Discord?**
+No. Discord only matters if you install EdgeCord. Media, Apps, System and the other Edges work without it.
+
+**Can I control Discord from the CORSAIR XENEON EDGE?**
+Yes, with EdgeCord from the Store: mute / deafen, join voice channels, read and send messages, play soundboard sounds
+and answer calls from the touchscreen.
 
 **My PC freezes or crashes since I have the Edge.**
 Use the hub's window and uninstall iCUE ([why](#choose-how-the-edge-shows-it)). If it still happens without iCUE, open an
 [issue](https://github.com/raidoudou/raidtech-edge/issues) with your graphics card and driver version.
 
-**Does it break Discord's terms of service?**
+**Does EdgeCord break Discord's terms of service?**
 No. It only uses Discord's official local RPC, with a Discord application you create yourself. It never reads your
 account token and never runs as a self-bot.
 
 **Does it need a Stream Deck or iCUE's Discord widget?** No, it is independent.
 
-**Is it free?** Yes: free and open source (MIT), no account, no subscription.
+**Is it free?** Yes. It is open source (MIT), with no account and no subscription.
 
-**Is it finished?** Not yet: only EdgeCord (Discord) is complete for now.
+**Is it finished?** Not yet. EdgeCord is complete; the other modules are still previews.
 
 ## Security
 
@@ -268,7 +276,7 @@ pnpm hub:bg   # runs the hub in the background, no console (logs: %APPDATA%\Raid
   `.icuewidget` only when `apps/widget/static/` changes (manifest, permissions, iCUE settings).
 - Texts are written in both languages where they are used: `tr("English", "Français")`
   (`apps/widget/src/i18n.ts`, `apps/hub/src/i18n.ts`).
-- **Publishing a version**: bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe` and `pnpm package`, then
+- To publish a version, bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe` and `pnpm package`, then
   create a GitHub release tagged `vX.Y.Z` with `RaidtechEdgeHub.exe` and `raidtech-edge.icuewidget` attached (exact names).
 
 ## License
