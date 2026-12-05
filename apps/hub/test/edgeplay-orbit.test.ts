@@ -82,6 +82,46 @@ test("no overlap anywhere", () => {
   }
 });
 
+test("continuous rotation: fine phase sweep at every K up to slots", () => {
+  const sizes: [number, number][] = [...SIZES, [2203, 720], [2494, 620], [480, 2203], [651, 720], [2560, 720], [720, 2560]];
+  const P = 400;
+  for (const [w, h] of sizes) {
+    const plan = planOrbit(w, h);
+    if (plan.fallback) continue;
+    const c = centerRect(plan);
+    for (let k = 1; k <= plan.slots; k++) {
+      const sp = plan.length / k;
+      for (let p = 0; p < P; p++) {
+        const rs: Rect[] = [];
+        for (let j = 0; j < k; j++) {
+          const [x, y] = pointAt(plan, (j + p / P) * sp);
+          const r = moonRect(plan, x, y);
+          const where = `${w}x${h} k=${k}/${plan.slots} p=${p}/${P}`;
+          assert.ok(inside(r, w, h), `outside the box (${where})`);
+          assert.ok(!overlap(r, c), `overlaps the centre (${where})`);
+          for (const q of rs) assert.ok(!overlap(q, r), `pair overlap (${where})`);
+          rs.push(r);
+        }
+      }
+    }
+  }
+});
+
+test("unmeasured or absurd sizes give a fallback plan, no hang", () => {
+  for (const [w, h] of [
+    [NaN, 620],
+    [2560, NaN],
+    [Infinity, 620],
+    [2560, -Infinity],
+    [-5, 300],
+    [0, 0],
+  ] as [number, number][]) {
+    const plan = planOrbit(w, h);
+    assert.equal(plan.fallback, true, `${w}x${h}`);
+    assert.deepEqual(placeMoons(plan, 5, 0), []);
+  }
+});
+
 test("Xeneon sizes fit enough moons", () => {
   const lying = planOrbit(2560, 620);
   const standing = planOrbit(720, 2460);

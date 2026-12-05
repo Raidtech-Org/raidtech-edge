@@ -42,7 +42,9 @@ export interface PlacedMoon {
 }
 
 const SAMPLES = 1440;
-const PHASES = 24;
+const MIN_PHASES = 24;
+/** Arc step (px) between checked phases: bounds the between-phase drift to STEP / 2. */
+const STEP = 2;
 const MAX_SLOTS = 60;
 const MIN_MOON = 64;
 
@@ -132,18 +134,32 @@ function inBox(r: Rect, w: number, h: number): boolean {
   return r.x0 >= 0 && r.y0 >= 0 && r.x1 <= w && r.y1 <= h;
 }
 
-/** K moons evenly spaced by arc length stay clear of each other and of the centre at every phase. */
+function grow(r: Rect, d: number): Rect {
+  return { x0: r.x0 - d, x1: r.x1 + d, y0: r.y0 - d, y1: r.y1 + d };
+}
+
+/**
+ * K moons evenly spaced by arc length stay clear of each other and of the centre at every phase,
+ * continuous rotation included. Phases are sampled at most STEP px of arc apart; any real phase is
+ * within half a step of a sample and a moon moves at most that far (chord ≤ arc), so each moon rect
+ * is grown by half a step for the overlap checks. The box needs no slack: every point of the sampled ellipse
+ * lies within its extents, which already keep the rects inside.
+ */
 function fits(plan: OrbitPlan, k: number): boolean {
   const spacing = plan.length / k;
+  const phases = Math.max(MIN_PHASES, Math.ceil(spacing / STEP));
+  const slack = spacing / phases / 2;
   const c = centerRect(plan);
   const rects: Rect[] = new Array(k);
-  for (let p = 0; p < PHASES; p++) {
+  for (let p = 0; p < phases; p++) {
     for (let j = 0; j < k; j++) {
-      const [x, y] = pointAt(plan, (j + p / PHASES) * spacing);
+      const [x, y] = pointAt(plan, (j + p / phases) * spacing);
       const r = moonRect(plan, x, y);
-      if (overlap(r, c) || !inBox(r, plan.w, plan.h)) return false;
-      for (let i = 0; i < j; i++) if (overlap(rects[i]!, r)) return false;
-      rects[j] = r;
+      if (!inBox(r, plan.w, plan.h)) return false;
+      const g = grow(r, slack);
+      if (overlap(g, c)) return false;
+      for (let i = 0; i < j; i++) if (overlap(rects[i]!, g)) return false;
+      rects[j] = g;
     }
   }
   return true;
@@ -214,7 +230,10 @@ function layout(w: number, h: number, moon: number): OrbitPlan {
   return plan;
 }
 
-export function planOrbit(w: number, h: number): OrbitPlan {
+export function planOrbit(width: number, height: number): OrbitPlan {
+  // A box not measured yet (NaN, Infinity, negative) gives an empty box, hence a fallback plan.
+  const w = Number.isFinite(width) && width > 0 ? width : 0;
+  const h = Number.isFinite(height) && height > 0 ? height : 0;
   let moon = Math.min(120, Math.max(MIN_MOON, Math.round(Math.min(w, h) * 0.14)));
   for (;;) {
     const plan = layout(w, h, moon);
