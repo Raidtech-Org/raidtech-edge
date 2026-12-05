@@ -9,7 +9,13 @@ import type { ComponentType, JSX } from "preact";
 export interface WidgetModule {
   id: string;
   name: string;
+  /** Dock button and home card. */
   icon: () => JSX.Element;
+  /**
+   * Full-color icon of an installed Edge (its manifest's icon), for the Edges app and the Store, when the view gives
+   * its own `icon` for the dock and home (e.g. EdgeCord: one color there, its logo in the Edges app).
+   */
+  art?: () => JSX.Element;
   hubModule?: string;
   View: ComponentType;
   /** Hook: shows a red dot (true) or a red badge with an icon on the module's dock button and home card (e.g. Discord mic cut). */

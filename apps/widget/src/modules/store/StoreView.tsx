@@ -253,7 +253,7 @@ export function StoreView() {
   const sheetItem = sheet ? items.find((m) => m.id === sheet) : undefined;
   const iconOf = (m: WidgetModule) => (
     <span class="store-icon">
-      <m.icon />
+      {m.art ? <m.art /> : <m.icon />}
     </span>
   );
   const pkgIcon = (p: PackageInfo) => {

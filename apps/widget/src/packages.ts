@@ -34,13 +34,14 @@ export function registerFromPackage(def: ModuleRegistration) {
   }
   const pkg = packages.find((p) => p.id === def.id);
   const iconUrl = pkg?.icon ? fileUrl(pkg, pkg.icon) : undefined;
-  const icon = def.icon ?? (iconUrl ? () => h("img", { class: "pkg-icon", src: iconUrl, alt: "", draggable: false }) : GridIcon);
+  const art = iconUrl ? () => h("img", { class: "pkg-icon", src: iconUrl, alt: "", draggable: false }) : undefined;
   registerModule({
     id: def.id,
     get name() {
       return localText(pkg?.name) || def.id;
     },
-    icon,
+    icon: def.icon ?? art ?? GridIcon,
+    art,
     hubModule: def.hubModule ?? def.id,
     View: def.View,
     useAlert: def.useAlert,

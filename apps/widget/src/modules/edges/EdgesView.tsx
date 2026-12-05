@@ -230,7 +230,7 @@ function EdgeTile(p: TileProps) {
       {/* The icon wiggles in rearrange mode; the keys float over it, still. */}
       <span class="edge-art">
         <span class="edge-icon">
-          <m.icon />
+          {m.art ? <m.art /> : <m.icon />}
           {busy && <span class="edge-ring" style={{ "--p": p.job!.phase === "downloading" ? pct : 100 }} />}
           {!p.editing && p.favorite && (
             <span class="edge-marks">
@@ -327,7 +327,7 @@ function ActionSheet({ m, pinned, update, onClose }: { m: WidgetModule; pinned: 
       <div class="edge-sheet" role="dialog" aria-label={m.name} onClick={(e) => e.stopPropagation()}>
         <div class="edge-sheet-head" style={tint(m.color)}>
           <span class="edge-sheet-icon">
-            <m.icon />
+            {m.art ? <m.art /> : <m.icon />}
           </span>
           <strong>{m.name}</strong>
           <button class="edge-sheet-close" onClick={onClose} aria-label={tr("Close", "Fermer")}>
@@ -689,7 +689,7 @@ export function EdgesView() {
       {ghost && ghostModule && (
         <div ref={ghostRef} class="edge ghost" style={{ ...tint(ghostModule.color), left: `${ghost.x}px`, top: `${ghost.y}px`, width: `${ghost.w}px`, height: `${ghost.h}px` }}>
           <span class="edge-icon">
-            <ghostModule.icon />
+            {ghostModule.art ? <ghostModule.art /> : <ghostModule.icon />}
           </span>
           <span class="edge-name">{ghostModule.name}</span>
         </div>
