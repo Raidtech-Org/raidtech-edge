@@ -100,7 +100,8 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
         {maps.map((m) => {
           const cur = live(m.id);
           const nx = coming(m.id)[0];
-          // A favorite on now: the game's hover sheen runs round the label, or the label turns yellow when picked.
+          // The picked map turns yellow (a star when a favorite is on there); another map with a favorite on now gets
+          // the game's hover sheen running round its label.
           const fav = cur.some((e) => isFavorite(s.favorites, e));
           return (
             <li key={m.id}>
@@ -113,7 +114,11 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                     <Ring e={e} now={now} />
                   </span>
                 ))}
-                {fav && sel?.id === m.id && <span class="ar-dest-fav">{tr("Favorite", "Favori")}</span>}
+                {fav && sel?.id === m.id && (
+                  <span class="ar-dest-fav" aria-label={tr("Favorite on now", "Favori en cours")}>
+                    <StarIcon filled />
+                  </span>
+                )}
                 {!cur.length && nx && <small class="ar-dest-next">{tr(`${nx.label} in ${span(nx.start - now)}`, `${nx.label} dans ${span(nx.start - now)}`)}</small>}
               </button>
             </li>

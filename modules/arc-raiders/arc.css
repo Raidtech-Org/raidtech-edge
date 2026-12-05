@@ -47,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: clamp(10px, 2cqmin, 22px);
-  min-height: clamp(44px, 9cqh, 60px);
+  min-height: clamp(52px, 10cqh, 72px);
   flex: none;
 }
 .ar-back {
@@ -91,11 +91,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: clamp(40px, 8cqh, 54px);
-  padding: 0 clamp(12px, 2.2cqmin, 20px);
+  min-height: clamp(48px, 9.5cqh, 66px);
+  padding: 0 clamp(14px, 2.6cqmin, 26px);
   border-radius: 999px;
   color: var(--ar-soft);
-  font-size: clamp(14px, 2.8cqmin, 20px);
+  font-size: clamp(17px, 3.6cqmin, 26px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -157,19 +157,19 @@
   display: flex;
   align-items: center;
   gap: clamp(8px, 2cqmin, 24px);
-  min-height: clamp(42px, 8cqh, 54px);
+  min-height: clamp(52px, 10cqh, 68px);
   flex: none;
 }
 .ar-hint {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: clamp(42px, 8cqh, 54px);
-  padding: 0 18px 0 6px;
+  gap: 12px;
+  min-height: clamp(52px, 10cqh, 68px);
+  padding: 0 22px 0 7px;
   border-radius: 999px;
   background: #f4f1ea;
   color: var(--ar-ink);
-  font-size: clamp(13px, 2.5cqmin, 17px);
+  font-size: clamp(15px, 3.1cqmin, 21px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -180,7 +180,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: clamp(30px, 6cqh, 40px);
+  width: clamp(38px, 7.6cqh, 54px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--ar-ink);
@@ -1781,7 +1781,7 @@
   background: #f4f1ea;
 }
 .ar-dest-name {
-  font-size: clamp(18px, 4.4cqmin, 32px);
+  font-size: clamp(20px, 5cqmin, 36px);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1816,7 +1816,7 @@
 }
 .ar-dest-next {
   color: var(--ar-muted);
-  font-size: clamp(12px, 2.4cqmin, 16px);
+  font-size: clamp(14px, 3cqmin, 20px);
   text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
   white-space: nowrap;
 }
@@ -1883,6 +1883,14 @@
 }
 .ar-card-top .ar-tag {
   position: relative;
+  padding: 5px 12px;
+  border-radius: 3px;
+  font-size: clamp(14px, 3cqmin, 20px);
+}
+.ar-card-row .ar-tag {
+  flex: none;
+  padding: 3px 8px;
+  font-size: clamp(12px, 2.4cqmin, 15px);
 }
 .ar-card-body {
   flex: 1;
@@ -1893,7 +1901,7 @@
 }
 .ar-card-kicker {
   color: #6b6f7a;
-  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-size: clamp(13px, 2.8cqmin, 18px);
   font-weight: 600;
   text-align: center;
   text-transform: uppercase;
@@ -1902,7 +1910,7 @@
 .ar-card-body h2 {
   margin: 0 0 8px;
   font-family: var(--ar-head);
-  font-size: clamp(18px, 4cqmin, 28px);
+  font-size: clamp(22px, 5cqmin, 34px);
   font-weight: 900;
   text-align: center;
   text-transform: uppercase;
@@ -1910,7 +1918,7 @@
 .ar-card-body h3 {
   margin: 6px 0 0;
   color: #6b6f7a;
-  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-size: clamp(13px, 2.8cqmin, 18px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1928,7 +1936,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: clamp(42px, 8.5cqh, 56px);
+  min-height: clamp(48px, 9.5cqh, 66px);
   padding: 4px 8px;
   border-radius: 5px;
   color: var(--ar-ink);
@@ -1947,19 +1955,25 @@
   left: 5px;
   top: 2px;
 }
+/* Flex, not grid: in a grid cell a percent height falls back to auto, and a tall SVG without a size of its own
+   (the storm's bolt, 25 × 48) would fill the whole tile. */
 .ar-card-icon {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(34px, 7cqmin, 44px);
-  height: clamp(34px, 7cqmin, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(38px, 8cqmin, 52px);
+  height: clamp(38px, 8cqmin, 52px);
   overflow: hidden;
   border-radius: 4px;
   background: var(--ar-ink);
 }
 .ar-card-icon img {
-  width: 80%;
-  height: 80%;
+  flex: none;
+  width: 72%;
+  height: 72%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
 }
 .ar-card-icon b {
@@ -1973,7 +1987,7 @@
   line-height: 1.2;
 }
 .ar-card-text strong {
-  font-size: clamp(13px, 2.7cqmin, 17px);
+  font-size: clamp(16px, 3.4cqmin, 22px);
   font-weight: 800;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1982,7 +1996,7 @@
 }
 .ar-card-text small {
   color: #5a5e68;
-  font-size: clamp(11px, 2.3cqmin, 14px);
+  font-size: clamp(13px, 2.8cqmin, 17px);
 }
 .ar-card-row .ar-ring circle {
   stroke: rgb(18 23 38 / 0.15);
@@ -1997,7 +2011,7 @@
   flex: none;
   width: 3.2em;
   font-family: var(--ar-mono);
-  font-size: clamp(13px, 2.6cqmin, 16px);
+  font-size: clamp(15px, 3.2cqmin, 20px);
   font-weight: 700;
 }
 .ar-card-empty {
@@ -2005,16 +2019,22 @@
   color: #5a5e68;
   text-align: center;
 }
+/* Both buttons side by side, large enough to hit. */
 .ar-card-actions {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
+  gap: 10px;
+  padding-top: 12px;
+}
+.ar-card-actions .ar-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 14px;
+  line-height: 1.15;
 }
 .ar-pill {
-  min-height: clamp(40px, 8cqh, 50px);
+  min-height: clamp(56px, 11cqh, 72px);
   border-radius: 999px;
-  font-size: clamp(13px, 2.6cqmin, 16px);
+  font-size: clamp(15px, 3.2cqmin, 20px);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -2043,7 +2063,7 @@
     margin: 0 10px 10px;
   }
   .ar-dest-name {
-    font-size: 22px;
+    font-size: 26px;
   }
 }
 /* Portrait: one column, the buttons at the bottom, what comes next scrolls between. */
@@ -2077,8 +2097,11 @@
     gap: clamp(16px, 2.6cqw, 40px);
     padding-top: 2px;
   }
+  .ar-maps:not(.ar-hours) .ar-card-top {
+    height: clamp(56px, 11cqh, 80px);
+  }
   .ar-card-main {
-    flex: 0 0 clamp(300px, 24cqw, 440px);
+    flex: 0 0 clamp(340px, 22cqw, 500px);
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -2089,9 +2112,6 @@
   }
   .ar-card-live {
     flex: 1;
-  }
-  .ar-card-actions .ar-pill {
-    padding: 0 14px;
   }
   .ar-card-next {
     flex: 1;
@@ -2107,10 +2127,14 @@
   }
   .ar-card-nexts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 21cqw, 480px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 17cqw, 400px), 1fr));
     grid-auto-rows: min-content;
     column-gap: 14px;
     row-gap: 2px;
+  }
+  .ar-card-nexts .ar-card-row {
+    min-height: 0;
+    padding-block: 3px;
   }
 }
 
@@ -2131,7 +2155,7 @@
 }
 .ar-hour-card {
   flex: none;
-  width: clamp(280px, 24cqw, 400px);
+  width: clamp(320px, 28cqw, 470px);
   margin: 0;
   scroll-snap-align: start;
 }
@@ -2153,7 +2177,7 @@
 }
 .ar-hour-when strong {
   font-family: var(--ar-mono);
-  font-size: clamp(18px, 3.8cqmin, 26px);
+  font-size: clamp(22px, 4.6cqmin, 32px);
   font-weight: 700;
 }
 .ar-hour-card.live .ar-hour-when strong {
@@ -2164,7 +2188,7 @@
 .ar-hour-card .ar-card-top small {
   position: relative;
   color: #c9cfdb;
-  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-size: clamp(13px, 2.8cqmin, 18px);
   font-weight: 600;
   text-transform: uppercase;
   white-space: nowrap;
@@ -2198,7 +2222,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: clamp(32px, 6.4cqmin, 42px);
+  width: clamp(38px, 7.6cqmin, 50px);
   aspect-ratio: 1;
   border: 2px solid var(--ar-ink);
   border-radius: 8px;
@@ -2221,11 +2245,13 @@
 }
 
 /* Not picked: the hover sheen of the game (as on the quick use slots) runs round the label. */
-.ar-dest.fav {
+.ar-dest.fav,
+.ar-dest.on {
   position: relative;
   background: rgb(10 12 18 / 0.5);
 }
-.ar-dest.fav::after {
+.ar-dest.fav::after,
+.ar-dest.on::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2247,14 +2273,14 @@
   animation: ar-sheen 2.6s linear infinite;
 }
 
-/* Picked: the label turns yellow, a FAVORI tag, and a light sweeping across. */
-.ar-dest.fav.on {
+/* Picked: the label turns yellow with a light sweeping across, and a star when a favorite is on there. */
+.ar-dest.on {
   overflow: hidden;
   background: var(--ar-yellow);
   box-shadow: none;
   color: var(--ar-ink);
 }
-.ar-dest.fav.on::after {
+.ar-dest.on::after {
   inset: 0;
   padding: 0;
   background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%) no-repeat;
@@ -2272,37 +2298,49 @@
     background-position: -30% 0;
   }
 }
-.ar-dest.fav.on .ar-dest-name {
+.ar-dest.on .ar-dest-name {
   text-shadow: none;
 }
-.ar-dest.fav.on .ar-dest-dot {
+.ar-dest.on .ar-dest-dot {
   background: var(--ar-ink);
   box-shadow: none;
 }
-.ar-dest.fav.on .ar-dest-dot::after {
+.ar-dest.on .ar-dest-dot::after {
   background: var(--ar-yellow);
 }
-.ar-dest.fav.on .ar-dest-cond img,
-.ar-dest.fav.on .ar-dest-cond b {
+.ar-dest.on .ar-dest-cond img,
+.ar-dest.on .ar-dest-cond b {
   filter: brightness(0);
 }
-.ar-dest.fav.on .ar-ring circle {
+.ar-dest.on .ar-ring circle {
   stroke: rgb(12 15 24 / 0.25);
 }
-.ar-dest.fav.on .ar-ring .ar-ring-left {
+.ar-dest.on .ar-ring .ar-ring-left {
   stroke: var(--ar-ink);
 }
-.ar-dest.fav.on .ar-ring.soon .ar-ring-left {
+.ar-dest.on .ar-ring.soon .ar-ring-left {
   stroke: #d1200a;
 }
+.ar-dest.on .ar-dest-next {
+  color: rgb(12 15 24 / 0.75);
+  text-shadow: none;
+}
+/* The star of the cards' favorite switch, on: dark square, yellow star. */
 .ar-dest-fav {
   flex: none;
-  padding: 3px 9px;
-  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 5.6cqmin, 38px);
+  aspect-ratio: 1;
+  border-radius: 7px;
   background: var(--ar-ink);
   color: var(--ar-yellow);
-  font-size: clamp(11px, 2.2cqmin, 14px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+.ar-dest-fav svg {
+  width: 64%;
+  height: 64%;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
