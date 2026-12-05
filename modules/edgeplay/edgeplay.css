@@ -255,7 +255,7 @@
   }
 }
 @container (aspect-ratio >= 1) and (width < 900px) {
-  .ep-top .ep-title {
+  .ep:not(.ep-settings) .ep-top .ep-title {
     display: none;
   }
   .ep-surprise {
