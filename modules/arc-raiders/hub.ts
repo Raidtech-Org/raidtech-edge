@@ -355,7 +355,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.2" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.3" },
 
     start(context) {
       ctx = context;

@@ -1952,7 +1952,8 @@
   display: grid;
   place-items: center;
   width: clamp(34px, 7cqmin, 44px);
-  aspect-ratio: 1;
+  height: clamp(34px, 7cqmin, 44px);
+  overflow: hidden;
   border-radius: 4px;
   background: var(--ar-ink);
 }
@@ -2045,14 +2046,71 @@
     font-size: 22px;
   }
 }
-/* Landscape: both buttons on one line, more room for the list. */
-@container (aspect-ratio >= 1) {
+/* Portrait: one column, the buttons at the bottom, what comes next scrolls between. */
+@container (aspect-ratio < 1) {
+  .ar-card-main {
+    display: contents;
+  }
+  .ar-card-live {
+    flex: none;
+    overflow: visible;
+  }
+  .ar-card-next {
+    order: 1;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
   .ar-card-actions {
+    order: 2;
+  }
+}
+/* Landscape: the card takes what the map names leave; the map, what is on and the buttons on the left, the next
+   conditions in columns on the right, all in view. */
+@container (aspect-ratio >= 1) {
+  .ar-maps:not(.ar-hours) {
+    grid-template-columns: fit-content(46%) minmax(0, 1fr);
+  }
+  .ar-card-body {
     flex-direction: row;
+    gap: clamp(16px, 2.6cqw, 40px);
+    padding-top: 2px;
+  }
+  .ar-card-main {
+    flex: 0 0 clamp(300px, 24cqw, 440px);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ar-card-main .ar-card-kicker,
+  .ar-card-main h2 {
+    text-align: left;
+  }
+  .ar-card-live {
+    flex: 1;
   }
   .ar-card-actions .ar-pill {
+    padding: 0 14px;
+  }
+  .ar-card-next {
     flex: 1;
-    padding: 0 10px;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-left: clamp(16px, 2.6cqw, 40px);
+    border-left: 1px solid rgb(18 23 38 / 0.12);
+  }
+  .ar-card-next h3 {
+    margin: 0 0 6px;
+  }
+  .ar-card-nexts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 21cqw, 480px), 1fr));
+    grid-auto-rows: min-content;
+    column-gap: 14px;
+    row-gap: 2px;
   }
 }
 

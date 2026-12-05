@@ -132,10 +132,12 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
               ))}
             </span>
           </div>
+          {/* Landscape: the map, what is on and the buttons on the left, what comes next in columns beside. */}
           <div class="ar-card-body">
+            <div class="ar-card-main">
             <small class="ar-card-kicker">{tr("Destination", "Destination")}</small>
             <h2>{sel.label}</h2>
-            <div class="ar-card-list">
+            <div class="ar-card-list ar-card-live">
               {now_.length ? (
                 now_.map((e) => (
                   <button key={e.name} class="ar-card-row" onClick={() => toggleEvent(e)}>
@@ -153,7 +155,20 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
               ) : (
                 <p class="ar-card-empty">{tr("No condition right now.", "Aucune condition en ce moment.")}</p>
               )}
-              {next.length > 0 && <h3>{tr("Coming up", "À venir")}</h3>}
+            </div>
+            <div class="ar-card-actions">
+              <button class="ar-pill dark" onClick={onHours}>
+                {tr("List view", "Vue liste")}
+              </button>
+              <button class={`ar-pill yellow${mapOn ? " on" : ""}`} onClick={toggleMap}>
+                {mapOn ? tr("Reminders on ✓", "Rappels activés ✓") : tr("Remind me on this map", "Rappels sur cette carte")}
+              </button>
+            </div>
+            </div>
+            {next.length > 0 && (
+            <div class="ar-card-next">
+              <h3>{tr("Coming up", "À venir")}</h3>
+              <div class="ar-card-list ar-card-nexts">
               {next.map((e) => (
                 <button key={`${e.name}${e.start}`} class="ar-card-row next" onClick={() => toggleEvent(e)}>
                   <span class="ar-card-time">{clock(e.start)}</span>
@@ -167,15 +182,9 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                   <Star on={isFavorite(s.favorites, e)} />
                 </button>
               ))}
+              </div>
             </div>
-            <div class="ar-card-actions">
-              <button class="ar-pill dark" onClick={onHours}>
-                {tr("List view", "Vue liste")}
-              </button>
-              <button class={`ar-pill yellow${mapOn ? " on" : ""}`} onClick={toggleMap}>
-                {mapOn ? tr("Reminders on ✓", "Rappels activés ✓") : tr("Remind me on this map", "Rappels sur cette carte")}
-              </button>
-            </div>
+            )}
           </div>
         </aside>
       )}
