@@ -2,18 +2,18 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { useEffect } from "preact/hooks";
-import { ammoLevel, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useRaid, useReminder } from "./store.ts";
+import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import type { ArcRaid } from "./types.ts";
 import { pad3 } from "./ui.tsx";
 
 /** During a match, while another Edge is on screen: like the game's HUD, shield and health bars, the ammo card. */
-function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
+function RaidPill({ r, onOpen, calm }: { r: ArcRaid; onOpen(): void; calm: string }) {
   const s = r.stats;
   const down = isDown(r);
   const pct = (v?: number) => `${Math.max(0, Math.min(100, v ?? 0))}%`;
   return (
-    <div class={`arc-isl raid-isl${down ? " downed" : ""}`} role={down ? "alert" : "status"}>
+    <div class={`arc-isl raid-isl${calm}${down ? " downed" : ""}`} role={down ? "alert" : "status"}>
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="raid-isl-bars">
           <strong>{down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${s.health ?? "–"}`}</strong>
@@ -49,11 +49,11 @@ export function ArcIsland({ onOpen }: { onOpen(): void }) {
   useEffect(() => {
     if (live && takeMatchStart() && s?.raid.autoOpen !== false) onOpen();
   }, [live]);
-  if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} />;
+  if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} calm={calmClass(s)} />;
   if (!e) return null;
   const left = e.start - now;
   return (
-    <div class={`arc-isl${left <= 0 ? " started" : ""}`} role="status">
+    <div class={`arc-isl${calmClass(s)}${left <= 0 ? " started" : ""}`} role="status">
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="arc-isl-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}</span>
         <span class="arc-isl-text">

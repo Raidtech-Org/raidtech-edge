@@ -140,6 +140,9 @@ export function useArc() {
   return state;
 }
 
+/** " ar-calm" when the player turned the animations off (the root of each page and the island carry it). */
+export const calmClass = (s: ArcState | undefined) => (s?.raid.animations === false ? " ar-calm" : "");
+
 export const arcRequest = (action: string, payload?: unknown) =>
   hub.request<ArcState>(ARC_ID, action, payload, 25_000).then((s) => {
     set(s);

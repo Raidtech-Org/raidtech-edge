@@ -377,12 +377,12 @@ function Camera({ r }: { r: ArcRaid }) {
   );
 }
 
-export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints: ComponentChildren; hidden: RaidKey[] }) {
+export function RaidView({ top, hints, hidden, calm }: { top: ComponentChildren; hints: ComponentChildren; hidden: RaidKey[]; calm: string }) {
   const r = useRaid();
   const { toast } = useNav();
   if (!r || !(inRaid(r) || inCamera(r)))
     return (
-      <div class="ar">
+      <div class={`ar${calm}`}>
         {top}
         <Waiting r={r} />
         {hints}
@@ -410,7 +410,7 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
   const withEmotes = show("emotes") && !camera;
 
   return (
-    <div class={`ar${isDown(r) ? " is-down" : ""}${(s.flashBlindness ?? 0) > 0 ? " blinded" : ""}`}>
+    <div class={`ar${calm}${isDown(r) ? " is-down" : ""}${(s.flashBlindness ?? 0) > 0 ? " blinded" : ""}`}>
       {top}
       <div class={`ar-raid${withKeys ? "" : " no-keys"}${withEmotes ? "" : " no-emotes"}`}>
         <Vitals r={r} />
@@ -421,7 +421,7 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
             {ammo === "low" && <Tag kind="orange">{tr("Low", "Basses")}</Tag>}
             {ammo === "empty" && <Tag kind="red">{tr("Reload!", "Recharge !")}</Tag>}
           </div>
-          <strong class="ar-ammo">{pad3(s.ammo)}</strong>
+          <strong key={s.ammo} class="ar-ammo">{pad3(s.ammo)}</strong>
           <span class="ar-reserve">
             <i class="ar-rounds" />
             {pad3(s.ammoReserve)}
@@ -447,16 +447,30 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
   );
 }
 
-/** Raid page settings, in the game's settings style: rows with ‹ value ›, OUI/NON boxes. */
+/** Both settings pages end with this: the animations, on or off (for every page of this Edge and its island). */
+export function DisplaySection({ options }: { options: RaidOptions }) {
+  const { toast } = useNav();
+  const on = options.animations !== false;
+  return (
+    <Section title={tr("Display", "Affichage")}>
+      <Toggle label={tr("Animations", "Animations")} on={on} onPress={() => arcRequest("raid-options", { animations: !on }).catch((err: Error) => toast(err.message, "error"))} />
+    </Section>
+  );
+}
+
+/** Raid page settings, in the game's settings style: sections of yellow switches. */
 export function RaidSettings({ options }: { options: RaidOptions }) {
   const { toast } = useNav();
   const save = (o: Partial<RaidOptions>) => arcRequest("raid-options", o).catch((err: Error) => toast(err.message, "error"));
   return (
     <SettingsPage
       side={
+        <>
         <Section title={tr("Match start", "Début de match")}>
           <Toggle label={tr("Show the raid by itself, whatever Edge is on screen", "Afficher le raid tout seul, quel que soit l'Edge affiché")} on={options.autoOpen} onPress={() => save({ autoOpen: !options.autoOpen })} />
         </Section>
+        <DisplaySection options={options} />
+        </>
       }
       main={
         <Section title={tr("Keys shown", "Touches affichées")}>

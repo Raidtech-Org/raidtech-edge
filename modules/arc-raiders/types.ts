@@ -89,6 +89,8 @@ export interface RaidOptions {
   autoOpen: boolean;
   /** Keys not shown on the raid page. */
   hidden: RaidKey[];
+  /** Entrance and highlight animations (off: everything still, apart from what shows a change of state). */
+  animations: boolean;
 }
 
 export interface ArcChoice {

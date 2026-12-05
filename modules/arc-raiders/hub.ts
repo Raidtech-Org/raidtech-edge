@@ -58,6 +58,7 @@ interface Settings {
   favorites?: string[];
   autoOpen?: boolean;
   hidden?: RaidKey[];
+  animations?: boolean;
 }
 const isRaidKey = (v: unknown): v is RaidKey => typeof v === "string" && (RAID_KEYS as readonly string[]).includes(v);
 
@@ -190,7 +191,7 @@ const sortSlots = (s: Slot[]) => s.sort((a, b) => a.start - b.start || a.mapId.l
 
 export default function createArcRaidersModule(): HubModule {
   let ctx: ModuleContext;
-  let settings: Required<Settings> = { region: "europe", favorites: [], autoOpen: true, hidden: [] };
+  let settings: Required<Settings> = { region: "europe", favorites: [], autoOpen: true, hidden: [], animations: true };
   let cache: Cache | undefined;
   let labels: Labels = structuredClone(BASE_LABELS);
   let error: string | null = null;
@@ -243,7 +244,7 @@ export default function createArcRaidersModule(): HubModule {
         eventLabel,
       ),
       source: mine?.source ?? null,
-      raid: { autoOpen: settings.autoOpen, hidden: settings.hidden },
+      raid: { autoOpen: settings.autoOpen, hidden: settings.hidden, animations: settings.animations },
       fetchedAt: mine?.fetchedAt ?? null,
       error,
     };
@@ -355,7 +356,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.5" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.5.6" },
 
     start(context) {
       ctx = context;
@@ -363,6 +364,7 @@ export default function createArcRaidersModule(): HubModule {
       if (saved) {
         if (isRegion(saved.region)) settings.region = saved.region;
         if (typeof saved.autoOpen === "boolean") settings.autoOpen = saved.autoOpen;
+        if (typeof saved.animations === "boolean") settings.animations = saved.animations;
         if (Array.isArray(saved.hidden)) settings.hidden = [...new Set(saved.hidden.filter(isRaidKey))];
         if (Array.isArray(saved.favorites)) {
           // 1.0 kept maps by MetaForge's name ("map:Dam"): now by id.
@@ -427,6 +429,7 @@ export default function createArcRaidersModule(): HubModule {
         }
         case "raid-options": {
           if (typeof p.autoOpen === "boolean") settings.autoOpen = p.autoOpen;
+          if (typeof p.animations === "boolean") settings.animations = p.animations;
           if (Array.isArray(p.hidden)) settings.hidden = [...new Set(p.hidden.filter(isRaidKey))];
           saveSettings();
           push();

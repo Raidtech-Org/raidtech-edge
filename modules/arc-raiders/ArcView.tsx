@@ -6,8 +6,8 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
-import { RaidSettings, RaidView } from "./RaidView.tsx";
-import { REGION_NAMES, arcRequest, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
+import { DisplaySection, RaidSettings, RaidView } from "./RaidView.tsx";
+import { REGION_NAMES, arcRequest, calmClass, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
 import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, RefreshIcon, Row, Section, SettingsPage, SlidersIcon, StarIcon, Tag, Toggle, Top, type Tab } from "./ui.tsx";
 import "./arc.css";
@@ -112,10 +112,13 @@ function ConditionsSettings({ s }: { s: ArcState }) {
         </>
       }
       main={
+        <>
         <Section title={tr("Favorite conditions", "Conditions favorites")}>
           <p class="ar-note">{tr("A reminder 5 minutes before, on any map.", "Un rappel 5 minutes avant, sur n'importe quelle carte.")}</p>
           <div class="ar-toggles">{s.names.map((n) => toggle(favEvent(n.id), n.label))}</div>
         </Section>
+        <DisplaySection options={s.raid} />
+        </>
       }
     />
   );
@@ -137,6 +140,7 @@ export function ArcView() {
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [byHour, setByHour] = useState(false);
   const [busy, setBusy] = useState(false);
+  const root = `ar${calmClass(s)}`;
 
   // A match starts (or the camera comes out): show the raid page by itself (the player can go back to the conditions).
   const was = useRef(active);
@@ -166,10 +170,10 @@ export function ArcView() {
   );
 
   if (page === "raid") {
-    const options = s?.raid ?? { autoOpen: true, hidden: [] };
+    const options = s?.raid ?? { autoOpen: true, hidden: [], animations: true };
     if (settings)
       return (
-        <div class="ar">
+        <div class={root}>
           <Top onBack={() => setSettings(false)} title={tr("Raid page", "Page Raid")} right={linkBadge} />
           <RaidSettings options={options} />
           <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} />
@@ -178,6 +182,7 @@ export function ArcView() {
     return (
       <RaidView
         hidden={options.hidden}
+        calm={calmClass(s)}
         top={<Top tabs={tabs} current="raid" onTab={go} right={linkBadge} />}
         hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")} />}
       />
@@ -193,7 +198,7 @@ export function ArcView() {
 
   if (settings && s)
     return (
-      <div class="ar">
+      <div class={root}>
         <Top onBack={() => setSettings(false)} title={tr("Reminders", "Rappels")} right={right} />
         <ConditionsSettings s={s} />
         <Hints hints={[{ icon: <BackIcon />, label: tr("Back", "Retour"), onPress: () => setSettings(false) }]} right={credit(s)} />
@@ -208,7 +213,7 @@ export function ArcView() {
   };
 
   return (
-    <div class="ar">
+    <div class={root}>
       <Top tabs={tabs} current="conditions" onTab={go} right={right} />
       {!s ? (
         <div class="ar-empty">{tr("Loading…", "Chargement…")}</div>

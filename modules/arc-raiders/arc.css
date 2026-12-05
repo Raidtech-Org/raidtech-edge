@@ -1246,6 +1246,9 @@
   .ar-settings .ar-section {
     margin-bottom: clamp(10px, 2.2cqmin, 18px);
   }
+  .ar-settings .ar-section:last-child {
+    margin-bottom: 0;
+  }
   .ar-settings .ar-toggle,
   .ar-settings .ar-row {
     min-height: clamp(54px, 9cqh, 62px);
@@ -2409,4 +2412,261 @@
   stroke: currentColor;
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+/* ---------- animations: what comes on screen slides in, what you pick answers (off in the settings: .ar-calm) ---------- */
+
+@keyframes ar-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes ar-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes ar-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes ar-enter {
+  from {
+    opacity: 0;
+    transform: translateX(36px) scale(0.98);
+  }
+}
+@keyframes ar-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ar-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+@keyframes ar-pick {
+  from {
+    transform: scale(0.94);
+  }
+  55% {
+    transform: scale(1.035);
+  }
+}
+@keyframes ar-tick {
+  from {
+    transform: scale(1.12);
+  }
+}
+@keyframes ar-drift {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.07) translate(-1.5%, 1%);
+  }
+}
+@keyframes ar-breathe {
+  from {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes ar-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(12%);
+  }
+}
+@keyframes ar-wheel-in {
+  from {
+    opacity: 0;
+    transform: rotate(-35deg) scale(0.85);
+  }
+}
+
+/* One after the other: each child of these lists waits a little more than the one before. */
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(2) { --ar-d: 1; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(3) { --ar-d: 2; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(4) { --ar-d: 3; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(5) { --ar-d: 4; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(6) { --ar-d: 5; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(7) { --ar-d: 6; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(8) { --ar-d: 7; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(9) { --ar-d: 8; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(10) { --ar-d: 9; }
+:is(.ar-dests, .ar-card-list, .ar-card-icons, .ar-hours-row, .ar-toggles, .ar-slots, .ar-hints, .ar-raid, .ar-settings, .ar-settings-side, .ar-settings-main) > :nth-child(n + 11) { --ar-d: 10; }
+
+.ar {
+  --ar-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ar-step: 45ms;
+}
+
+/* Pages and views: the tab or view picked slides in under the top bar. */
+.ar-empty,
+.ar-center {
+  animation: ar-fade 0.4s var(--ar-ease) backwards;
+}
+.ar-raid > *,
+.ar-settings-side > *,
+.ar-settings-main > * {
+  animation: ar-rise 0.45s var(--ar-ease) backwards;
+  animation-delay: calc(var(--ar-d, 0) * 70ms);
+}
+.ar-settings-main > * {
+  animation-delay: calc(80ms + var(--ar-d, 0) * 70ms);
+}
+.ar-toggles > * {
+  animation: ar-rise 0.38s var(--ar-ease) backwards;
+  animation-delay: calc(120ms + var(--ar-d, 0) * 35ms);
+}
+.ar-hints > * {
+  animation: ar-rise 0.4s var(--ar-ease) backwards;
+  animation-delay: calc(var(--ar-d, 0) * 60ms);
+}
+.ar-tabs button {
+  transition: color 0.2s, box-shadow 0.25s;
+}
+.ar-top-right > * {
+  animation: ar-fade 0.5s ease-out backwards;
+}
+
+/* Map view: the labels come in from the left one by one, the relief drifts slowly, the glow breathes. */
+.ar-maps,
+.ar-hours {
+  animation: ar-fade 0.35s ease-out backwards;
+}
+.ar-maps > .ar-relief {
+  animation: ar-drift 22s ease-in-out infinite alternate;
+}
+.ar-glow {
+  animation: ar-breathe 5s ease-in-out infinite alternate;
+}
+.ar-dests > li {
+  animation: ar-slide 0.45s var(--ar-ease) backwards;
+  animation-delay: calc(80ms + var(--ar-d, 0) * 55ms);
+}
+.ar-dest {
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+.ar-dest.on {
+  animation: ar-pick 0.4s var(--ar-ease);
+}
+.ar-dest-fav {
+  animation: ar-pop 0.4s var(--ar-ease) backwards;
+}
+
+/* The destination card: a new map picked, a new card slides in from the right, its rows after it. */
+.ar-maps > .ar-card {
+  animation: ar-enter 0.45s var(--ar-ease) backwards;
+}
+.ar-card-icons > * {
+  animation: ar-pop 0.45s var(--ar-ease) backwards;
+  animation-delay: calc(200ms + var(--ar-d, 0) * 70ms);
+}
+.ar-card-list > * {
+  animation: ar-rise 0.4s var(--ar-ease) backwards;
+  animation-delay: calc(150ms + var(--ar-d, 0) * var(--ar-step));
+}
+.ar-card-actions {
+  animation: ar-rise 0.4s var(--ar-ease) 0.25s backwards;
+}
+.ar-card-next h3 {
+  animation: ar-fade 0.4s ease-out 0.2s backwards;
+}
+
+/* List view: the hour cards rise one after the other. */
+.ar-hours-row > * {
+  animation: ar-rise 0.45s var(--ar-ease) backwards;
+  animation-delay: calc(60ms + var(--ar-d, 0) * 60ms);
+}
+.ar-ring .ar-ring-left {
+  transition: stroke-dashoffset 0.8s ease-out, stroke 0.3s;
+}
+
+/* A star turned on pops; a bottom button's new icon too. */
+.ar-star.on svg {
+  animation: ar-pop 0.4s var(--ar-ease);
+}
+.ar-star {
+  transition: background 0.2s, color 0.2s;
+}
+.ar-hint-ico svg {
+  animation: ar-pop 0.35s var(--ar-ease) backwards;
+}
+.ar-hint.on .ar-hint-ico {
+  transition: color 0.2s;
+}
+.ar-pill {
+  transition: background 0.2s, color 0.2s, transform 0.1s;
+}
+
+/* Not in a raid: the banner comes in from the left, its chevron points on. */
+.ar-play {
+  position: relative;
+  overflow: hidden;
+  animation: ar-slide 0.55s var(--ar-ease) backwards;
+}
+.ar-play::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  pointer-events: none;
+  animation: ar-sweep 4.5s ease-in-out 0.6s infinite;
+}
+.ar-play-mark svg {
+  animation: ar-nudge 1.6s ease-in-out infinite;
+}
+.ar-play-text {
+  animation: ar-fade 0.5s ease-out 0.25s backwards;
+}
+
+/* Raid: slots pop in, the wheel turns into place, the ammo count ticks at each shot. */
+.ar-slots > * {
+  animation: ar-pop 0.35s var(--ar-ease) backwards;
+  animation-delay: calc(150ms + var(--ar-d, 0) * 40ms);
+}
+.ar-wheel svg {
+  animation: ar-wheel-in 0.6s var(--ar-ease) 0.2s backwards;
+}
+.ar-weapon .ar-ammo {
+  animation: ar-tick 0.18s ease-out;
+}
+
+/* Off: everything still, apart from what tells you something (live dot, downed, empty magazine, refresh). */
+.ar-calm *:not(.ar-live, .ar-heart, .ar-name strong, .ar-weapon.ammo-empty .ar-ammo, .ar-id-status.down, .ar-hint:disabled svg),
+.ar-calm *::before,
+.ar-calm *::after {
+  animation: none !important;
+}
+.ar-calm .ar-dest,
+.ar-calm .ar-tabs button,
+.ar-calm .ar-star,
+.ar-calm .ar-ring .ar-ring-left {
+  transition: none;
+}
+.arc-isl.ar-calm {
+  animation: none;
+}
+.raid-isl.downed.ar-calm {
+  animation: ar-blink 1.2s ease-in-out infinite;
 }

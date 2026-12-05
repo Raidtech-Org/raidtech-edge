@@ -127,7 +127,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
       </ul>
 
       {sel && (
-        <aside class="ar-card">
+        <aside key={sel.id} class="ar-card">
           <div class="ar-card-top">
             <Relief />
             {now_.some((e) => e.category === "major") ? <Tag kind="red">{tr("Major condition", "Condition majeure")}</Tag> : now_.length ? <Tag>{tr("Minor condition", "Condition mineure")}</Tag> : <Tag kind="dark">{tr("Quiet", "Calme")}</Tag>}
