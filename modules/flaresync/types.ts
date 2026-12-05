@@ -3,6 +3,9 @@
 
 export const FLARE_ID = "flaresync";
 
+/** Scopes the personal key needs (one per user endpoint read), shown on the Edge's setup page too. */
+export const SCOPES = ["profile:read", "stash:read", "loadout:read", "quests:read", "hideout:read", "projects:read", "rounds:read"] as const;
+
 export type Text = { en: string; fr?: string };
 export interface ItemRef { id: string; name: Text; rarity?: string; img?: string /* /m/flaresync/img/<id> or undefined */ }
 export interface NeedReason { kind: "quest" | "workshop" | "project"; label: Text; qty: number }

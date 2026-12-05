@@ -16,7 +16,7 @@ import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
 import { neededItems, popupsBetween, verdicts, itemRef } from "./compute.ts";
 import { fromCache, imageUrl, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
-import { FLARE_ID, type FlareSetup, type FlareState, type PublicData, type QuestRow, type StationRow, type Text } from "./types.ts";
+import { FLARE_ID, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type StationRow, type Text } from "./types.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -32,7 +32,7 @@ const MAX_RAIDS = 50;
 const IMG_MAX = 2 * 1024 * 1024;
 const UA = "RaidtechEdge-FlareSync/1.0";
 
-export const SCOPES = ["profile:read", "stash:read", "loadout:read", "quests:read", "hideout:read", "projects:read", "rounds:read"] as const;
+export { SCOPES };
 
 const USER_CALLS: [keyof UserRaw, string, string][] = [
   ["profile", "/api/v2/user/profile", "profile:read"],

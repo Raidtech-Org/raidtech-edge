@@ -1,0 +1,366 @@
+/* ---------- FlareSync: the page between RaiderFlare's top bar and hints, in ArcTracker's look ---------- */
+
+.fs,
+.fs-isl {
+  --fs-bg: #111214;
+  --fs-card: #1a1b1e;
+  --fs-card-2: #222327;
+  --fs-line: #2a2c31;
+  --fs-text: #e8e8ea;
+  --fs-soft: #b4b6bc;
+  --fs-muted: #85878e;
+  --fs-amber: #f5a524;
+  --fs-green: #22c55e;
+  --fs-red: #ef4444;
+  --fs-r: 6px;
+  --fs-head: "Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+}
+
+.fs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqmin, 14px);
+  padding: clamp(10px, 2cqmin, 16px) clamp(12px, 2.2cqmin, 20px) clamp(6px, 1.2cqmin, 10px);
+  border: 1px solid var(--fs-line);
+  border-radius: var(--fs-r);
+  background: var(--fs-bg);
+  color: var(--fs-text);
+  font-size: clamp(14px, 2.6cqmin, 18px);
+  animation: fs-in 0.25s ease-out both;
+}
+.ar-calm .fs {
+  animation: none;
+}
+@keyframes fs-in {
+  from {
+    opacity: 0;
+  }
+}
+.fs-center {
+  align-items: center;
+  justify-content: center;
+}
+.fs p {
+  margin: 0;
+}
+
+.fs-title {
+  margin: 0;
+  font-family: var(--fs-head);
+  font-size: clamp(20px, 4.2cqmin, 30px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+.fs-soft {
+  color: var(--fs-soft);
+}
+.fs-card {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 2cqmin, 16px);
+  border: 1px solid var(--fs-line);
+  border-radius: var(--fs-r);
+  background: var(--fs-card);
+}
+
+/* Credit line at the foot of the page (RaiderFlare's hints bar shows ours only when we pass no status). */
+.fs-credit {
+  flex: none;
+  color: var(--fs-muted);
+  font-size: clamp(11px, 1.9cqmin, 13px);
+  text-align: right;
+}
+
+/* ---------- header: segmented control, profile ---------- */
+
+.fs-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.fs-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--fs-line);
+  border-radius: 999px;
+  background: var(--fs-card);
+}
+.fs-seg button {
+  min-height: clamp(40px, 8cqh, 54px);
+  padding: 0 clamp(14px, 2.4cqmin, 24px);
+  border-radius: 999px;
+  color: var(--fs-soft);
+  font-family: var(--fs-head);
+  font-size: clamp(15px, 3cqmin, 21px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.fs-seg button.on {
+  background: var(--fs-amber);
+  color: #17130a;
+}
+.fs-seg button:active {
+  background: var(--fs-card-2);
+}
+.fs-profile {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+.fs-profile strong {
+  font-family: var(--fs-head);
+  font-size: clamp(16px, 3.2cqmin, 22px);
+  text-transform: uppercase;
+}
+.fs-profile em {
+  color: var(--fs-amber);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.fs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.fs-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* While a refresh is refused until a set time, the disabled Refresh button must not spin (RaiderFlare spins disabled hints). */
+.ar:has(.fs-blocked) .ar-hint:disabled {
+  opacity: 0.75;
+}
+.ar:has(.fs-blocked) .ar-hint:disabled .ar-hint-ico svg {
+  animation: none;
+}
+
+/* ---------- setup page ---------- */
+
+.fs-setup {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: clamp(12px, 2.4cqmin, 22px);
+  overflow: auto;
+}
+.fs-setup-intro {
+  flex: 0 0 26%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.fs-setup-intro > p {
+  color: var(--fs-soft);
+  line-height: 1.4;
+}
+.fs-problem {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--fs-red) 55%, transparent);
+  border-left-width: 4px;
+  border-radius: var(--fs-r);
+  background: color-mix(in srgb, var(--fs-red) 12%, var(--fs-card));
+  color: #ffd6d6;
+  line-height: 1.35;
+}
+.fs-steps {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2cqmin, 18px);
+}
+.fs-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.4;
+}
+.fs-step.problem {
+  border-color: color-mix(in srgb, var(--fs-red) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fs-red) 40%, transparent);
+}
+.fs-step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fs-step-head h3 {
+  margin: 0;
+  font-family: var(--fs-head);
+  font-size: clamp(17px, 3.3cqmin, 24px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.fs-step-n {
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--fs-amber);
+  color: #17130a;
+  font-style: normal;
+  font-weight: 800;
+  flex: none;
+}
+.fs-step.problem .fs-step-n {
+  background: var(--fs-red);
+  color: #fff;
+}
+.fs-menu {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--fs-card-2);
+  color: var(--fs-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fs code {
+  color: var(--fs-amber);
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+.fs-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fs-scopes li {
+  padding: 3px 10px;
+  border: 1px solid var(--fs-line);
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 0.85em;
+}
+.fs-scopes li.missing {
+  border-color: var(--fs-red);
+  background: color-mix(in srgb, var(--fs-red) 18%, var(--fs-card));
+  color: #ffd6d6;
+}
+.fs-cta {
+  align-self: flex-start;
+  margin-top: auto;
+  min-height: clamp(48px, 9cqh, 62px);
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--fs-amber);
+  color: #17130a;
+  font-family: var(--fs-head);
+  font-size: clamp(16px, 3.2cqmin, 22px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.fs-cta:active {
+  transform: scale(0.97);
+}
+.fs-cta:disabled {
+  opacity: 0.6;
+}
+
+/* Upright or narrow: one column. */
+@container (max-aspect-ratio: 3 / 2) {
+  .fs-setup {
+    flex-direction: column;
+  }
+  .fs-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- island ---------- */
+
+.fs-isl {
+  --isl-h: clamp(52px, 9cqmin, 68px);
+  display: flex;
+  align-items: center;
+  height: var(--isl-h);
+  padding: 6px;
+  border-radius: 999px;
+  background: #0d0e10;
+  color: var(--fs-text);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 2px color-mix(in srgb, var(--fs-amber) 70%, transparent);
+  pointer-events: auto;
+  animation: fs-isl-drop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+.fs-isl.fs-calm,
+.ar-calm .fs-isl {
+  animation: none;
+}
+@keyframes fs-isl-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-120%) scale(0.4, 0.7);
+  }
+}
+.fs-isl-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding-right: 14px;
+  color: inherit;
+  text-align: left;
+}
+.fs-isl-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--isl-h) - 12px);
+  height: calc(var(--isl-h) - 12px);
+  border-radius: 50%;
+  background: var(--fs-amber);
+  color: #17130a;
+  flex: none;
+}
+.fs-isl-raid .fs-isl-icon,
+.fs-isl-quest-ready .fs-isl-icon {
+  background: var(--fs-green);
+}
+.fs-isl-icon svg {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fs-isl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 40vw;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.fs-isl-text small {
+  color: var(--fs-amber);
+  font-size: clamp(11px, 2.2cqmin, 14px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fs-isl-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  font-weight: 700;
+}
