@@ -178,7 +178,10 @@ export async function readEpic(artDir: string, root: string | undefined = proces
           urls.logo ? cacheArt(urls.logo, artDir) : undefined,
         ]);
         if (cover) game.art.cover = cover;
-        if (hero) game.art.hero = hero;
+        if (hero) {
+          game.art.hero = hero;
+          game.art.header = hero; // DieselGameBox is Epic's landscape art
+        }
         if (logo) game.art.logo = logo;
       }
       return game;

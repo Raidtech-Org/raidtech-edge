@@ -1,9 +1,11 @@
-import type { Game, GameView, Running, SortBy } from "./types.ts";
+import { VIEW_IDS, type Game, type GameView, type Running, type SortBy, type ViewId } from "./types.ts";
 
 export interface Saved {
   favorites: Record<string, boolean>; // overrides, win over Steam's lists
   hidden: Record<string, boolean>;
   sort: SortBy; // default "recent"
+  view: ViewId; // default "featured"
+  animations: boolean; // default true
   sessions: Record<string, { lastPlayed: number; playtimeMin: number }>;
   current?: Running; // session in progress (survives a hub restart)
 }
@@ -23,11 +25,13 @@ function parseFlags(raw: unknown): Record<string, boolean> {
 
 /** Anything invalid falls back to defaults. */
 export function parseSaved(raw: unknown): Saved {
-  const saved: Saved = { favorites: {}, hidden: {}, sort: "recent", sessions: {} };
+  const saved: Saved = { favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, sessions: {} };
   if (!isObj(raw)) return saved;
   saved.favorites = parseFlags(raw.favorites);
   saved.hidden = parseFlags(raw.hidden);
   if (SORTS.includes(raw.sort as SortBy)) saved.sort = raw.sort as SortBy;
+  if (VIEW_IDS.includes(raw.view as ViewId)) saved.view = raw.view as ViewId;
+  if (typeof raw.animations === "boolean") saved.animations = raw.animations;
   if (isObj(raw.sessions)) {
     for (const [id, s] of Object.entries(raw.sessions)) {
       if (isObj(s) && isNum(s.lastPlayed) && isNum(s.playtimeMin)) {
@@ -62,6 +66,7 @@ export function toViews(games: Game[], saved: Saved, artUrl: (file: string) => s
     if (g.art.cover) view.cover = artUrl(g.art.cover);
     if (g.art.hero) view.hero = artUrl(g.art.hero);
     if (g.art.logo) view.logo = artUrl(g.art.logo);
+    if (g.art.header) view.header = artUrl(g.art.header);
     return view;
   });
 }

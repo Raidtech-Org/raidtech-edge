@@ -201,6 +201,52 @@ test("hide and sort are saved", async () => {
   await r.mod.stop!();
 });
 
+test("options sets view and animations", async () => {
+  const r = rig();
+  await r.mod.start!(r.ctx);
+  const fresh = (await r.mod.handle("state", undefined)) as EdgePlayState;
+  assert.equal(fresh.view, "featured");
+  assert.equal(fresh.animations, true);
+
+  const file = () => JSON.parse(fs.readFileSync(path.join(r.dir, "state.json"), "utf8"));
+  const v = (await r.mod.handle("options", { view: "list" })) as EdgePlayState;
+  assert.equal(v.view, "list");
+  assert.equal(v.animations, true);
+  const ev = r.events.filter((e) => e.event === "changed").at(-1)!;
+  assert.equal((ev.payload as EdgePlayState).view, "list");
+  assert.equal(file().view, "list");
+
+  const a = (await r.mod.handle("options", { animations: false })) as EdgePlayState;
+  assert.equal(a.view, "list");
+  assert.equal(a.animations, false);
+  assert.equal(file().animations, false);
+
+  for (const bad of [{ view: "nope" }, { animations: 1 }, {}, null, { view: "grid", animations: "no" }]) {
+    await assert.rejects(async () => r.mod.handle("options", bad), /Invalid request|Requête invalide/);
+  }
+  assert.equal(((await r.mod.handle("state", undefined)) as EdgePlayState).view, "list"); // refused: nothing changed
+  await r.mod.stop!();
+
+  const again = rig({ dir: r.dir });
+  await again.mod.start!(again.ctx);
+  const s2 = (await again.mod.handle("state", undefined)) as EdgePlayState;
+  assert.equal(s2.view, "list");
+  assert.equal(s2.animations, false);
+  await again.mod.stop!();
+});
+
+test("an old state.json without view and animations loads with defaults", async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify({ favorites: {}, hidden: {}, sort: "name", sessions: {} }));
+  const r = rig({ dir });
+  await r.mod.start!(r.ctx);
+  const s = (await r.mod.handle("state", undefined)) as EdgePlayState;
+  assert.equal(s.view, "featured");
+  assert.equal(s.animations, true);
+  assert.equal(s.sort, "name");
+  await r.mod.stop!();
+});
+
 test("surprise picks a visible game, or null with none", async () => {
   const r = rig();
   await r.mod.start!(r.ctx);

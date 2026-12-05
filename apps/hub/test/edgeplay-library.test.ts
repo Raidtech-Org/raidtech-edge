@@ -30,8 +30,25 @@ function view(id: string, extra: Partial<GameView> = {}): GameView {
   return { id, source: "steam", name: id, sizeOnDisk: 1, updatePending: false, favorite: false, hidden: false, ...extra };
 }
 
-const empty = (): Saved => ({ favorites: {}, hidden: {}, sort: "recent", sessions: {} });
+const empty = (): Saved => ({ favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, sessions: {} });
 const art = (f: string) => `/art/${f}`;
+
+test("parseSaved defaults view and animations", () => {
+  assert.equal(parseSaved({}).view, "featured");
+  assert.equal(parseSaved({}).animations, true);
+  const kept = parseSaved({ view: "moons", animations: false });
+  assert.equal(kept.view, "moons");
+  assert.equal(kept.animations, false);
+  const bad = parseSaved({ view: "nope", animations: "yes" });
+  assert.equal(bad.view, "featured");
+  assert.equal(bad.animations, true);
+});
+
+test("toViews maps header", () => {
+  const v = toViews([game("steam:1", { art: { header: "hd.jpg" } }), game("steam:2")], empty(), art);
+  assert.equal(v[0]!.header, "/art/hd.jpg");
+  assert.equal(v[1]!.header, undefined);
+});
 
 test("parseSaved: invalid input gives defaults", () => {
   assert.deepEqual(parseSaved(null), empty());

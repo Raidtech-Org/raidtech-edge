@@ -151,6 +151,33 @@ test("findSteamArt finds hashed subfolder and old flat names", () => {
   }
 });
 
+test("header art: exact name, localized name, none", () => {
+  const root = tmp();
+  try {
+    const cache = path.join(root, "appcache", "librarycache");
+    write(path.join(cache, "1", "h", "library_header.jpg"), "x");
+    write(path.join(cache, "2", "h", "library_header_french.jpg"), "x");
+    write(path.join(cache, "3", "h", "library_hero.jpg"), "x");
+    assert.ok(findSteamArt(root, "1", "header")?.endsWith("library_header.jpg"));
+    assert.ok(findSteamArt(root, "2", "header")?.endsWith("library_header_french.jpg"));
+    assert.equal(findSteamArt(root, "3", "header"), undefined);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("readSteam sets art.header", async () => {
+  const root = tmp();
+  try {
+    write(path.join(root, "steamapps", "appmanifest_7.acf"), manifest("7", "Hdr", "Hdr"));
+    write(path.join(root, "appcache", "librarycache", "7", "h", "library_header.jpg"), "x");
+    const games = await readSteam({ steamPath: root });
+    assert.ok(games[0]!.art.header?.endsWith("library_header.jpg"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("findSteamArt: capsule-only cover, localized names, hero ignores blur", () => {
   const root = tmp();
   try {

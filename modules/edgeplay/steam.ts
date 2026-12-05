@@ -34,13 +34,14 @@ function readText(p: string): string | undefined {
   }
 }
 
-type ArtKind = "cover" | "hero" | "logo";
+type ArtKind = "cover" | "hero" | "logo" | "header";
 
 /** Accepted names per kind, best first. Localized games use suffixed names (library_capsule_french.jpg). */
 const ART_NAMES: Record<ArtKind, { exact: string[]; suffixed: RegExp }> = {
   cover: { exact: ["library_600x900.jpg", "library_capsule.jpg"], suffixed: /^library_capsule_.+\.jpg$/i },
   hero: { exact: ["library_hero.jpg"], suffixed: /^library_hero_(?!blur).+\.jpg$/i },
   logo: { exact: ["logo.png"], suffixed: /^logo_.+\.png$/i },
+  header: { exact: ["library_header.jpg"], suffixed: /^library_header_.+\.jpg$/i },
 };
 
 interface ArtFiles {
@@ -162,6 +163,8 @@ export async function readSteam(paths: SteamPaths | null): Promise<Game[]> {
       if (cover) game.art.cover = cover;
       if (hero) game.art.hero = hero;
       if (logo) game.art.logo = logo;
+      const header = pickArt(art, "header");
+      if (header) game.art.header = header;
       if (isTool(manifest.appid, manifest.name)) game.tool = true;
       games.push(game);
     }

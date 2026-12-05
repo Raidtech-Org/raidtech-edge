@@ -113,6 +113,22 @@ test("readEpic downloads covers through the cache", async () => {
   assert.deepEqual([...fs.readFileSync(cover as string)], [1, 2, 3]);
 });
 
+test("readEpic: the DieselGameBox image is both hero and header", async () => {
+  const root = tmp();
+  const data = path.join(root, "Epic", "EpicGamesLauncher", "Data");
+  fs.mkdirSync(path.join(data, "Manifests"), { recursive: true });
+  fs.mkdirSync(path.join(data, "Catalog"), { recursive: true });
+  fs.writeFileSync(path.join(data, "Manifests", "A.item"), FORTNITE);
+  const catalog = [{ id: "4fe7", keyImages: [{ type: "DieselGameBox", url: "https://cdn/wide" }] }];
+  fs.writeFileSync(path.join(data, "Catalog", "catcache.bin"), Buffer.from(JSON.stringify(catalog)).toString("base64"));
+  const ok = (async () =>
+    new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } })) as unknown as typeof fetch;
+  const games = await withFetch(ok, () => readEpic(path.join(root, "art"), root));
+  assert.ok(games[0]!.art.hero?.endsWith(".png"));
+  assert.equal(games[0]!.art.header, games[0]!.art.hero);
+  assert.equal(games[0]!.art.cover, undefined);
+});
+
 test("cacheArt returns an existing file without fetching", async () => {
   const dir = tmp();
   const url = "https://cdn/tall";

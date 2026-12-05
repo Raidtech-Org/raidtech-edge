@@ -15,7 +15,7 @@ import { readEpic } from "./epic.ts";
 import { FrontHelper } from "./front.ts";
 import { isHidden, parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
 import { readSteam, steamPaths, steamRunningAppId } from "./steam.ts";
-import { EDGEPLAY_ID, type EdgePlayState, type Game, type Running, type SortBy } from "./types.ts";
+import { EDGEPLAY_ID, VIEW_IDS, type EdgePlayState, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
 
 const POLL_MS = 5000;
 const RESCAN_DEBOUNCE_MS = 2000;
@@ -156,6 +156,8 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     return {
       games: sortGames(views, saved.sort, saved.current?.id),
       sort: saved.sort,
+      view: saved.view,
+      animations: saved.animations,
       running: saved.current ?? null,
       scannedAt,
     };
@@ -402,6 +404,20 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
           const p = request(payload);
           if (!SORTS.includes(p.by as SortBy)) throw invalid();
           saved = { ...saved, sort: p.by as SortBy };
+          return commit();
+        }
+        case "options": {
+          const p = request(payload);
+          const hasView = p.view !== undefined;
+          const hasAnim = p.animations !== undefined;
+          if (!hasView && !hasAnim) throw invalid();
+          if (hasView && !VIEW_IDS.includes(p.view as ViewId)) throw invalid();
+          if (hasAnim && typeof p.animations !== "boolean") throw invalid();
+          saved = {
+            ...saved,
+            ...(hasView ? { view: p.view as ViewId } : {}),
+            ...(hasAnim ? { animations: p.animations as boolean } : {}),
+          };
           return commit();
         }
         case "surprise": {

@@ -3,6 +3,9 @@ export const EDGEPLAY_ID = "edgeplay";
 export type Source = "steam" | "epic";
 export type SortBy = "recent" | "playtime" | "name";
 
+export type ViewId = "featured" | "grid" | "shelf" | "carousel" | "list" | "cartridges" | "horizon" | "moons";
+export const VIEW_IDS: readonly ViewId[] = ["featured", "grid", "shelf", "carousel", "list", "cartridges", "horizon", "moons"];
+
 /** A game as the PC side finds it. Art values are absolute file paths. */
 export interface Game {
   id: string; // "steam:<appid>" | "epic:<AppName>"
@@ -14,7 +17,7 @@ export interface Game {
   updatePending: boolean;
   installDir: string; // absolute
   launch: string; // launcher URI
-  art: { cover?: string; hero?: string; logo?: string };
+  art: { cover?: string; hero?: string; logo?: string; header?: string };
   steamFavorite?: boolean;
   steamHidden?: boolean;
   tool?: boolean;
@@ -34,6 +37,7 @@ export interface GameView {
   cover?: string;
   hero?: string;
   logo?: string;
+  header?: string;
 }
 
 export interface Running {
@@ -44,6 +48,8 @@ export interface Running {
 export interface EdgePlayState {
   games: GameView[];
   sort: SortBy;
+  view: ViewId;
+  animations: boolean;
   running: Running | null;
   scannedAt: number;
 }
