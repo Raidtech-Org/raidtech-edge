@@ -1,8 +1,8 @@
 # FlareSync (RaiderFlare add-on for ArcTracker), and add-on modules — design
 
-Date: 2026-12-05. Status: draft, waiting for the user's review. Name: **FlareSync** (user's pick), module id
+Date: 2026-12-05. Status: approved. Name: **FlareSync** (user's pick), module id
 **`flaresync`** (fixed: data folder, Store entry and URLs depend on it). No app named FlareSync turned up in a web search.
-Its tab in RaiderFlare is labelled **"Progression"** / "Progress" *(Claude's call)*.
+Its tab in RaiderFlare is labelled **"FlareSync"** (user's pick), in both languages.
 
 ## Why
 
