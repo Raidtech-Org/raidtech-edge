@@ -11,5 +11,5 @@ window.RaidtechEdge!.register({
   useGlance: useEdgePlayGlance,
   // One color for the dock and the home card; the Edges app and the Store show the manifest's icon.svg.
   icon: EdgePlayIcon,
-  color: "#18a058",
+  color: "#b07a12",
 });

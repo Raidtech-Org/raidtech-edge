@@ -1,15 +1,18 @@
 /**
- * EdgePlay's one-color mark (currentColor), for its dock button and home card: a game cover with a play
- * triangle cut out of it, between the edges of its neighbors in the library. The full-color icon (icon.svg in the
- * manifest) is the one the Edges app and the Store show.
+ * EdgePlay's one-color mark (currentColor), for its dock button and home card: a gamepad's directional cross with
+ * its four arrows cut out, over its own shadow drawn see-through in the same color, so it works on any background.
+ * The full-color icon (icon.svg in the manifest) is the one the Edges app and the Store show.
  */
 export const EdgePlayIcon = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <rect x="1.6" y="5.5" width="2.4" height="13" rx="1.2" fill-opacity=".45" />
-    <rect x="20" y="5.5" width="2.4" height="13" rx="1.2" fill-opacity=".45" />
+  <svg viewBox="13 15.5 94 94" fill="currentColor" aria-hidden="true">
+    <path
+      fill-opacity=".35"
+      transform="translate(0 5)"
+      d="M52 18H68Q74 18 74 24V46H96Q102 46 102 52V68Q102 74 96 74H74V96Q74 102 68 102H52Q46 102 46 96V74H24Q18 74 18 68V52Q18 46 24 46H46V24Q46 18 52 18Z"
+    />
     <path
       fill-rule="evenodd"
-      d="M8.5 2.5h7a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3Zm1.7 6.4v6.2a.9.9 0 0 0 1.37.77l5-3.1a.9.9 0 0 0 0-1.54l-5-3.1a.9.9 0 0 0-1.37.77Z"
+      d="M52 18H68Q74 18 74 24V46H96Q102 46 102 52V68Q102 74 96 74H74V96Q74 102 68 102H52Q46 102 46 96V74H24Q18 74 18 68V52Q18 46 24 46H46V24Q46 18 52 18ZM60 27L54 36H66ZM60 93L54 84H66ZM27 60L36 54V66ZM93 60L84 54V66Z"
     />
   </svg>
 );
