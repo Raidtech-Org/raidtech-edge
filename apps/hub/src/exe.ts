@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { runHub } from "./app.ts";
+import { installCrashHandlers } from "./crash.ts";
 import { loadLang, tr } from "./i18n.ts";
 import { install, installedExe, isInstalledCopy, messageBox, uninstall } from "./install.ts";
 import { createLogger, fileSink } from "./log.ts";
@@ -28,7 +29,10 @@ function logger(scope: string) {
 }
 
 async function main() {
-  if (args.includes("--worker")) return runHub({ installed: installedFlag });
+  if (args.includes("--worker")) {
+    installCrashHandlers(logger("hub"));
+    return runHub({ installed: installedFlag });
+  }
 
   const log = logger("setup");
   loadLang(dataDir()); // language of the message boxes below

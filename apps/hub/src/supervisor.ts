@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { EXIT_ALREADY_RUNNING } from "./app.ts";
+import { pipeLines } from "./crash.ts";
 import { tr } from "./i18n.ts";
 import { messageBox } from "./install.ts";
 import type { Logger } from "./log.ts";
@@ -22,8 +23,10 @@ export function supervise(firstArgs: string[], log: Logger) {
 
   const start = () => {
     const startedAt = Date.now();
-    child = spawn(process.execPath, ["--worker", ...args], { stdio: "ignore", windowsHide: true });
+    child = spawn(process.execPath, ["--worker", ...args], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     args = []; // one-shot flags (e.g. --installed) only on the first start
+    // What the worker writes to stderr (a native crash, Node's own messages) goes to hub.log.
+    if (child.stderr) pipeLines(child.stderr, (line) => log.warn("worker:", line));
     child.on("error", (err) => log.error("cannot start the hub:", err));
     child.on("exit", (code, signal) => {
       child = undefined;
