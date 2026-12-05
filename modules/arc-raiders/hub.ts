@@ -2,30 +2,39 @@
 // modules-data\arc-raiders, and keeps the region and favorites shared by every screen.
 //
 // Sources, in order:
+// - Embark, https://arcraiders.com/external-api/map-conditions (what their Stream Deck plugin reads: every region
+//   at once, about a day and a half ahead, official icons).
 // - ARC Tracker, https://arctracker.io/api/map-events?region=… (the next 24 hours by UTC hour, with the game's
-//   names in every language and minor/major). Public, not in their API docs: it may change.
+//   names in every language and minor/major). Public, not in their API docs: it may change. Also read once a
+//   day for the conditions' and maps' names in French.
 // - MetaForge, https://metaforge.app/api/arc-raiders/events-schedule?region=… (about a day and a half), when ARC
-//   Tracker fails or has no schedule. Free tier: 20 requests a minute, credit required.
+//   Tracker fails too. Free tier: 20 requests a minute, credit required.
 // We only ask every 30 minutes and keep the last schedule.
+//
+// It also keeps the live raid link with the game (./gamelink.ts) while the hub runs.
 import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { getLang, onLangChange, tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
+import { ACTIONS, createGameLink, type ArcAction } from "./gamelink.ts";
 import { ARC_ID, ARC_REGIONS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState } from "./types.ts";
 
+const EMBARK = "https://arcraiders.com/external-api/map-conditions";
 const ARCTRACKER = "https://arctracker.io/api/map-events";
 const METAFORGE = "https://metaforge.app/api/arc-raiders/events-schedule";
 /** Pictures are only fetched from there (prefix of the file name we serve them under). */
-const ICON_HOSTS: Record<string, string> = { "cdn.arctracker.io": "at", "static.metaforge.app": "mf" };
+const ICON_HOSTS: Record<string, string> = { "arcraiders.com": "ek", "cdn.arctracker.io": "at", "static.metaforge.app": "mf" };
 const REFRESH_MS = 30 * 60_000;
 /** After a failure, try again sooner. */
 const RETRY_MS = 5 * 60_000;
 const HOUR = 3600_000;
 /** Kept and sent to the Edge: the hour in progress and the next day. */
 const AHEAD_MS = 26 * HOUR;
-const ICON_FILE = /^(at|mf)-[a-z0-9][a-z0-9_.-]{0,80}\.(webp|png|jpe?g)$/i;
-const UA = "RaidtechEdge-ARC/1.1";
+const ICON_FILE = /^(ek|at|mf)-[a-z0-9][a-z0-9_.-]{0,80}\.(svg|webp|png|jpe?g)$/i;
+const UA = "RaidtechEdge-ARC/1.2";
+/** Names learnt from ARC Tracker are read again after this long. */
+const LABELS_MS = 24 * HOUR;
 
 /** A condition in one hour, whatever the source. */
 interface Slot {
@@ -45,6 +54,8 @@ interface Cache {
 
 /** Names in the game's languages and categories, learnt from ARC Tracker (kept for when MetaForge is used). */
 interface Labels {
+  /** When ARC Tracker last answered. */
+  at?: number;
   events: Record<string, { fr?: string; category?: "major" | "minor"; icon?: string }>;
   maps: Record<string, { en?: string; fr?: string }>;
 }
@@ -84,10 +95,15 @@ const BASE_LABELS: Labels = {
   },
 };
 
-/** MetaForge's map names → ARC Tracker's ids (the others are the name in lower case with dashes). */
-const METAFORGE_MAPS: Record<string, string> = { Dam: "dam-battleground", Spaceport: "the-spaceport" };
+/** Embark's and MetaForge's map names → ARC Tracker's ids (the others are the name in lower case with dashes). */
+const MAP_IDS: Record<string, string> = {
+  Dam: "dam-battleground",
+  "Dam Battlegrounds": "dam-battleground",
+  Spaceport: "the-spaceport",
+  "The Blue Gate": "blue-gate",
+};
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const mapIdOf = (name: string) => METAFORGE_MAPS[name] ?? slug(name);
+const mapIdOf = (name: string) => MAP_IDS[name] ?? slug(name);
 
 const isRegion = (v: unknown): v is ArcRegion => typeof v === "string" && (ARC_REGIONS as readonly string[]).includes(v);
 const str = (v: unknown, max = 60) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -199,6 +215,26 @@ function fromMetaForge(raw: unknown): Slot[] {
   return out;
 }
 
+/** Embark: every condition with its hour in each region, minor or major. Learns categories and icons too. */
+function fromEmbark(raw: unknown, region: ArcRegion, labels: Labels): Slot[] {
+  const list = (raw as { conditions?: unknown })?.conditions;
+  if (!Array.isArray(list)) throw new Error(tr("unexpected answer", "réponse inattendue"));
+  const out: Slot[] = [];
+  for (const c of list as { type?: unknown; conditionName?: unknown; mapDisplayName?: unknown; regions?: Record<string, { start?: unknown; end?: unknown }>; iconUrl?: unknown }[]) {
+    const name = str(c?.conditionName);
+    const map = str(c?.mapDisplayName);
+    const w = c?.regions?.[region];
+    if (!name || !map || !w) continue;
+    const start = Date.parse(String(w.start));
+    const end = Date.parse(String(w.end));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const iconUrl = str(c.iconUrl, 300) ?? null;
+    if (c.type === "major" || c.type === "minor") labels.events[name] = { ...labels.events[name], category: c.type };
+    out.push({ name, mapId: mapIdOf(map), start, end, iconUrl });
+  }
+  return out;
+}
+
 const sortSlots = (s: Slot[]) => s.sort((a, b) => a.start - b.start || a.mapId.localeCompare(b.mapId) || a.name.localeCompare(b.name));
 
 export default function createArcRaidersModule(): HubModule {
@@ -210,6 +246,7 @@ export default function createArcRaidersModule(): HubModule {
   let timer: NodeJS.Timeout | undefined;
   let inflight: Promise<void> | undefined;
   let offLang: (() => void) | undefined;
+  let game: ReturnType<typeof createGameLink> | undefined;
   /** Served picture name → its URL (only these are served). */
   const icons = new Map<string, string>();
 
@@ -267,28 +304,44 @@ export default function createArcRaidersModule(): HubModule {
     }
   }
 
-  /** ARC Tracker, else MetaForge. Throws with both reasons when neither has a schedule. */
+  /** ARC Tracker's answer, learning its names (French, categories, icons). */
+  async function arcTracker(q: string) {
+    const learnt = structuredClone(labels);
+    const events = fromArcTracker(await getJson(ARCTRACKER + q), learnt);
+    labels = { ...learnt, at: Date.now() };
+    writeJson(file("labels.json"), labels);
+    return events;
+  }
+
+  /** Embark, else ARC Tracker, else MetaForge. Throws with every reason when none has a schedule. */
   async function download(region: ArcRegion): Promise<{ source: ArcSource; events: Slot[] }> {
     const q = `?region=${encodeURIComponent(region)}`;
-    let first: string;
-    try {
-      const learnt = structuredClone(labels);
-      const events = fromArcTracker(await getJson(ARCTRACKER + q), learnt);
-      labels = learnt;
-      writeJson(file("labels.json"), labels);
-      if (events.length) return { source: "arctracker", events };
-      first = tr("no schedule", "pas de planning");
-    } catch (err) {
-      first = reason(err);
+    const failed: string[] = [];
+    const empty = tr("no schedule", "pas de planning");
+    const sources: [ArcSource, string, () => Promise<Slot[]>][] = [
+      ["embark", "Embark", async () => {
+        const learnt = structuredClone(labels);
+        const events = fromEmbark(await getJson(EMBARK), region, learnt);
+        labels = learnt;
+        // The French names come from ARC Tracker: once a day, without waiting for it.
+        if (events.length && Date.now() - (labels.at ?? 0) > LABELS_MS) void arcTracker(q).then(() => push(), () => {});
+        return events;
+      }],
+      ["arctracker", "ARC Tracker", () => arcTracker(q)],
+      ["metaforge", "MetaForge", async () => fromMetaForge(await getJson(METAFORGE + q))],
+    ];
+    for (const [source, label, get] of sources) {
+      try {
+        const events = await get();
+        // Only what is still ahead counts: an old schedule is no schedule.
+        if (events.some((e) => e.end > Date.now() + 6 * HOUR)) return { source, events };
+        failed.push(`${label}: ${empty}`);
+      } catch (err) {
+        failed.push(`${label}: ${reason(err)}`);
+      }
+      ctx.log.warn(failed.at(-1));
     }
-    ctx.log.warn(`ARC Tracker: ${first}; trying MetaForge`);
-    try {
-      const events = fromMetaForge(await getJson(METAFORGE + q));
-      if (events.length) return { source: "metaforge", events };
-      throw new Error(tr("no schedule", "pas de planning"));
-    } catch (err) {
-      throw new Error(`ARC Tracker: ${first} · MetaForge: ${reason(err)}`);
-    }
+    throw new Error(failed.join(" · "));
   }
 
   function fetchSchedule(): Promise<void> {
@@ -335,7 +388,7 @@ export default function createArcRaidersModule(): HubModule {
   async function serveIcon(name: string, res: ServerResponse): Promise<boolean> {
     const url = icons.get(name);
     if (!url) return false;
-    const type = name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const type = name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg";
     const local = file(path.join("icons", name));
     let body: Buffer | undefined;
     try {
@@ -348,13 +401,14 @@ export default function createArcRaidersModule(): HubModule {
       fs.mkdirSync(path.dirname(local), { recursive: true });
       fs.writeFileSync(local, body);
     }
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=604800" });
+    // A picture from the internet: never let an SVG run anything if it is opened on its own.
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=604800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff" });
     res.end(body);
     return true;
   }
 
   return {
-    info: { id: ARC_ID, name: "ARC Raiders", version: "1.1.0" },
+    info: { id: ARC_ID, name: "ARC Raiders", version: "1.2.0" },
 
     start(context) {
       ctx = context;
@@ -382,11 +436,14 @@ export default function createArcRaidersModule(): HubModule {
       if (fresh) schedule();
       else void fetchSchedule();
       offLang = onLangChange(push);
+      game = createGameLink({ log: ctx.log, onChange: (raid) => ctx.broadcast("raid", raid) });
+      game.start();
     },
 
     stop() {
       clearTimeout(timer);
       offLang?.();
+      game?.stop();
     },
 
     async handle(action, payload) {
@@ -394,6 +451,22 @@ export default function createArcRaidersModule(): HubModule {
       switch (action) {
         case "state":
           return state();
+        case "raid":
+          return game?.raid;
+        case "raid-action": {
+          const name = p.action as ArcAction;
+          const phase = p.phase;
+          if (typeof name !== "string" || !Object.hasOwn(ACTIONS, name) || (phase !== "press" && phase !== "down" && phase !== "up"))
+            throw new ModuleError(tr("unknown game action", "action de jeu inconnue"));
+          if (!game?.action(name, phase)) throw new ModuleError(tr("The game is not connected", "Le jeu n'est pas connecté"));
+          return true;
+        }
+        case "raid-emote": {
+          const i = p.index;
+          if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i > 7) throw new ModuleError(tr("unknown emote", "emote inconnue"));
+          if (!game?.emote(i)) throw new ModuleError(tr("The game is not connected", "Le jeu n'est pas connecté"));
+          return true;
+        }
         case "refresh":
           await fetchSchedule();
           return state();

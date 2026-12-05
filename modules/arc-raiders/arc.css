@@ -402,3 +402,464 @@
   width: 45%;
   height: 45%;
 }
+
+/* ---------- raid page: live data from the game ---------- */
+
+.raid {
+  --raid-gap: clamp(8px, 2cqmin, 18px);
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--arc-gap, 12px);
+  container-type: size;
+}
+.raid .arc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2.4cqmin, 22px);
+}
+.arc-status.ok {
+  color: #4ade80;
+}
+.arc-pages .arc-dot {
+  margin-right: 0;
+}
+.raid-wait {
+  flex: 1;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10%;
+  text-align: center;
+}
+.raid-wait strong {
+  color: var(--text);
+  font-size: clamp(18px, 4cqmin, 26px);
+}
+
+.raid-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1.6fr;
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    "vitals mid keys"
+    "emotes emotes emotes";
+  gap: var(--raid-gap);
+}
+.raid-card {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 2cqmin, 16px);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--surface);
+}
+.raid-vitals {
+  grid-area: vitals;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 6px;
+}
+.raid-mid {
+  grid-area: mid;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: stretch;
+  gap: 10px;
+}
+.raid-keys {
+  grid-area: keys;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+.raid-emotes {
+  grid-area: emotes;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+
+.raid-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "label value" "track track";
+  align-items: baseline;
+  row-gap: 4px;
+}
+.raid-bar-label {
+  grid-area: label;
+  color: var(--muted);
+  font-size: clamp(12px, 2.4cqmin, 16px);
+}
+.raid-bar-value {
+  grid-area: value;
+  font-size: clamp(15px, 3.2cqmin, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.raid-bar-track {
+  grid-area: track;
+  height: clamp(8px, 1.8cqmin, 14px);
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.raid-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bar, #e5e7eb);
+  transition: width 0.25s ease-out;
+}
+.raid-bar.health {
+  --bar: #4ade80;
+}
+.raid-bar.shield {
+  --bar: #60a5fa;
+}
+.raid-bar.stamina {
+  --bar: #facc15;
+}
+.raid-bar.load {
+  --bar: #a1a1aa;
+}
+.raid-bar.load.over {
+  --bar: #f97316;
+}
+.raid-bar.load.over .raid-bar-value {
+  color: #fb923c;
+}
+.raid-bar.bleed {
+  --bar: #ef4444;
+}
+.raid-bar.unknown .raid-bar-value {
+  color: var(--muted);
+}
+
+.raid-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+.raid-status > strong {
+  font-size: clamp(17px, 3.6cqmin, 26px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.raid-status.downed {
+  background: color-mix(in srgb, #ef4444 22%, transparent);
+  color: #fecaca;
+  animation: arc-blink 1.2s ease-in-out infinite;
+}
+.raid-status.dead {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.raid.is-down .raid-vitals {
+  box-shadow: inset 0 0 0 2px #ef4444;
+}
+
+.raid-ammo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+.raid-ammo span {
+  color: var(--muted);
+  font-size: clamp(12px, 2.4cqmin, 16px);
+}
+.raid-ammo strong {
+  font-size: clamp(38px, 11cqmin, 76px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.raid-ammo strong.empty-mag {
+  color: #f87171;
+}
+.raid-ammo small {
+  color: var(--muted);
+  font-size: clamp(14px, 3cqmin, 20px);
+  font-variant-numeric: tabular-nums;
+}
+
+.raid-compass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.raid-compass-strip {
+  position: relative;
+  width: 100%;
+  height: clamp(42px, 10cqmin, 64px);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+.raid-tick {
+  position: absolute;
+  top: 6px;
+  width: 0;
+  height: 100%;
+  border-left: 1px solid var(--muted);
+  height: 9px;
+}
+.raid-tick.major {
+  top: 3px;
+  height: 14px;
+  border-left: 2px solid var(--text);
+}
+.raid-tick b {
+  position: absolute;
+  top: 17px;
+  left: 0;
+  transform: translateX(-50%);
+  color: var(--text);
+  font-size: clamp(14px, 3cqmin, 20px);
+  font-weight: 700;
+}
+.raid-tick.north b {
+  color: #ef4444;
+}
+.raid-tick.north {
+  border-color: #ef4444;
+}
+.raid-compass .needle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top: 8px solid var(--arc-hot, #f2a93b);
+  border-bottom: 0;
+}.raid-compass strong {
+  font-size: clamp(14px, 2.8cqmin, 19px);
+  font-variant-numeric: tabular-nums;
+}
+
+.raid-key,
+.raid-emote {
+  min-width: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  transition: transform 0.1s, background 0.15s;
+  touch-action: none;
+  user-select: none;
+}
+.raid-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  text-align: center;
+}
+.raid-key:active,
+.raid-emote:active:not(:disabled) {
+  transform: scale(0.95);
+  background: color-mix(in srgb, var(--arc-hot, #f2a93b) 25%, var(--surface-2));
+}
+.raid-key svg {
+  width: clamp(24px, 6cqmin, 38px);
+  height: clamp(24px, 6cqmin, 38px);
+  flex: none;
+}
+.raid-key > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+.raid-key strong,
+.raid-key small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raid-key strong {
+  font-size: clamp(12px, 2.5cqmin, 17px);
+}
+.raid-key small {
+  color: var(--muted);
+  font-size: clamp(10px, 2cqmin, 13px);
+}
+.raid-key.on {
+  background: color-mix(in srgb, var(--arc-hot, #f2a93b) 22%, var(--surface-2));
+  box-shadow: inset 0 0 0 2px var(--arc-hot, #f2a93b);
+}
+.raid-key.on svg {
+  color: var(--arc-hot, #f2a93b);
+}
+.raid-key.talking {
+  background: color-mix(in srgb, #22c55e 28%, var(--surface-2));
+  box-shadow: inset 0 0 0 2px #22c55e;
+}
+.raid-key.talking svg {
+  color: #4ade80;
+}
+.raid-key.off svg {
+  color: #f87171;
+}
+
+.raid-emote {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(44px, 10cqh, 64px);
+  padding: 4px 8px;
+  font-size: clamp(12px, 2.4cqmin, 16px);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+}
+.raid-emote small {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.raid-emote:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  font-weight: 400;
+}
+
+.raid.blinded .raid-grid {
+  filter: brightness(1.6) saturate(0.4);
+  transition: filter 0.2s;
+}
+
+@container (aspect-ratio < 1) {
+  .raid-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto 1fr 1fr;
+    grid-template-areas:
+      "vitals vitals"
+      "mid mid"
+      "keys keys"
+      "emotes emotes";
+  }
+  .raid-mid {
+    flex-direction: row;
+    align-items: center;
+  }
+  .raid-mid .raid-compass {
+    flex: 1;
+  }
+  .raid-keys,
+  .raid-emotes {
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: 1fr;
+  }
+  .raid-key {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 0 18px;
+    text-align: left;
+  }
+  .raid-key svg {
+    width: 40px;
+    height: 40px;
+  }
+  .raid-key strong {
+    font-size: 20px;
+  }
+  .raid-key small {
+    font-size: 14px;
+  }
+  .raid-emote {
+    font-size: 19px;
+  }
+  .raid-bar-label {
+    font-size: 17px;
+  }
+  .raid-bar-track {
+    height: 16px;
+  }
+  .raid-vitals {
+    gap: 14px;
+    padding: 18px;
+  }
+}
+
+/* ---------- raid island ---------- */
+
+.raid-isl {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 2px color-mix(in srgb, #4ade80 45%, transparent);
+}
+.raid-isl.downed {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 3px #ef4444;
+  animation: arc-isl-drop 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) both, arc-blink 1.2s ease-in-out 0.55s infinite;
+}
+.raid-isl .arc-isl-main {
+  gap: 14px;
+  padding: 0 10px 0 12px;
+}
+.raid-isl-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: clamp(110px, 20cqmin, 160px);
+}
+.raid-isl-bars strong {
+  font-size: clamp(13px, 2.6cqmin, 16px);
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.raid-isl.downed .raid-isl-bars strong {
+  color: #f87171;
+  text-transform: uppercase;
+}
+.raid-isl-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.raid-isl-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.25s;
+}
+.raid-isl-track.health span {
+  background: #4ade80;
+}
+.raid-isl.downed .raid-isl-track.health span {
+  background: #ef4444;
+}
+.raid-isl-track.shield span {
+  background: #60a5fa;
+}
+.raid-isl-ammo {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.raid-isl-ammo strong {
+  font-size: clamp(20px, 4cqmin, 28px);
+  font-weight: 800;
+}
+.raid-isl-ammo strong.empty-mag {
+  color: #f87171;
+}
+.raid-isl-ammo small {
+  color: var(--muted, #a1a1aa);
+}

@@ -2,12 +2,55 @@
 
 export const ARC_ID = "arc-raiders";
 
-/** Schedules both sources know (map conditions follow each region's peak hours since game update 1.42). */
+/** Schedules every source knows (map conditions follow each region's peak hours since game update 1.42). */
 export const ARC_REGIONS = ["europe", "north-america", "brazil", "east-asia", "oceania"] as const;
 export type ArcRegion = (typeof ARC_REGIONS)[number];
 
-/** Where the schedule shown comes from: ARC Tracker first, MetaForge when it fails or has nothing. */
-export type ArcSource = "arctracker" | "metaforge";
+/** Where the schedule shown comes from: Embark first, then ARC Tracker, then MetaForge. */
+export type ArcSource = "embark" | "arctracker" | "metaforge";
+
+/** PlayerStatus codes of the game. */
+export const PLAYER = { unknown: 0, alive: 1, downed: 2, crawling: 3, dead: 4, defeated: 5 } as const;
+/** VoiceState codes of the game. */
+export const VOICE = { unknown: 0, notInChannel: 1, muted: 2, silent: 3, talking: 4, blocked: 5, inputFailure: 6, outputFailure: 7 } as const;
+
+/**
+ * Live data from the game (its Stream Deck pipe). `link`: "open" while connected, "busy" while another app
+ * (Stream Deck plugin, RaidMate…) holds the game's only connection, "closed" when the game is not running.
+ * Stats are absent until the game sent them.
+ */
+export interface ArcRaid {
+  link: "open" | "busy" | "closed";
+  stats: Partial<{
+    /** 0–100; while downed, what is left before bleeding out. */
+    health: number;
+    shield: number;
+    /** 0 off, 1 on. */
+    flashlight: number;
+    stamina: number;
+    /** % of carry capacity, 255 = 255 or more. */
+    encumbrance: number;
+    /** Heading: degrees = facing * 360 / 256, 0 = north. */
+    facing: number;
+    ammo: number;
+    ammoReserve: number;
+    inMatch: number;
+    flashBlindness: number;
+    playerStatus: number;
+    /** 0 squad, 1 everybody. */
+    pingAudience: number;
+    /** 0 auto, 1 loud, 2 subtle. */
+    emoteLoudness: number;
+    partyVoice: number;
+    partyOpen: number;
+    proximityVoice: number;
+    proximityOpen: number;
+    /** 0 full, 1 crosshair and prompts, 2 crosshair only, 3 hidden. */
+    hud: number;
+  }>;
+  /** Emotes equipped in slots 0–7 (game's internal names), null for an empty slot. */
+  emotes: (string | null)[];
+}
 
 /** One map condition for one hour. Names are already in the interface's language. */
 export interface ArcEvent {

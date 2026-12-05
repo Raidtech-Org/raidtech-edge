@@ -1,11 +1,40 @@
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
-import { countdown, dismiss, useReminder } from "./store.ts";
+import { countdown, dismiss, inRaid, isDown, useRaid, useReminder } from "./store.ts";
+import type { ArcRaid } from "./types.ts";
 
-/** While another Edge is on screen: a favorite condition starts in a few minutes (or just started). */
+/** During a match, while another Edge is on screen: health, shield and ammo; red while downed. */
+function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
+  const s = r.stats;
+  const down = isDown(r);
+  const pct = (v?: number) => `${Math.max(0, Math.min(100, v ?? 0))}%`;
+  return (
+    <div class={`arc-isl raid-isl${down ? " downed" : ""}`} role={down ? "alert" : "status"}>
+      <button class="arc-isl-main" onClick={onOpen}>
+        <span class="raid-isl-bars">
+          <strong>{down ? tr("Downed", "À terre") : `${s.health ?? "–"} ${tr("HP", "PV")}`}</strong>
+          <span class="raid-isl-track health">
+            <span style={{ width: pct(s.health) }} />
+          </span>
+          <span class="raid-isl-track shield">
+            <span style={{ width: pct(s.shield) }} />
+          </span>
+        </span>
+        <span class="raid-isl-ammo">
+          <strong class={s.ammo === 0 ? "empty-mag" : ""}>{s.ammo ?? "–"}</strong>
+          <small>/ {s.ammoReserve ?? "–"}</small>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** While another Edge is on screen: the raid in progress, else a favorite condition starting in a few minutes. */
 export function ArcIsland({ onOpen }: { onOpen(): void }) {
+  const r = useRaid();
   const { reminder: e, now } = useReminder();
+  if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} />;
   if (!e) return null;
   const left = e.start - now;
   return (

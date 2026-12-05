@@ -4,7 +4,7 @@ import { useEffect, useReducer } from "preact/hooks";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { hub } from "../../apps/widget/src/hub.ts";
 import { locale, tr } from "../../apps/widget/src/i18n.ts";
-import { ARC_ID, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
+import { ARC_ID, PLAYER, isFavorite, type ArcEvent, type ArcRaid, type ArcState } from "./types.ts";
 
 /** A favorite event shows its reminder from this long before it starts… */
 export const REMIND_MS = 5 * 60_000;
@@ -24,17 +24,48 @@ function set(s: ArcState) {
 function refresh() {
   if (hub.status !== "online") return;
   hub.request<ArcState>(ARC_ID, "state").then(set, () => {});
+  hub.request<ArcRaid>(ARC_ID, "raid").then(setRaid, () => {});
 }
+
+/** Live raid data: its own listeners, it changes several times a second. */
+let raid: ArcRaid | undefined;
+const raidListeners = new Set<() => void>();
+function setRaid(r: ArcRaid | undefined) {
+  raid = r;
+  raidListeners.forEach((cb) => cb());
+}
+
+export function useRaid() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    start();
+    const cb = () => bump(undefined);
+    raidListeners.add(cb);
+    cb();
+    return () => void raidListeners.delete(cb);
+  }, []);
+  return raid;
+}
+
+export const inRaid = (r: ArcRaid | undefined) => r?.link === "open" && r.stats.inMatch === 1;
+export const isDown = (r: ArcRaid | undefined) =>
+  inRaid(r) && (r!.stats.playerStatus === PLAYER.downed || r!.stats.playerStatus === PLAYER.crawling);
+
+export const raidAction = (action: string, phase: "press" | "down" | "up") =>
+  hub.request(ARC_ID, "raid-action", { action, phase }, 3000);
+export const raidEmote = (index: number) => hub.request(ARC_ID, "raid-emote", { index }, 3000);
 
 function start() {
   if (started) return;
   started = true;
   hub.on<ArcState>(ARC_ID, "state", set);
+  hub.on<ArcRaid>(ARC_ID, "raid", setRaid);
   hub.onStatus(() => {
     if (hub.status === "online") refresh();
     else {
       state = undefined;
       emit();
+      setRaid(undefined);
     }
   });
   refresh();
@@ -105,10 +136,16 @@ export const REGION_NAMES: Record<string, () => string> = {
   oceania: () => tr("Oceania", "Océanie"),
 };
 
-/** Line on the Edges tile: a favorite in progress (live), else the next favorite, else what is on now. */
+/** Line on the Edges tile: the raid (live), else a favorite in progress (live), else the next one, else what is on now. */
 export function useArcGlance() {
   const s = useArc();
+  const r = useRaid();
   const now = useNow(30_000).getTime();
+  if (isDown(r)) return { text: tr("Downed!", "À terre !"), live: true };
+  if (inRaid(r)) {
+    const { health, shield } = r!.stats;
+    return { text: tr(`In a raid · ${health ?? "–"} HP · ${shield ?? "–"} shield`, `En raid · ${health ?? "–"} PV · ${shield ?? "–"} bouclier`), live: true };
+  }
   if (!s) return null;
   if (!s.events.length) return s.error ? tr("Schedule unavailable", "Planning indisponible") : null;
   const favs = s.events.filter((e) => isFavorite(s.favorites, e));
@@ -120,7 +157,9 @@ export function useArcGlance() {
   return on === 1 ? tr("1 condition on now", "1 condition en cours") : tr(`${on} conditions on now`, `${on} conditions en cours`);
 }
 
-/** Red dot while a favorite is about to start. */
+/** Red dot while downed in a raid, or while a favorite is about to start. */
 export function useArcAlert() {
-  return !!useReminder().reminder;
+  const r = useRaid();
+  const { reminder } = useReminder();
+  return isDown(r) || !!reminder;
 }

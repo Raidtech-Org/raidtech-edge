@@ -1,10 +1,10 @@
 {
   "id": "arc-raiders",
   "name": "ARC Raiders",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": {
-    "en": "ARC Raiders map conditions for your region, now and over the next hours, with a reminder before your favorites start, in the game's names. Data from ARC Tracker (MetaForge as a backup). Unofficial.",
-    "fr": "Les conditions des cartes d'ARC Raiders dans ta région, en cours et pour les prochaines heures, avec un rappel avant tes favoris, sous les noms du jeu. Données ARC Tracker (MetaForge en secours). Non officiel."
+    "en": "ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo, carry load and compass, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites. Map conditions from Embark (ARC Tracker and MetaForge as backups). Unofficial.",
+    "fr": "ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions, ton poids porté et ta boussole, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris. Conditions des cartes par Embark (ARC Tracker et MetaForge en secours). Non officiel."
   },
   "author": "raidoudou",
   "sdk": 1,

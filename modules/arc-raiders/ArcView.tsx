@@ -1,10 +1,12 @@
-import { useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { BackIcon, GearIcon, ReloadIcon, StarIcon } from "../../apps/widget/src/icons.tsx";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
-import { REGION_NAMES, arcRequest, clock, span, useArc } from "./store.ts";
+import { RaidView } from "./RaidView.tsx";
+import { REGION_NAMES, arcRequest, clock, inRaid, span, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
 import "./arc.css";
 
@@ -134,8 +136,7 @@ function Settings({ s }: { s: ArcState }) {
   );
 }
 
-export function ArcView() {
-  useLang();
+function Conditions({ pages }: { pages: ComponentChildren }) {
   const s = useArc();
   const now = useNow(15_000).getTime();
   const { toast } = useNav();
@@ -143,7 +144,13 @@ export function ArcView() {
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (!s) return <div class="empty">{tr("Loading…", "Chargement…")}</div>;
+  if (!s)
+    return (
+      <div class="arc">
+        <div class="arc-head">{pages}</div>
+        <div class="empty">{tr("Loading…", "Chargement…")}</div>
+      </div>
+    );
 
   const reload = () => {
     setBusy(true);
@@ -161,6 +168,7 @@ export function ArcView() {
   return (
     <div class="arc">
       <div class="arc-head">
+        {!settings && pages}
         {settings ? (
           <button class="arc-round" onClick={() => setSettings(false)} aria-label={tr("Back", "Retour")}>
             <BackIcon />
@@ -201,11 +209,54 @@ export function ArcView() {
       )}
       <div class="arc-credit">
         {s.source === "metaforge"
-          ? tr("Data: MetaForge · metaforge.app/arc-raiders (ARC Tracker unavailable)", "Données : MetaForge · metaforge.app/arc-raiders (ARC Tracker indisponible)")
-          : tr("Data: ARC Tracker · arctracker.io", "Données : ARC Tracker · arctracker.io")}
+          ? tr("Data: MetaForge · metaforge.app/arc-raiders (Embark and ARC Tracker unavailable)", "Données : MetaForge · metaforge.app/arc-raiders (Embark et ARC Tracker indisponibles)")
+          : s.source === "arctracker"
+            ? tr("Data: ARC Tracker · arctracker.io (Embark unavailable)", "Données : ARC Tracker · arctracker.io (Embark indisponible)")
+            : tr("Data: Embark Studios · arcraiders.com, names by ARC Tracker", "Données : Embark Studios · arcraiders.com, noms par ARC Tracker")}
         {" · "}
-        {tr("Unofficial, not affiliated with Embark Studios", "Non officiel, sans lien avec Embark Studios")}
+        {tr("Unofficial Edge, not affiliated with Embark Studios", "Edge non officiel, sans lien avec Embark Studios")}
       </div>
     </div>
+  );
+}
+
+type Page = "raid" | "conditions";
+
+export function ArcView() {
+  useLang();
+  const r = useRaid();
+  const live = inRaid(r);
+  const [page, setPage] = useState<Page>(live ? "raid" : "conditions");
+  // A match starts: show the raid page by itself (the player can go back to the conditions).
+  const was = useRef(live);
+  useEffect(() => {
+    if (live && !was.current) setPage("raid");
+    was.current = live;
+  }, [live]);
+
+  const pages = (
+    <div class="arc-tabs arc-pages">
+      <button class={page === "raid" ? "on" : ""} onClick={() => setPage("raid")}>
+        {live && <i class="arc-dot" />}
+        {tr("Raid", "Raid")}
+      </button>
+      <button class={page === "conditions" ? "on" : ""} onClick={() => setPage("conditions")}>
+        {tr("Conditions", "Conditions")}
+      </button>
+    </div>
+  );
+
+  if (page === "conditions") return <Conditions pages={pages} />;
+  const status = !r || r.link === "closed" ? tr("Game not running", "Jeu fermé") : r.link === "busy" ? tr("Link busy", "Liaison occupée") : tr("Connected to the game", "Connecté au jeu");
+  return (
+    <RaidView
+      header={
+        <div class="arc-head">
+          {pages}
+          <h1>{tr("In raid", "En raid")}</h1>
+          <span class={`arc-status${r?.link === "open" ? " ok" : ""}`}>{status}</span>
+        </div>
+      }
+    />
   );
 }
