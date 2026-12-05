@@ -27,9 +27,10 @@ function reason(v: Verdict, needs: NeedReason[] | undefined): string {
   switch (v.kind) {
     case "keep": {
       const labels = [...new Set((needs ?? []).map((r) => txt(r.label)).filter(Boolean))];
-      if (!labels.length) return tr("still needed", "encore requis");
       const list = labels.slice(0, MAX_NEEDS).join(", ") + (labels.length > MAX_NEEDS ? " …" : "");
-      return tr(`needed for ${list}`, `requis pour ${list}`);
+      const why = labels.length ? tr(`needed for ${list}`, `requis pour ${list}`) : tr("still needed", "encore requis");
+      // Beyond every remaining need: those can go.
+      return v.spare ? why + tr(`; ${num(v.spare)} spare`, ` ; ${num(v.spare)} en trop`) : why;
     }
     case "sell":
       return v.materials > 0
@@ -43,7 +44,8 @@ function reason(v: Verdict, needs: NeedReason[] | undefined): string {
 
 export function SellRecycle({ s }: { s: FlareState }) {
   const [filter, setFilter] = useKept<Filter>("sell-filter", "all");
-  const needs = new Map(s.needed.map((n) => [n.id, n.reasons]));
+  // Kept items are needed ones and fully owned ones still asked for: their reasons come from both lists.
+  const needs = new Map([...s.needed, ...s.owned].map((n) => [n.id, n.reasons]));
   const count = (f: Filter) => (f === "all" ? s.verdicts.length : s.verdicts.filter((v) => v.kind === f).length);
   const list = s.verdicts.filter((v) => filter === "all" || v.kind === filter);
   const total = list.reduce((n, v) => n + (has(v.stackValue) ? v.stackValue : 0), 0);

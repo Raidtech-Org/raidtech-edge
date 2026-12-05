@@ -11,8 +11,6 @@ export const rarityKey = (r: string | undefined) => {
   const k = (r ?? "").toLowerCase();
   return RARITIES.includes(k) ? k : "none";
 };
-/** -1 when unknown. */
-export const rarityRank = (r: string | undefined) => RARITIES.indexOf(rarityKey(r));
 
 /** A real, finite number (missing fields and NaN are simply not shown). */
 export const has = (n: number | undefined): n is number => typeof n === "number" && Number.isFinite(n);

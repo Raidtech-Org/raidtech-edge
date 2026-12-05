@@ -128,7 +128,7 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
   const { user, profile } = toUserData(raw, pub, warn);
   const live: PublicData = { ...pub, projects: pub.projects.filter((p) => (p.startsAt ?? -Infinity) <= now && now < (p.endsAt ?? Infinity)) };
   const { needed, owned } = neededItems(live, user);
-  const verdictList = verdicts(live, user, needed);
+  const verdictList = verdicts(live, user, { needed, owned });
 
   const quests: QuestRow[] = [];
   const known = new Set(pub.quests.map((q) => q.id));

@@ -5,10 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.ts";
-import { itemRef, neededItems, popupsBetween, verdicts } from "../../../modules/flaresync/compute.ts";
+import { itemRef, neededItems, popupsBetween, rarityRank, sortNeeded, verdicts } from "../../../modules/flaresync/compute.ts";
 import createFlareSyncModule from "../../../modules/flaresync/hub.ts";
 import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
-import type { FlareState, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
+import type { FlareState, NeededItem, NeedReason, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
 import type { ModuleContext } from "../src/module.ts";
 import { silentLogger } from "../src/log.ts";
 
@@ -99,7 +99,7 @@ test("neededItems: project phases not done, unknown id keeps fallback name", () 
 test("verdicts: sell when value beats materials", () => {
   const p = pub();
   const u = user({ stash: [{ itemId: "gem", qty: 2 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u).needed).find((x) => x.id === "gem")!;
+  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "gem")!;
   assert.equal(v.kind, "sell");
   assert.equal(v.materials, 2750);
   assert.equal(v.sell, 5500);
@@ -109,7 +109,7 @@ test("verdicts: sell when value beats materials", () => {
 test("verdicts: recycle when materials beat value", () => {
   const p = pub();
   const u = user({ stash: [{ itemId: "scrap", qty: 1 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u).needed).find((x) => x.id === "scrap")!;
+  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "scrap")!;
   assert.equal(v.kind, "recycle");
   assert.equal(v.materials, 400);
 });
@@ -117,10 +117,74 @@ test("verdicts: recycle when materials beat value", () => {
 test("verdicts: still-needed item is keep, sorted by stack value, unknown ids absent", () => {
   const p = pub();
   const u = user({ stash: [{ itemId: "fabric", qty: 12 }, { itemId: "gem", qty: 1 }, { itemId: "nope", qty: 9 }], loadout: [] });
-  const out = verdicts(p, u, neededItems(p, u).needed);
+  const out = verdicts(p, u, neededItems(p, u));
   assert.equal(out.find((x) => x.id === "fabric")!.kind, "keep");
   assert.ok(!out.some((x) => x.id === "nope"));
   assert.deepEqual(out.map((x) => x.id), ["gem", "fabric"]);
+});
+
+test("verdicts: an item the stash exactly covers is still kept (have == need)", () => {
+  const p = pub();
+  const u = user({ stash: [{ itemId: "fabric", qty: 30 }, { itemId: "plate", qty: 2 }], loadout: [] });
+  const needs = neededItems(p, u);
+  assert.ok(needs.owned.some((n) => n.id === "fabric")); // fully owned, no longer "needed"
+  const out = verdicts(p, u, needs);
+  const fabric = out.find((x) => x.id === "fabric")!;
+  assert.equal(fabric.kind, "keep");
+  assert.equal(fabric.spare, undefined);
+  // plate: Workbench 3 asks for 2, the stash has 2 → keep (its materials-vs-value would say sell).
+  assert.equal(out.find((x) => x.id === "plate")!.kind, "keep");
+});
+
+test("verdicts: have > need → keep, with the surplus told as spare", () => {
+  const p = pub();
+  const u = user({ stash: [{ itemId: "fabric", qty: 34 }], loadout: [{ itemId: "fabric", qty: 2 }] });
+  const fabric = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "fabric")!;
+  assert.equal(fabric.kind, "keep");
+  assert.equal(fabric.qty, 36);
+  assert.equal(fabric.spare, 6); // q1 needs 30
+});
+
+test("neededItems: step = how far the need is (next level 1, later levels 2+, locked quest 2)", () => {
+  const p = pub();
+  p.quests.push({ id: "q3", name: { en: "Later" }, trader: "T", xp: 0, objectives: [], requiredItemIds: [{ itemId: "plate", qty: 1 }], rewards: [], previous: ["q1"] });
+  p.projects = [{ id: "pr", name: { en: "Expedition" }, phases: [{ phase: 1, requirements: [] }, { phase: 2, requirements: [{ itemId: "gem", qty: 1 }] }, { phase: 3, requirements: [{ itemId: "gem", qty: 2 }] }] }];
+  const { needed } = neededItems(p, user({ projectPhasesDone: new Map([["pr", 1]]) }));
+  const bolt = needed.find((n) => n.id === "bolt")!; // station at 1: level 2 is next, level 3 after
+  assert.deepEqual(bolt.reasons.map((r) => [r.label.en, r.step]), [["Workbench 2", 1], ["Workbench 3", 2]]);
+  assert.equal(needed.find((n) => n.id === "fabric")!.reasons[0]!.step, 1); // q1 open
+  // plate: Workbench 3 (step 2, workshop) and q3 locked behind q1 (step 2, quest): quest first at the same step
+  assert.deepEqual(needed.find((n) => n.id === "plate")!.reasons.map((r) => [r.kind, r.step]), [["quest", 2], ["workshop", 2]]);
+  assert.deepEqual(needed.find((n) => n.id === "gem")!.reasons.map((r) => r.step), [1, 2]);
+});
+
+const ni = (id: string, need: number, have: number, reasons: [NeedReason["kind"], number][], rarity?: string): NeededItem => ({
+  id, name: { en: id }, need, have, reasons: reasons.map(([kind, step]) => ({ kind, step, qty: 1, label: { en: id } })), ...(rarity ? { rarity } : {}),
+});
+
+test("sortNeeded soonest: nearest step first, then quest/workshop/project, then closest to done", () => {
+  const list = [
+    ni("far-level", 1, 0, [["workshop", 4]]),
+    ni("next-level", 10, 0, [["workshop", 1]]),
+    ni("next-quest", 10, 0, [["quest", 1]]),
+    ni("next-quest-half", 10, 5, [["quest", 1]]),
+    ni("phase2", 1, 0, [["project", 2]]),
+    ni("level2", 1, 0, [["workshop", 2]]),
+  ];
+  assert.deepEqual(sortNeeded(list, "soonest").map((n) => n.id), ["next-quest-half", "next-quest", "next-level", "level2", "phase2", "far-level"]);
+  // 1 of 20 missing is closer to done than 1 of 1
+  assert.deepEqual(sortNeeded([ni("a", 1, 0, [["quest", 1]]), ni("b", 20, 19, [["quest", 1]])], "soonest").map((n) => n.id), ["b", "a"]);
+  assert.equal(list[0]!.id, "far-level"); // the input is not changed
+});
+
+test("sortNeeded most, name, rarity (unknown rarity last)", () => {
+  const list = [ni("b", 5, 1, [["quest", 1]], "Rare"), ni("a", 9, 0, [["quest", 1]], "common"), ni("c", 2, 0, [["quest", 1]]), ni("d", 3, 0, [["quest", 1]], "Legendary")];
+  assert.deepEqual(sortNeeded(list, "most").map((n) => n.id), ["a", "b", "d", "c"]);
+  assert.deepEqual(sortNeeded(list, "name").map((n) => n.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(sortNeeded(list, "name", (n) => ({ a: "z", b: "y", c: "x", d: "w" })[n.id]!).map((n) => n.id), ["d", "c", "b", "a"]);
+  assert.deepEqual(sortNeeded(list, "rarity").map((n) => n.id), ["d", "b", "a", "c"]);
+  assert.equal(rarityRank("Epic"), 3);
+  assert.equal(rarityRank(undefined), -1);
 });
 
 function state(over: Partial<FlareState> = {}): FlareState {

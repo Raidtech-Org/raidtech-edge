@@ -8,9 +8,14 @@ export const SCOPES = ["profile:read", "stash:read", "loadout:read", "quests:rea
 
 export type Text = { en: string; fr?: string };
 export interface ItemRef { id: string; name: Text; rarity?: string; img?: string /* /m/flaresync/img/<id> or undefined */ }
-export interface NeedReason { kind: "quest" | "workshop" | "project"; label: Text; qty: number }
+/**
+ * `step`: how far away the need is. 1 = next (an open quest, the next workshop level, the next project phase);
+ * 2 = the level/phase after it, or a quest still locked behind others; and so on.
+ */
+export interface NeedReason { kind: "quest" | "workshop" | "project"; label: Text; qty: number; step: number }
 export interface NeededItem extends ItemRef { need: number; have: number; reasons: NeedReason[] }
-export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qty: number; sell: number; materials: number; stackValue: number }
+/** `spare` (keep only): how many the stash holds beyond every remaining need, which can go. */
+export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qty: number; sell: number; materials: number; stackValue: number; spare?: number }
 export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; steps: { text: Text; done: boolean }[]; rewards: (ItemRef & { qty: number })[] }
 export interface RaidRow { id: string; map: string; at: number; durationS?: number; outcome: "extracted" | "died" | "unknown"; killedBy?: string; profit?: number; value?: number; xp?: number; kills?: number; damage?: number; loot: (ItemRef & { qty: number })[] }
 export interface StationRow { id: string; name: Text; level: number; max: number }

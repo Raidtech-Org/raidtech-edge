@@ -1,7 +1,7 @@
 // FlareSync's tab inside RaiderFlare: RaiderFlare's frame (tabs, hints), and in it the user's ArcTracker account in
 // ArcTracker's look, one sub-page at a time (segmented control), or the setup page until both keys work.
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useReducer, useState } from "preact/hooks";
 import type { AddonHint, AddonViewProps } from "../../apps/widget/src/modules/types.ts";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
@@ -47,6 +47,18 @@ const RefreshIcon = () => (
   </Svg>
 );
 
+/** "fetched X ago" (or the error): the only part that follows the clock, so it alone re-renders every 15 s. */
+function Freshness({ s }: { s: FlareState }) {
+  useLang();
+  useNow(15_000);
+  const status = s.error
+    ? tr(`Not updated: ${s.error}`, `Pas à jour : ${s.error}`)
+    : s.fetchedAt
+      ? fetchedLabel(s.fetchedAt, Date.now()) // the tick may be up to 15 s old: a fresh state would read "1 h" for 2 h
+      : tr("Fetching your account…", "Récupération de ton compte…");
+  return <span class={`ar-updated${s.error ? " error" : ""}`}>{status}</span>;
+}
+
 function PageBody({ page, s, go }: { page: FlarePage; s: FlareState; go(p: FlarePage): void }) {
   switch (page) {
     case "home":
@@ -65,13 +77,22 @@ function PageBody({ page, s, go }: { page: FlarePage; s: FlareState; go(p: Flare
 export function FlareSyncView({ Frame }: AddonViewProps) {
   useLang();
   const s = useFlare();
-  const now = useNow(15_000).getTime();
   const { toast } = useNav();
   const [page, setPage] = useState<FlarePage>(lastPage);
   const [busy, setBusy] = useState(false);
+  const [, bump] = useReducer((n: number) => n + 1, 0);
 
   // Tab opened: the hub refreshes by itself when its data is older than 2 minutes.
   useEffect(() => loadFlare(), []);
+
+  // No clock tick here (it would re-diff hundreds of cards): one re-render when a refresh block ends.
+  const retryAt = s?.retryAt;
+  useEffect(() => {
+    const wait = retryAt ? retryAt - Date.now() : 0;
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => bump(undefined), wait + 500);
+    return () => window.clearTimeout(t);
+  }, [retryAt]);
 
   const go = (p: FlarePage) => {
     lastPage = p;
@@ -111,7 +132,7 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
     );
   }
 
-  const blocked = !!s.retryAt && s.retryAt > now;
+  const blocked = !!s.retryAt && s.retryAt > Date.now();
   const hints: AddonHint[] = [
     {
       icon: <RefreshIcon />,
@@ -120,12 +141,7 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
       onPress: refresh,
     },
   ];
-  const status = s.error
-    ? tr(`Not updated: ${s.error}`, `Pas à jour : ${s.error}`)
-    : s.fetchedAt
-      ? fetchedLabel(s.fetchedAt, Date.now()) // `now` may be up to 15 s old: a fresh state would read "1 h" for 2 h
-      : tr("Fetching your account…", "Récupération de ton compte…");
-  const right = <span class={`ar-updated${s.error ? " error" : ""}`}>{status}</span>;
+  const right = <Freshness s={s} />;
 
   return (
     <Frame hints={hints} right={right}>

@@ -1,12 +1,12 @@
 // Needed items: what quests, workshop upgrades and projects still ask for, minus the stash and loadout.
 // Filters All / Quests / Workshop / Projects, four sorts, and a collapsed "Fully owned" section.
 import { tr } from "../../../apps/widget/src/i18n.ts";
+import { sortNeeded, type NeedSort as Sort } from "../compute.ts";
 import { num, txt } from "../store.ts";
 import type { FlareState, NeededItem, NeedReason } from "../types.ts";
-import { Bar, Chip, Empty, ItemImg, itemName, rarityRank, useKept } from "./parts.tsx";
+import { Bar, Chip, Empty, ItemImg, itemName, useKept } from "./parts.tsx";
 
 type Filter = "all" | NeedReason["kind"];
-type Sort = "soonest" | "most" | "name" | "rarity";
 
 const FILTERS: { id: Filter; label: () => string }[] = [
   { id: "all", label: () => tr("All", "Tout") },
@@ -25,28 +25,8 @@ const KIND: Record<NeedReason["kind"], () => string> = {
   workshop: () => tr("Workshop", "Atelier"),
   project: () => tr("Project", "Projet"),
 };
-/** Quests come first, then the workshop, then projects. */
-const KIND_RANK: Record<NeedReason["kind"], number> = { quest: 0, workshop: 1, project: 2 };
-/** Reason chips shown on a card before "+N". */
+/** Reason chips shown on a card before "+N" (the nearest needs: compute.ts sorts them by step). */
 const MAX_REASONS = 3;
-
-const missing = (n: NeededItem) => Math.max(0, n.need - n.have);
-const soonest = (n: NeededItem) => Math.min(...n.reasons.map((r) => KIND_RANK[r.kind]), 9);
-
-function sorter(sort: Sort): (a: NeededItem, b: NeededItem) => number {
-  const byName = (a: NeededItem, b: NeededItem) => itemName(a).localeCompare(itemName(b));
-  switch (sort) {
-    // Soonest: what a quest asks for, then the workshop, then projects; within each, the closest to done.
-    case "soonest":
-      return (a, b) => soonest(a) - soonest(b) || missing(a) - missing(b) || byName(a, b);
-    case "most":
-      return (a, b) => missing(b) - missing(a) || byName(a, b);
-    case "name":
-      return byName;
-    case "rarity":
-      return (a, b) => rarityRank(b.rarity) - rarityRank(a.rarity) || byName(a, b);
-  }
-}
 
 function NeedCard({ n, filter }: { n: NeededItem; filter: Filter }) {
   const reasons = filter === "all" ? n.reasons : n.reasons.filter((r) => r.kind === filter);
@@ -82,8 +62,8 @@ export function Needed({ s }: { s: FlareState }) {
 
   const match = (n: NeededItem) => filter === "all" || n.reasons.some((r) => r.kind === filter);
   const count = (f: Filter) => s.needed.filter((n) => f === "all" || n.reasons.some((r) => r.kind === f)).length;
-  const list = s.needed.filter(match).sort(sorter(sort));
-  const owned = s.owned.filter(match).sort(sorter("name"));
+  const list = sortNeeded(s.needed.filter(match), sort, itemName);
+  const owned = sortNeeded(s.owned.filter(match), "name", itemName);
 
   return (
     <div class="fs-page">
