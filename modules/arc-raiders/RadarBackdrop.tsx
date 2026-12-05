@@ -1,7 +1,7 @@
 // Behind the pages, blurred: a radar wider than the screen and, one at a time, an arc in one of the game's four colors
 // crossing it from a direction drawn at random (each of eight directions comes once before any comes again).
 import { useEffect, useRef } from "preact/hooks";
-import { useArc } from "./store.ts";
+import { useArc, useLite } from "./store.ts";
 
 const COLORS = ["#e2271e", "#ffc11e", "#2bd46c", "#3b8cff"];
 /** The look was settled on a 680 px wide preview: line, glow and blur grow with the screen from there. */
@@ -210,6 +210,7 @@ export function RadarBackdrop({ still }: { still: boolean }) {
 /** The backdrop as the player set it: none when the radar is off, still when the animations are. */
 export function ArcBackdrop() {
   const s = useArc();
+  const lite = useLite();
   if (s?.raid.radar === false) return null;
-  return <RadarBackdrop still={s?.raid.animations === false} />;
+  return <RadarBackdrop still={lite || s?.raid.animations === false} />;
 }

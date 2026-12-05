@@ -1,6 +1,7 @@
 // Edge side: the schedule shared by the view, the island, the alert dot and the Edges tile
 // (one subscription and one request, whatever the number of components).
 import { useEffect, useReducer } from "preact/hooks";
+import * as hooks from "../../apps/widget/src/hooks.ts";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { hub } from "../../apps/widget/src/hub.ts";
 import { locale, tr } from "../../apps/widget/src/i18n.ts";
@@ -140,8 +141,11 @@ export function useArc() {
   return state;
 }
 
-/** " ar-calm" when the player turned the animations off (the root of each page and the island carry it). */
-export const calmClass = (s: ArcState | undefined) => (s?.raid.animations === false ? " ar-calm" : "");
+/** The hub's Lite mode (hubs before 0.13 have no useLite: treated as off). */
+export const useLite: () => boolean = typeof hooks.useLite === "function" ? hooks.useLite : () => false;
+
+/** " ar-calm" when the player turned the animations off or the hub's Lite mode is on (the root of each page and the island carry it). */
+export const calmClass = (s: ArcState | undefined, lite: boolean) => (lite || s?.raid.animations === false ? " ar-calm" : "");
 
 export const arcRequest = (action: string, payload?: unknown) =>
   hub.request<ArcState>(ARC_ID, action, payload, 25_000).then((s) => {

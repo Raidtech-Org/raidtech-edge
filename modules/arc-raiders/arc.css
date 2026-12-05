@@ -2683,3 +2683,15 @@
   opacity: 0.9;
   pointer-events: none;
 }
+/* ---------- the hub's Lite mode: the radar without its blur; what tells you something keeps blinking ---------- */
+html.lite .ar-radar {
+  filter: none !important;
+}
+html.lite .ar-live,
+html.lite .ar-heart,
+html.lite .ar-name strong,
+html.lite .ar-weapon.ammo-empty .ar-ammo,
+html.lite .ar-id-status.down,
+html.lite .raid-isl.downed {
+  animation-iteration-count: infinite !important;
+}

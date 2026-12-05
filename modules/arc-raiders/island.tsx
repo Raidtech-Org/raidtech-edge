@@ -2,7 +2,7 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { useEffect } from "preact/hooks";
-import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useRaid, useReminder } from "./store.ts";
+import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useLite, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import type { ArcRaid } from "./types.ts";
 import { pad3 } from "./ui.tsx";
@@ -44,16 +44,17 @@ export function ArcIsland({ onOpen }: { onOpen(): void }) {
   const r = useRaid();
   const s = useArc();
   const { reminder: e, now } = useReminder();
+  const calm = calmClass(s, useLite());
   const live = inRaid(r);
   // A match starts while another Edge is shown: show this one, if the player wants it.
   useEffect(() => {
     if (live && takeMatchStart() && s?.raid.autoOpen !== false) onOpen();
   }, [live]);
-  if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} calm={calmClass(s)} />;
+  if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} calm={calm} />;
   if (!e) return null;
   const left = e.start - now;
   return (
-    <div class={`arc-isl${calmClass(s)}${left <= 0 ? " started" : ""}`} role="status">
+    <div class={`arc-isl${calm}${left <= 0 ? " started" : ""}`} role="status">
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="arc-isl-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}</span>
         <span class="arc-isl-text">

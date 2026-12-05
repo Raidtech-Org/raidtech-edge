@@ -8,7 +8,7 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
 import { ArcBackdrop } from "./RadarBackdrop.tsx";
 import { DisplaySection, RaidSettings, RaidView } from "./RaidView.tsx";
-import { REGION_NAMES, arcRequest, calmClass, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
+import { REGION_NAMES, arcRequest, calmClass, clock, inCamera, inRaid, span, takeMatchStart, useArc, useLite, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
 import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, RefreshIcon, Row, Section, SettingsPage, SlidersIcon, StarIcon, Tag, Toggle, Top, type Tab } from "./ui.tsx";
 import "./arc.css";
@@ -141,7 +141,8 @@ export function ArcView() {
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [byHour, setByHour] = useState(false);
   const [busy, setBusy] = useState(false);
-  const root = `ar${calmClass(s)}`;
+  const calm = calmClass(s, useLite());
+  const root = `ar${calm}`;
 
   // A match starts (or the camera comes out): show the raid page by itself (the player can go back to the conditions).
   const was = useRef(active);
@@ -184,7 +185,7 @@ export function ArcView() {
     return (
       <RaidView
         hidden={options.hidden}
-        calm={calmClass(s)}
+        calm={calm}
         top={<Top tabs={tabs} current="raid" onTab={go} right={linkBadge} />}
         hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("RaiderFlare, an unofficial Edge for ARC Raiders, not affiliated with Embark Studios", "RaiderFlare, Edge non officiel pour ARC Raiders, sans lien avec Embark Studios")} />}
       />
