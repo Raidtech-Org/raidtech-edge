@@ -584,7 +584,7 @@
 /* What was just lost: stays a moment, then drains. Behind the fill, so a rise never shows it. */
 .ar-bar-trail {
   background: var(--trail, transparent);
-  transition: width 0.5s ease-in 0.55s;
+  transition: width 0.6s ease-in 1s;
 }
 /* Stamina, as in the game: a white bar between two brackets, emptying from both ends to the middle. */
 .ar-bar.stamina {
@@ -622,7 +622,7 @@
 }
 .ar-bar.health {
   --bar: #f4f5f6;
-  --trail: #e5322b;
+  --trail: #f0362e;
   --empty: rgb(70 76 90 / 0.55);
 }
 .ar-bar.health .ar-bar-in,
@@ -631,7 +631,7 @@
 }
 .ar-bar.shield {
   --bar: #3aa3c6;
-  --trail: #f2a0a0;
+  --trail: #f0362e;
   /* Empty shield: grey hatching. */
   --empty: repeating-linear-gradient(-55deg, rgb(150 156 168 / 0.55) 0 3px, rgb(60 64 74 / 0.5) 3px 6px);
 }
