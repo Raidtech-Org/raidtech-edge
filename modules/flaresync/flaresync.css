@@ -2,7 +2,7 @@
 
 .fs,
 .fs-isl {
-  --fs-bg: #111214;
+  --fs-bg: #111;
   --fs-card: #1a1b1e;
   --fs-card-2: #222327;
   --fs-line: #2a2c31;
@@ -12,6 +12,13 @@
   --fs-amber: #f5a524;
   --fs-green: #22c55e;
   --fs-red: #ef4444;
+  --fs-blue: #3b9cff;
+  /* Rarity stripe under item pictures. */
+  --fs-r-common: #8b8f98;
+  --fs-r-uncommon: #3fb950;
+  --fs-r-rare: #3b9cff;
+  --fs-r-epic: #c04df9;
+  --fs-r-legendary: #f5c542;
   --fs-r: 6px;
   --fs-head: "Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
 }
@@ -132,12 +139,13 @@
 .fs-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-}
-.fs-pending {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  overflow: hidden;
+}
+.fs-body > * {
+  flex: 1;
+  min-height: 0;
 }
 
 /* While a refresh is refused until a set time, the disabled Refresh button must not spin (RaiderFlare spins disabled hints). */
@@ -284,6 +292,797 @@
   .fs-steps {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- pages: shared pieces ---------- */
+
+.fs-page {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqmin, 14px);
+}
+.fs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fs-line) transparent;
+}
+.fs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fs-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.fs-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fs-sorts {
+  margin-left: auto;
+}
+.fs-label {
+  color: var(--fs-muted);
+  font-size: 0.9em;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.fs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: clamp(40px, 8cqh, 52px);
+  padding: 0 clamp(12px, 2.2cqmin, 20px);
+  border: 1px solid var(--fs-line);
+  border-radius: 999px;
+  background: var(--fs-card);
+  color: var(--fs-soft);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.fs-chip em {
+  min-width: 1.6em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  color: var(--fs-text);
+  font-style: normal;
+  font-size: 0.85em;
+  text-align: center;
+}
+.fs-chip.on {
+  border-color: var(--fs-amber);
+  background: color-mix(in srgb, var(--fs-amber) 16%, var(--fs-card));
+  color: var(--fs-text);
+}
+.fs-chip.on em {
+  background: var(--fs-amber);
+  color: #17130a;
+}
+.fs-chip.static {
+  min-height: 0;
+  padding-block: 6px;
+}
+.fs-chip:not(.static):active {
+  background: var(--fs-card-2);
+}
+
+/* Small coloured label: Sell / Recycle / Keep, Extracted / Dead. */
+.fs-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  color: var(--fs-soft);
+  font-family: var(--fs-head);
+  font-weight: 700;
+  font-size: 0.95em;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.fs-tag.green {
+  background: color-mix(in srgb, var(--fs-green) 18%, transparent);
+  color: var(--fs-green);
+}
+.fs-tag.red {
+  background: color-mix(in srgb, var(--fs-red) 18%, transparent);
+  color: #ff8a8a;
+}
+.fs-tag.blue {
+  background: color-mix(in srgb, var(--fs-blue) 18%, transparent);
+  color: #8cc4ff;
+}
+.fs-tag.amber {
+  background: color-mix(in srgb, var(--fs-amber) 18%, transparent);
+  color: var(--fs-amber);
+}
+.fs .pos,
+.fs .green {
+  color: var(--fs-green);
+}
+.fs .neg,
+.fs .red {
+  color: #ff8a8a;
+}
+.fs .amber {
+  color: var(--fs-amber);
+}
+
+.fs-empty {
+  padding: clamp(14px, 3cqmin, 26px) 4px;
+  color: var(--fs-muted);
+}
+.fs-sub {
+  margin: 4px 0 0;
+  color: var(--fs-muted);
+  font-size: 0.85em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.fs-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-card-head,
+.fs-col-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.fs-card-head > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+/* Item picture with its rarity stripe under it. */
+.fs-img {
+  --fs-rar: var(--fs-line);
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(56px, 11cqmin, 80px);
+  aspect-ratio: 1;
+  border-radius: var(--fs-r);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--fs-rar) 22%, var(--fs-card-2)), var(--fs-card-2) 70%);
+  border-bottom: 4px solid var(--fs-rar);
+  overflow: hidden;
+}
+.fs-img.small {
+  width: clamp(40px, 8cqmin, 56px);
+}
+.fs-img img {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+}
+.fs-img i {
+  color: var(--fs-muted);
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.fs-img b {
+  position: absolute;
+  right: 3px;
+  bottom: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.7);
+  font-size: 0.75em;
+}
+.fs-r-common {
+  --fs-rar: var(--fs-r-common);
+}
+.fs-r-uncommon {
+  --fs-rar: var(--fs-r-uncommon);
+}
+.fs-r-rare {
+  --fs-rar: var(--fs-r-rare);
+}
+.fs-r-epic {
+  --fs-rar: var(--fs-r-epic);
+}
+.fs-r-legendary {
+  --fs-rar: var(--fs-r-legendary);
+}
+
+.fs-bar {
+  display: block;
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  overflow: hidden;
+}
+.fs-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fs-amber);
+}
+.fs-bar.ok i {
+  background: var(--fs-green);
+}
+.fs-owned {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--fs-soft);
+  white-space: nowrap;
+}
+.fs-owned b {
+  color: var(--fs-text);
+}
+
+/* Cards in columns; the list scrolls, rows stay touch-sized. */
+.fs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 56cqmin, 420px), 1fr));
+  gap: clamp(8px, 1.4cqmin, 12px);
+}
+.fs-grid.wide {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(360px, 70cqmin, 520px), 1fr));
+}
+.fs-grid.quests {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(320px, 62cqmin, 460px), 1fr));
+  align-items: start;
+}
+.fs-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4cqmin, 12px);
+}
+.fs-page-empty {
+  flex: 0 0 auto !important;
+}
+
+/* ---------- Home ---------- */
+
+.fs-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: clamp(10px, 2cqmin, 18px);
+}
+.fs-counters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.6cqmin, 14px);
+}
+.fs-counter {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  color: inherit;
+  text-align: left;
+}
+.fs-counter small {
+  color: var(--fs-soft);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.85em;
+}
+.fs-counter strong {
+  font-family: var(--fs-head);
+  font-size: clamp(30px, 8cqmin, 56px);
+  line-height: 1.05;
+}
+.fs-counter span {
+  color: var(--fs-muted);
+}
+.fs-counter.accent {
+  border-color: color-mix(in srgb, var(--fs-amber) 55%, var(--fs-line));
+}
+.fs-counter.accent strong {
+  color: var(--fs-amber);
+}
+.fs-counter:active,
+.fs-home-card.fs-last:active {
+  background: var(--fs-card-2);
+}
+.fs-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqmin, 14px);
+  overflow: hidden;
+}
+.fs-last {
+  cursor: pointer;
+}
+.fs-last-map {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.fs-last-map strong {
+  font-family: var(--fs-head);
+  font-size: clamp(24px, 6cqmin, 40px);
+  text-transform: uppercase;
+}
+.fs-stations {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px 20px;
+  overflow-y: auto;
+}
+.fs-stations li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.fs-station-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-pips {
+  display: flex;
+  gap: 3px;
+}
+.fs-pips i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--fs-card-2);
+  box-shadow: inset 0 0 0 1px var(--fs-line);
+}
+.fs-pips i.on {
+  background: var(--fs-amber);
+  box-shadow: none;
+}
+.fs-stations li.max .fs-pips i.on {
+  background: var(--fs-green);
+}
+.fs-stations b {
+  min-width: 2.6em;
+  color: var(--fs-soft);
+  text-align: right;
+}
+
+/* Stats (raid cards, summary). */
+.fs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px clamp(18px, 4cqmin, 34px);
+  margin: 0;
+}
+.fs-stats.col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fs-stats dt {
+  color: var(--fs-muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fs-stats dd {
+  margin: 0;
+  font-family: var(--fs-head);
+  font-size: clamp(20px, 4.6cqmin, 32px);
+  font-weight: 700;
+}
+
+/* ---------- Needed items ---------- */
+
+.fs-need {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px;
+}
+.fs-need-main,
+.fs-verdict-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fs-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fs-reason {
+  max-width: 100%;
+  padding: 2px 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  color: var(--fs-soft);
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-reason em {
+  color: var(--fs-amber);
+  font-style: normal;
+  font-weight: 700;
+}
+.fs-reason.quest {
+  box-shadow: inset 3px 0 0 var(--fs-amber);
+}
+.fs-reason.workshop {
+  box-shadow: inset 3px 0 0 var(--fs-blue);
+}
+.fs-reason.project {
+  box-shadow: inset 3px 0 0 var(--fs-r-epic);
+}
+.fs-need.done {
+  opacity: 0.75;
+}
+.fs-owned-sec {
+  margin-top: 14px;
+}
+.fs-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 10px;
+  color: var(--fs-soft);
+  font-family: var(--fs-head);
+  font-size: 1.1em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.fs-fold em {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  font-style: normal;
+}
+.fs-caret {
+  width: 0.55em;
+  height: 0.55em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  flex: none;
+}
+.open > .fs-caret,
+.open > * > .fs-caret,
+[aria-expanded="true"] > .fs-caret {
+  transform: rotate(45deg);
+}
+
+/* ---------- Sell or recycle ---------- */
+
+.fs-total {
+  margin-left: auto;
+  color: var(--fs-soft);
+}
+.fs-total strong {
+  margin-left: 6px;
+  color: var(--fs-text);
+  font-family: var(--fs-head);
+  font-size: 1.4em;
+}
+.fs-verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+}
+.fs-verdict p {
+  color: var(--fs-soft);
+  line-height: 1.35;
+}
+.fs-verdict.keep {
+  border-left: 3px solid var(--fs-amber);
+}
+.fs-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+}
+.fs-stack strong {
+  font-family: var(--fs-head);
+  font-size: 1.35em;
+}
+.fs-stack small {
+  color: var(--fs-muted);
+}
+
+/* ---------- Quests ---------- */
+
+.fs-quests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr);
+  gap: clamp(10px, 2cqmin, 18px);
+}
+.fs-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fs-col-head .fs-title {
+  font-size: clamp(17px, 3.3cqmin, 24px);
+}
+.fs-count {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--fs-card-2);
+  font-style: normal;
+  font-weight: 700;
+}
+.fs-count.amber {
+  background: var(--fs-amber);
+  color: #17130a;
+}
+.fs-done-count {
+  margin-left: auto;
+  color: var(--fs-muted);
+}
+.fs-quest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.fs-quest.ready {
+  border-color: color-mix(in srgb, var(--fs-green) 55%, var(--fs-line));
+}
+.fs-quest-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: clamp(52px, 10cqh, 64px);
+  color: inherit;
+  text-align: left;
+}
+.fs-quest-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fs-quest-title small {
+  color: var(--fs-muted);
+}
+.fs-xp {
+  color: var(--fs-amber);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fs-quest-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fs-line);
+}
+.fs-quest-more > :only-child {
+  grid-column: 1 / -1;
+}
+.fs-quest-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fs-quest-rewards .fs-loot {
+  flex-direction: column;
+}
+/* An opened quest takes two columns: steps and rewards side by side. */
+.fs-grid.quests .fs-quest.open {
+  grid-column: span 2;
+}
+.fs-col-ready .fs-quest-more {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fs-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fs-steps-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.35;
+}
+.fs-steps-list li.done {
+  color: var(--fs-muted);
+  text-decoration: line-through;
+}
+.fs-check {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-top: 0.15em;
+  border: 2px solid var(--fs-line);
+  border-radius: 4px;
+}
+.done > .fs-check {
+  border-color: var(--fs-green);
+  background: var(--fs-green);
+}
+.fs-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.fs-loot li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.fs-loot li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Raids ---------- */
+
+.fs-raids {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.8fr) minmax(0, 1.4fr);
+  gap: clamp(10px, 2cqmin, 18px);
+}
+.fs-raid-sum,
+.fs-raid-list,
+.fs-raid-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.fs-raid-sum,
+.fs-raid-detail {
+  overflow-y: auto;
+}
+.fs-maps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fs-raid-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fs-raid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: clamp(56px, 11cqh, 68px);
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--fs-r);
+  background: var(--fs-card-2);
+  color: inherit;
+  text-align: left;
+}
+.fs-raid.on {
+  border-color: var(--fs-amber);
+  background: color-mix(in srgb, var(--fs-amber) 10%, var(--fs-card-2));
+}
+.fs-raid-where {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fs-raid-where strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-raid-where small {
+  overflow: hidden;
+  color: var(--fs-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-raid-nums {
+  display: flex;
+  gap: 14px;
+  white-space: nowrap;
+}
+.fs-raid-nums b {
+  min-width: 4.2em;
+  text-align: right;
+}
+.fs-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 14px;
+  border-left: 4px solid var(--fs-line);
+  border-radius: var(--fs-r);
+  background: var(--fs-card-2);
+}
+.fs-banner strong {
+  font-family: var(--fs-head);
+  font-size: clamp(20px, 4.2cqmin, 30px);
+  text-transform: uppercase;
+}
+.fs-banner span {
+  font-weight: 700;
+}
+.fs-banner small {
+  margin-left: auto;
+  color: var(--fs-muted);
+}
+.fs-banner.green {
+  border-left-color: var(--fs-green);
+  background: color-mix(in srgb, var(--fs-green) 12%, var(--fs-card-2));
+}
+.fs-banner.green span {
+  color: var(--fs-green);
+}
+.fs-banner.red {
+  border-left-color: var(--fs-red);
+  background: color-mix(in srgb, var(--fs-red) 12%, var(--fs-card-2));
+}
+.fs-banner.red span {
+  color: #ff8a8a;
+}
+
+/* Upright or narrow: pages go to fewer columns. */
+@container (max-aspect-ratio: 3 / 2) {
+  .fs-home,
+  .fs-raids,
+  .fs-quests {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .fs-grid.quests .fs-quest.open {
+    grid-column: auto;
+  }
+  .fs-quest-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Lite mode / RaiderFlare's animations off: no shadows, no transitions, no animations. */
+html.lite .fs *,
+html.lite .fs-isl,
+.ar-calm .fs * {
+  transition: none !important;
+  animation: none !important;
+}
+html.lite .fs-isl {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fs-amber) 70%, transparent);
+}
+html.lite .fs {
+  animation: none;
+}
+html.lite .fs-img {
+  background: var(--fs-card-2);
 }
 
 /* ---------- island ---------- */

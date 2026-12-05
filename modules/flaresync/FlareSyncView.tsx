@@ -6,8 +6,13 @@ import type { AddonHint, AddonViewProps } from "../../apps/widget/src/modules/ty
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
+import { Home } from "./pages/Home.tsx";
+import { Needed } from "./pages/Needed.tsx";
+import { Quests } from "./pages/Quests.tsx";
+import { Raids } from "./pages/Raids.tsx";
+import { SellRecycle } from "./pages/SellRecycle.tsx";
 import { SetupPage } from "./SetupPage.tsx";
-import { clock, fetchedLabel, flareRequest, loadFlare, num, useFlare } from "./store.ts";
+import { clock, fetchedLabel, flareRequest, loadFlare, useFlare } from "./store.ts";
 import type { FlareState } from "./types.ts";
 import "./flaresync.css";
 
@@ -42,29 +47,18 @@ const RefreshIcon = () => (
   </Svg>
 );
 
-/** Placeholder body of a sub-page (its content comes with the pages themselves). */
-function Pending({ title, line }: { title: string; line?: string }) {
-  return (
-    <div class="fs-card fs-pending">
-      <h3 class="fs-title">{title}</h3>
-      {line && <p class="fs-soft">{line}</p>}
-    </div>
-  );
-}
-
-function PageBody({ page, s }: { page: FlarePage; s: FlareState }) {
-  const c = s.counters;
+function PageBody({ page, s, go }: { page: FlarePage; s: FlareState; go(p: FlarePage): void }) {
   switch (page) {
     case "home":
-      return <Pending title={tr("Home", "Accueil")} line={c && tr(`${c.quests} quests in progress · ${c.ready} ready to hand in`, `${c.quests} quêtes en cours · ${c.ready} prêtes à rendre`)} />;
+      return <Home s={s} go={go} />;
     case "needed":
-      return <Pending title={tr("Needed items", "Objets requis")} line={c && tr(`${c.toFind} still to find over ${c.toFindItems} items`, `${c.toFind} encore à trouver sur ${c.toFindItems} objets`)} />;
+      return <Needed s={s} />;
     case "sell":
-      return <Pending title={tr("Sell or recycle", "Vendre ou recycler")} line={c && tr(`Stash: ${c.stash} · ${num(c.stashValue)}`, `Coffre : ${c.stash} · ${num(c.stashValue)}`)} />;
+      return <SellRecycle s={s} />;
     case "quests":
-      return <Pending title={tr("Quests", "Quêtes")} line={tr(`${s.quests.length} open · ${s.completedQuests} completed`, `${s.quests.length} ouvertes · ${s.completedQuests} terminées`)} />;
+      return <Quests s={s} />;
     case "raids":
-      return <Pending title={tr("Raids", "Raids")} line={tr(`${s.raids.length} recent raids`, `${s.raids.length} raids récents`)} />;
+      return <Raids s={s} />;
   }
 }
 
@@ -152,7 +146,7 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
           )}
         </header>
         <div class="fs-body">
-          <PageBody page={page} s={s} />
+          <PageBody page={page} s={s} go={go} />
         </div>
         <p class="fs-credit">{credit()}</p>
       </div>
