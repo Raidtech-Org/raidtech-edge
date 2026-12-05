@@ -11,6 +11,7 @@ import { HUB_HTTP, hub } from "./hub.ts";
 import { tr } from "./i18n.ts";
 import { GridIcon } from "./icons.tsx";
 import { registerModule, unregisterModule } from "./modules/registry.ts";
+import { storeUpdates } from "./storeUpdates.ts";
 import type { ModuleRegistration } from "./modules/types.ts";
 
 /** "Températures" in French when the module gives it, else the English name. */
@@ -123,7 +124,7 @@ export function useStoreState(): StoreState {
   return s;
 }
 
-/** Store module: a red dot on its dock button when an installed module has an update. */
+/** Store module: a red dot on its dock button when the Updates tab lists something (add-ons included). */
 export function useStoreAlert(): boolean {
-  return !!useStoreState().catalog?.modules.some((m) => m.update);
+  return storeUpdates(useStoreState().catalog?.modules ?? []).length > 0;
 }

@@ -4,6 +4,7 @@ import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
 import { CheckIcon, CloseIcon, DownloadIcon, GridIcon, ReloadIcon, TrashIcon, VerifiedIcon } from "../../icons.tsx";
 import { localText, useStoreState } from "../../packages.ts";
+import { storeUpdates, updatableNow } from "../../storeUpdates.ts";
 import { useNav } from "../../shell/nav.ts";
 import { requestAddonTab } from "../../addons.ts";
 import { useModules } from "../registry.ts";
@@ -272,7 +273,13 @@ export function StoreView() {
   // Add-ons are shown on their parent's card (and under it in Installed), not on their own.
   const topItems = items.filter((m) => !m.addonOf);
   const jobs = new Map((s.jobs ?? []).map((j) => [j.id, j]));
-  const updates = topItems.filter((m) => m.update);
+  // Add-on updates are listed too, each right after its parent: the Store's red dot counts the same list.
+  const updates = storeUpdates(items);
+  const updateAll = updatableNow(updates, (id) => jobs.has(id));
+  const nameOf = (id: string) => {
+    const m = items.find((x) => x.id === id);
+    return m ? localText(m.name) : id;
+  };
   const packages = s.packages;
   const addonsOf = (id: string) => packages.filter((p) => p.addonOf === id);
   // An add-on whose parent is not installed (should not happen: it leaves with it) stays visible at the top level.
@@ -425,17 +432,26 @@ export function StoreView() {
 
       {tab === "updates" && (
         <div class="store-list">
-          {updates.length > 1 && (
-            <button class="store-btn primary store-update-all" onClick={() => updates.forEach((m) => !jobs.get(m.id) && run("install", m.id))}>
+          {updateAll.length > 1 && (
+            <button class="store-btn primary store-update-all" onClick={() => updateAll.forEach((m) => run("install", m.id))}>
               <DownloadIcon />
-              {tr(`Update all (${updates.length})`, `Tout mettre à jour (${updates.length})`)}
+              {tr(`Update all (${updateAll.length})`, `Tout mettre à jour (${updateAll.length})`)}
             </button>
           )}
-          {updates.map((m) => (
-            <Row key={m.id} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={`${m.installed} → ${m.version}`} error={jobs.get(m.id)?.message}>
-              <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
-            </Row>
-          ))}
+          {updates.map((m) => {
+            // Nested under its parent when the parent's row is just above; always labelled with its parent.
+            const nested = !!m.addonOf && updates.some((x) => x.id === m.addonOf);
+            const parts = [
+              m.addonOf && items.some((x) => x.id === m.addonOf) ? tr(`Add-on of ${nameOf(m.addonOf)}`, `Module complémentaire de ${nameOf(m.addonOf)}`) : "",
+              `${m.installed} → ${m.version}`,
+              !m.compatible && m.reason ? m.reason : "",
+            ];
+            return (
+              <Row key={m.id} addon={nested} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={parts.filter(Boolean).join(" · ")} error={jobs.get(m.id)?.message}>
+                <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
+              </Row>
+            );
+          })}
           {!updates.length && (
             <p class="store-empty">
               <CheckIcon />
