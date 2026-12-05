@@ -1,0 +1,24 @@
+{
+  "id": "edgeplay",
+  "name": "EdgePlay",
+  "version": "0.1.0",
+  "description": {
+    "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam and Epic.",
+    "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam et Epic."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.12.4",
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg",
+      "front.ps1": "front.ps1"
+    }
+  }
+}

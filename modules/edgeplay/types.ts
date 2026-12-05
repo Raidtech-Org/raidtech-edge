@@ -1,0 +1,49 @@
+export const EDGEPLAY_ID = "edgeplay";
+
+export type Source = "steam" | "epic";
+export type SortBy = "recent" | "playtime" | "name";
+
+/** A game as the PC side finds it. Art values are absolute file paths. */
+export interface Game {
+  id: string; // "steam:<appid>" | "epic:<AppName>"
+  source: Source;
+  name: string;
+  sizeOnDisk: number; // bytes
+  lastPlayed?: number; // ms since epoch
+  playtimeMin?: number;
+  updatePending: boolean;
+  installDir: string; // absolute
+  launch: string; // launcher URI
+  art: { cover?: string; hero?: string; logo?: string };
+  steamFavorite?: boolean;
+  steamHidden?: boolean;
+  tool?: boolean;
+}
+
+/** What the Edge gets. Art values are hub URLs (/m/edgeplay/art/<key>.<ext>). */
+export interface GameView {
+  id: string;
+  source: Source;
+  name: string;
+  sizeOnDisk: number;
+  lastPlayed?: number;
+  playtimeMin?: number;
+  updatePending: boolean;
+  favorite: boolean;
+  hidden: boolean;
+  cover?: string;
+  hero?: string;
+  logo?: string;
+}
+
+export interface Running {
+  id: string;
+  since: number;
+}
+
+export interface EdgePlayState {
+  games: GameView[];
+  sort: SortBy;
+  running: Running | null;
+  scannedAt: number;
+}
