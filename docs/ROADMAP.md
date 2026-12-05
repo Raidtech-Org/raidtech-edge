@@ -81,6 +81,7 @@
 - [x] Lite mode in the control panel (off by default): no blur, looping animations play once (loading indicators keep moving), EdgeCord and RaiderFlare go calm, RaiderFlare's radar still
 - [x] hub.log moves to hub.old.log past 1 MB (checked while running); a crash's reason and the worker's stderr go to hub.log
 - [ ] Validate on the device: does Lite mode stop the AMD driver freezes?
+- [x] 0.13.1: Media and System are in the Edges app too (built in: open and pin only); the Edges app loses its favorites
 
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app

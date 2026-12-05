@@ -18,12 +18,11 @@ test("readDock keeps at most 3 clean dock slots", () => {
   });
 });
 
-test("readDock keeps the Edges app's order and favorites, clean", () => {
+test("readDock keeps the Edges app's order, clean (favorites from 0.12.4 dropped)", () => {
   assert.deepEqual(readDock({ order: [], hidden: [], edges: ["obs", "discord", "obs", "Bad Id"], favorites: ["discord", 4] }), {
     order: [],
     hidden: [],
     edges: ["obs", "discord"],
-    favorites: ["discord"],
   });
 });
 

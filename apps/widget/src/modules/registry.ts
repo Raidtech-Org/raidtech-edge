@@ -29,8 +29,8 @@ const builtins: WidgetModule[] = [
   { id: EDGES_ID, name: "Edges", icon: EdgesIcon, View: EdgesView, useAlert: useEdgesAlert, required: true },
   { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, hubModule: LAUNCHER_ID, View: LauncherView, required: true },
   { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert },
-  { id: "media", get name() { return tr("Media", "Média"); }, icon: MediaIcon, hubModule: MEDIA_ID, View: MediaView },
-  { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView },
+  { id: "media", get name() { return tr("Media", "Média"); }, icon: MediaIcon, hubModule: MEDIA_ID, View: MediaView, edge: true },
+  { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, hubModule: SYSTEM_ID, View: SystemView, edge: true },
 ].map((m) => Object.assign(withName(m), { source: "builtin" as const }));
 
 /** Spreading a module would freeze its translated name: keep the getter. */
@@ -73,8 +73,11 @@ export function orderedModules(layout: DockLayout = dock): WidgetModule[] {
   return [...all].sort((a, b) => rank(a) - rank(b));
 }
 
-/** An "Edge": a module installed from the Store (or by hand) that does not replace a built-in one. */
-export const isEdge = (m: WidgetModule) => m.source === "installed" && !builtins.some((b) => b.id === m.id);
+/** A module installed from the Store (or by hand) that does not replace a built-in one. */
+export const isInstalledEdge = (m: WidgetModule) => m.source === "installed" && !builtins.some((b) => b.id === m.id);
+
+/** An "Edge": an installed one, or a built-in one shown with them (Media, System). */
+export const isEdge = (m: WidgetModule) => isInstalledEdge(m) || (m.source === "builtin" && !!m.edge);
 
 /** The Edges, in the user's order: all of them are in the Edges app. */
 export function edgeModules(layout: DockLayout = dock): WidgetModule[] {
@@ -84,9 +87,9 @@ export function edgeModules(layout: DockLayout = dock): WidgetModule[] {
 /** Home, Edges and Apps: always at the top of the dock, in this order; they cannot be moved or removed. */
 export const isFixed = (m: WidgetModule) => !!m.required;
 
-/** Ids of the Edges that had a dock button before 0.12 (layouts without slots). */
+/** Ids of the installed Edges that had a dock button before 0.12 (layouts without slots). */
 function legacyPinned(layout: DockLayout): string[] {
-  return layout.pinned ?? edgeModules(layout).filter((m) => !layout.hidden.includes(m.id)).map((m) => m.id);
+  return layout.pinned ?? orderedModules(layout).filter((m) => isInstalledEdge(m) && !layout.hidden.includes(m.id)).map((m) => m.id);
 }
 
 /**
@@ -98,7 +101,7 @@ export function dockSlots(layout: DockLayout = dock): string[] {
   if (layout.slots) return [...new Set(layout.slots)].filter((id) => !fixed(id)).slice(0, DOCK_SLOTS);
   const pinned = legacyPinned(layout);
   return orderedModules(layout)
-    .filter((m) => !isFixed(m) && (isEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id)))
+    .filter((m) => !isFixed(m) && (isInstalledEdge(m) ? pinned.includes(m.id) : !layout.hidden.includes(m.id)))
     .map((m) => m.id)
     .slice(0, DOCK_SLOTS);
 }
@@ -138,18 +141,13 @@ export function setDockLayout(next: DockLayout) {
     ...(next.pinned ? { pinned: [...next.pinned] } : {}),
     ...(next.slots ? { slots: [...next.slots] } : {}),
     ...(next.edges ? { edges: [...next.edges] } : {}),
-    ...(next.favorites ? { favorites: [...next.favorites] } : {}),
   };
   notify();
 }
 
 /** Shows a new layout at once and has the hub save it (shared by every screen). The Edges app's order is kept. */
 export function saveDockLayout(layout: DockLayout): Promise<unknown> {
-  const next: DockLayout = {
-    ...layout,
-    ...(!layout.edges && dock.edges ? { edges: dock.edges } : {}),
-    ...(!layout.favorites && dock.favorites ? { favorites: dock.favorites } : {}),
-  };
+  const next: DockLayout = { ...layout, ...(!layout.edges && dock.edges ? { edges: dock.edges } : {}) };
   setDockLayout(next);
   return hub.request<UiSettings>(UI_ID, "set-settings", { dock: next }, 10_000).catch((e: Error) => {
     hub.request<UiSettings>(UI_ID, "settings").then((s) => s?.dock && setDockLayout(s.dock), () => {});

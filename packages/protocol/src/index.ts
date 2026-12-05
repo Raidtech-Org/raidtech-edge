@@ -124,8 +124,6 @@ export interface DockLayout {
   slots?: string[];
   /** Order of the Edges in the Edges app (hub 0.12.4+). Edges not listed come after. */
   edges?: string[];
-  /** Edges marked favorite in the Edges app: shown first (hub 0.12.4+). */
-  favorites?: string[];
 }
 
 /** How many apps the user can add to the dock, under the fixed ones. */

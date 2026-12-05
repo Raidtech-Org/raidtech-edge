@@ -136,27 +136,6 @@
   pointer-events: none;
 }
 
-/* Favorite: a yellow star badge across the icon's top-left corner (the alert dot takes the other one). */
-.edge-marks {
-  position: absolute;
-  top: calc(var(--s) * -0.05);
-  left: calc(var(--s) * -0.05);
-  display: grid;
-  place-items: center;
-  width: clamp(26px, calc(var(--s) * 0.19), 56px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(160deg, #fde047, #f59e0b);
-  color: #3a2600;
-  box-shadow:
-    0 0 0 clamp(2px, calc(var(--s) * 0.012), 4px) var(--bg),
-    0 6px 14px rgb(0 0 0 / 0.4);
-  pointer-events: none;
-}
-.edge-marks svg {
-  width: 58%;
-  height: 58%;
-}
 
 .edge-name {
   max-width: 100%;
@@ -324,17 +303,6 @@
   width: 50%;
   height: 50%;
 }
-.edge-key.fav {
-  left: calc(var(--s) * -0.1);
-}
-.edge-key.fav.on {
-  background: linear-gradient(160deg, #fde047, #f59e0b);
-  border-color: transparent;
-  color: #3a2600;
-}
-.edge-key.fav.on svg {
-  animation: edge-star 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
-}
 .edge-key.more {
   right: calc(var(--s) * -0.1);
   animation-delay: 0.06s, 0.48s;
@@ -352,12 +320,6 @@
 @keyframes edge-key-float {
   50% {
     translate: 0 calc(var(--s) * -0.025);
-  }
-}
-@keyframes edge-star {
-  from {
-    scale: 0.4;
-    rotate: -60deg;
   }
 }
 .edge.placeholder {

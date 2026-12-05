@@ -1,15 +1,15 @@
 /**
  * The Edges app: every Edge in one place, as big app icons that fill the screen (one Edge alone is shown very
- * large). The installed ones come first (favorites first, in the user's order), then those the Store offers:
- * a tap installs them. Under each icon, its line of live state (Discord: the server's icon and who is in voice).
- * Long press: rearrange mode, like the Applications page (drag to sort, ★ favorite, ⋯ actions: pin to the dock,
- * update, see in the Store, uninstall).
+ * large). The installed ones and the built-in Edges (Media, System) come first, in the user's order, then those
+ * the Store offers: a tap installs them. Under each icon, its line of live state (Discord: the server's icon and
+ * who is in voice). Long press: rearrange mode, like the Applications page (drag to sort, ⋯ actions: pin to the
+ * dock, update, see in the Store, uninstall; a built-in Edge only opens and pins).
  */
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { DOCK_SLOTS, STORE_ID, type CatalogItem, type StoreJob, type StoreState } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
-import { ArrangeIcon, CheckIcon, CloseIcon, DownloadIcon, GridIcon, MoreIcon, PinIcon, StarIcon, StoreIcon, TrashIcon } from "../../icons.tsx";
+import { ArrangeIcon, CheckIcon, CloseIcon, DownloadIcon, GridIcon, MoreIcon, PinIcon, StoreIcon, TrashIcon } from "../../icons.tsx";
 import { localText, useStoreState } from "../../packages.ts";
 import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
@@ -74,45 +74,36 @@ function setPinned(id: string, on: boolean, toast: (t: string, k?: "info" | "err
   saveDockLayout(next).catch((e: Error) => toast(e.message, "error"));
 }
 
-/* ---------- order and favorites (saved with the dock layout, shared by every screen) ---------- */
+/* ---------- order (saved with the dock layout, shared by every screen) ---------- */
 
 interface Slot {
   id: string;
-  favorite: boolean;
 }
 
-/** The installed Edges in the user's order, favorites first. */
-function arrange(ids: string[], order: string[] = [], favorites: string[] = []): Slot[] {
+/** The Edges in the user's order. */
+function arrange(ids: string[], order: string[] = []): Slot[] {
   const rank = (id: string) => {
     const i = order.indexOf(id);
     return i < 0 ? order.length + ids.indexOf(id) : i;
   };
-  const list = [...ids].sort((a, b) => rank(a) - rank(b)).map((id) => ({ id, favorite: favorites.includes(id) }));
-  return favoritesFirst(list);
+  return [...ids].sort((a, b) => rank(a) - rank(b)).map((id) => ({ id }));
 }
 
-const favoritesFirst = (list: Slot[]) => [...list.filter((s) => s.favorite), ...list.filter((s) => !s.favorite)];
-
-/**
- * The two Edges at `from` and `to` swap places (the others do not move); each takes the other's group
- * (favorites or not), so the favorites stay first.
- */
+/** The two Edges at `from` and `to` swap places (the others do not move). */
 function swapAt(list: Slot[], from: number, to: number): Slot[] {
   const a = list[from];
   const b = list[to];
   if (!a || !b || from === to) return list;
   const next = [...list];
-  next[from] = { ...b, favorite: a.favorite };
-  next[to] = { ...a, favorite: b.favorite };
+  next[from] = b;
+  next[to] = a;
   return next;
 }
 
-const orderKey = (list: Slot[]) => list.map((s) => `${s.id}${s.favorite ? "*" : ""}`).join(",");
+const orderKey = (list: Slot[]) => list.map((s) => s.id).join(",");
 
 function saveArrangement(list: Slot[], toast: (t: string, k?: "info" | "error") => void) {
-  saveDockLayout({ ...dockLayout(), edges: list.map((s) => s.id), favorites: list.filter((s) => s.favorite).map((s) => s.id) }).catch((e: Error) =>
-    toast(e.message, "error"),
-  );
+  saveDockLayout({ ...dockLayout(), edges: list.map((s) => s.id) }).catch((e: Error) => toast(e.message, "error"));
 }
 
 /* ---------- size: the biggest icons that fit ---------- */
@@ -186,14 +177,12 @@ function People({ image, label, people, size, width }: { image?: string; label?:
 interface TileProps {
   m: WidgetModule;
   fit: Fit;
-  favorite: boolean;
   editing: boolean;
   placeholder: boolean;
   update?: CatalogItem;
   job?: StoreJob;
   onPointerDown(e: PointerEvent): void;
   onClick(): void;
-  onFavorite(): void;
   onMenu(): void;
 }
 
@@ -232,38 +221,20 @@ function EdgeTile(p: TileProps) {
         <span class="edge-icon">
           {m.art ? <m.art /> : <m.icon />}
           {busy && <span class="edge-ring" style={{ "--p": p.job!.phase === "downloading" ? pct : 100 }} />}
-          {!p.editing && p.favorite && (
-            <span class="edge-marks">
-              <StarIcon filled />
-            </span>
-          )}
         </span>
         {!p.editing && m.useAlert && <AlertDot use={m.useAlert} />}
         {p.editing && (
-          <>
-            <button
-              class={`edge-key fav${p.favorite ? " on" : ""}`}
-              aria-label={p.favorite ? tr("Remove from favorites", "Retirer des favoris") : tr("Add to favorites", "Ajouter aux favoris")}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                p.onFavorite();
-              }}
-            >
-              <StarIcon filled={p.favorite} />
-            </button>
-            <button
-              class="edge-key more"
-              aria-label={tr(`${m.name}: more`, `${m.name} : plus d'options`)}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                p.onMenu();
-              }}
-            >
-              <MoreIcon />
-            </button>
-          </>
+          <button
+            class="edge-key more"
+            aria-label={tr(`${m.name}: more`, `${m.name} : plus d'options`)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              p.onMenu();
+            }}
+          >
+            <MoreIcon />
+          </button>
         )}
       </span>
       <span class="edge-name">{m.name}</span>
@@ -348,17 +319,21 @@ function ActionSheet({ m, pinned, update, onClose }: { m: WidgetModule; pinned: 
             {tr(`Update to ${update.version}`, `Mettre à jour vers ${update.version}`)}
           </button>
         )}
-        <button class="edge-sheet-btn" onClick={done(() => go(STORE_ID))}>
-          <StoreIcon />
-          {tr("See in the Store", "Voir dans le Store")}
-        </button>
-        <button
-          class={`edge-sheet-btn danger${armed ? " armed" : ""}`}
-          onClick={() => (armed ? done(() => void storeAct("uninstall", m.id, toast))() : setArmed(true))}
-        >
-          <TrashIcon />
-          {armed ? tr("Tap again to uninstall", "Touche encore pour désinstaller") : tr("Uninstall", "Désinstaller")}
-        </button>
+        {m.source !== "builtin" && (
+          <>
+            <button class="edge-sheet-btn" onClick={done(() => go(STORE_ID))}>
+              <StoreIcon />
+              {tr("See in the Store", "Voir dans le Store")}
+            </button>
+            <button
+              class={`edge-sheet-btn danger${armed ? " armed" : ""}`}
+              onClick={() => (armed ? done(() => void storeAct("uninstall", m.id, toast))() : setArmed(true))}
+            >
+              <TrashIcon />
+              {armed ? tr("Tap again to uninstall", "Touche encore pour désinstaller") : tr("Uninstall", "Désinstaller")}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -436,7 +411,6 @@ export function EdgesView() {
   const saved = arrange(
     edges.map((m) => m.id),
     layout.edges,
-    layout.favorites,
   );
   const order = dragOrder ?? saved;
   const orderRef = useRef(order);
@@ -446,11 +420,6 @@ export function EdgesView() {
 
   const shownCount = order.length + broken.length + available.length;
   const fit = fitIcons(shownCount, box.w, box.h);
-
-  const toggleFavorite = (id: string) => {
-    const next = favoritesFirst(orderRef.current.map((s) => (s.id === id ? { ...s, favorite: !s.favorite } : s)));
-    saveArrangement(next, toast);
-  };
 
   const updateAll = async () => {
     for (const id of pendingUpdates) await storeAct("install", id, toast);
@@ -630,7 +599,7 @@ export function EdgesView() {
   return (
     <div class={`edges${editing ? " editing" : ""}`} ref={rootRef} style={{ "--s": `${fit.size}px` }}>
       <div class="edges-bar">
-        {editing && <span class="edges-hint">{tr("Drag to rearrange · ★ favorite · ⋯ more", "Glisse pour réorganiser · ★ favori · ⋯ plus")}</span>}
+        {editing && <span class="edges-hint">{tr("Drag to rearrange · ⋯ more", "Glisse pour réorganiser · ⋯ plus")}</span>}
         {!editing && pendingUpdates.length > 0 && (
           <button class="launcher-btn primary" onClick={() => void updateAll()}>
             <DownloadIcon />
@@ -663,14 +632,12 @@ export function EdgesView() {
                 key={m.id}
                 m={m}
                 fit={fit}
-                favorite={s.favorite}
                 editing={editing}
                 placeholder={ghost?.id === m.id}
                 update={updates.get(m.id)}
                 job={jobs.get(m.id)}
                 onPointerDown={(e) => onPointerDown(e, m.id)}
                 onClick={() => onClick(m.id)}
-                onFavorite={() => toggleFavorite(m.id)}
                 onMenu={() => setMenu(m.id)}
               />
             );

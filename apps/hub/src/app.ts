@@ -35,7 +35,6 @@ export function readDock(v: unknown): DockLayout {
     ...(Array.isArray(o.pinned) ? { pinned: ids(o.pinned) } : {}),
     ...(Array.isArray(o.slots) ? { slots: ids(o.slots).slice(0, DOCK_SLOTS) } : {}),
     ...(Array.isArray(o.edges) ? { edges: ids(o.edges) } : {}),
-    ...(Array.isArray(o.favorites) ? { favorites: ids(o.favorites) } : {}),
   };
 }
 

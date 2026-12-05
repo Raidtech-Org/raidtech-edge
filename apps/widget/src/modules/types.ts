@@ -33,6 +33,8 @@ export interface WidgetModule {
   source?: "builtin" | "installed";
   /** Fixed at the top of the dock (Home, Edges, Apps): cannot be moved or removed. */
   required?: boolean;
+  /** A built-in module shown in the Edges app with the installed ones (Media, System); it cannot be uninstalled. */
+  edge?: boolean;
 }
 
 /** false: nothing; true: a red dot; an icon: a red badge with that icon (key: replays its pop-in when it changes). */
