@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { findSteamArt, readSteam } from "../../../modules/edgeplay/steam.ts";
+
+function tmp(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), "edgeplay-steam-"));
+}
+
+function write(file: string, text: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+const esc = (p: string) => p.replace(/\\/g, "\\\\");
+
+function manifest(appid: string, name: string, installdir: string): string {
+  return `"AppState"
+{
+	"appid"		"${appid}"
+	"Universe"		"1"
+	"name"		"${name}"
+	"StateFlags"		"4"
+	"installdir"		"${installdir}"
+	"LastPlayed"		"1700000000"
+	"SizeOnDisk"		"123456"
+}`;
+}
+
+test("readSteam(null) returns no games", async () => {
+  assert.deepEqual(await readSteam(null), []);
+});
+
+test("readSteam reads installed games, skipping missing libraries and half-written manifests", async () => {
+  const root = tmp();
+  try {
+    const steam = path.join(root, "Steam");
+    // Same folder as the Steam path but in different case, plus a library that does not exist.
+    write(
+      path.join(steam, "steamapps", "libraryfolders.vdf"),
+      `"libraryfolders"
+{
+	"0"
+	{
+		"path"		"${esc(steam.toUpperCase())}"
+	}
+	"1"
+	{
+		"path"		"${esc(steam)}"
+	}
+	"2"
+	{
+		"path"		"Q:\\\\Nope"
+	}
+}`,
+    );
+    write(path.join(steam, "steamapps", "appmanifest_1808500.acf"), manifest("1808500", "ARC Raiders", "Arc Raiders"));
+    write(path.join(steam, "steamapps", "appmanifest_999.acf"), `"AppState"\n{\n\t"appid"\t\t"999"\n\t"name"\t\t"Half`);
+    write(
+      path.join(steam, "userdata", "42", "config", "localconfig.vdf"),
+      `"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"1808500"
+					{
+						"Playtime"		"1442"
+						"LastPlayed"		"1800000000"
+					}
+				}
+			}
+		}
+	}
+}`,
+    );
+    write(
+      path.join(steam, "userdata", "42", "config", "cloudstorage", "cloud-storage-namespace-1.json"),
+      JSON.stringify([["user-collections.favorite", { value: JSON.stringify({ added: [1808500] }) }]]),
+    );
+    fs.mkdirSync(path.join(steam, "appcache", "librarycache", "1808500", "abc"), { recursive: true });
+    write(path.join(steam, "appcache", "librarycache", "1808500", "abc", "library_600x900.jpg"), "x");
+
+    const games = await readSteam({ steamPath: steam, userId: "42" });
+    assert.equal(games.length, 1);
+    const g = games[0]!;
+    assert.equal(g.id, "steam:1808500");
+    assert.equal(g.source, "steam");
+    assert.equal(g.name, "ARC Raiders");
+    assert.equal(g.playtimeMin, 1442);
+    assert.equal(g.lastPlayed, 1800000000 * 1000);
+    assert.equal(g.steamFavorite, true);
+    assert.equal(g.steamHidden, false);
+    assert.equal(g.launch, "steam://rungameid/1808500");
+    assert.ok(g.installDir.endsWith(path.join("steamapps", "common", "Arc Raiders")));
+    assert.ok(g.art.cover?.endsWith("library_600x900.jpg"));
+    assert.equal(g.art.hero, undefined);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("readSteam works without libraryfolders.vdf or userId, and flags tools", async () => {
+  const root = tmp();
+  try {
+    write(path.join(root, "steamapps", "appmanifest_250820.acf"), manifest("250820", "SteamVR", "SteamVR"));
+    const games = await readSteam({ steamPath: root });
+    assert.equal(games.length, 1);
+    assert.equal(games[0]!.tool, true);
+    assert.equal(games[0]!.playtimeMin, undefined);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("findSteamArt finds hashed subfolder and old flat names", () => {
+  const root = tmp();
+  try {
+    const cache = path.join(root, "appcache", "librarycache");
+    write(path.join(cache, "1808500", "deadbeef", "library_600x900.jpg"), "x");
+    write(path.join(cache, "1808500_library_hero.jpg"), "x");
+    assert.ok(findSteamArt(root, "1808500", "library_600x900.jpg")?.endsWith("library_600x900.jpg"));
+    assert.equal(
+      findSteamArt(root, "1808500", "library_hero.jpg"),
+      path.join(cache, "1808500_library_hero.jpg"),
+    );
+    assert.equal(findSteamArt(root, "1808500", "logo.png"), undefined);
+    assert.equal(findSteamArt(root, "1", "logo.png"), undefined);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
