@@ -119,8 +119,9 @@ export function popupsBetween(prev: FlareState | undefined, next: FlareState): F
   const was = newestRaid(prev.raids);
   const now = newestRaid(next.raids);
   if (now && now.id !== was?.id) {
+    // The slug goes along so the Edge names the map in its language (the text is only a fallback).
     out.push({
-      key: `raid:${now.id}`, kind: "raid",
+      key: `raid:${now.id}`, kind: "raid", map: now.map,
       text: { en: `New raid on ${now.map}`, fr: `Nouveau raid sur ${now.map}` },
     });
   }

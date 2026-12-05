@@ -1,8 +1,12 @@
 // FlareSync's island: when a refresh brings progress (quest step, quest ready, workshop level, new raid), a short
 // pill for 6 s each, wherever the user is on the Edge (RaiderFlare's own raid island always wins over it).
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
-import { currentPopup, dropPopup, txt, useFlare, useLite } from "./store.ts";
+import { currentPopup, dropPopup, mapName, txt, useFlare, useLite } from "./store.ts";
 import type { FlarePopup } from "./types.ts";
+
+/** A raid pop-up names its map in the Edge's language ("stella_montis" → "Stella Montis"); others use the hub's text. */
+const popupText = (p: FlarePopup) =>
+  p.kind === "raid" && p.map ? tr(`New raid on ${mapName(p.map)}`, `Nouveau raid sur ${mapName(p.map)}`) : txt(p.text);
 
 const KIND: Record<FlarePopup["kind"], () => string> = {
   "quest-step": () => tr("Quest progress", "Quête avancée"),
@@ -45,7 +49,7 @@ export function FlareIsland({ onOpen }: { onOpen(): void }) {
         </span>
         <span class="fs-isl-text">
           <small>{KIND[p.kind]()}</small>
-          <strong>{txt(p.text)}</strong>
+          <strong>{popupText(p)}</strong>
         </span>
       </button>
     </div>

@@ -14,7 +14,8 @@ export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qt
 export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; steps: { text: Text; done: boolean }[]; rewards: (ItemRef & { qty: number })[] }
 export interface RaidRow { id: string; map: string; at: number; durationS?: number; outcome: "extracted" | "died" | "unknown"; killedBy?: string; profit?: number; value?: number; xp?: number; kills?: number; damage?: number; loot: (ItemRef & { qty: number })[] }
 export interface StationRow { id: string; name: Text; level: number; max: number }
-export interface FlarePopup { key: string; kind: "quest-step" | "quest-ready" | "station" | "raid"; text: Text }
+/** `map`: the raid's map slug (raid pop-ups), which the Edge names in its language; `text` is the fallback. */
+export interface FlarePopup { key: string; kind: "quest-step" | "quest-ready" | "station" | "raid"; text: Text; map?: string }
 export type FlareSetup = "keys-missing" | "keys-invalid" | "app-key-rejected" | "user-key-rejected" | "scope-missing" | "ok";
 export interface FlareState {
   setup: FlareSetup; setupDetail?: Text; missingScopes?: string[];

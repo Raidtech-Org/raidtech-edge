@@ -151,6 +151,7 @@ test("popupsBetween: quest step, ready, station and raid", () => {
   const r = popupsBetween(prev, state({ raids: [raid] }));
   assert.equal(r.length, 1);
   assert.equal(r[0]!.kind, "raid");
+  assert.equal(r[0]!.map, "dam"); // the Edge names the map from the slug
   assert.deepEqual(popupsBetween(state({ raids: [raid] }), state({ raids: [raid] })), []);
 });
 
