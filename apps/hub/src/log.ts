@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { inspect } from "node:util";
 
 export interface Logger {
@@ -8,21 +9,38 @@ export interface Logger {
   child(scope: string): Logger;
 }
 
-type Sink = (level: "info" | "warn" | "error", line: string) => void;
+export type Sink = (level: "info" | "warn" | "error", line: string) => void;
 
 const consoleSink: Sink = (level, line) => (level === "info" ? console.log(line) : console.error(line));
 
 /**
  * Also writes to a log file, so the hub stays debuggable when it runs in the
- * background (tray / autostart) without a console. The file restarts empty when it exceeds 1 MB.
+ * background (tray / autostart) without a console. Past `maxBytes` (checked at start and every
+ * `checkEvery` lines), the file becomes hub.old.log (replacing the previous one) and a new one starts.
  */
-export function fileSink(file: string, maxBytes = 1024 * 1024): Sink {
-  try {
-    if (fs.statSync(file).size > maxBytes) fs.truncateSync(file, 0);
-  } catch {
-    /* no file yet */
-  }
+export function fileSink(file: string, maxBytes = 1024 * 1024, checkEvery = 200): Sink {
+  const old = path.join(path.dirname(file), "hub.old.log");
+  const rotate = () => {
+    try {
+      if (fs.statSync(file).size <= maxBytes) return;
+    } catch {
+      return; // no file yet
+    }
+    try {
+      fs.rmSync(old, { force: true });
+      fs.renameSync(file, old);
+    } catch {
+      try {
+        fs.truncateSync(file, 0); // locked or blocked: lose the history rather than grow forever
+      } catch {
+        /* keep writing */
+      }
+    }
+  };
+  rotate();
+  let writes = 0;
   return (_level, line) => {
+    if (++writes % checkEvery === 0) rotate();
     try {
       fs.appendFileSync(file, line + "\n");
     } catch {
