@@ -9,7 +9,7 @@ import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
 import { RaidSettings, RaidView } from "./RaidView.tsx";
 import { REGION_NAMES, arcRequest, clock, inCamera, inRaid, span, takeMatchStart, useArc, useRaid } from "./store.ts";
 import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
-import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, Opt, RefreshIcon, Row, Section, SlidersIcon, StarIcon, Tag, Top, type Tab } from "./ui.tsx";
+import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, RefreshIcon, Row, Section, SettingsPage, SlidersIcon, StarIcon, Tag, Toggle, Top, type Tab } from "./ui.tsx";
 import "./arc.css";
 
 /** Hours shown ahead (the hour in progress included). */
@@ -94,28 +94,30 @@ function ConditionsSettings({ s }: { s: ArcState }) {
   const fail = (err: Error) => toast(err.message, "error");
   const i = Math.max(0, ARC_REGIONS.indexOf(s.region));
   const region = (step: number) => arcRequest("set-region", { region: ARC_REGIONS[(i + step + ARC_REGIONS.length) % ARC_REGIONS.length] }).catch(fail);
-  const opt = (key: string, label: string) => {
+  const toggle = (key: string, label: string) => {
     const on = s.favorites.includes(key);
-    return (
-      <Opt key={key} on={on} onPress={() => arcRequest("favorite", { key, on: !on }).catch(fail)}>
-        {label}
-      </Opt>
-    );
+    return <Toggle key={key} label={label} on={on} onPress={() => arcRequest("favorite", { key, on: !on }).catch(fail)} />;
   };
   return (
-    <div class="ar-scroll">
-      <Section title={tr("Region", "Région")}>
-        <Row label={tr("Servers you play on (conditions follow their peak hours)", "Serveurs où tu joues (les conditions suivent leurs heures de pointe)")} value={REGION_NAMES[s.region]?.() ?? s.region} onPrev={() => region(-1)} onNext={() => region(1)} />
-      </Section>
-      <Section title={tr("Favorite maps", "Cartes favorites")}>
-        <p class="ar-note">{tr("Every condition on these maps gets a reminder 5 minutes before it starts.", "Chaque condition sur ces cartes a un rappel 5 minutes avant de commencer.")}</p>
-        <div class="ar-opts">{s.maps.map((m) => opt(favMap(m.id), m.label))}</div>
-      </Section>
-      <Section title={tr("Favorite conditions", "Conditions favorites")}>
-        <p class="ar-note">{tr("A reminder 5 minutes before, on any map.", "Un rappel 5 minutes avant, sur n'importe quelle carte.")}</p>
-        <div class="ar-opts">{s.names.map((n) => opt(favEvent(n.id), n.label))}</div>
-      </Section>
-    </div>
+    <SettingsPage
+      side={
+        <>
+          <Section title={tr("Region", "Région")}>
+            <Row label={tr("Servers you play on (conditions follow their peak hours)", "Serveurs où tu joues (les conditions suivent leurs heures de pointe)")} value={REGION_NAMES[s.region]?.() ?? s.region} onPrev={() => region(-1)} onNext={() => region(1)} />
+          </Section>
+          <Section title={tr("Favorite maps", "Cartes favorites")}>
+            <p class="ar-note">{tr("Every condition on these maps gets a reminder 5 minutes before it starts.", "Chaque condition sur ces cartes a un rappel 5 minutes avant de commencer.")}</p>
+            <div class="ar-toggles">{s.maps.map((m) => toggle(favMap(m.id), m.label))}</div>
+          </Section>
+        </>
+      }
+      main={
+        <Section title={tr("Favorite conditions", "Conditions favorites")}>
+          <p class="ar-note">{tr("A reminder 5 minutes before, on any map.", "Un rappel 5 minutes avant, sur n'importe quelle carte.")}</p>
+          <div class="ar-toggles">{s.names.map((n) => toggle(favEvent(n.id), n.label))}</div>
+        </Section>
+      }
+    />
   );
 }
 

@@ -53,7 +53,7 @@
 .ar-back {
   display: grid;
   place-items: center;
-  width: clamp(38px, 7cqh, 50px);
+  width: clamp(46px, 9cqh, 62px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #2b3244;
@@ -75,7 +75,7 @@
 }
 .ar-title {
   margin: 0;
-  font-size: clamp(16px, 3.2cqmin, 24px);
+  font-size: clamp(19px, 4cqmin, 30px);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -233,8 +233,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 0 0 clamp(8px, 1.6cqmin, 14px);
-  font-size: clamp(13px, 2.6cqmin, 18px);
+  margin: 0 0 clamp(10px, 2cqmin, 16px);
+  font-size: clamp(16px, 3.4cqmin, 23px);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1108,21 +1108,21 @@
   margin-bottom: clamp(14px, 3cqmin, 26px);
 }
 .ar-note {
-  margin: -4px 0 12px;
+  margin: -4px 0 14px;
   color: var(--ar-muted);
-  font-size: clamp(13px, 2.4cqmin, 16px);
+  font-size: clamp(14px, 3cqmin, 19px);
 }
 .ar-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: clamp(48px, 9cqh, 60px);
+  min-height: clamp(58px, 10.5cqh, 72px);
   padding: 0 10px 0 clamp(16px, 3cqmin, 30px);
   border: 1px solid var(--ar-line);
   border-radius: 999px;
   background: var(--ar-panel);
-  font-size: clamp(13px, 2.6cqmin, 17px);
+  font-size: clamp(15px, 3.2cqmin, 21px);
   cursor: pointer;
 }
 .ar-row:active {
@@ -1143,7 +1143,7 @@
 .ar-row-val button {
   display: grid;
   place-items: center;
-  width: clamp(36px, 7cqh, 46px);
+  width: clamp(42px, 8cqh, 54px);
   aspect-ratio: 1;
   border-radius: 50%;
   font-size: 1.5em;
@@ -1152,48 +1152,114 @@
 .ar-row-val button:active {
   background: rgb(255 255 255 / 0.12);
 }
-.ar-opts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 10px;
+/* The game's switch, on settings lines that are buttons from end to end. */
+.ar-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px 12px;
 }
-.ar-opt {
-  position: relative;
-  min-height: clamp(42px, 8cqh, 52px);
-  padding: 0 clamp(12px, 2.4cqmin, 18px);
-  border: 1.5px solid rgb(255 255 255 / 0.16);
-  border-radius: 4px;
-  color: #7a8398;
-  font-size: clamp(12px, 2.4cqmin, 16px);
+.ar-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: clamp(58px, 10.5cqh, 72px);
+  padding: 6px 10px 6px clamp(16px, 3cqmin, 26px);
+  border: 1px solid var(--ar-line);
+  border-radius: 999px;
+  background: var(--ar-panel);
+  color: var(--ar-soft);
+  font-size: clamp(15px, 3.2cqmin, 21px);
   font-weight: 700;
+  text-align: left;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  transition: border-color 0.15s, color 0.15s;
 }
-.ar-opt.on {
-  border-color: #fff;
+.ar-toggle > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.ar-toggle.on {
   color: #fff;
 }
-.ar-opt .ar-check {
-  left: -7px;
-  bottom: -7px;
+.ar-toggle:active {
+  border-color: #fff;
 }
-.ar-opt:active {
-  transform: scale(0.97);
+.ar-switch {
+  --h: clamp(36px, 6.6cqmin, 46px);
+  --w: calc(var(--h) * 1.9);
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 999px;
+  background: #3a404e;
+  transition: background 0.18s;
 }
-.ar-opt-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.ar-opt-line {
+.ar-switch i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-  font-size: clamp(13px, 2.6cqmin, 17px);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  place-items: center;
+  width: calc(var(--h) - 8px);
+  height: calc(var(--h) - 8px);
+  border-radius: 50%;
+  background: #9aa1ae;
+  transition: transform 0.18s ease-out, background 0.18s;
+}
+.ar-switch svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: var(--ar-yellow);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.ar-switch.on {
+  background: var(--ar-yellow);
+}
+.ar-switch.on i {
+  transform: translateX(calc(var(--w) - var(--h)));
+  background: var(--ar-ink);
+}
+.ar-switch.on svg {
+  opacity: 1;
+}
+
+/* Landscape: a narrow column and a wide one side by side, each scrolling by itself if it must. */
+.ar-settings {
+  padding-top: 4px;
+}
+@container (aspect-ratio >= 1) {
+  .ar-settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: clamp(20px, 3cqw, 48px);
+    overflow: hidden;
+  }
+  /* A little tighter so that all of it fits the Xeneon's height. */
+  .ar-settings .ar-section {
+    margin-bottom: clamp(10px, 2.2cqmin, 18px);
+  }
+  .ar-settings .ar-toggle,
+  .ar-settings .ar-row {
+    min-height: clamp(54px, 9cqh, 62px);
+  }
+  .ar-settings .ar-toggles {
+    gap: 8px 12px;
+  }
+  .ar-settings-side,
+  .ar-settings-main {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 6px;
+  }
 }
 
 /* ---------- vertical Xeneon ---------- */

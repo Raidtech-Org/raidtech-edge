@@ -147,12 +147,31 @@ export function Row({ label, value, onPrev, onNext }: { label: string; value: st
   );
 }
 
-/** Outlined box, with the game's yellow check in its corner when chosen. */
-export const Opt = ({ on, children, onPress }: { on: boolean; children: ComponentChildren; onPress(): void }) => (
-  <button class={`ar-opt${on ? " on" : ""}`} aria-pressed={on} onClick={onPress}>
-    {children}
-    {on && <i class="ar-check" />}
+/** The game's switch: a grey track, or a yellow one with a dark knob holding a check. */
+export const Switch = ({ on }: { on: boolean }) => (
+  <span class={`ar-switch${on ? " on" : ""}`} aria-hidden="true">
+    <i>
+      <svg viewBox="0 0 24 24">
+        <path d="M6.5 12.5l3.6 3.6 7.4-7.6" />
+      </svg>
+    </i>
+  </span>
+);
+
+/** A settings line that switches on and off: the label, then the switch (the whole line is the button). */
+export const Toggle = ({ label, on, onPress }: { label: string; on: boolean; onPress(): void }) => (
+  <button class={`ar-toggle${on ? " on" : ""}`} role="switch" aria-checked={on} onClick={onPress}>
+    <span>{label}</span>
+    <Switch on={on} />
   </button>
+);
+
+/** Settings: in landscape a narrow column on the left and a wide one on the right, both in view; one column upright. */
+export const SettingsPage = ({ side, main }: { side: ComponentChildren; main: ComponentChildren }) => (
+  <div class="ar-scroll ar-settings">
+    <div class="ar-settings-side">{side}</div>
+    <div class="ar-settings-main">{main}</div>
+  </div>
 );
 
 export const Tag = ({ kind = "", children }: { kind?: string; children: ComponentChildren }) => <em class={`ar-tag ${kind}`}>{children}</em>;

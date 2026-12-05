@@ -8,7 +8,7 @@ import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, raidSince, setLatched, useRaid } from "./store.ts";
 import { PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
-import { Opt, Row, Section, Tag, pad3 } from "./ui.tsx";
+import { Section, SettingsPage, Tag, Toggle, pad3 } from "./ui.tsx";
 
 /** Known emotes (the game sends its internal names). */
 const EMOTES: Record<string, [string, string]> = {
@@ -451,34 +451,24 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
 export function RaidSettings({ options }: { options: RaidOptions }) {
   const { toast } = useNav();
   const save = (o: Partial<RaidOptions>) => arcRequest("raid-options", o).catch((err: Error) => toast(err.message, "error"));
-  const yes = tr("Yes", "Oui");
-  const no = tr("No", "Non");
-  const flip = () => save({ autoOpen: !options.autoOpen });
   return (
-    <div class="ar-scroll">
-      <Section title={tr("Match start", "Début de match")}>
-        <Row label={tr("Show the raid by itself, whatever Edge is on screen", "Afficher le raid tout seul, quel que soit l'Edge affiché")} value={options.autoOpen ? yes : no} onPrev={flip} onNext={flip} />
-      </Section>
-      <Section title={tr("Keys shown", "Touches affichées")}>
-        <p class="ar-note">{tr("Hide what you don't use: the other keys get bigger.", "Masque ce qui ne te sert pas : les autres touches s'agrandissent.")}</p>
-        <div class="ar-opt-list">
-          {RAID_KEYS.map((k) => {
-            const on = !options.hidden.includes(k);
-            const set = (v: boolean) => v !== on && save({ hidden: v ? options.hidden.filter((h) => h !== k) : [...options.hidden, k] });
-            return (
-              <div key={k} class="ar-opt-line">
-                <span>{KEY_NAMES[k]()}</span>
-                <Opt on={on} onPress={() => set(true)}>
-                  {yes}
-                </Opt>
-                <Opt on={!on} onPress={() => set(false)}>
-                  {no}
-                </Opt>
-              </div>
-            );
-          })}
-        </div>
-      </Section>
-    </div>
+    <SettingsPage
+      side={
+        <Section title={tr("Match start", "Début de match")}>
+          <Toggle label={tr("Show the raid by itself, whatever Edge is on screen", "Afficher le raid tout seul, quel que soit l'Edge affiché")} on={options.autoOpen} onPress={() => save({ autoOpen: !options.autoOpen })} />
+        </Section>
+      }
+      main={
+        <Section title={tr("Keys shown", "Touches affichées")}>
+          <p class="ar-note">{tr("Hide what you don't use: the other keys get bigger.", "Masque ce qui ne te sert pas : les autres touches s'agrandissent.")}</p>
+          <div class="ar-toggles">
+            {RAID_KEYS.map((k) => {
+              const on = !options.hidden.includes(k);
+              return <Toggle key={k} label={KEY_NAMES[k]()} on={on} onPress={() => save({ hidden: on ? [...options.hidden, k] : options.hidden.filter((h) => h !== k) })} />;
+            })}
+          </div>
+        </Section>
+      }
+    />
   );
 }
