@@ -59,7 +59,7 @@ export function Grid({ games, running, memory, open }: ViewProps) {
   let style: Record<string, string> = {};
   let mode = "";
   if (layout?.kind === "fit") {
-    style = { gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))` };
+    style = { gridTemplateColumns: `repeat(${layout.cols}, ${layout.cellW}px)`, gridTemplateRows: `repeat(${layout.rows}, ${layout.cellH}px)`, justifyContent: "center", alignContent: size.h > size.w ? "start" : "center" };
   } else if (layout?.axis === "x") {
     mode = " scroll-x";
     style = { gridAutoFlow: "column", gridTemplateRows: `repeat(${layout.rows}, ${layout.cellH}px)`, gridAutoColumns: `${layout.cellW}px` };

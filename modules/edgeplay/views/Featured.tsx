@@ -88,7 +88,7 @@ export function Featured({ games, running, memory, open, play, busy }: ViewProps
   const rest = games.slice(1);
   return (
     <div class={`ep-feat${rest.length ? "" : " alone"}`} style={{ "--cols": Math.max(1, Math.ceil(rest.length / 2)) }}>
-      <Hero game={lead} running={running?.id === lead.id} since={running?.since ?? 0} busy={busy} onOpen={() => open(lead.id)} onPlay={() => play(lead)} />
+      <Hero key={lead.id} game={lead} running={running?.id === lead.id} since={running?.since ?? 0} busy={busy} onOpen={() => open(lead.id)} onPlay={() => play(lead)} />
       {rest.length > 0 && (
         <div
           class="ep-feat-rest"
