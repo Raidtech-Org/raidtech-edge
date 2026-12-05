@@ -26,7 +26,7 @@ const ERROR_RETRY_MS = 5 * MIN;
 const PUBLIC_MS = 24 * HOUR;
 const MATCH_RETRIES = [1, 2, 3, 5].map((m) => m * MIN);
 /** Requests per rolling hour we allow ourselves (8 full refreshes' worth). */
-const HOURLY_BUDGET = 56;
+const HOURLY_BUDGET = 50;
 const FULL_REFRESH = 8;
 const MAX_RAIDS = 50;
 const IMG_MAX = 2 * 1024 * 1024;
@@ -269,7 +269,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     if (!keys) return;
     const blocked = blockedUntil();
     if (blocked) {
-      state = { ...state, retryAt: blocked };
+      if (state.retryAt !== blocked) state = { ...state, retryAt: blocked };
       return;
     }
     triedAt = now();
@@ -333,6 +333,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
 
   function refresh(): Promise<void> {
     if (inflight) return inflight;
+    const before = state;
     inflight = (async () => {
       try {
         await doRefresh();
@@ -343,20 +344,22 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
         inflight = undefined;
         if (!stopped) {
           schedule();
-          push();
+          if (state !== before) push(); // nothing new (blocked, keys unchanged): nothing sent
         }
       }
     })();
     return inflight;
   }
 
+  /** Next automatic refresh: a due time, never sooner than the end of a block (429 or our own budget). */
   function schedule() {
     if (timer !== undefined) timers.clear(timer);
-    let wait = state.error && !state.retryAt ? ERROR_RETRY_MS : REFRESH_MS;
+    const interval = state.error && !state.retryAt ? ERROR_RETRY_MS : REFRESH_MS;
+    const t = now();
+    let due = (triedAt || t) + interval;
     const blocked = blockedUntil();
-    if (blocked) wait = Math.max(wait, blocked - now() + 1000);
-    if (triedAt) wait = Math.max(1000, Math.min(wait, triedAt + wait - now()));
-    timer = timers.set(() => void refresh(), wait);
+    if (blocked) due = Math.max(due, blocked + 1000);
+    timer = timers.set(() => void refresh(), Math.max(1000, due - t));
   }
 
   function cancelMatch() {
@@ -397,7 +400,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
       const failed = imgFailed.get(id);
       if (failed && now() - failed < HOUR) return false;
       try {
-        const r = await doFetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15_000) });
+        const r = await doFetch(url, { headers: { "User-Agent": UA }, redirect: "error", signal: AbortSignal.timeout(15_000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         body = Buffer.from(await r.arrayBuffer());
         if (!body.length || body.length > IMG_MAX) throw new Error(`size ${body.length}`);
@@ -477,6 +480,10 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
           if (!keys) return state;
           const blocked = blockedUntil();
           if (blocked) {
+            if (state.retryAt !== blocked) {
+              state = { ...state, retryAt: blocked };
+              push();
+            }
             const at = hhmm(blocked);
             throw new ModuleError(tr(`Next refresh possible at ${at}`, `Prochaine actualisation possible à ${at}`));
           }

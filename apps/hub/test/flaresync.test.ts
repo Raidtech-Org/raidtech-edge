@@ -331,7 +331,7 @@ test("api: 401 / 403 / 404 / 429 / unreachable", async () => {
 
 // ---- hub module ----
 
-interface Fake { fetch: typeof fetch; calls: { path: string; headers: Headers }[]; routes: Map<string, (u: URL) => Response | Promise<Response>> }
+interface Fake { fetch: typeof fetch; calls: { path: string; headers: Headers; redirect?: RequestRedirect }[]; routes: Map<string, (u: URL) => Response | Promise<Response>> }
 
 function fakeArc(): Fake {
   const routes = new Map<string, (u: URL) => Response | Promise<Response>>();
@@ -347,7 +347,7 @@ function fakeArc(): Fake {
   const calls: Fake["calls"] = [];
   const f = (async (input: unknown, init?: RequestInit) => {
     const u = new URL(String(input));
-    calls.push({ path: u.pathname, headers: new Headers(init?.headers) });
+    calls.push({ path: u.pathname, headers: new Headers(init?.headers), ...(init?.redirect ? { redirect: init.redirect } : {}) });
     const r = routes.get(u.pathname);
     return r ? r(u) : new Response("", { status: 404 });
   }) as typeof fetch;
@@ -598,9 +598,74 @@ test("hub: /img/<id> serves the cached picture, only from cdn.arctracker.io", as
   const n = h.arc.calls.filter((c) => c.path === "/items/v2/fabric.png").length;
   await getImg(h, "/img/fabric");
   assert.equal(h.arc.calls.filter((c) => c.path === "/items/v2/fabric.png").length, n, "fetched once, then from disk");
+  assert.equal(h.arc.calls.find((c) => c.path === "/items/v2/fabric.png")!.redirect, "error", "the CDN can't redirect us elsewhere");
   assert.equal((await getImg(h, "/img/gem")).handled, false, "not on cdn.arctracker.io");
   assert.equal((await getImg(h, "/img/nope")).handled, false, "unknown item");
   assert.equal((await getImg(h, "/img/..%2Fkeys.json")).handled, false);
   assert.ok(!h.arc.calls.some((c) => c.path.includes("gem")));
+  await h.mod.stop?.();
+});
+// Fix round 1: our hourly budget and no tick loop while blocked.
+const live = (h: ReturnType<typeof setupHub>) => h.timers.filter((t) => !t.cleared);
+
+test("hub: at most 50 user requests per rolling hour, then Refresh says when", async () => {
+  const h = setupHub();
+  await h.start();
+  let refused = 0;
+  for (let i = 0; i < 12; i++) {
+    h.clock.t += 60_000;
+    try {
+      await h.mod.handle("refresh", null);
+    } catch (e) {
+      assert.match(String(e), /Next refresh possible at \d\d:\d\d/);
+      refused++;
+    }
+  }
+  assert.ok(userCalls(h.arc).length <= 50, `user requests: ${userCalls(h.arc).length}`);
+  assert.ok(refused > 0);
+  await h.mod.stop?.();
+});
+
+async function noTickLoop(h: ReturnType<typeof setupHub>, blockedFor: number) {
+  const calls = h.arc.calls.length;
+  const events = h.events.length;
+  for (let i = 0; i < 5; i++) {
+    const timer = live(h).at(-1)!;
+    assert.ok(timer.ms >= Math.min(blockedFor, 60_000), `next tick in ${timer.ms} ms`);
+    h.clock.t += 1000; // even if a timer fires early
+    timer.fn();
+    await h.mod.idle();
+  }
+  assert.equal(h.arc.calls.length, calls, "no request while blocked");
+  assert.equal(h.events.length, events, "no broadcast while nothing changes");
+}
+
+test("hub: blocked by our budget → one timer to the end of the block, no loop, no broadcasts", async () => {
+  const h = setupHub();
+  await h.start();
+  for (let i = 0; i < 10; i++) {
+    h.clock.t += 30_000;
+    try { await h.mod.handle("refresh", null); } catch { /* blocked */ }
+  }
+  // The last real try is now longer ago than what's left of the block (the case that used to loop every second).
+  h.clock.t += 30 * 60_000;
+  await noTickLoop(h, 10 * 60_000);
+  // The block ends: the tick refreshes once.
+  h.clock.t += 61 * 60_000;
+  live(h).at(-1)!.fn();
+  await h.mod.idle();
+  assert.ok(h.arc.calls.length > 0);
+  assert.ok(live(h).at(-1)!.ms >= 9 * 60_000, "then back to the 10-minute rhythm");
+  await h.mod.stop?.();
+});
+
+test("hub: a long 429 → no tick loop, no broadcasts until X-RateLimit-Reset", async () => {
+  const h = setupHub();
+  await h.start();
+  h.arc.routes.set("/api/v2/user/profile", () => errBody(429, "RATE_LIMITED", "Rate limit exceeded", { "X-RateLimit-Reset": String(Math.floor((h.clock.t + 40 * 60_000) / 1000)) }));
+  h.clock.t += 3 * 60_000;
+  await h.mod.handle("refresh", null);
+  h.clock.t += 25 * 60_000;
+  await noTickLoop(h, 10 * 60_000);
   await h.mod.stop?.();
 });
