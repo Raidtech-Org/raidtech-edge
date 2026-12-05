@@ -444,7 +444,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.1fr 1fr 1.6fr;
+  grid-template-columns: 1.1fr 0.7fr 1.6fr;
   grid-template-rows: 1fr auto;
   grid-template-areas:
     "vitals mid keys"
@@ -593,60 +593,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.raid-compass {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.raid-compass-strip {
-  position: relative;
-  width: 100%;
-  height: clamp(42px, 10cqmin, 64px);
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
-}
-.raid-tick {
-  position: absolute;
-  top: 6px;
-  width: 0;
-  height: 100%;
-  border-left: 1px solid var(--muted);
-  height: 9px;
-}
-.raid-tick.major {
-  top: 3px;
-  height: 14px;
-  border-left: 2px solid var(--text);
-}
-.raid-tick b {
-  position: absolute;
-  top: 17px;
-  left: 0;
-  transform: translateX(-50%);
-  color: var(--text);
-  font-size: clamp(14px, 3cqmin, 20px);
-  font-weight: 700;
-}
-.raid-tick.north b {
-  color: #ef4444;
-}
-.raid-tick.north {
-  border-color: #ef4444;
-}
-.raid-compass .needle {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 6px solid transparent;
-  border-top: 8px solid var(--arc-hot, #f2a93b);
-  border-bottom: 0;
-}.raid-compass strong {
-  font-size: clamp(14px, 2.8cqmin, 19px);
-  font-variant-numeric: tabular-nums;
-}
-
 .raid-key,
 .raid-emote {
   min-width: 0;
@@ -700,6 +646,13 @@
 }
 .raid-key.on svg {
   color: var(--arc-hot, #f2a93b);
+}
+.raid-key.latched {
+  background: color-mix(in srgb, #22c55e 16%, var(--surface-2));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #22c55e 70%, transparent);
+}
+.raid-key.latched svg {
+  color: #4ade80;
 }
 .raid-key.talking {
   background: color-mix(in srgb, #22c55e 28%, var(--surface-2));
@@ -756,9 +709,6 @@
   .raid-mid {
     flex-direction: row;
     align-items: center;
-  }
-  .raid-mid .raid-compass {
-    flex: 1;
   }
   .raid-keys,
   .raid-emotes {
@@ -862,4 +812,13 @@
 }
 .raid-isl-ammo small {
   color: var(--muted, #a1a1aa);
+}
+.raid-isl-voice {
+  display: flex;
+  gap: 4px;
+  color: #4ade80;
+}
+.raid-isl-voice svg {
+  width: clamp(20px, 4cqmin, 26px);
+  height: clamp(20px, 4cqmin, 26px);
 }

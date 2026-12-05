@@ -1,11 +1,11 @@
-// The raid page: vitals, ammo, carry load and compass from the game, its keys (flashlight, map, inventory, voice,
+// The raid page: vitals, ammo and carry load from the game, its keys (flashlight, map, inventory, voice,
 // HUD, ping, emote loudness) and the eight equipped emotes. Data from the game's Stream Deck pipe (hub: gamelink.ts).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon, PingIcon, ProximityIcon } from "./raidIcons.tsx";
-import { inRaid, isDown, raidAction, raidEmote, useRaid } from "./store.ts";
+import { inRaid, isDown, isLatched, raidAction, raidEmote, setLatched, useRaid } from "./store.ts";
 import { PLAYER, VOICE, type ArcRaid } from "./types.ts";
 
 /** Known emotes (the game sends its internal names). */
@@ -48,43 +48,6 @@ function Bar({ label, value, max = 100, kind, text }: { label: string; value?: n
   );
 }
 
-const DIRS: [number, string, string][] = [
-  [0, "N", "N"],
-  [45, "NE", "NE"],
-  [90, "E", "E"],
-  [135, "SE", "SE"],
-  [180, "S", "S"],
-  [225, "SW", "SO"],
-  [270, "W", "O"],
-  [315, "NW", "NO"],
-];
-
-/** Heading strip: 120° around where the player looks. */
-function Compass({ facing }: { facing?: number }) {
-  const deg = facing === undefined ? undefined : (facing * 360) / 256;
-  const ticks: ComponentChildren[] = [];
-  if (deg !== undefined) {
-    for (let a = Math.ceil((deg - 60) / 15) * 15; a <= deg + 60; a += 15) {
-      const n = ((a % 360) + 360) % 360;
-      const dir = DIRS.find((d) => d[0] === n);
-      ticks.push(
-        <span key={a} class={`raid-tick${dir ? " major" : ""}${n === 0 ? " north" : ""}`} style={{ left: `${((a - deg + 60) / 120) * 100}%` }}>
-          {dir && <b>{tr(dir[1], dir[2])}</b>}
-        </span>,
-      );
-    }
-  }
-  return (
-    <div class="raid-compass">
-      <div class="raid-compass-strip" aria-hidden="true">
-        {ticks}
-        <i class="needle" />
-      </div>
-      <strong>{deg === undefined ? "–" : `${Math.round(deg) % 360}°`}</strong>
-    </div>
-  );
-}
-
 function voiceClass(state?: number, open?: number) {
   if (state === VOICE.talking) return " talking";
   if (open === 1) return " on";
@@ -104,33 +67,51 @@ function Key({ icon, label, sub, on, cls = "", onPress }: { icon: ComponentChild
   );
 }
 
-/** Push to talk: the game's channel is open while the key is held. */
+/** Under this, a touch is a tap: the channel stays open until the next tap. Longer: push to talk. */
+const TAP_MS = 350;
+
+/** Voice key: tap to open or close the channel, hold to talk while held. */
 function TalkKey({ action, icon, label, cls }: { action: string; icon: ComponentChildren; label: string; cls: string }) {
-  const down = useRef(false);
+  const press = useRef<{ at: number; wasLatched: boolean } | null>(null);
   const { toast } = useNav();
-  const release = () => {
-    if (!down.current) return;
-    down.current = false;
-    raidAction(action, "up").catch(ignore);
+  const fail = (err: Error) => toast(err.message, "error");
+  const latched = isLatched(action);
+
+  const release = (cancel = false) => {
+    const p = press.current;
+    if (!p) return;
+    press.current = null;
+    if (p.wasLatched) {
+      setLatched(action, false);
+      raidAction(action, "up").catch(ignore);
+    } else if (!cancel && Date.now() - p.at < TAP_MS) {
+      setLatched(action, true); // tapped: stays open
+    } else {
+      raidAction(action, "up").catch(ignore);
+    }
   };
-  useEffect(() => release, []);
+  // Leaving the page in the middle of a hold lets go; an open channel stays open.
+  useEffect(() => () => release(true), []);
+
   return (
     <button
-      class={`raid-key talk${cls}`}
+      class={`raid-key talk${latched ? " latched" : ""}${cls}`}
+      aria-pressed={latched}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        down.current = true;
-        raidAction(action, "down").catch((err: Error) => toast(err.message, "error"));
+        const wasLatched = isLatched(action);
+        press.current = { at: Date.now(), wasLatched };
+        if (!wasLatched) raidAction(action, "down").catch(fail);
       }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
+      onPointerUp={() => release()}
+      onPointerCancel={() => release(true)}
+      onLostPointerCapture={() => release(true)}
       onContextMenu={(e) => e.preventDefault()}
     >
       {icon}
       <span>
         <strong>{label}</strong>
-        <small>{tr("hold to talk", "maintenir pour parler")}</small>
+        <small>{latched ? tr("open · tap to close", "ouvert · toucher pour couper") : tr("tap: on · hold: talk", "toucher : activer · maintenir : parler")}</small>
       </span>
     </button>
   );
@@ -212,7 +193,6 @@ export function RaidView({ header }: { header: ComponentChildren }) {
             <strong class={s.ammo === 0 ? "empty-mag" : ""}>{s.ammo ?? "–"}</strong>
             <small>/ {s.ammoReserve ?? "–"}</small>
           </div>
-          <Compass facing={s.facing} />
         </section>
 
         <section class="raid-card raid-keys">

@@ -253,7 +253,7 @@ export function ArcView() {
       header={
         <div class="arc-head">
           {pages}
-          <h1>{tr("In raid", "En raid")}</h1>
+          <h1>{live ? tr("In raid", "En raid") : tr("Raid", "Raid")}</h1>
           <span class={`arc-status${r?.link === "open" ? " ok" : ""}`}>{status}</span>
         </div>
       }

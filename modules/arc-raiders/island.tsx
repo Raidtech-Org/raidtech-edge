@@ -2,6 +2,7 @@ import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { countdown, dismiss, inRaid, isDown, useRaid, useReminder } from "./store.ts";
+import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import type { ArcRaid } from "./types.ts";
 
 /** During a match, while another Edge is on screen: health, shield and ammo; red while downed. */
@@ -21,6 +22,12 @@ function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
             <span style={{ width: pct(s.shield) }} />
           </span>
         </span>
+        {(s.partyOpen === 1 || s.proximityOpen === 1) && (
+          <span class="raid-isl-voice" title={tr("Voice channel open", "Canal vocal ouvert")}>
+            {s.partyOpen === 1 && <PartyIcon />}
+            {s.proximityOpen === 1 && <ProximityIcon />}
+          </span>
+        )}
         <span class="raid-isl-ammo">
           <strong class={s.ammo === 0 ? "empty-mag" : ""}>{s.ammo ?? "–"}</strong>
           <small>/ {s.ammoReserve ?? "–"}</small>

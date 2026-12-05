@@ -31,6 +31,11 @@ function refresh() {
 let raid: ArcRaid | undefined;
 const raidListeners = new Set<() => void>();
 function setRaid(r: ArcRaid | undefined) {
+  // Match over or game gone: close what a tap left open (the hub already let go if the link dropped).
+  if (latched.size && !inRaid(r)) {
+    if (r?.link === "open") releaseLatched();
+    else latched.clear();
+  }
   raid = r;
   raidListeners.forEach((cb) => cb());
 }
@@ -53,6 +58,19 @@ export const isDown = (r: ArcRaid | undefined) =>
 
 export const raidAction = (action: string, phase: "press" | "down" | "up") =>
   hub.request(ARC_ID, "raid-action", { action, phase }, 3000);
+
+/** Voice keys left open by a tap (party-talk, proximity-talk): open until the next tap or the end of the match. */
+const latched = new Set<string>();
+export const isLatched = (action: string) => latched.has(action);
+export function setLatched(action: string, on: boolean) {
+  if (on) latched.add(action);
+  else latched.delete(action);
+  raidListeners.forEach((cb) => cb());
+}
+function releaseLatched() {
+  for (const action of latched) raidAction(action, "up").catch(() => {});
+  latched.clear();
+}
 export const raidEmote = (index: number) => hub.request(ARC_ID, "raid-emote", { index }, 3000);
 
 function start() {
