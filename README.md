@@ -25,7 +25,7 @@ Deck for Discord. It also shows what is playing on your PC and launches your app
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window. **iCUE is not needed**
 (it can still run as an iCUE widget if you prefer). Free, open source, no account.
 
-> ⚠️ **Work in progress.** Only the **Discord** module is finished; the others are previews and may change.
+> ⚠️ **Work in progress.** Only **EdgeCord** (Discord) is finished; the other modules are previews and may change.
 > Feedback and bug reports are welcome in the [issues](https://github.com/raidoudou/raidtech-edge/issues).
 
 > 🧊 **PC freezes or crashes with the Edge?** Run Raidtech Edge without iCUE and uninstall iCUE:
@@ -36,7 +36,7 @@ A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in i
 1. Download **[`RaidtechEdgeHub.exe`](https://github.com/raidoudou/raidtech-edge/releases/latest)** and run it. No
    administrator rights, nothing else to install.
 2. The interface appears on the XENEON EDGE. Touch it. (iCUE installed? See [Choose how the Edge shows it](#choose-how-the-edge-shows-it).)
-3. For Discord, open the **Store** on the Edge, install **Discord**, then follow the [Discord setup](docs/DISCORD.md)
+3. For Discord, open the **Store** on the Edge, install **EdgeCord**, then follow the [Discord setup](docs/DISCORD.md)
    (5 minutes, once).
 
 The interface is in **English**; **French** is one tap away (see [Language](#language)).
@@ -50,7 +50,16 @@ The **Store** on the Edge installs the modules you want from the
 checked (SHA-256) before it is installed. A removed module keeps its settings: reinstall it and they are back.
 Built in: **Home**, **Store**, **Apps**, **Media** and **System**. Everything else, Discord included, comes from the Store.
 
-### Discord ✅ (from the Store)
+Each Store Edge has its own page:
+
+| Edge | For | What it does |
+|---|---|---|
+| [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island (below) |
+| [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
+
+Both are unofficial and not affiliated with Discord or Embark Studios.
+
+### EdgeCord, for Discord ✅ (from the Store)
 
 - **Voice**: your voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
 - **Channels**: favorite and recent voice channels, every server with who is inside, join with one tap
@@ -103,7 +112,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [writing a module](docs/MODULES.md
 
 ## Installation
 
-You need Windows 10 or 11 and a CORSAIR XENEON EDGE; the Discord module also needs the Discord desktop app.
+You need Windows 10 or 11 and a CORSAIR XENEON EDGE; EdgeCord also needs the Discord desktop app.
 
 ### Choose how the Edge shows it
 
@@ -205,7 +214,7 @@ shortcut, a folder, a file or a URI (`steam://…`, `ms-settings:`…). `%VAR%` 
 ## FAQ
 
 **Can I control Discord from the CORSAIR XENEON EDGE?**
-Yes, that is what the Discord module does: mute / deafen, join voice channels, read and send messages, play soundboard
+Yes, that is what EdgeCord, the Discord Edge from the Store, does: mute / deafen, join voice channels, read and send messages, play soundboard
 sounds and answer calls from the touchscreen.
 
 **Do I need iCUE?**
@@ -224,7 +233,7 @@ account token and never runs as a self-bot.
 
 **Is it free?** Yes: free and open source (MIT), no account, no subscription.
 
-**Is it finished?** Not yet: only the Discord module is complete for now.
+**Is it finished?** Not yet: only EdgeCord (Discord) is complete for now.
 
 ## Security
 

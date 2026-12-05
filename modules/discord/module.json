@@ -1,10 +1,10 @@
 {
   "id": "discord",
-  "name": "Discord",
-  "version": "1.0.5",
+  "name": "EdgeCord",
+  "version": "1.1.0",
   "description": {
-    "en": "Your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island.",
-    "fr": "Ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island."
+    "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
+    "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
   },
   "author": "raidoudou",
   "sdk": 1,

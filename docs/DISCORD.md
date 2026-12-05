@@ -1,6 +1,7 @@
-# Discord module
+# EdgeCord, the Discord Edge
 
-Since Raidtech Edge Hub 0.10, Discord is installed from the **Store** on the Edge (Store → Discord → Install). If you
+Since Raidtech Edge Hub 0.10, the Discord Edge is installed from the **Store** on the Edge (Store → **EdgeCord** → Install;
+it was called Discord before 1.1.0). Its page: [raidoudou/edgecord](https://github.com/raidoudou/edgecord). If you
 had set it up before, the hub installs it by itself and keeps your settings.
 
 From the Edge:
