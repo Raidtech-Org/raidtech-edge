@@ -345,6 +345,71 @@
   line-height: 1.4;
 }
 
+/* Not in a raid: the game's yellow PLAY button, large. */
+.ar-play {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(14px, 3cqmin, 28px);
+  width: min(1180px, 92%);
+  min-height: clamp(110px, 24cqmin, 190px);
+  padding: clamp(6px, 1.2cqmin, 10px);
+  border: 2px solid #ffd35a;
+  border-radius: clamp(10px, 2cqmin, 16px);
+  background: #ffbc12;
+  color: #0c0f18;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+.ar-play-mark {
+  flex: none;
+  display: grid;
+  place-items: center start;
+  width: clamp(90px, 22cqmin, 170px);
+  overflow: hidden;
+  border-radius: clamp(6px, 1.4cqmin, 12px);
+  background: #0c0f18;
+}
+.ar-play-mark svg {
+  width: 100%;
+  aspect-ratio: 1;
+  fill: #ffbc12;
+}
+.ar-play-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(4px, 1cqmin, 10px);
+  padding: 8px clamp(8px, 2cqmin, 20px) 8px 0;
+  text-align: center;
+}
+.ar-play-text strong {
+  font-family: var(--ar-head);
+  font-size: clamp(30px, 9cqmin, 76px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.ar-play-text small {
+  font-size: clamp(14px, 3cqmin, 24px);
+  font-weight: 700;
+  line-height: 1.25;
+  opacity: 0.85;
+}
+@container (aspect-ratio < 1) {
+  .ar-play {
+    min-height: clamp(110px, 22cqmin, 170px);
+  }
+  .ar-play-mark {
+    width: clamp(80px, 17cqmin, 130px);
+  }
+  .ar-play-text strong {
+    font-size: clamp(26px, 8cqmin, 56px);
+  }
+}
+
 /* ---------- inventory slots (raid keys, emotes, camera) ---------- */
 
 .ar-slot {

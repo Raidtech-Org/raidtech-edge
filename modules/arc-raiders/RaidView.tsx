@@ -280,7 +280,26 @@ function Waiting({ r }: { r: ArcRaid | undefined }) {
         text={tr("The game talks to one app at a time (Embark's Stream Deck plugin, RaidMate…). Close it and this page connects by itself.", "Le jeu ne parle qu'à une application à la fois (plugin Stream Deck d'Embark, RaidMate…). Ferme-la et cette page se connecte toute seule.")}
       />
     );
-  return <Notice title={tr("Not in a raid", "Pas en raid")} text={tr("Deploy and this page fills in by itself.", "Lance un raid et cette page se remplit toute seule.")} />;
+  return <PlayBanner title={tr("Not in a raid", "Pas en raid")} text={tr("Deploy and this page fills in by itself.", "Lance un raid et cette page se remplit toute seule.")} />;
+}
+
+/** Waiting for a raid, after the game's big yellow PLAY button: a dark block with a chevron, a heavy title. */
+function PlayBanner({ title, text }: { title: string; text: string }) {
+  return (
+    <div class="ar-center">
+      <div class="ar-play">
+        <span class="ar-play-mark">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <polygon points="0,6 22,6 56,40 22,74 0,74 34,40" />
+          </svg>
+        </span>
+        <span class="ar-play-text">
+          <strong>{title}</strong>
+          <small>{text}</small>
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /** −/+ of the camera's dial: one notch per tap, then quicker while held. */
