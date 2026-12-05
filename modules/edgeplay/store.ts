@@ -8,6 +8,7 @@ import type { ModuleGlance } from "../../apps/widget/src/modules/types.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { formatClock } from "./format.ts";
 import { EDGEPLAY_ID, type EdgePlayState, type GameView, type Running } from "./types.ts";
+import { calmClass } from "./viewlogic.ts";
 
 let state: EdgePlayState | undefined;
 let started = false;
@@ -100,5 +101,5 @@ export function useEdgePlayGlance(): ModuleGlance {
 /** The hub's Lite mode (hubs before 0.13 have no useLite: treated as off). */
 export const useLite: () => boolean = typeof hooks.useLite === "function" ? hooks.useLite : () => false;
 
-/** " ep-calm" in Lite mode (no blur, nothing that loops): the root of each screen and the island carry it. */
-export const useCalm = () => (useLite() ? " ep-calm" : "");
+/** " ep-calm" in Lite mode or with animations off (no blur, nothing that loops): the root of each screen and the island carry it. */
+export const useCalm = () => calmClass(useLite(), useEdgePlay()?.animations);
