@@ -35,10 +35,16 @@ export interface PubItem {
   value: number;
   /** Materials one unit recycles into: material item id -> quantity. */
   recyclesInto?: Record<string, number>;
+  /** Picture URL, only ever on https://cdn.arctracker.io (served to the Edge as /m/flaresync/img/<id>). */
+  image?: string;
 }
 
 export interface PubQuest {
   id: string;
+  /** Other name the API may use for it ("cold-storage" for "12_cold_storage"). */
+  slug?: string;
+  /** Quests to finish before this one is available. */
+  previous?: string[];
   name: Text;
   trader: string;
   map?: string;
@@ -60,6 +66,9 @@ export interface PubProject {
   name: Text;
   /** One entry per phase, `phase` is 1-based. */
   phases: { phase: number; requirements: Requirement[] }[];
+  /** When it runs (ms): projects outside it ask for nothing. */
+  startsAt?: number;
+  endsAt?: number;
 }
 
 export interface PublicData {

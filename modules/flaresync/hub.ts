@@ -1,0 +1,549 @@
+// PC side of FlareSync, the RaiderFlare add-on that shows the user's ArcTracker account.
+//
+// Keys: modules-data\flaresync\keys.json ({ "appKey": "arc_k1_…", "userKey": "arc_u1_…" }), written by the user in
+// Notepad (action open-keys), read again when saved. They never leave the hub: the Edge only gets FlareState.
+// Refresh: every 10 minutes, on `state` when the data is older than 2 minutes, on `refresh`, and after a match
+// (`match-ended`: the rounds alone at +1, +2, +3, +5 min until a new one shows, then everything). A full refresh is
+// 7 user requests (8 with a second stash page); our own budget is 56 per rolling hour, ArcTracker allows 500.
+// Public data (items, quests, hideout, projects) is cached in public.json for 24 h, the last good state in
+// state.json, item pictures in img\ (only from cdn.arctracker.io, served as /m/flaresync/img/<itemId>).
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { tr } from "../../apps/hub/src/i18n.ts";
+import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
+import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
+import { neededItems, popupsBetween, verdicts, itemRef } from "./compute.ts";
+import { fromCache, imageUrl, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
+import { FLARE_ID, type FlareSetup, type FlareState, type PublicData, type QuestRow, type StationRow, type Text } from "./types.ts";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const REFRESH_MS = 10 * MIN;
+const STALE_MS = 2 * MIN;
+const ERROR_RETRY_MS = 5 * MIN;
+const PUBLIC_MS = 24 * HOUR;
+const MATCH_RETRIES = [1, 2, 3, 5].map((m) => m * MIN);
+/** Requests per rolling hour we allow ourselves (8 full refreshes' worth). */
+const HOURLY_BUDGET = 56;
+const FULL_REFRESH = 8;
+const MAX_RAIDS = 50;
+const IMG_MAX = 2 * 1024 * 1024;
+const UA = "RaidtechEdge-FlareSync/1.0";
+
+export const SCOPES = ["profile:read", "stash:read", "loadout:read", "quests:read", "hideout:read", "projects:read", "rounds:read"] as const;
+
+const USER_CALLS: [keyof UserRaw, string, string][] = [
+  ["profile", "/api/v2/user/profile", "profile:read"],
+  ["stash", "/api/v2/user/stash?page=1&per_page=500", "stash:read"],
+  ["loadout", "/api/v2/user/loadout", "loadout:read"],
+  ["quests", "/api/v2/user/quests", "quests:read"],
+  ["hideout", "/api/v2/user/hideout", "hideout:read"],
+  ["projects", "/api/v2/user/projects", "projects:read"],
+  ["rounds", `/api/v2/user/rounds?limit=${MAX_RAIDS}`, "rounds:read"],
+];
+
+const PUBLIC_CALLS = { items: "/api/items", quests: "/api/quests", hideout: "/api/hideout", projects: "/api/projects" } as const;
+
+export interface Timers { set(fn: () => void, ms: number): unknown; clear(handle: unknown): void }
+
+export interface FlareOptions {
+  fetch?: typeof fetch;
+  now?: () => number;
+  /** Opens keys.json for the user (Notepad by default). */
+  openFile?: (file: string) => void;
+  timers?: Timers;
+  /** Watch keys.json for changes (default true). */
+  watch?: boolean;
+}
+
+const emptyState = (setup: FlareSetup): FlareState => ({
+  setup, needed: [], owned: [], verdicts: [], quests: [], completedQuests: 0, raids: [], stations: [], popups: [],
+});
+
+const defaultTimers: Timers = {
+  set(fn, ms) {
+    const t = setTimeout(fn, ms);
+    t.unref?.();
+    return t;
+  },
+  clear: (h) => clearTimeout(h as NodeJS.Timeout),
+};
+
+const openInNotepad = (file: string) => {
+  spawn("notepad.exe", [file], { detached: true, stdio: "ignore" }).unref();
+};
+
+const hhmm = (t: number) => {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+function keysTemplate() {
+  return JSON.stringify({
+    appKey: "",
+    userKey: "",
+    _help: tr(
+      `appKey: on arctracker.io, Developer apps → "Register app", then copy the app key (arc_k1_…). userKey: Settings → Developer access → "Create an API key" with the scopes ${SCOPES.join(" ")}, then copy it (arc_u1_…). Paste each between the quotes and save: FlareSync reads this file at once.`,
+      `appKey : sur arctracker.io, Developer apps → « Register app », puis copie la clé de l'app (arc_k1_…). userKey : Settings → Developer access → « Create an API key » avec les droits ${SCOPES.join(" ")}, puis copie-la (arc_u1_…). Colle chacune entre les guillemets et enregistre : FlareSync relit ce fichier tout de suite.`,
+    ),
+  }, null, 2) + "\n";
+}
+
+function setupText(kind: FlareSetup, scopes: string[] = []): Text | undefined {
+  switch (kind) {
+    case "app-key-rejected":
+      return { en: "ArcTracker refused the app key (appKey, arc_k1_…): check it on the Developer Dashboard.", fr: "ArcTracker a refusé la clé de l'app (appKey, arc_k1_…) : vérifie-la sur le Developer Dashboard." };
+    case "user-key-rejected":
+      return { en: "ArcTracker refused your personal key (userKey, arc_u1_…): create a new one in Settings → Developer access.", fr: "ArcTracker a refusé ta clé personnelle (userKey, arc_u1_…) : crées-en une dans Settings → Developer access." };
+    case "scope-missing":
+      return { en: `Your personal key lacks: ${scopes.join(", ")}. Create a key with every scope.`, fr: `Il manque à ta clé personnelle : ${scopes.join(", ")}. Crée une clé avec tous les droits.` };
+    default:
+      return undefined;
+  }
+}
+
+function readText(file: string): string | undefined {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+function writeJson(file: string, value: unknown) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value));
+  fs.renameSync(tmp, file);
+}
+
+const newest = (s: FlareState) => s.raids.reduce<FlareState["raids"][number] | undefined>((b, r) => (!b || r.at > b.at ? r : b), undefined);
+
+/** The state the Edge gets, from public and user data. */
+function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string) => void): FlareState {
+  const { user, profile } = toUserData(raw, pub, warn);
+  const live: PublicData = { ...pub, projects: pub.projects.filter((p) => (p.startsAt ?? -Infinity) <= now && now < (p.endsAt ?? Infinity)) };
+  const { needed, owned } = neededItems(live, user);
+  const verdictList = verdicts(live, user, needed);
+
+  const quests: QuestRow[] = [];
+  const known = new Set(pub.quests.map((q) => q.id));
+  for (const q of pub.quests) {
+    if (user.questsDone.has(q.id)) continue;
+    const progress = user.questProgress.get(q.id);
+    const unlocked = (q.previous ?? []).every((p) => user.questsDone.has(p) || !known.has(p));
+    if (!unlocked && !progress) continue;
+    const total = q.objectives.length;
+    const done = Math.min(progress ?? 0, total);
+    const row: QuestRow = {
+      id: q.id, name: q.name, trader: q.trader, done, total, xp: q.xp, ready: total > 0 && done >= total,
+      steps: q.objectives.map((text, i) => ({ text, done: i < done })),
+      rewards: q.rewards.map((r) => ({ ...itemRef(pub, r.itemId), qty: r.qty })),
+    };
+    if (q.map) row.map = q.map;
+    quests.push(row);
+  }
+  quests.sort((a, b) => Number(b.ready) - Number(a.ready) || b.done / (b.total || 1) - a.done / (a.total || 1));
+
+  const stations: StationRow[] = pub.hideout.map((s) => ({
+    id: s.id, name: s.name, level: user.stations.get(s.id) ?? 0, max: Math.max(...s.levels.map((l) => l.level)),
+  }));
+
+  const raids = [...user.rounds].sort((a, b) => b.at - a.at).slice(0, MAX_RAIDS);
+  const withProfit = raids.filter((r) => r.profit !== undefined);
+  const profit = withProfit.reduce((n, r) => n + (r.profit ?? 0), 0);
+  const perMap: Record<string, number> = {};
+  for (const r of raids) perMap[r.map] = (perMap[r.map] ?? 0) + 1;
+
+  const stashValue = user.stash.reduce((n, e) => n + e.qty * (pub.items.get(e.itemId)?.value ?? 0), 0);
+  const state: FlareState = {
+    setup: "ok", fetchedAt: now,
+    counters: {
+      ready: quests.filter((q) => q.ready).length,
+      quests: quests.length,
+      toFind: needed.reduce((n, x) => n + Math.max(0, x.need - x.have), 0),
+      toFindItems: needed.length,
+      stash: user.stash.length,
+      stashValue,
+    },
+    needed, owned, verdicts: verdictList, quests, completedQuests: user.questsDone.size,
+    raids, raidSummary: { profit, avgProfit: withProfit.length ? Math.round(profit / withProfit.length) : 0, perMap },
+    stations, popups: [],
+  };
+  if (profile) state.profile = profile;
+  return state;
+}
+
+export default function createFlareSyncModule(opts: FlareOptions = {}): HubModule & { idle(): Promise<void> } {
+  const doFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const now = opts.now ?? Date.now;
+  const timers = opts.timers ?? defaultTimers;
+  const openFile = opts.openFile ?? openInNotepad;
+
+  let ctx: ModuleContext;
+  let keys: Keys | undefined;
+  let keysText: string | undefined | null = null; // null: never read
+  let setup: { setup: FlareSetup; detail?: Text } = { setup: "keys-missing" };
+  let pub: PublicData | undefined;
+  let pubAt = 0;
+  let state: FlareState = emptyState("keys-missing");
+  /** The last state fetched with setup ok in this run: popups compare with it, and only with it. */
+  let lastOk: FlareState | undefined;
+  /** When we last tried a full refresh (ok or not). */
+  let triedAt = 0;
+  let inflight: Promise<void> | undefined;
+  let timer: unknown;
+  let matchTimers: unknown[] = [];
+  let matchRound: string | undefined;
+  let watcher: fs.FSWatcher | undefined;
+  let reloadTimer: unknown;
+  let stopped = false;
+  /** Pictures that failed: not asked again for an hour. */
+  const imgFailed = new Map<string, number>();
+
+  const api = createApi({ fetch: doFetch, keys: () => keys, now });
+  const file = (name: string) => path.join(ctx.dir, name);
+  const push = () => ctx.broadcast("state", state);
+  /** Each odd shape is logged once per run, not every 10 minutes. */
+  const warned = new Set<string>();
+  const warn = (m: string) => {
+    if (warned.has(m)) return;
+    warned.add(m);
+    ctx.log.warn(m);
+  };
+  /** Rounds checks after a match, still running. */
+  const pending = new Set<Promise<void>>();
+
+  /** Reads keys.json again; true when it changed. */
+  function reloadKeys(): boolean {
+    const text = readText(file("keys.json"));
+    if (text === keysText) return false;
+    keysText = text;
+    const before = keys;
+    const p = text === undefined ? { setup: "keys-missing" as const } : parseKeys(text);
+    keys = p.keys;
+    setup = { setup: p.setup, ...(p.detail ? { detail: p.detail } : {}) };
+    if (before?.appKey !== keys?.appKey || before?.userKey !== keys?.userKey) lastOk = undefined; // another account
+    if (p.setup !== "ok") ctx.log.info(`keys.json: ${p.setup}${p.detail ? ` (${p.detail.en})` : ""}`);
+    applySetup(setup.setup, setup.detail);
+    return true;
+  }
+
+  function applySetup(kind: FlareSetup, detail?: Text, scopes?: string[]) {
+    const next: FlareState = { ...state, setup: kind };
+    delete next.setupDetail;
+    delete next.missingScopes;
+    if (detail) next.setupDetail = detail;
+    if (scopes?.length) next.missingScopes = scopes;
+    state = next;
+  }
+
+  /** When the next refresh may run, if not now (rate limited or over our own budget). */
+  const blockedUntil = (need = FULL_REFRESH) => api.retryAt() ?? api.budgetFreeAt(HOURLY_BUDGET, need);
+
+  async function ensurePublic() {
+    if (pub && now() - pubAt < PUBLIC_MS) return;
+    try {
+      const [items, quests, hideout, projects] = await Promise.all(Object.values(PUBLIC_CALLS).map((p) => api.getPublic(p)));
+      const next = toPublicData({ items, quests, hideout, projects });
+      if (!next.items.size) throw new Error(tr("ArcTracker: no items in its answer", "ArcTracker : aucun objet dans sa réponse"));
+      pub = next;
+      pubAt = now();
+      try {
+        writeJson(file("public.json"), toCache(pub, pubAt));
+      } catch (err) {
+        warn(`public.json not saved: ${errText(err)}`);
+      }
+    } catch (err) {
+      if (!pub) throw err;
+      warn(`public data not refreshed, keeping the cached one: ${errText(err)}`);
+    }
+  }
+
+  async function doRefresh() {
+    reloadKeys();
+    if (!keys) return;
+    const blocked = blockedUntil();
+    if (blocked) {
+      state = { ...state, retryAt: blocked };
+      return;
+    }
+    triedAt = now();
+    try {
+      await ensurePublic();
+    } catch (err) {
+      state = { ...state, error: errText(err) };
+      ctx.log.warn("public data:", errText(err));
+      return;
+    }
+    const raw: UserRaw = {};
+    const missing: string[] = [];
+    for (const [name, url, scope] of USER_CALLS) {
+      try {
+        const r = await api.getUser(url);
+        raw[name] = r?.data ?? null;
+        if (name === "stash" && r && morePages(r.meta, r.data)) {
+          const r2 = await api.getUser(url.replace("page=1", "page=2"));
+          raw.stash = joinPages(r.data, r2?.data);
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.kind === "scope-missing") {
+          missing.push(...(err.scopes.length ? err.scopes : [scope]));
+          raw[name] = null;
+          continue;
+        }
+        if (err instanceof ApiError && (err.kind === "app-key-rejected" || err.kind === "user-key-rejected")) {
+          ctx.log.warn(`ArcTracker refused the keys (${err.kind}): ${err.message}`);
+          applySetup(err.kind, setupText(err.kind));
+          state = { ...state };
+          delete state.error;
+          return;
+        }
+        if (err instanceof ApiError && err.kind === "rate-limited") {
+          ctx.log.warn(`rate limited until ${hhmm(err.retryAt ?? now())}`);
+          state = { ...state, error: tr(`ArcTracker asks to wait until ${hhmm(err.retryAt ?? now())}`, `ArcTracker demande d'attendre ${hhmm(err.retryAt ?? now())}`) };
+          if (err.retryAt) state.retryAt = err.retryAt;
+          return;
+        }
+        ctx.log.warn(`${name}: ${errText(err)}`);
+        state = { ...state, error: errText(err) };
+        return;
+      }
+    }
+    if (missing.length) {
+      const scopes = [...new Set(missing)];
+      applySetup("scope-missing", setupText("scope-missing", scopes), scopes);
+      delete state.error;
+      return;
+    }
+    const next = buildState(pub!, raw, now(), warn);
+    next.popups = popupsBetween(lastOk, next);
+    lastOk = next;
+    state = next;
+    try {
+      writeJson(file("state.json"), { ...next, popups: [] });
+    } catch (err) {
+      warn(`state.json not saved: ${errText(err)}`);
+    }
+  }
+
+  function refresh(): Promise<void> {
+    if (inflight) return inflight;
+    inflight = (async () => {
+      try {
+        await doRefresh();
+      } catch (err) {
+        ctx.log.error("refresh failed:", err);
+        state = { ...state, error: errText(err) };
+      } finally {
+        inflight = undefined;
+        if (!stopped) {
+          schedule();
+          push();
+        }
+      }
+    })();
+    return inflight;
+  }
+
+  function schedule() {
+    if (timer !== undefined) timers.clear(timer);
+    let wait = state.error && !state.retryAt ? ERROR_RETRY_MS : REFRESH_MS;
+    const blocked = blockedUntil();
+    if (blocked) wait = Math.max(wait, blocked - now() + 1000);
+    if (triedAt) wait = Math.max(1000, Math.min(wait, triedAt + wait - now()));
+    timer = timers.set(() => void refresh(), wait);
+  }
+
+  function cancelMatch() {
+    for (const t of matchTimers) timers.clear(t);
+    matchTimers = [];
+  }
+
+  /** After a match: only the rounds, until a new one shows; then everything. */
+  async function checkRound() {
+    if (stopped || !keys || inflight || blockedUntil(1)) return;
+    let ids: string[];
+    try {
+      const r = await api.getUser("/api/v2/user/rounds?limit=1");
+      const rounds = toRounds(r?.data ?? null, pub ?? { items: new Map(), quests: [], hideout: [], projects: [] });
+      ids = rounds.map((x) => x.id);
+    } catch (err) {
+      ctx.log.warn(`after the match: ${errText(err)}`);
+      if (err instanceof ApiError && err.kind !== "unreachable" && err.kind !== "http") cancelMatch();
+      return;
+    }
+    if (ids.length && !ids.includes(matchRound ?? "\0")) {
+      cancelMatch();
+      await refresh();
+    }
+  }
+
+  async function serveImage(id: string, res: ServerResponse): Promise<boolean> {
+    const url = imageUrl(pub?.items.get(id)?.image);
+    if (!url) return false;
+    const ext = /\.(png|webp|jpe?g)$/i.exec(new URL(url).pathname)?.[1]?.toLowerCase();
+    if (!ext) return false;
+    const type = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+    const local = file(path.join("img", `${id}.${ext}`));
+    let body: Buffer | undefined;
+    try {
+      body = fs.readFileSync(local);
+    } catch {
+      const failed = imgFailed.get(id);
+      if (failed && now() - failed < HOUR) return false;
+      try {
+        const r = await doFetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15_000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        body = Buffer.from(await r.arrayBuffer());
+        if (!body.length || body.length > IMG_MAX) throw new Error(`size ${body.length}`);
+        fs.mkdirSync(path.dirname(local), { recursive: true });
+        fs.writeFileSync(local, body);
+      } catch (err) {
+        imgFailed.set(id, now());
+        ctx.log.warn(`picture of ${id}: ${errText(err)}`);
+        return false;
+      }
+    }
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=604800", "Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff" });
+    res.end(body);
+    return true;
+  }
+
+  return {
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.0.0" },
+
+    start(context) {
+      ctx = context;
+      stopped = false;
+      fs.mkdirSync(ctx.dir, { recursive: true });
+      const cached = fromCache(safeJson(readText(file("public.json"))));
+      if (cached) {
+        pub = cached.pub;
+        pubAt = cached.fetchedAt;
+      }
+      const saved = safeJson(readText(file("state.json")));
+      if (isSavedState(saved)) state = { ...emptyState("ok"), ...saved, popups: [] };
+      delete state.retryAt;
+      delete state.error;
+      reloadKeys();
+      if (opts.watch !== false) {
+        try {
+          watcher = fs.watch(ctx.dir, (_e, name) => {
+            if (name !== "keys.json") return;
+            if (reloadTimer !== undefined) timers.clear(reloadTimer);
+            reloadTimer = timers.set(() => {
+              if (reloadKeys()) {
+                ctx.log.info("keys.json changed");
+                push();
+                void refresh();
+              }
+            }, 300);
+          });
+        } catch (err) {
+          warn(`keys.json not watched: ${errText(err)}`);
+        }
+      }
+      if (keys && (!state.fetchedAt || now() - state.fetchedAt > STALE_MS)) void refresh();
+      else schedule();
+    },
+
+    stop() {
+      stopped = true;
+      watcher?.close();
+      if (timer !== undefined) timers.clear(timer);
+      if (reloadTimer !== undefined) timers.clear(reloadTimer);
+      cancelMatch();
+    },
+
+    async idle() {
+      while (inflight || pending.size) await Promise.all([inflight, ...pending]);
+    },
+
+    async handle(action) {
+      switch (action) {
+        case "state": {
+          if (reloadKeys()) push();
+          if (keys && !inflight && !blockedUntil() && (!state.fetchedAt || now() - state.fetchedAt > STALE_MS) && now() - triedAt > STALE_MS)
+            void refresh();
+          return state;
+        }
+        case "refresh": {
+          reloadKeys();
+          if (!keys) return state;
+          const blocked = blockedUntil();
+          if (blocked) {
+            const at = hhmm(blocked);
+            throw new ModuleError(tr(`Next refresh possible at ${at}`, `Prochaine actualisation possible à ${at}`));
+          }
+          await refresh();
+          return state;
+        }
+        case "match-ended": {
+          cancelMatch();
+          matchRound = newest(state)?.id;
+          for (const ms of MATCH_RETRIES)
+            matchTimers.push(timers.set(() => {
+              const p: Promise<void> = checkRound().finally(() => pending.delete(p));
+              pending.add(p);
+            }, ms));
+          return null;
+        }
+        case "open-keys": {
+          const f = file("keys.json");
+          if (!fs.existsSync(f)) {
+            fs.writeFileSync(f, keysTemplate(), "utf8");
+            ctx.log.info(`created ${f}`);
+          }
+          openFile(f);
+          return null;
+        }
+        default:
+          throw new ModuleError(tr(`unknown action "${action}"`, `action inconnue « ${action} »`));
+      }
+    },
+
+    async http(subPath: string, req: IncomingMessage, res: ServerResponse) {
+      const m = /^\/img\/([A-Za-z0-9_-]{1,100})$/.exec(subPath);
+      if (!m || req.method !== "GET") return false;
+      return serveImage(m[1]!, res);
+    },
+  };
+}
+
+function safeJson(text: string | undefined): unknown {
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function isSavedState(v: unknown): v is FlareState {
+  if (!v || typeof v !== "object") return false;
+  const s = v as Record<string, unknown>;
+  return ["needed", "owned", "verdicts", "quests", "raids", "stations"].every((k) => Array.isArray(s[k])) && typeof s.fetchedAt === "number";
+}
+
+/** The stash's `meta` says there is a second page (several spellings tried), or the first one is full. */
+function morePages(meta: unknown, data: unknown): boolean {
+  const m = meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {};
+  const p = m.pagination && typeof m.pagination === "object" ? (m.pagination as Record<string, unknown>) : m;
+  const pages = Number(p.totalPages ?? p.total_pages ?? p.pages ?? p.lastPage ?? p.last_page);
+  if (Number.isFinite(pages)) return pages > 1;
+  if (p.hasMore === true || p.has_more === true || p.hasNextPage === true) return true;
+  const list = data && typeof data === "object" ? (Array.isArray(data) ? data : (data as Record<string, unknown>).items) : undefined;
+  return Array.isArray(list) && list.length >= 500;
+}
+
+/** Two stash pages as one. */
+function joinPages(a: unknown, b: unknown): unknown {
+  const listOf = (v: unknown) => (Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray((v as Record<string, unknown>).items) ? ((v as Record<string, unknown>).items as unknown[]) : []);
+  const items = [...listOf(a), ...listOf(b)];
+  return Array.isArray(a) ? items : { ...(a as object), items };
+}

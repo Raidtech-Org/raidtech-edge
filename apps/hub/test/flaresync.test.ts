@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { neededItems, popupsBetween, verdicts } from "../../../modules/flaresync/compute.ts";
+import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.ts";
+import { itemRef, neededItems, popupsBetween, verdicts } from "../../../modules/flaresync/compute.ts";
+import createFlareSyncModule from "../../../modules/flaresync/hub.ts";
+import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
 import type { FlareState, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
+import type { ModuleContext } from "../src/module.ts";
+import { silentLogger } from "../src/log.ts";
 
 const item = (id: string, value: number, recyclesInto?: Record<string, number>): PubItem =>
   ({ id, name: { en: id.toUpperCase(), fr: `${id}-fr` }, value, recyclesInto });
@@ -143,4 +152,455 @@ test("popupsBetween: quest step, ready, station and raid", () => {
   assert.equal(r.length, 1);
   assert.equal(r[0]!.kind, "raid");
   assert.deepEqual(popupsBetween(state({ raids: [raid] }), state({ raids: [raid] })), []);
+});
+
+// ---------------------------------------------------------------------------
+// Task 6: images, normalizers, API client, hub module (fake fetch, no network)
+// ---------------------------------------------------------------------------
+
+test("itemRef: picture goes through the hub, none for unknown or picture-less items", () => {
+  const p = pub();
+  p.items.set("pic", { ...item("pic", 10), image: "https://cdn.arctracker.io/items/v2/pic.png" });
+  assert.equal(itemRef(p, "pic").img, "/m/flaresync/img/pic");
+  assert.equal(itemRef(p, "fabric").img, undefined);
+  assert.equal(itemRef(p, "nope").img, undefined);
+  const { needed } = neededItems({ ...p, quests: [{ id: "q", name: { en: "Q" }, trader: "T", xp: 0, objectives: [], requiredItemIds: [{ itemId: "pic", qty: 1 }], rewards: [] }] }, user({ questsDone: new Set() }));
+  assert.equal(needed.find((n) => n.id === "pic")!.img, "/m/flaresync/img/pic");
+});
+
+// Synthetic public answers, shaped like https://arctracker.io/api/{items,quests,hideout,projects} (Dec 2026).
+const ml = (en: string, fr?: string) => ({ en, ...(fr ? { fr } : {}), de: `${en}-de` });
+const T0 = Date.parse("2026-12-05T12:00:00Z");
+const PUBLIC = {
+  "/api/items": {
+    version: "1", items: [
+      { id: "fabric", name: ml("Fabric", "Tissu"), rarity: "Common", value: 50, imageFilename: "https://cdn.arctracker.io/items/v2/fabric.png" },
+      { id: "gem", name: ml("Gem"), rarity: "Rare", value: 5500, recyclesInto: { shard: 2 }, imageFilename: "https://evil.example.com/gem.png" },
+      { id: "shard", name: ml("Shard"), rarity: "Uncommon", value: 1375 },
+      { id: "old_books", name: ml("Old Books", "Vieux livres"), rarity: "Common", questItem: true, imageFilename: "https://cdn.arctracker.io/items/v2/old_books.png" },
+      { id: "broken", name: 42 },
+      "garbage",
+    ],
+  },
+  "/api/quests": {
+    quests: {
+      q_a: { id: "q_a", slug: "quest-a", name: ml("Quest A", "Quête A"), trader: "Shani", map: ["dam_battleground"], xp: 500, objectives: [ml("one"), ml("two")], requiredItemIds: [{ itemId: "old_books", quantity: 1, questItem: true }, { itemId: "fabric", quantity: 5 }], rewardItemIds: [{ itemId: "gem", quantity: 1 }], previousQuestIds: [] },
+      q_b: { id: "q_b", slug: "quest-b", name: ml("Quest B"), trader: "Celeste", xp: 100, objectives: [ml("x")], requiredItemIds: [], rewardItemIds: [], previousQuestIds: ["q_a"] },
+      q_bad: { name: ml("no id") },
+    },
+  },
+  "/api/hideout": {
+    hideoutModules: {
+      workbench: { id: "workbench", name: ml("Workbench"), maxLevel: 0, levels: [] },
+      med_station: { id: "med_station", name: ml("Medical Lab", "Labo médical"), maxLevel: 2, levels: [{ level: 1, requirementItemIds: [{ itemId: "fabric", quantity: 10 }] }, { level: 2, requirementItemIds: [{ itemId: "shard", quantity: 2 }] }] },
+    },
+  },
+  "/api/projects": {
+    projects: {
+      live: { id: "live", disabled: false, name: ml("Live"), startDate: T0 / 1000 - 86400, endDate: T0 / 1000 + 86400, phases: [{ phase: 1, requirementItemIds: [{ itemId: "fabric", quantity: 3, rewardItemIds: [] }] }, { phase: 2, requirementCategories: [{ category: "x", valueRequired: 5 }], requirementItemIds: [] }] },
+      over: { id: "over", disabled: false, name: ml("Over"), startDate: 1, endDate: T0 / 1000 - 10, phases: [{ phase: 1, requirementItemIds: [{ itemId: "fabric", quantity: 99 }] }] },
+      off: { id: "off", disabled: true, name: ml("Off"), phases: [{ phase: 1, requirementItemIds: [{ itemId: "fabric", quantity: 99 }] }] },
+    },
+  },
+} as const;
+
+test("toPublicData: real shapes, bad entries skipped, only cdn.arctracker.io pictures", () => {
+  const p = toPublicData({ items: PUBLIC["/api/items"], quests: PUBLIC["/api/quests"], hideout: PUBLIC["/api/hideout"], projects: PUBLIC["/api/projects"] });
+  assert.equal(p.items.size, 4);
+  assert.deepEqual(p.items.get("fabric")!.name, { en: "Fabric", fr: "Tissu" });
+  assert.equal(p.items.get("fabric")!.image, "https://cdn.arctracker.io/items/v2/fabric.png");
+  assert.equal(p.items.get("gem")!.image, undefined);
+  assert.deepEqual(p.items.get("gem")!.recyclesInto, { shard: 2 });
+  assert.equal(p.items.get("old_books")!.value, 0);
+  assert.deepEqual(p.quests.map((q) => q.id), ["q_a", "q_b"]);
+  const qa = p.quests[0]!;
+  assert.equal(qa.map, "dam_battleground");
+  assert.equal(qa.slug, "quest-a");
+  assert.deepEqual(qa.requiredItemIds, [{ itemId: "old_books", qty: 1 }, { itemId: "fabric", qty: 5 }]);
+  assert.deepEqual(qa.rewards, [{ itemId: "gem", qty: 1 }]);
+  assert.deepEqual(p.quests[1]!.previous, ["q_a"]);
+  assert.deepEqual(p.hideout.map((s) => s.id), ["med_station"]);
+  assert.deepEqual(p.projects.map((x) => x.id), ["live", "over"]);
+  assert.equal(p.projects[0]!.startsAt, T0 - 86400_000);
+  // Quest items are in /api/items: their names show, not their ids.
+  const { needed } = neededItems(p, user({ stash: [], loadout: [], questsDone: new Set(), stations: new Map() }));
+  assert.equal(needed.find((n) => n.id === "old_books")!.name.fr, "Vieux livres");
+  assert.deepEqual(toPublicData({ items: null, quests: "x", hideout: 3, projects: undefined }).items.size, 0);
+});
+
+test("toUserData: documented shapes, slugs, unknown ids kept, odd shapes skipped", () => {
+  const p = toPublicData({ items: PUBLIC["/api/items"], quests: PUBLIC["/api/quests"], hideout: PUBLIC["/api/hideout"], projects: PUBLIC["/api/projects"] });
+  const warnings: string[] = [];
+  const { user: u, profile } = toUserData({
+    profile: { username: "Raider", level: 42 },
+    stash: { items: [{ itemId: "fabric", quantity: 7, slot: 1 }, { item: { id: "gem" }, quantity: 2 }, { itemId: "mystery_thing", quantity: 3 }, { nope: true }] },
+    loadout: { slots: { backpack: { itemId: "fabric", quantity: 1 }, weapon: { itemId: "gem", attachments: [{ itemId: "shard" }] } } },
+    quests: { quests: [{ questId: "quest-a", completed: false, completedObjectives: 1 }, { id: "q_b", status: "completed" }] },
+    hideout: { modules: [{ moduleId: "med_station", level: 1 }] },
+    projects: { projects: [{ projectId: "live", completedPhases: [1] }] },
+    rounds: { rounds: [{ id: "r1", map: "dam-battleground", endedAt: "2026-12-05T11:00:00Z", outcome: "died", killedBy: { name: "Bastion" }, kills: { arc: 2, players: 1 }, damage: 300, xp: 900, profit: -1200, loot: [{ itemId: "fabric", quantity: 4 }] }, { roundId: 7, outcome: "survived", startedAt: 1764930000 }] },
+  }, p, (m) => warnings.push(m));
+  assert.deepEqual(profile, { name: "Raider", level: 42 });
+  assert.deepEqual(u.stash, [{ itemId: "fabric", qty: 7 }, { itemId: "gem", qty: 2 }, { itemId: "mystery_thing", qty: 3 }]);
+  assert.deepEqual(u.loadout.map((e) => e.itemId).sort(), ["fabric", "gem", "shard"]);
+  assert.equal(u.questProgress.get("q_a"), 1);
+  assert.ok(u.questsDone.has("q_b") && !u.questsDone.has("q_a"));
+  assert.equal(u.stations.get("med_station"), 1);
+  assert.equal(u.projectPhasesDone.get("live"), 1);
+  const r1 = u.rounds.find((r) => r.id === "r1")!;
+  assert.equal(r1.outcome, "died");
+  assert.equal(r1.killedBy, "Bastion");
+  assert.equal(r1.kills, 3);
+  assert.equal(r1.at, Date.parse("2026-12-05T11:00:00Z"));
+  assert.deepEqual(r1.loot[0], { id: "fabric", name: { en: "Fabric", fr: "Tissu" }, rarity: "Common", img: "/m/flaresync/img/fabric", qty: 4 });
+  const r7 = u.rounds.find((r) => r.id === "7")!;
+  assert.equal(r7.outcome, "extracted");
+  assert.equal(r7.at, 1764930000_000);
+  assert.equal(warnings.length, 0, warnings.join("; "));
+  // Nothing usable: no throw, empty data, a warning naming the section.
+  const odd = toUserData({ profile: 5, stash: { weird: { deep: 1 } }, loadout: "x", quests: [null, 3], hideout: null, projects: undefined, rounds: { rounds: "no" } }, p, (m) => warnings.push(m));
+  assert.equal(odd.user.stash.length, 0);
+  assert.equal(odd.profile, undefined);
+  assert.ok(warnings.some((w) => w.includes("stash")));
+});
+
+test("parseKeys: trims quotes, detects swaps, wrong prefixes and bad JSON", () => {
+  const ok = parseKeys('{"appKey":" \\"arc_k1_x\\" ","userKey":"arc_u1_y"}');
+  assert.equal(ok.setup, "ok");
+  assert.deepEqual(ok.keys, { appKey: "arc_k1_x", userKey: "arc_u1_y" });
+  const swapped = parseKeys('{"appKey":"arc_u1_y","userKey":"arc_k1_x"}');
+  assert.equal(swapped.setup, "keys-invalid");
+  assert.match(swapped.detail!.en, /swap/i);
+  const prefix = parseKeys('{"appKey":"abc","userKey":"arc_u1_y"}');
+  assert.equal(prefix.setup, "keys-invalid");
+  assert.match(prefix.detail!.en, /arc_k1_/);
+  assert.equal(parseKeys("{nope").setup, "keys-invalid");
+  assert.equal(parseKeys("[1]").setup, "keys-invalid");
+  assert.equal(parseKeys('{"appKey":"","userKey":""}').setup, "keys-missing");
+  assert.equal(parseKeys('\uFEFF{"appKey":"arc_k1_a","userKey":" "}').setup, "keys-missing");
+  assert.equal(parseKeys("").setup, "keys-missing");
+});
+
+const KEYS = { appKey: "arc_k1_app", userKey: "arc_u1_user" };
+const env = (data: unknown, init: ResponseInit = {}) => Response.json({ data, meta: { requestId: "req_1" } }, init);
+const errBody = (status: number, code: string, message: string, headers: Record<string, string> = {}) =>
+  Response.json({ error: { code, message }, meta: {} }, { status, headers });
+
+test("api: user calls send both headers, public calls send neither", async () => {
+  const seen: Headers[] = [];
+  const api = createApi({ fetch: (async (_u: unknown, init?: RequestInit) => { seen.push(new Headers(init?.headers)); return env({ ok: 1 }); }) as typeof fetch, keys: () => KEYS, now: () => T0 });
+  assert.deepEqual(await api.getUser("/api/v2/user/profile"), { data: { ok: 1 }, meta: { requestId: "req_1" } });
+  await api.getPublic("/api/items");
+  assert.equal(seen[0]!.get("x-app-key"), "arc_k1_app");
+  assert.equal(seen[0]!.get("authorization"), "Bearer arc_u1_user");
+  assert.equal(seen[1]!.get("x-app-key"), null);
+  assert.equal(seen[1]!.get("authorization"), null);
+});
+
+test("api: 401 / 403 / 404 / 429 / unreachable", async () => {
+  let answer: () => Response | Promise<Response> = () => env({});
+  let calls = 0;
+  let t = T0;
+  const api = createApi({ fetch: (async () => { calls++; return answer(); }) as typeof fetch, keys: () => KEYS, now: () => t });
+  const kind = async (p: Promise<unknown>) => { try { await p; return "none"; } catch (e) { return e instanceof ApiError ? e : String(e); } };
+  answer = () => errBody(401, "UNAUTHORIZED", "Missing or invalid API key(s)");
+  assert.equal(((await kind(api.getUser("/x"))) as ApiError).kind, "user-key-rejected");
+  answer = () => errBody(401, "INVALID_APP_KEY", "Invalid app key");
+  assert.equal(((await kind(api.getUser("/x"))) as ApiError).kind, "app-key-rejected");
+  answer = () => errBody(403, "INSUFFICIENT_SCOPE", "This key needs the stash:read scope");
+  const scope = (await kind(api.getUser("/x"))) as ApiError;
+  assert.equal(scope.kind, "scope-missing");
+  assert.deepEqual(scope.scopes, ["stash:read"]);
+  answer = () => errBody(404, "NOT_FOUND", "No data");
+  assert.equal(await api.getUser("/x"), null);
+  answer = () => Promise.reject(new TypeError("fetch failed"));
+  assert.equal(((await kind(api.getUser("/x"))) as ApiError).kind, "unreachable");
+  answer = () => errBody(429, "RATE_LIMITED", "Rate limit exceeded", { "X-RateLimit-Reset": String(Math.floor((T0 + 600_000) / 1000)) });
+  const limited = (await kind(api.getUser("/x"))) as ApiError;
+  assert.equal(limited.kind, "rate-limited");
+  assert.equal(api.retryAt(), T0 + 600_000);
+  t = T0 + 60_000;
+  const before = calls;
+  assert.equal(((await kind(api.getUser("/x"))) as ApiError).kind, "rate-limited");
+  assert.equal(calls, before, "no request while rate limited");
+  t = T0 + 601_000;
+  answer = () => env({}, { headers: { "X-RateLimit-Remaining": "0", "Retry-After": "120" } });
+  assert.ok(await api.getUser("/x"));
+  assert.equal(api.retryAt(), t + 120_000, "remaining 0: wait before the next one");
+});
+
+// ---- hub module ----
+
+interface Fake { fetch: typeof fetch; calls: { path: string; headers: Headers }[]; routes: Map<string, (u: URL) => Response | Promise<Response>> }
+
+function fakeArc(): Fake {
+  const routes = new Map<string, (u: URL) => Response | Promise<Response>>();
+  for (const [p, body] of Object.entries(PUBLIC)) routes.set(p, () => Response.json(body));
+  routes.set("/api/v2/user/profile", () => env({ username: "Raider", level: 12 }));
+  routes.set("/api/v2/user/stash", () => env({ items: [{ itemId: "fabric", quantity: 2 }, { itemId: "gem", quantity: 1 }] }, {}));
+  routes.set("/api/v2/user/loadout", () => env({ items: [] }));
+  routes.set("/api/v2/user/quests", () => env({ quests: [{ questId: "q_a", completedObjectives: 2 }] }));
+  routes.set("/api/v2/user/hideout", () => env({ modules: [{ moduleId: "med_station", level: 1 }] }));
+  routes.set("/api/v2/user/projects", () => env({ projects: [] }));
+  routes.set("/api/v2/user/rounds", () => env({ rounds: [{ id: "r1", map: "dam-battleground", endedAt: T0 - 3600_000, outcome: "extracted", profit: 1000, value: 5000 }] }));
+  routes.set("/items/v2/fabric.png", () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "Content-Type": "image/png" } }));
+  const calls: Fake["calls"] = [];
+  const f = (async (input: unknown, init?: RequestInit) => {
+    const u = new URL(String(input));
+    calls.push({ path: u.pathname, headers: new Headers(init?.headers) });
+    const r = routes.get(u.pathname);
+    return r ? r(u) : new Response("", { status: 404 });
+  }) as typeof fetch;
+  return { fetch: f, calls, routes };
+}
+
+function setupHub(opts: { keys?: string | null; files?: Record<string, string>; arc?: Fake } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-flaresync-"));
+  if (opts.keys !== null) fs.writeFileSync(path.join(dir, "keys.json"), opts.keys ?? JSON.stringify(KEYS));
+  for (const [n, c] of Object.entries(opts.files ?? {})) fs.writeFileSync(path.join(dir, n), c);
+  const arc = opts.arc ?? fakeArc();
+  const clock = { t: T0 };
+  const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
+  const opened: string[] = [];
+  const events: { event: string; payload: FlareState }[] = [];
+  const mod = createFlareSyncModule({
+    fetch: arc.fetch,
+    now: () => clock.t,
+    openFile: (f) => opened.push(f),
+    timers: {
+      set: (fn, ms) => { const h = { fn, ms, cleared: false }; timers.push(h); return h; },
+      clear: (h) => { if (h) (h as { cleared: boolean }).cleared = true; },
+    },
+    watch: false,
+  });
+  const ctx: ModuleContext = { log: silentLogger, dir, broadcast: (event, payload) => events.push({ event, payload: structuredClone(payload) as FlareState }), clientCount: () => 1 };
+  return { mod, dir, arc, clock, timers, opened, events, ctx, start: async () => { await mod.start?.(ctx); await mod.idle(); } };
+}
+
+const userCalls = (arc: Fake) => arc.calls.filter((c) => c.path.startsWith("/api/v2/user/"));
+const st = async (h: ReturnType<typeof setupHub>) => (await h.mod.handle("state", null)) as FlareState;
+
+test("hub: a full refresh builds the state with at most 8 user requests", async () => {
+  const h = setupHub();
+  await h.start();
+  const s = await st(h);
+  assert.equal(s.setup, "ok");
+  assert.equal(s.error, undefined);
+  assert.ok(userCalls(h.arc).length <= 8 && userCalls(h.arc).length >= 7, `user requests: ${userCalls(h.arc).length}`);
+  for (const c of userCalls(h.arc)) {
+    assert.equal(c.headers.get("x-app-key"), "arc_k1_app");
+    assert.equal(c.headers.get("authorization"), "Bearer arc_u1_user");
+  }
+  for (const c of h.arc.calls.filter((c) => !c.path.startsWith("/api/v2/"))) assert.equal(c.headers.get("authorization"), null);
+  assert.deepEqual(s.profile, { name: "Raider", level: 12 });
+  assert.equal(s.fetchedAt, T0);
+  // q_a: 2/2 objectives, not done → ready; q_b locked behind q_a.
+  assert.deepEqual(s.quests.map((q) => [q.id, q.ready]), [["q_a", true]]);
+  assert.equal(s.counters!.ready, 1);
+  assert.deepEqual(s.stations.map((x) => [x.id, x.level, x.max]), [["med_station", 1, 2]]);
+  assert.equal(s.raids[0]!.id, "r1");
+  assert.equal(s.raidSummary!.profit, 1000);
+  // live project counts (3 fabric), the ended one doesn't (99).
+  const fabric = s.needed.find((n) => n.id === "fabric")!;
+  assert.equal(fabric.need, 5 + 3);
+  assert.equal(fabric.img, "/m/flaresync/img/fabric");
+  assert.equal(s.counters!.stashValue, 2 * 50 + 5500);
+  assert.deepEqual(s.popups, []);
+  assert.ok(fs.existsSync(path.join(h.dir, "state.json")));
+  assert.ok(fs.existsSync(path.join(h.dir, "public.json")));
+  assert.ok(h.events.some((e) => e.event === "state" && e.payload.setup === "ok"));
+  // Public data cached: a second refresh does not ask for it again.
+  h.clock.t += 5 * 60_000;
+  const before = h.arc.calls.filter((c) => c.path === "/api/items").length;
+  await h.mod.handle("refresh", null);
+  assert.equal(h.arc.calls.filter((c) => c.path === "/api/items").length, before);
+  await h.mod.stop?.();
+});
+
+test("hub: bad keys.json (missing, invalid JSON, empty fields) never calls ArcTracker", async () => {
+  for (const [keys, setup] of [[null, "keys-missing"], ["{oops", "keys-invalid"], ['{"appKey":"","userKey":""}', "keys-missing"], ['{"appKey":"arc_u1_a","userKey":"arc_k1_b"}', "keys-invalid"]] as const) {
+    const h = setupHub({ keys });
+    await h.start();
+    const s = await st(h);
+    assert.equal(s.setup, setup, String(keys));
+    assert.equal(userCalls(h.arc).length, 0);
+    await h.mod.stop?.();
+  }
+});
+
+test("hub: open-keys creates keys.json from the template and opens it; saved keys switch to ok", async () => {
+  const h = setupHub({ keys: null });
+  await h.start();
+  assert.equal(await h.mod.handle("open-keys", null), null);
+  const file = path.join(h.dir, "keys.json");
+  assert.deepEqual(h.opened, [file]);
+  const tpl = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(tpl.appKey, "");
+  assert.equal(tpl.userKey, "");
+  assert.equal((await st(h)).setup, "keys-missing");
+  // Opening again does not overwrite what the user typed.
+  fs.writeFileSync(file, JSON.stringify(KEYS));
+  await h.mod.handle("open-keys", null);
+  assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).appKey, "arc_k1_app");
+  const s = (await h.mod.handle("refresh", null)) as FlareState;
+  assert.equal(s.setup, "ok");
+  assert.ok(s.profile);
+  await h.mod.stop?.();
+});
+
+test("hub: 401 → user-key-rejected, 403 with a scope → scope-missing", async () => {
+  const arc = fakeArc();
+  arc.routes.set("/api/v2/user/profile", () => errBody(401, "UNAUTHORIZED", "Missing or invalid API key(s)"));
+  const h = setupHub({ arc });
+  await h.start();
+  assert.equal((await st(h)).setup, "user-key-rejected");
+  assert.equal(userCalls(arc).length, 1, "stops at the first 401");
+  await h.mod.stop?.();
+
+  const arc2 = fakeArc();
+  arc2.routes.set("/api/v2/user/stash", () => errBody(403, "FORBIDDEN", "Insufficient scope: stash:read required"));
+  arc2.routes.set("/api/v2/user/rounds", () => errBody(403, "FORBIDDEN", "Insufficient scope"));
+  const h2 = setupHub({ arc: arc2 });
+  await h2.start();
+  const s = await st(h2);
+  assert.equal(s.setup, "scope-missing");
+  assert.deepEqual(s.missingScopes, ["stash:read", "rounds:read"]);
+  await h2.mod.stop?.();
+});
+
+test("hub: 429 keeps the last state, then no request until X-RateLimit-Reset", async () => {
+  const h = setupHub();
+  await h.start();
+  const good = await st(h);
+  h.arc.routes.set("/api/v2/user/profile", () => errBody(429, "RATE_LIMITED", "Rate limit exceeded", { "X-RateLimit-Reset": String(Math.floor((h.clock.t + 10 * 60_000) / 1000)) }));
+  h.clock.t += 3 * 60_000;
+  const limitedAt = h.clock.t;
+  const s = (await h.mod.handle("refresh", null)) as FlareState;
+  assert.equal(s.setup, "ok");
+  assert.ok(s.error);
+  assert.equal(s.retryAt, Math.floor((limitedAt + 10 * 60_000) / 1000) * 1000);
+  assert.deepEqual(s.quests, good.quests, "last good data kept");
+  h.clock.t += 60_000;
+  const before = h.arc.calls.length;
+  await assert.rejects(() => Promise.resolve(h.mod.handle("refresh", null)), /Next refresh possible at \d\d:\d\d/);
+  assert.equal(h.arc.calls.length, before, "no fetch while rate limited");
+  // The state action does not try either.
+  h.clock.t += 60_000;
+  await st(h);
+  await h.mod.idle();
+  assert.equal(h.arc.calls.length, before);
+  await h.mod.stop?.();
+});
+
+test("hub: /rounds 404 → no raids and no error", async () => {
+  const arc = fakeArc();
+  arc.routes.set("/api/v2/user/rounds", () => errBody(404, "NOT_FOUND", "No rounds"));
+  const h = setupHub({ arc });
+  await h.start();
+  const s = await st(h);
+  assert.equal(s.setup, "ok");
+  assert.deepEqual(s.raids, []);
+  assert.equal(s.error, undefined);
+  await h.mod.stop?.();
+});
+
+test("hub: ArcTracker unreachable at start → the saved state with an error", async () => {
+  const first = setupHub();
+  await first.start();
+  const saved = fs.readFileSync(path.join(first.dir, "state.json"), "utf8");
+  await first.mod.stop?.();
+  const arc = fakeArc();
+  const down = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
+  const h = setupHub({ arc: { ...arc, fetch: down }, files: { "state.json": saved } });
+  h.clock.t += 60 * 60_000;
+  await h.start();
+  const s = await st(h);
+  assert.equal(s.setup, "ok");
+  assert.ok(s.error, "error set");
+  assert.equal(s.quests[0]!.id, "q_a");
+  assert.equal(s.profile!.name, "Raider");
+  // Without a cache either: an error, no throw.
+  const h2 = setupHub({ arc: { ...arc, fetch: down } });
+  await h2.start();
+  assert.ok((await st(h2)).error);
+  await h.mod.stop?.();
+  await h2.mod.stop?.();
+});
+
+test("hub: unknown item id in the stash is kept out of verdicts, no crash", async () => {
+  const arc = fakeArc();
+  arc.routes.set("/api/v2/user/stash", () => env({ items: [{ itemId: "who_knows", quantity: 4 }, { itemId: "gem", quantity: 1 }] }));
+  const h = setupHub({ arc });
+  await h.start();
+  const s = await st(h);
+  assert.deepEqual(s.verdicts.map((v) => v.id), ["gem"]);
+  assert.equal(s.counters!.stash, 2);
+  await h.mod.stop?.();
+});
+
+test("hub: no raid popup on keys error → ok, then one for a new raid", async () => {
+  const arc = fakeArc();
+  arc.routes.set("/api/v2/user/profile", () => errBody(401, "UNAUTHORIZED", "bad key"));
+  const h = setupHub({ arc });
+  await h.start();
+  assert.equal((await st(h)).setup, "user-key-rejected");
+  arc.routes.set("/api/v2/user/profile", () => env({ username: "Raider", level: 12 }));
+  h.clock.t += 60_000;
+  const ok = (await h.mod.handle("refresh", null)) as FlareState;
+  assert.equal(ok.setup, "ok");
+  assert.deepEqual(ok.popups, [], "first ok state: no popup");
+  arc.routes.set("/api/v2/user/rounds", () => env({ rounds: [{ id: "r2", map: "blue-gate", endedAt: T0, outcome: "extracted" }, { id: "r1", map: "dam-battleground", endedAt: T0 - 3600_000, outcome: "extracted" }] }));
+  h.clock.t += 60_000;
+  const next = (await h.mod.handle("refresh", null)) as FlareState;
+  assert.deepEqual(next.popups.map((p) => p.key), ["raid:r2"]);
+  await h.mod.stop?.();
+});
+
+test("hub: match-ended retries at +1, +2, +3, +5 min until a new round, then a full refresh", async () => {
+  const h = setupHub();
+  await h.start();
+  assert.equal(await h.mod.handle("match-ended", null), null);
+  const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);
+  assert.deepEqual(retries.map((t) => t.ms), [60_000, 120_000, 180_000, 300_000]);
+  const before = userCalls(h.arc).length;
+  h.clock.t += 60_000;
+  retries[0]!.fn();
+  await h.mod.idle();
+  assert.equal(userCalls(h.arc).length, before + 1, "a retry only asks for the rounds");
+  h.arc.routes.set("/api/v2/user/rounds", () => env({ rounds: [{ id: "r9", map: "blue-gate", endedAt: T0, outcome: "extracted" }] }));
+  h.clock.t += 60_000;
+  retries[1]!.fn();
+  await h.mod.idle();
+  const s = await st(h);
+  assert.equal(s.raids[0]!.id, "r9");
+  assert.ok(userCalls(h.arc).length >= before + 1 + 7, "full refresh after the new round");
+  assert.ok(retries[2]!.cleared && retries[3]!.cleared, "remaining retries cancelled");
+  await h.mod.stop?.();
+});
+
+async function getImg(h: ReturnType<typeof setupHub>, sub: string) {
+  let status = 0;
+  let headers: Record<string, unknown> = {};
+  let body: Buffer | undefined;
+  const res = { writeHead: (s: number, hd: Record<string, unknown>) => { status = s; headers = hd; return res; }, end: (b?: Buffer) => { body = b; } } as unknown as ServerResponse;
+  const handled = await h.mod.http!(sub, { method: "GET" } as IncomingMessage, res);
+  return { handled, status, headers, body };
+}
+
+test("hub: /img/<id> serves the cached picture, only from cdn.arctracker.io", async () => {
+  const h = setupHub();
+  await h.start();
+  const a = await getImg(h, "/img/fabric");
+  assert.equal(a.handled, true);
+  assert.equal(a.status, 200);
+  assert.equal(a.headers["Content-Type"], "image/png");
+  assert.equal(a.body!.length, 4);
+  const n = h.arc.calls.filter((c) => c.path === "/items/v2/fabric.png").length;
+  await getImg(h, "/img/fabric");
+  assert.equal(h.arc.calls.filter((c) => c.path === "/items/v2/fabric.png").length, n, "fetched once, then from disk");
+  assert.equal((await getImg(h, "/img/gem")).handled, false, "not on cdn.arctracker.io");
+  assert.equal((await getImg(h, "/img/nope")).handled, false, "unknown item");
+  assert.equal((await getImg(h, "/img/..%2Fkeys.json")).handled, false);
+  assert.ok(!h.arc.calls.some((c) => c.path.includes("gem")));
+  await h.mod.stop?.();
 });

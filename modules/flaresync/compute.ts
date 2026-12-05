@@ -1,18 +1,22 @@
 // FlareSync: pure computations on normalized public + user data.
 
+import { FLARE_ID } from "./types.ts";
 import type {
   FlarePopup, FlareState, ItemRef, NeedReason, NeededItem, PublicData, RaidRow, Requirement, Text, UserData, Verdict,
 } from "./types.ts";
 
 export type { PublicData, UserData } from "./types.ts";
 
-function ref(pub: PublicData, id: string): ItemRef {
+/** An item as the Edge shows it; its picture always goes through the hub. */
+export function itemRef(pub: PublicData, id: string): ItemRef {
   const it = pub.items.get(id);
   if (!it) return { id, name: { en: id } }; // unknown to the public list: keep it, named by its id
   const r: ItemRef = { id, name: it.name };
   if (it.rarity !== undefined) r.rarity = it.rarity;
+  if (it.image) r.img = `/m/${FLARE_ID}/img/${encodeURIComponent(id)}`;
   return r;
 }
+const ref = itemRef;
 
 function haveMap(user: UserData): Map<string, number> {
   const have = new Map<string, number>();
