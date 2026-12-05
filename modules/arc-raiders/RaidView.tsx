@@ -1,5 +1,5 @@
-// The raid page: vitals, ammo and carry load from the game, its keys (flashlight, map, inventory, voice,
-// HUD, ping, emote loudness) and the eight equipped emotes. Data from the game's Stream Deck pipe (hub: gamelink.ts).
+// The raid page, drawn after the game's HUD and menus: vitals like the HUD's bottom left, the weapon card like its
+// bottom right, the keys and emotes as inventory slots. Data from the game's Stream Deck pipe (hub: gamelink.ts).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { locale, tr } from "../../apps/widget/src/i18n.ts";
@@ -7,6 +7,7 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon, PingIcon, ProximityIcon } from "./raidIcons.tsx";
 import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, setLatched, useRaid } from "./store.ts";
 import { PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
+import { Opt, Row, Section, Tag, pad3 } from "./ui.tsx";
 
 /** Known emotes (the game sends its internal names). */
 const EMOTES: Record<string, [string, string]> = {
@@ -34,32 +35,132 @@ export function emoteName(raw: string) {
 
 const ignore = () => {};
 
+/**
+ * A HUD bar: label and value above a framed track. What was just lost stays a moment behind the fill (red for
+ * health, pink for the shield) before it drains, like in the game: the trail follows the value with a delay.
+ */
 function Bar({ label, value, max = 100, kind, text }: { label: string; value?: number; max?: number; kind: string; text?: string }) {
-  const v = value ?? 0;
-  const pct = Math.max(0, Math.min(100, (v / max) * 100));
+  const pct = Math.max(0, Math.min(100, ((value ?? 0) / max) * 100));
   return (
-    <div class={`raid-bar ${kind}${value === undefined ? " unknown" : ""}`}>
-      <span class="raid-bar-label">{label}</span>
-      <span class="raid-bar-track">
-        <span class="raid-bar-fill" style={{ width: `${pct}%` }} />
+    <div class={`ar-bar ${kind}${value === undefined ? " unknown" : ""}`}>
+      <span class="ar-bar-label">{label}</span>
+      <strong class="ar-bar-value">{value === undefined ? "–" : (text ?? value)}</strong>
+      <span class="ar-bar-track">
+        <span class="ar-bar-in" style={{ "--pct": `${pct}%` }}>
+          <span class="ar-bar-trail" />
+          <span class="ar-bar-fill" />
+        </span>
       </span>
-      <strong class="raid-bar-value">{value === undefined ? "–" : (text ?? v)}</strong>
     </div>
+  );
+}
+
+const HeartIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 20.5 4.2 12.9A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 7.8 6.3Z" fill="currentColor" />
+    <path d="M5.5 12.5h3.2l1.5-2.6 2.4 4.6 1.6-2h4.3" fill="none" stroke="#121726" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" />
+  </svg>
+);
+
+/** The HUD's bottom left: a cyan marker and a name, the shield in four segments over the health. */
+function Vitals({ r }: { r: ArcRaid }) {
+  const s = r.stats;
+  const st = s.playerStatus;
+  const down = isDown(r);
+  const out = st === PLAYER.dead || st === PLAYER.defeated;
+  const load = s.encumbrance;
+  return (
+    <section class={`ar-panel ar-vitals${down ? " down" : ""}${out ? " out" : ""}`}>
+      <div class="ar-name" role={down ? "alert" : undefined}>
+        <i class="ar-marker" />
+        <strong>{down ? tr("Downed", "À terre") : out ? (st === PLAYER.dead ? tr("Dead", "Mort") : tr("Out of the match", "Éliminé")) : tr("Raider", "Raider")}</strong>
+        {down && (
+          <span class="ar-heart">
+            <HeartIcon />
+          </span>
+        )}
+      </div>
+      <Bar label={tr("Shield", "Bouclier")} value={s.shield} kind="shield" />
+      <Bar label={down ? tr("Bleeding out", "Hémorragie") : tr("Health", "Santé")} value={s.health} kind={down ? "health bleed" : "health"} />
+      <div class="ar-vitals-more">
+        <Bar label={tr("Stamina", "Endurance")} value={s.stamina} kind="stamina" />
+        <Bar
+          label={tr("Carry load", "Poids porté")}
+          value={load === undefined ? undefined : Math.min(load, 255)}
+          kind={`load${(load ?? 0) > 100 ? " over" : ""}`}
+          text={load === undefined ? undefined : `${load >= 255 ? "255+" : load}%`}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** Splits a label over two lines at the space nearest its middle. */
+function twoLines(text: string): string[] {
+  if (text.length < 10 || !text.includes(" ")) return [text];
+  const mid = text.length / 2;
+  let best = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return [text.slice(0, best), text.slice(best + 1)];
+}
+
+/** Point at `deg` (0 = top, clockwise) and radius `r` on the 200×200 wheel. */
+const xy = (deg: number, r: number): [number, number] => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [100 + r * Math.cos(a), 100 + r * Math.sin(a)];
+};
+const at = (deg: number, r: number) => xy(deg, r).map((n) => n.toFixed(2)).join(" ");
+
+/** The game's emote wheel: a dark disc, a thin inner ring, eight slices around (one tap each). */
+function Wheel({ emotes, onPick }: { emotes: (string | null)[]; onPick(i: number): void }) {
+  const R = 98;
+  const IN = 52;
+  return (
+    <section class="ar-wheel" aria-label={tr("Emotes", "Emotes")}>
+      <svg viewBox="0 0 200 200">
+        <circle class="ar-wheel-disc" cx="100" cy="100" r={R} />
+        {Array.from({ length: 8 }, (_, i) => {
+          const e = emotes[i];
+          const a0 = i * 45 - 22.5;
+          const a1 = a0 + 45;
+          const d = `M${at(a0, IN)} L${at(a0, R)} A${R} ${R} 0 0 1 ${at(a1, R)} L${at(a1, IN)} A${IN} ${IN} 0 0 0 ${at(a0, IN)}Z`;
+          const lines = e ? twoLines(emoteName(e).toUpperCase()) : [tr("Empty", "Vide").toUpperCase()];
+          const [x, y] = xy(i * 45, 76);
+          return (
+            <g key={i} class={`ar-wedge${e ? "" : " empty"}`} role="button" aria-disabled={!e} onClick={() => e && onPick(i)}>
+              <path d={d} />
+              <text x={x} y={y - (lines.length - 1) * 4.2}>
+                {lines.map((l, j) => (
+                  <tspan key={j} x={x} dy={j ? 8.4 : 0}>
+                    {l}
+                  </tspan>
+                ))}
+              </text>
+            </g>
+          );
+        })}
+        <circle class="ar-wheel-ring" cx="100" cy="100" r={IN} />
+        <text class="ar-wheel-center" x="100" y="100">
+          {tr("EMOTES", "EMOTES")}
+        </text>
+      </svg>
+    </section>
   );
 }
 
 function voiceClass(state?: number, open?: number) {
   if (state === VOICE.talking) return " talking";
-  if (open === 1) return " on";
+  if (open === 1) return " open";
   if (state === VOICE.muted || state === VOICE.blocked || state === VOICE.inputFailure) return " off";
   return "";
 }
 
-function Key({ icon, label, sub, on, cls = "", onPress }: { icon: ComponentChildren; label: string; sub?: string; on?: boolean; cls?: string; onPress(): void }) {
+/** An inventory slot used as a key: icon in the middle, name at the bottom, cream when on (like a selected slot). */
+function Slot({ icon, label, sub, on, cls = "", onPress }: { icon: ComponentChildren; label: string; sub?: string; on?: boolean; cls?: string; onPress(): void }) {
   return (
-    <button class={`raid-key${on ? " on" : ""}${cls}`} onClick={onPress} aria-pressed={on}>
-      {icon}
-      <span>
+    <button class={`ar-slot${on ? " on" : ""}${cls}`} onClick={onPress} aria-pressed={on}>
+      <span class="ar-slot-icon">{icon}</span>
+      <span class="ar-slot-foot">
         <strong>{label}</strong>
         {sub && <small>{sub}</small>}
       </span>
@@ -71,7 +172,7 @@ function Key({ icon, label, sub, on, cls = "", onPress }: { icon: ComponentChild
 const TAP_MS = 350;
 
 /** Voice key: tap to open or close the channel, hold to talk while held. */
-function TalkKey({ action, icon, label, cls }: { action: string; icon: ComponentChildren; label: string; cls: string }) {
+function TalkSlot({ action, icon, label, cls }: { action: string; icon: ComponentChildren; label: string; cls: string }) {
   const press = useRef<{ at: number; wasLatched: boolean } | null>(null);
   const { toast } = useNav();
   const fail = (err: Error) => toast(err.message, "error");
@@ -95,7 +196,7 @@ function TalkKey({ action, icon, label, cls }: { action: string; icon: Component
 
   return (
     <button
-      class={`raid-key talk${latched ? " latched" : ""}${cls}`}
+      class={`ar-slot talk${latched ? " latched" : ""}${cls}`}
       aria-pressed={latched}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -108,31 +209,13 @@ function TalkKey({ action, icon, label, cls }: { action: string; icon: Component
       onLostPointerCapture={() => release(true)}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {icon}
-      <span>
+      <span class="ar-slot-icon">{icon}</span>
+      <span class="ar-slot-foot">
         <strong>{label}</strong>
         <small>{latched ? tr("open · tap to close", "ouvert · toucher pour couper") : tr("tap: on · hold: talk", "toucher : activer · maintenir : parler")}</small>
       </span>
     </button>
   );
-}
-
-function Status({ r }: { r: ArcRaid }) {
-  const st = r.stats.playerStatus;
-  if (isDown(r))
-    return (
-      <div class="raid-status downed" role="alert">
-        <strong>{tr("Downed", "À terre")}</strong>
-        <Bar label={tr("Bleeding out", "Hémorragie")} value={r.stats.health} kind="bleed" />
-      </div>
-    );
-  if (st === PLAYER.dead || st === PLAYER.defeated)
-    return (
-      <div class="raid-status dead" role="status">
-        <strong>{st === PLAYER.dead ? tr("Dead", "Mort") : tr("Out of the match", "Éliminé")}</strong>
-      </div>
-    );
-  return null;
 }
 
 const HUD = () => [tr("Full HUD", "HUD complet"), tr("Crosshair and prompts", "Viseur et actions"), tr("Crosshair only", "Viseur seul"), tr("Hidden", "Masqué")];
@@ -151,25 +234,31 @@ export const KEY_NAMES: Record<RaidKey, () => string> = {
   emotes: () => tr("Emotes", "Emotes"),
 };
 
-function Waiting({ r, header }: { r: ArcRaid | undefined; header: ComponentChildren }) {
-  const text =
-    !r || r.link === "closed"
-      ? [tr("ARC Raiders is not running", "ARC Raiders n'est pas lancé"), tr("Your health, ammo and keys show up here as soon as you are in a raid.", "Ta santé, tes munitions et tes touches s'affichent ici dès que tu es en raid.")]
-      : r.link === "busy"
-        ? [
-            tr("Another app is using the game link", "Une autre application utilise la liaison du jeu"),
-            tr("The game talks to one app at a time (Embark's Stream Deck plugin, RaidMate…). Close it and this page connects by itself.", "Le jeu ne parle qu'à une application à la fois (plugin Stream Deck d'Embark, RaidMate…). Ferme-la et cette page se connecte toute seule."),
-          ]
-        : [tr("Not in a raid", "Pas en raid"), tr("Deploy and this page fills in by itself.", "Lance un raid et cette page se remplit toute seule.")];
+/** The game's confirmation box: cream card, heavy title, a line of text. */
+function Notice({ title, text }: { title: string; text: string }) {
   return (
-    <div class="raid">
-      {header}
-      <div class="empty raid-wait">
-        <strong>{text[0]}</strong>
-        <span>{text[1]}</span>
+    <div class="ar-center">
+      <div class="ar-notice">
+        <div class="ar-cream">
+          <h2>{title}</h2>
+          <p>{text}</p>
+        </div>
       </div>
     </div>
   );
+}
+
+function Waiting({ r }: { r: ArcRaid | undefined }) {
+  if (!r || r.link === "closed")
+    return <Notice title={tr("ARC Raiders is not running", "ARC Raiders n'est pas lancé")} text={tr("Your health, ammo and keys show up here as soon as you are in a raid.", "Ta santé, tes munitions et tes touches s'affichent ici dès que tu es en raid.")} />;
+  if (r.link === "busy")
+    return (
+      <Notice
+        title={tr("Game link busy", "Liaison occupée")}
+        text={tr("The game talks to one app at a time (Embark's Stream Deck plugin, RaidMate…). Close it and this page connects by itself.", "Le jeu ne parle qu'à une application à la fois (plugin Stream Deck d'Embark, RaidMate…). Ferme-la et cette page se connecte toute seule.")}
+      />
+    );
+  return <Notice title={tr("Not in a raid", "Pas en raid")} text={tr("Deploy and this page fills in by itself.", "Lance un raid et cette page se remplit toute seule.")} />;
 }
 
 /** −/+ of the camera's dial: one notch per tap, then quicker while held. */
@@ -178,13 +267,14 @@ function DialKey({ delta, label }: { delta: number; label: string }) {
   const { toast } = useNav();
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
-  const turn = () => raidDial(delta).catch((err: Error) => {
-    stop();
-    toast(err.message, "error");
-  });
+  const turn = () =>
+    raidDial(delta).catch((err: Error) => {
+      stop();
+      toast(err.message, "error");
+    });
   return (
     <button
-      class="raid-dial"
+      class="ar-slot ar-dial"
       aria-label={label}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -214,146 +304,140 @@ function Camera({ r }: { r: ArcRaid }) {
   const s = r.stats;
   const { toast } = useNav();
   const press = (action: string) => () => raidAction(action, "press").catch((err: Error) => toast(err.message, "error"));
-  const focus = s.cameraFocus === undefined ? "–" : s.cameraFocus >= 65535 ? "∞" : s.cameraFocus >= 100 ? `${(s.cameraFocus / 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} m` : `${s.cameraFocus} cm`;
-  const values = [s.cameraFocal ? `${s.cameraFocal} mm` : "–", focus, s.cameraAperture ? `f/${(s.cameraAperture / 10).toLocaleString(locale(), { maximumFractionDigits: 1 })}` : "–"];
+  const num = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+  const focus = s.cameraFocus === undefined ? "–" : s.cameraFocus >= 65535 ? "∞" : s.cameraFocus >= 100 ? `${num(s.cameraFocus / 100)} m` : `${s.cameraFocus} cm`;
+  const values = [s.cameraFocal ? `${s.cameraFocal} mm` : "–", focus, s.cameraAperture ? `f/${num(s.cameraAperture / 10)}` : "–"];
   const lens = (s.cameraLens ?? 0) - 1; // 0 focal, 1 focus, 2 aperture, −1 none
   return (
-    <section class="raid-card raid-camera">
-      <div class="raid-camera-modes">
+    <section class="ar-panel ar-camera">
+      <h2 class="ar-h">{tr("Camera", "Appareil photo")}</h2>
+      <div class="ar-camera-modes">
         {LENS().map((label, i) => (
-          <div key={i} class={`raid-camera-mode${lens === i ? " on" : ""}`}>
+          <div key={i} class={`ar-camera-mode${lens === i ? " on" : ""}`}>
             <small>{label}</small>
             <strong>{values[i]}</strong>
           </div>
         ))}
       </div>
-      <div class="raid-camera-row">
-        <button class="raid-key" onClick={press("camera-prev")}>
-          <strong>‹ {tr("Setting", "Réglage")}</strong>
+      <div class="ar-camera-row">
+        <button class="ar-slot ar-text" onClick={press("camera-prev")}>
+          ‹ {tr("Setting", "Réglage")}
         </button>
         <DialKey delta={-1} label={tr("Less", "Moins")} />
         <DialKey delta={1} label={tr("More", "Plus")} />
-        <button class="raid-key" onClick={press("camera-next")}>
-          <strong>{tr("Setting", "Réglage")} ›</strong>
+        <button class="ar-slot ar-text" onClick={press("camera-next")}>
+          {tr("Setting", "Réglage")} ›
         </button>
-        <button class={`raid-key${s.cameraAutoFocus === 1 ? " on" : ""}`} aria-pressed={s.cameraAutoFocus === 1} onClick={press("camera-autofocus")}>
-          <strong>{tr("Autofocus", "Autofocus")}</strong>
-          <small>{s.cameraAutoFocus === 1 ? tr("on", "activé") : tr("off", "désactivé")}</small>
+        <button class={`ar-slot ar-text${s.cameraAutoFocus === 1 ? " on" : ""}`} aria-pressed={s.cameraAutoFocus === 1} onClick={press("camera-autofocus")}>
+          {tr("Autofocus", "Autofocus")}
         </button>
       </div>
     </section>
   );
 }
 
-export function RaidView({ header, hidden }: { header: ComponentChildren; hidden: RaidKey[] }) {
+export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints: ComponentChildren; hidden: RaidKey[] }) {
   const r = useRaid();
   const { toast } = useNav();
-  if (!r || !(inRaid(r) || inCamera(r))) return <Waiting r={r} header={header} />;
+  if (!r || !(inRaid(r) || inCamera(r)))
+    return (
+      <div class="ar">
+        {top}
+        <Waiting r={r} />
+        {hints}
+      </div>
+    );
 
   const s = r.stats;
   const press = (action: string) => () => raidAction(action, "press").catch((err: Error) => toast(err.message, "error"));
-  const load = s.encumbrance;
   const emotes = r.emotes.length ? r.emotes : [];
   const ammo = ammoLevel(r);
   const show = (k: RaidKey) => !hidden.includes(k);
 
   const keys = [
-    show("flashlight") && <Key key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} on={s.flashlight === 1} onPress={press("flashlight")} />,
-    show("map") && <Key key="map" icon={<MapIcon />} label={tr("Map", "Carte")} onPress={press("map")} />,
-    show("inventory") && <Key key="inv" icon={<BackpackIcon />} label={tr("Inventory", "Inventaire")} onPress={press("inventory")} />,
-    show("party-talk") && <TalkKey key="party" action="party-talk" icon={<PartyIcon />} label={tr("Party", "Groupe")} cls={voiceClass(s.partyVoice, s.partyOpen)} />,
-    show("proximity-talk") && <TalkKey key="prox" action="proximity-talk" icon={<ProximityIcon />} label={tr("Proximity", "Proximité")} cls={voiceClass(s.proximityVoice, s.proximityOpen)} />,
-    show("hud") && <Key key="hud" icon={<HudIcon />} label="HUD" sub={HUD()[s.hud ?? 0]} onPress={press("hud")} />,
-    show("ping-audience") && <Key key="ping" icon={<PingIcon />} label={tr("Pings", "Pings")} sub={s.pingAudience === 1 ? tr("Everybody", "Tout le monde") : tr("Squad", "Escouade")} onPress={press("ping-audience")} />,
-    show("emote-loudness") && <Key key="loud" icon={<LoudnessIcon />} label={tr("Emotes", "Emotes")} sub={LOUD()[s.emoteLoudness ?? 0]} onPress={press("emote-loudness")} />,
+    show("flashlight") && <Slot key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} sub={s.flashlight === 1 ? tr("On", "Allumée") : tr("Off", "Éteinte")} on={s.flashlight === 1} onPress={press("flashlight")} />,
+    show("map") && <Slot key="map" icon={<MapIcon />} label={tr("Map", "Carte")} onPress={press("map")} />,
+    show("inventory") && <Slot key="inv" icon={<BackpackIcon />} label={tr("Inventory", "Inventaire")} onPress={press("inventory")} />,
+    show("party-talk") && <TalkSlot key="party" action="party-talk" icon={<PartyIcon />} label={tr("Party", "Groupe")} cls={voiceClass(s.partyVoice, s.partyOpen)} />,
+    show("proximity-talk") && <TalkSlot key="prox" action="proximity-talk" icon={<ProximityIcon />} label={tr("Proximity", "Proximité")} cls={voiceClass(s.proximityVoice, s.proximityOpen)} />,
+    show("hud") && <Slot key="hud" icon={<HudIcon />} label="HUD" sub={HUD()[s.hud ?? 0]} onPress={press("hud")} />,
+    show("ping-audience") && <Slot key="ping" icon={<PingIcon />} label={tr("Pings", "Pings")} sub={s.pingAudience === 1 ? tr("Everybody", "Tout le monde") : tr("Squad", "Escouade")} onPress={press("ping-audience")} />,
+    show("emote-loudness") && <Slot key="loud" icon={<LoudnessIcon />} label={tr("Emotes", "Emotes")} sub={LOUD()[s.emoteLoudness ?? 0]} onPress={press("emote-loudness")} />,
   ].filter(Boolean);
   const camera = inCamera(r);
   const withKeys = camera || keys.length > 0;
   const withEmotes = show("emotes") && !camera;
 
   return (
-    <div class={`raid${isDown(r) ? " is-down" : ""}${(s.flashBlindness ?? 0) > 0 ? " blinded" : ""}`}>
-      {header}
-      <div class={`raid-grid${withKeys ? "" : " no-keys"}${withEmotes ? "" : " no-emotes"}`}>
-        <section class="raid-card raid-vitals">
-          <Status r={r} />
-          {!isDown(r) && <Bar label={tr("Health", "Santé")} value={s.health} kind="health" />}
-          <Bar label={tr("Shield", "Bouclier")} value={s.shield} kind="shield" />
-          <Bar label={tr("Stamina", "Endurance")} value={s.stamina} kind="stamina" />
-          <Bar
-            label={tr("Carry load", "Poids porté")}
-            value={load === undefined ? undefined : Math.min(load, 255)}
-            max={100}
-            kind={`load${(load ?? 0) > 100 ? " over" : ""}`}
-            text={load === undefined ? undefined : `${load >= 255 ? "255+" : load}%`}
-          />
-        </section>
+    <div class={`ar${isDown(r) ? " is-down" : ""}${(s.flashBlindness ?? 0) > 0 ? " blinded" : ""}`}>
+      {top}
+      <div class={`ar-raid${withKeys ? "" : " no-keys"}${withEmotes ? "" : " no-emotes"}`}>
+        <Vitals r={r} />
 
-        <section class={`raid-card raid-mid ammo-${ammo}`}>
-          <div class="raid-ammo">
-            <span>{ammo === "empty" ? tr("Reload!", "Recharge !") : ammo === "low" ? tr("Low ammo", "Munitions basses") : tr("Ammo", "Munitions")}</span>
-            <strong>{s.ammo ?? "–"}</strong>
-            <small>/ {s.ammoReserve ?? "–"}</small>
+        <section class={`ar-weapon ammo-${ammo}`}>
+          <div class="ar-weapon-head">
+            <Tag kind="dark">{tr("Ammo", "Munitions")}</Tag>
+            {ammo === "low" && <Tag kind="orange">{tr("Low", "Basses")}</Tag>}
+            {ammo === "empty" && <Tag kind="red">{tr("Reload!", "Recharge !")}</Tag>}
           </div>
+          <strong class="ar-ammo">{pad3(s.ammo)}</strong>
+          <span class="ar-reserve">
+            <i class="ar-rounds" />
+            {pad3(s.ammoReserve)}
+            <small>{tr("in reserve", "en réserve")}</small>
+          </span>
         </section>
 
         {camera ? (
           <Camera r={r} />
         ) : (
           keys.length > 0 && (
-            <section class="raid-card raid-keys" style={{ "--cols": keys.length > 6 ? 4 : Math.ceil(keys.length / 2) }}>
-              {keys}
+            <section class="ar-panel ar-keys" style={{ "--cols": keys.length > 6 ? 4 : Math.ceil(keys.length / 2) }}>
+              <h2 class="ar-h">{tr("Quick use", "Utilisation rapide")}</h2>
+              <div class="ar-slots">{keys}</div>
             </section>
           )
         )}
 
-        {withEmotes && (
-          <section class="raid-card raid-emotes">
-            {Array.from({ length: 8 }, (_, i) => {
-              const e = emotes[i];
-              return (
-                <button key={i} class="raid-emote" disabled={!e} onClick={() => raidEmote(i).catch((err: Error) => toast(err.message, "error"))}>
-                  <small>{i + 1}</small>
-                  {e ? emoteName(e) : tr("Empty", "Vide")}
-                </button>
-              );
-            })}
-          </section>
-        )}
+        {withEmotes && <Wheel emotes={emotes} onPick={(i) => raidEmote(i).catch((err: Error) => toast(err.message, "error"))} />}
       </div>
+      {hints}
     </div>
   );
 }
 
-/** Raid page settings: show the Edge when a match starts, the keys shown. */
+/** Raid page settings, in the game's settings style: rows with ‹ value ›, OUI/NON boxes. */
 export function RaidSettings({ options }: { options: RaidOptions }) {
   const { toast } = useNav();
   const save = (o: Partial<RaidOptions>) => arcRequest("raid-options", o).catch((err: Error) => toast(err.message, "error"));
+  const yes = tr("Yes", "Oui");
+  const no = tr("No", "Non");
+  const flip = () => save({ autoOpen: !options.autoOpen });
   return (
-    <div class="arc-settings">
-      <section>
-        <h2>{tr("When a match starts", "Au début d'un match")}</h2>
-        <p>{tr("Whatever Edge is on screen, the Xeneon shows this one with your raid.", "Quel que soit l'Edge affiché, le Xeneon passe sur celui-ci avec ton raid.")}</p>
-        <div class="arc-chips">
-          <button class={`arc-chip${options.autoOpen ? " on" : ""}`} aria-pressed={options.autoOpen} onClick={() => save({ autoOpen: !options.autoOpen })}>
-            {tr("Show the raid by itself", "Afficher le raid tout seul")}
-          </button>
-        </div>
-      </section>
-      <section>
-        <h2>{tr("Keys shown", "Touches affichées")}</h2>
-        <p>{tr("Hide what you don't use: the other keys get bigger.", "Masque ce qui ne te sert pas : les autres touches s'agrandissent.")}</p>
-        <div class="arc-chips">
+    <div class="ar-scroll">
+      <Section title={tr("Match start", "Début de match")}>
+        <Row label={tr("Show the raid by itself, whatever Edge is on screen", "Afficher le raid tout seul, quel que soit l'Edge affiché")} value={options.autoOpen ? yes : no} onPrev={flip} onNext={flip} />
+      </Section>
+      <Section title={tr("Keys shown", "Touches affichées")}>
+        <p class="ar-note">{tr("Hide what you don't use: the other keys get bigger.", "Masque ce qui ne te sert pas : les autres touches s'agrandissent.")}</p>
+        <div class="ar-opt-list">
           {RAID_KEYS.map((k) => {
             const on = !options.hidden.includes(k);
+            const set = (v: boolean) => v !== on && save({ hidden: v ? options.hidden.filter((h) => h !== k) : [...options.hidden, k] });
             return (
-              <button key={k} class={`arc-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => save({ hidden: on ? [...options.hidden, k] : options.hidden.filter((h) => h !== k) })}>
-                {KEY_NAMES[k]()}
-              </button>
+              <div key={k} class="ar-opt-line">
+                <span>{KEY_NAMES[k]()}</span>
+                <Opt on={on} onPress={() => set(true)}>
+                  {yes}
+                </Opt>
+                <Opt on={!on} onPress={() => set(false)}>
+                  {no}
+                </Opt>
+              </div>
             );
           })}
         </div>
-      </section>
+      </Section>
     </div>
   );
 }

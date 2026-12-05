@@ -5,8 +5,9 @@ import { useEffect } from "preact/hooks";
 import { ammoLevel, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import type { ArcRaid } from "./types.ts";
+import { pad3 } from "./ui.tsx";
 
-/** During a match, while another Edge is on screen: health, shield and ammo; red while downed. */
+/** During a match, while another Edge is on screen: like the game's HUD, shield and health bars, the ammo card. */
 function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
   const s = r.stats;
   const down = isDown(r);
@@ -15,12 +16,12 @@ function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
     <div class={`arc-isl raid-isl${down ? " downed" : ""}`} role={down ? "alert" : "status"}>
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="raid-isl-bars">
-          <strong>{down ? tr("Downed", "À terre") : `${s.health ?? "–"} ${tr("HP", "PV")}`}</strong>
-          <span class="raid-isl-track health">
-            <span style={{ width: pct(s.health) }} />
-          </span>
+          <strong>{down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${s.health ?? "–"}`}</strong>
           <span class="raid-isl-track shield">
             <span style={{ width: pct(s.shield) }} />
+          </span>
+          <span class="raid-isl-track health">
+            <span style={{ width: pct(s.health) }} />
           </span>
         </span>
         {(s.partyOpen === 1 || s.proximityOpen === 1) && (
@@ -29,9 +30,9 @@ function RaidPill({ r, onOpen }: { r: ArcRaid; onOpen(): void }) {
             {s.proximityOpen === 1 && <ProximityIcon />}
           </span>
         )}
-        <span class="raid-isl-ammo">
-          <strong class={`ammo-${ammoLevel(r)}`}>{s.ammo ?? "–"}</strong>
-          <small>/ {s.ammoReserve ?? "–"}</small>
+        <span class={`raid-isl-ammo ammo-${ammoLevel(r)}`}>
+          <strong>{pad3(s.ammo)}</strong>
+          <small>{pad3(s.ammoReserve)}</small>
         </span>
       </button>
     </div>
