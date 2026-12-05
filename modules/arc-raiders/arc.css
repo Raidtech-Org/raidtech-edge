@@ -1456,9 +1456,8 @@
   flex: none;
 }
 .ar-avatar svg {
-  width: 72%;
-  height: 72%;
-  margin-top: 18%;
+  width: 100%;
+  height: 100%;
 }
 .ar-id-text {
   display: flex;
@@ -1505,121 +1504,128 @@
   display: contents;
 }
 
-/* Quick use: menu rows, icon then label, the state on the right (a switch for what turns on and off). */
-.ar-keys .ar-slots {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+/* The camera takes the keys' place: same window. */
+.ar-camera {
+  border: 0;
+  border-radius: 12px;
+  background: rgb(19 25 40 / 0.82);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 18px 40px rgb(0 0 0 / 0.35);
+  padding: clamp(12px, 2.4cqmin, 20px);
 }
-.ar-keys .ar-slot {
-  flex-direction: row;
-  align-items: center;
-  gap: clamp(10px, 2cqmin, 16px);
-  padding: 0 clamp(12px, 2.2cqmin, 18px);
-  border: 1px solid rgb(214 222 240 / 0.32);
-  border-radius: 5px;
-  background: rgb(8 11 20 / 0.35);
-  text-align: left;
+
+/* ---------- slots like the game's inventory grid ---------- */
+
+/* Dark see-through square, rounded corners, a thin grey outline; icon in the middle, name under it. */
+.ar-keys .ar-slot,
+.ar-camera .ar-slot,
+.ar-camera-mode {
+  border: 1px solid rgb(200 206 218 / 0.42);
+  border-radius: 9px;
+  background: rgb(14 18 30 / 0.38);
+  overflow: visible;
+  isolation: isolate;
 }
 .ar-keys .ar-slot-icon {
-  flex: none;
-  color: #c9cfdb;
-}
-.ar-keys .ar-slot-icon svg {
-  width: clamp(24px, 5cqmin, 34px);
-  height: clamp(24px, 5cqmin, 34px);
+  color: #dfe3ea;
 }
 .ar-keys .ar-slot-foot {
-  flex: 1;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  padding: 0;
   background: none;
+  padding: 0 8px clamp(8px, 1.8cqmin, 14px);
 }
 .ar-keys .ar-slot-foot strong {
-  font-size: clamp(13px, 2.7cqmin, 18px);
-  font-weight: 600;
-}
-.ar-keys .ar-slot-foot small {
-  color: #fff;
-  font-size: clamp(12px, 2.5cqmin, 17px);
   font-weight: 700;
-  text-transform: uppercase;
 }
-.ar-keys .ar-slot.on {
-  background: rgb(255 255 255 / 0.08);
-  border-color: #fff;
+.ar-keys .ar-slot::before {
+  display: none;
+}
+/* Pressed, held or on: a thicker white outline with a purple and cyan sheen running round it, as on hover in game. */
+@property --ar-ang {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.ar-keys .ar-slot::after,
+.ar-camera .ar-slot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  border-radius: 10px;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--ar-ang),
+    #f4f1ea 0deg 200deg,
+    #1c2030 225deg,
+    #8b2cf0 250deg,
+    #b03af5 268deg,
+    #39c6f2 292deg,
+    #f4f1ea 320deg 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  animation: ar-sheen 2.6s linear infinite;
+}
+@keyframes ar-sheen {
+  to {
+    --ar-ang: 360deg;
+  }
+}
+.ar-keys .ar-slot:active:not(:disabled),
+.ar-camera .ar-slot:active:not(:disabled) {
+  transform: none;
+  border-color: transparent;
+  box-shadow: none;
+  background: rgb(40 46 62 / 0.55);
+}
+.ar-keys .ar-slot:active:not(:disabled)::after,
+.ar-camera .ar-slot:active:not(:disabled)::after,
+.ar-keys .ar-slot.on::after,
+.ar-camera .ar-slot.on::after,
+.ar-keys .ar-slot.latched::after,
+.ar-keys .ar-slot.open::after,
+.ar-keys .ar-slot.talking::after {
+  opacity: 1;
+}
+/* On: no more cream, the sheen says it. */
+.ar-keys .ar-slot.on,
+.ar-camera .ar-slot.on,
+.ar-keys .ar-slot.latched,
+.ar-keys .ar-slot.open {
+  border-color: transparent;
+  background: rgb(40 46 62 / 0.55);
   color: var(--ar-text);
-}
-.ar-keys .ar-slot.on .ar-slot-icon {
-  color: var(--ar-yellow);
 }
 .ar-keys .ar-slot.on .ar-slot-foot {
   background: none;
 }
 .ar-keys .ar-slot.on .ar-slot-foot small {
-  color: #fff;
+  color: var(--ar-muted);
 }
-.ar-keys .ar-slot::before {
-  display: none;
+.ar-keys .ar-slot.on .ar-slot-icon {
+  color: var(--ar-yellow);
 }
-.ar-keys .ar-slot.talking {
-  background: rgb(43 212 108 / 0.14);
-}
-.ar-keys .ar-slot.latched .ar-slot-foot small,
-.ar-keys .ar-slot.talking .ar-slot-foot small {
+.ar-keys .ar-slot.latched .ar-slot-icon,
+.ar-keys .ar-slot.talking .ar-slot-icon,
+.ar-keys .ar-slot.latched .ar-slot-foot small {
   color: var(--ar-green);
 }
-/* The menu's switch: light track, dark knob with a cross; on, yellow with a check on the right. */
-.ar-switch {
-  position: relative;
-  flex: none;
-  width: clamp(46px, 9cqmin, 58px);
-  height: clamp(26px, 5cqmin, 32px);
-  border-radius: 999px;
-  background: #c9cdd4;
-  transition: background 0.15s;
+.ar-keys .ar-slot.talking {
+  border-color: transparent;
+  background: rgb(43 212 108 / 0.14);
+  box-shadow: none;
 }
-.ar-switch::before {
-  content: "×";
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #2b303b;
-  color: #fff;
-  font-size: 0.95em;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 1;
-  transition: transform 0.15s;
+/* Camera values: the selected setting outlined in white. */
+.ar-camera-mode.on {
+  border: 2px solid #f4f1ea;
+  background: rgb(40 46 62 / 0.55);
+  color: var(--ar-text);
 }
-.ar-switch.on {
-  background: var(--ar-yellow);
-}
-.ar-switch.on::before {
-  content: "✓";
-  transform: translateX(calc(clamp(46px, 9cqmin, 58px) - clamp(26px, 5cqmin, 32px)));
-}
-.ar-slot.latched .ar-switch.on {
-  background: var(--ar-green);
-}
-/* Voice rows: the hint under the name, the switch says open or not. */
-.ar-keys .ar-slot.talk .ar-slot-foot {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-}
-.ar-keys .ar-slot.talk .ar-slot-foot small {
-  max-width: 100%;
+.ar-camera-mode.on small {
   color: var(--ar-muted);
-  font-size: clamp(11px, 2.2cqmin, 14px);
-  font-weight: 600;
-  text-transform: none;
 }

@@ -76,9 +76,10 @@ function Vitals({ r }: { r: ArcRaid }) {
     <section class={`ar-panel ar-vitals${down ? " down" : ""}${out ? " out" : ""}`}>
       <div class="ar-id" role={down ? "alert" : undefined}>
         <span class="ar-avatar">
+          {/* Default avatar of our own: dark disc, thin ring, a white R. */}
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="9" r="4" fill="currentColor" />
-            <path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="currentColor" />
+            <circle cx="12" cy="12" r="11.2" fill="#0c0f18" stroke="rgb(255 255 255 / 0.35)" stroke-width="0.6" />
+            <path d="M9 17.6V6.6h3.9a3.2 3.2 0 0 1 0 6.4H9M12.4 13l3.6 4.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" />
           </svg>
         </span>
         <span class="ar-id-text">
@@ -185,7 +186,6 @@ function Slot({ icon, label, sub, on, toggle, cls = "", onPress }: { icon: Compo
         <strong>{label}</strong>
         {sub && <small>{sub}</small>}
       </span>
-      {toggle && <i class={`ar-switch${on ? " on" : ""}`} aria-hidden="true" />}
     </button>
   );
 }
@@ -236,7 +236,6 @@ function TalkSlot({ action, icon, label, cls }: { action: string; icon: Componen
         <strong>{label}</strong>
         <small>{latched ? tr("Open", "Ouvert") : tr("Hold to talk", "Maintenir pour parler")}</small>
       </span>
-      <i class={`ar-switch${latched ? " on" : ""}`} aria-hidden="true" />
     </button>
   );
 }
@@ -378,7 +377,7 @@ export function RaidView({ top, hints, hidden }: { top: ComponentChildren; hints
   const show = (k: RaidKey) => !hidden.includes(k);
 
   const keys = [
-    show("flashlight") && <Slot key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} sub={s.flashlight === 1 ? tr("On", "Oui") : tr("Off", "Non")} on={s.flashlight === 1} toggle onPress={press("flashlight")} />,
+    show("flashlight") && <Slot key="fl" icon={<FlashlightIcon on={s.flashlight === 1} />} label={tr("Flashlight", "Lampe")} sub={s.flashlight === 1 ? tr("On", "Allumée") : tr("Off", "Éteinte")} on={s.flashlight === 1} onPress={press("flashlight")} />,
     show("map") && <Slot key="map" icon={<MapIcon />} label={tr("Map", "Carte")} onPress={press("map")} />,
     show("inventory") && <Slot key="inv" icon={<BackpackIcon />} label={tr("Inventory", "Inventaire")} onPress={press("inventory")} />,
     show("party-talk") && <TalkSlot key="party" action="party-talk" icon={<PartyIcon />} label={tr("Party", "Groupe")} cls={voiceClass(s.partyVoice, s.partyOpen)} />,
