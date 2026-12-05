@@ -324,7 +324,7 @@ function submittedOf(v: unknown, projectOf: (s: string) => string, itemOf: (s: s
 }
 
 /** When the account was last synced from the game (ms): the latest `syncedAt` among the sections that give one. */
-function syncedOf(raw: UserRaw): number | undefined {
+export function syncedOf(raw: UserRaw): number | undefined {
   let best: number | undefined;
   const see = (v: unknown) => {
     const t = typeof v === "string" ? time(v) : undefined; // ISO only: a bare number could be anything

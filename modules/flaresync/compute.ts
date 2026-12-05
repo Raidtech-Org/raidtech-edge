@@ -90,7 +90,8 @@ export function verdicts(pub: PublicData, user: UserData, needs: { needed: Neede
     for (const [mat, n] of Object.entries(it.recyclesInto ?? {})) materials += n * (pub.items.get(mat)?.value ?? 0);
     const need = required.get(id);
     const kind: Verdict["kind"] = need !== undefined ? "keep" : it.value >= materials ? "sell" : "recycle";
-    const v: Verdict = { ...ref(pub, id), kind, qty: q, sell: it.value, materials, stackValue: q * it.value };
+    // A stack is worth what its verdict gets for it: recycling yields its materials, the rest its sell price.
+    const v: Verdict = { ...ref(pub, id), kind, qty: q, sell: it.value, materials, stackValue: q * (kind === "recycle" ? materials : it.value) };
     if (need !== undefined && q > need) v.spare = q - need;
     out.push(v);
   }

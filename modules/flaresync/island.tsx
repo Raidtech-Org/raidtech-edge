@@ -1,7 +1,9 @@
 // FlareSync's island: when a refresh brings progress (quest step, quest ready, workshop level, new raid), a short
-// pill for 6 s each, wherever the user is on the Edge (RaiderFlare's own raid island always wins over it).
+// pill for 6 s each, wherever the user is on the Edge (RaiderFlare's own raid island always wins over it). The 6 s only
+// run while this island is on screen: a pop-up nobody can see waits for it.
+import { useEffect } from "preact/hooks";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
-import { currentPopup, dropPopup, mapName, txt, useFlare, useLite } from "./store.ts";
+import { currentPopup, dropPopup, mapName, txt, useFlare, useLite, watchPopups } from "./store.ts";
 import type { FlarePopup } from "./types.ts";
 
 /** A raid pop-up names its map in the Edge's language ("the-spaceport" → "Port spatial"); others use the hub's text. */
@@ -36,6 +38,7 @@ export function FlareIsland({ onOpen }: { onOpen(): void }) {
   useLang();
   useFlare(); // re-renders when the pop-up changes
   const lite = useLite();
+  useEffect(() => watchPopups(), []);
   const p = currentPopup();
   if (!p) return null;
   return (

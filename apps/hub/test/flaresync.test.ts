@@ -8,7 +8,8 @@ import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.t
 import { itemRef, neededItems, popupsBetween, rarityRank, sortNeeded, verdicts } from "../../../modules/flaresync/compute.ts";
 import createFlareSyncModule from "../../../modules/flaresync/hub.ts";
 import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
-import type { FlareState, NeededItem, NeedReason, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
+import { createPopupQueue } from "../../../modules/flaresync/popupQueue.ts";
+import type { FlarePopup, FlareState, NeededItem, NeedReason, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
 import type { ModuleContext } from "../src/module.ts";
 import { silentLogger } from "../src/log.ts";
 
@@ -112,6 +113,17 @@ test("verdicts: recycle when materials beat value", () => {
   const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "scrap")!;
   assert.equal(v.kind, "recycle");
   assert.equal(v.materials, 400);
+});
+
+test("verdicts: a recycle stack is worth what recycling yields, a sell or keep stack its sell price", () => {
+  const p = pub();
+  const u = user({ stash: [{ itemId: "scrap", qty: 3 }, { itemId: "gem", qty: 2 }, { itemId: "fabric", qty: 4 }], loadout: [] });
+  const out = verdicts(p, u, neededItems(p, u));
+  const scrap = out.find((x) => x.id === "scrap")!;
+  assert.equal(scrap.kind, "recycle");
+  assert.equal(scrap.stackValue, 3 * 400); // 3 × materials, not 3 × 100
+  assert.equal(out.find((x) => x.id === "gem")!.stackValue, 2 * 5500);
+  assert.equal(out.find((x) => x.id === "fabric")!.stackValue, 4 * 50); // keep: its sell price
 });
 
 test("verdicts: a tie between value and materials is sell", () => {
@@ -807,6 +819,7 @@ test("hub: real user shapes → syncedAt, raids by roundEndedAt, a new round fou
   assert.equal(s.raidSummary!.profit, 5000);
   assert.deepEqual(s.raidSummary!.perMap, { "the-spaceport": 1, "pendola-pass": 1 });
   assert.equal(s.counters!.stash, 2, "the overflow is not a stash slot");
+  assert.equal(s.counters!.stashValue, (4 + 6) * 50 + 5500, "the overflow is in the stash's value");
   // After a match: the rounds alone until a new one shows, by the round's `id`.
   await h.mod.handle("match-ended", null);
   const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);
@@ -814,11 +827,23 @@ test("hub: real user shapes → syncedAt, raids by roundEndedAt, a new round fou
   retries[0]!.fn();
   await h.mod.idle();
   assert.equal((await st(h)).raids[0]!.id, "rid-2", "same rounds: nothing new");
+  // Same rounds, but ArcTracker synced again since: the freshness moves without a full refresh.
+  const resynced = "2026-12-05T11:45:00.000Z";
+  arc.routes.set("/api/v2/user/rounds", () => env({ ...structuredClone(REAL_USER.rounds), rounds: REAL_USER.rounds.rounds.map((r) => ({ ...r, syncedAt: resynced })) }));
+  const users = userCalls(arc).length;
+  const sent = h.events.length;
+  h.clock.t += 60_000;
+  retries[1]!.fn();
+  await h.mod.idle();
+  assert.equal(userCalls(arc).length, users + 1, "rounds only");
+  assert.equal((await st(h)).syncedAt, Date.parse(resynced));
+  assert.equal(h.events.length, sent + 1, "one broadcast for the new sync time");
+  assert.equal(h.events.at(-1)!.payload.syncedAt, Date.parse(resynced));
   const newer = { ...REAL_USER.rounds.rounds[0]!, id: "rid-3", roundId: "round-3", roundEndedAt: "2026-12-05T11:30:00.000Z", map: "stella-montis", mapName: "Stella Montis" };
   const limit = (u: URL) => Number(u.searchParams.get("limit") ?? 50);
   arc.routes.set("/api/v2/user/rounds", (u) => env({ rounds: [newer, ...REAL_USER.rounds.rounds].slice(0, limit(u)), pagination: { total: 3, limit: limit(u), offset: 0 } }));
   h.clock.t += 60_000;
-  retries[1]!.fn();
+  retries[2]!.fn();
   await h.mod.idle();
   const next = await st(h);
   assert.equal(next.raids[0]!.id, "rid-3");
@@ -928,4 +953,75 @@ test("hub: a long 429 → no tick loop, no broadcasts until X-RateLimit-Reset", 
   h.clock.t += 25 * 60_000;
   await noTickLoop(h, 10 * 60_000);
   await h.mod.stop?.();
+});
+// ---- the island's pop-up queue ----
+
+function fakePopupTimers() {
+  const clock = { t: 0 };
+  const live: { fn: () => void; at: number; cleared: boolean }[] = [];
+  const timers = {
+    now: () => clock.t,
+    set: (fn: () => void, ms: number) => { const h = { fn, at: clock.t + ms, cleared: false }; live.push(h); return h; },
+    clear: (h: unknown) => { (h as { cleared: boolean }).cleared = true; },
+  };
+  /** Moves the clock, firing what falls due on the way. */
+  const advance = (ms: number) => {
+    const end = clock.t + ms;
+    for (;;) {
+      const next = live.filter((h) => !h.cleared && h.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      clock.t = next.at;
+      next.cleared = true;
+      next.fn();
+    }
+    clock.t = end;
+  };
+  const running = () => live.filter((h) => !h.cleared).length;
+  return { timers, advance, running };
+}
+
+const pop = (key: string): FlarePopup => ({ key, kind: "quest-step", text: { en: key } });
+
+test("popup queue: no island on screen → the pop-up waits, its 6 s run only while one shows it", () => {
+  const { timers, advance, running } = fakePopupTimers();
+  let changes = 0;
+  const q = createPopupQueue({ ms: 6000, max: 4, timers, onChange: () => changes++ });
+  q.add([pop("a")]);
+  assert.equal(q.current()?.key, "a");
+  assert.equal(running(), 0, "no island: no timer");
+  advance(60_000);
+  assert.equal(q.current()?.key, "a", "still waiting for an island");
+  const unwatch = q.watch();
+  advance(4000);
+  assert.equal(q.current()?.key, "a");
+  unwatch(); // the island goes (RaiderFlare's raid pill wins, say) with 2 s left
+  assert.equal(running(), 0);
+  advance(60_000);
+  assert.equal(q.current()?.key, "a");
+  q.watch();
+  advance(1999);
+  assert.equal(q.current()?.key, "a");
+  advance(1);
+  assert.equal(q.current(), undefined, "shown 6 s in all");
+  assert.ok(changes >= 2);
+});
+
+test("popup queue: newest first, at most 4 waiting, the next follows; drop closes at once; two islands count once each", () => {
+  const { timers, advance } = fakePopupTimers();
+  const q = createPopupQueue({ ms: 6000, max: 4, timers, onChange: () => {} });
+  const a = q.watch();
+  const b = q.watch();
+  q.add(["1", "2", "3", "4", "5", "6"].map(pop));
+  assert.equal(q.current()?.key, "6");
+  advance(6000);
+  assert.equal(q.current()?.key, "5");
+  q.drop();
+  assert.equal(q.current()?.key, "4");
+  a();
+  a(); // twice: counted once
+  advance(6000);
+  assert.equal(q.current()?.key, "3", "island b still shows it");
+  b();
+  advance(60_000);
+  assert.equal(q.current()?.key, "3", "no island left: it waits");
 });

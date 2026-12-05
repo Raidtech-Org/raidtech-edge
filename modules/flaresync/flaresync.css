@@ -1163,3 +1163,59 @@ html.lite .fs-img {
   font-size: clamp(13px, 2.6cqmin, 17px);
   font-weight: 700;
 }
+
+/* In RaiderFlare's top bar (while RaiderFlare is on screen): a slim pill as tall as a tab's text, not a full island.
+   The bar is clamp(52px, 10cqh, 72px) high and its tabs 48-66 px: the pill stays well inside both. */
+.ar-top .fs-isl {
+  --isl-h: clamp(36px, 7cqh, 46px);
+  padding: 3px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 2px color-mix(in srgb, var(--fs-amber) 70%, transparent);
+  animation-name: fs-isl-fade;
+  animation-duration: 0.3s;
+}
+@keyframes fs-isl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ar-top .fs-isl-main {
+  gap: 8px;
+  padding-right: 12px;
+}
+.ar-top .fs-isl-icon {
+  width: calc(var(--isl-h) - 6px);
+  height: calc(var(--isl-h) - 6px);
+}
+.ar-top .fs-isl-text {
+  max-width: 26vw;
+  line-height: 1.1;
+}
+.ar-top .fs-isl-text small {
+  font-size: clamp(9px, 1.6cqmin, 11px);
+}
+.ar-top .fs-isl-text strong {
+  font-size: clamp(12px, 2.1cqmin, 14px);
+}
+
+/* No data because FlareSync's hub side is not running or does not answer. */
+.fs-down {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 60ch;
+  padding: clamp(14px, 2.6cqmin, 24px);
+  border: 1px solid color-mix(in srgb, var(--fs-red) 55%, transparent);
+  border-radius: var(--fs-r);
+  background: color-mix(in srgb, var(--fs-red) 10%, var(--fs-card));
+  text-align: center;
+  line-height: 1.4;
+}
+.fs-down strong {
+  font-family: var(--fs-head);
+  font-size: clamp(18px, 3.6cqmin, 26px);
+  text-transform: uppercase;
+}
+.fs-down p {
+  color: var(--fs-soft);
+}

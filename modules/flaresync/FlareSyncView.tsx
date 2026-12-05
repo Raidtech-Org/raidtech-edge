@@ -12,7 +12,7 @@ import { Quests } from "./pages/Quests.tsx";
 import { Raids } from "./pages/Raids.tsx";
 import { SellRecycle } from "./pages/SellRecycle.tsx";
 import { SetupPage } from "./SetupPage.tsx";
-import { clock, fetchedLabel, flareRequest, loadFlare, syncedLabel, useFlare } from "./store.ts";
+import { clock, fetchedLabel, flareProblem, flareRequest, loadFlare, retryFlare, syncedLabel, useFlare } from "./store.ts";
 import type { FlareState } from "./types.ts";
 import "./flaresync.css";
 
@@ -112,15 +112,47 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
       .finally(() => setBusy(false));
   };
 
-  if (!s)
+  if (!s) {
+    const problem = flareProblem();
+    if (!problem)
+      return (
+        <Frame right={<span class="ar-updated">FlareSync</span>}>
+          <div class="fs fs-center">
+            <p class="fs-soft">{tr("Waiting for the hub…", "En attente du hub…")}</p>
+            <p class="fs-credit">{credit()}</p>
+          </div>
+        </Frame>
+      );
+    const hints: AddonHint[] = [{ icon: <RefreshIcon />, label: tr("Try again", "Réessayer"), onPress: retryFlare }];
     return (
-      <Frame right={<span class="ar-updated">FlareSync</span>}>
+      <Frame hints={hints} right={<span class="ar-updated error">{tr("FlareSync is not running", "FlareSync ne tourne pas")}</span>}>
         <div class="fs fs-center">
-          <p class="fs-soft">{tr("Waiting for the hub…", "En attente du hub…")}</p>
+          <div class="fs-down" role="alert">
+            <strong>
+              {problem === "not-running"
+                ? tr("FlareSync is not running on the PC", "FlareSync ne tourne pas sur le PC")
+                : tr("FlareSync on the PC does not answer", "FlareSync sur le PC ne répond pas")}
+            </strong>
+            <p>
+              {problem === "not-running"
+                ? tr(
+                    "Raidtech Edge Hub could not start it. Its log says why; restarting the hub, or updating FlareSync in the Store, usually fixes it.",
+                    "Raidtech Edge Hub n'a pas pu le démarrer. Son journal dit pourquoi ; redémarrer le hub, ou mettre à jour FlareSync dans le Store, règle en général le problème.",
+                  )
+                : tr(
+                    "The hub is running but FlareSync did not reply. Try again in a moment; if it lasts, restart Raidtech Edge Hub.",
+                    "Le hub tourne mais FlareSync n'a pas répondu. Réessaie dans un instant ; si ça dure, redémarre Raidtech Edge Hub.",
+                  )}
+            </p>
+            <button class="fs-cta" onClick={retryFlare}>
+              {tr("Try again", "Réessayer")}
+            </button>
+          </div>
           <p class="fs-credit">{credit()}</p>
         </div>
       </Frame>
     );
+  }
 
   if (s.setup !== "ok") {
     // "Enter my keys" is the page's own button; the hints only offer to check the keys again.

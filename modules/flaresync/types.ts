@@ -14,7 +14,10 @@ export interface ItemRef { id: string; name: Text; rarity?: string; img?: string
  */
 export interface NeedReason { kind: "quest" | "workshop" | "project"; label: Text; qty: number; step: number }
 export interface NeededItem extends ItemRef { need: number; have: number; reasons: NeedReason[] }
-/** `spare` (keep only): how many the stash holds beyond every remaining need, which can go. */
+/**
+ * `spare` (keep only): how many the stash holds beyond every remaining need, which can go. `stackValue`: qty × what the
+ * verdict gets for one (materials for recycle, the sell price otherwise).
+ */
 export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qty: number; sell: number; materials: number; stackValue: number; spare?: number }
 export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; steps: { text: Text; done: boolean }[]; rewards: (ItemRef & { qty: number })[] }
 /** `map`: the API's slug ("the-spaceport"); `mapLabel`: its display name when it gives one ("Spaceport"). */

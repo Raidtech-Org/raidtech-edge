@@ -83,7 +83,7 @@ export function SellRecycle({ s }: { s: FlareState }) {
                 {has(v.stackValue) && v.stackValue > 0 && (
                   <span class="fs-stack">
                     <strong>{num(v.stackValue)}</strong>
-                    <small>{v.qty > 1 ? `${num(v.qty)} × ${num(v.sell)}` : tr("stack", "pile")}</small>
+                    <small>{v.qty > 1 ? `${num(v.qty)} × ${num(v.kind === "recycle" ? v.materials : v.sell)}` : tr("stack", "pile")}</small>
                   </span>
                 )}
               </li>

@@ -6,6 +6,7 @@ import { HUB_HTTP, hub } from "../../apps/widget/src/hub.ts";
 import { getLang, locale, tr } from "../../apps/widget/src/i18n.ts";
 // Only constants and types from RaiderFlare: its store keeps its own state and must not be bundled a second time.
 import { ARC_ID, type ArcRaid } from "../arc-raiders/types.ts";
+import { createPopupQueue } from "./popupQueue.ts";
 import { FLARE_ID, type FlarePopup, type FlareState, type Text } from "./types.ts";
 
 // ---------- state ----------
@@ -14,17 +15,48 @@ let state: FlareState | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((cb) => cb());
 
+/**
+ * Why there is no state while the hub is online: FlareSync's hub side is not running (it failed to start, or is not
+ * installed on this hub), or it did not answer. Undefined while waiting for a first answer.
+ */
+export type FlareProblem = "not-running" | "no-answer";
+let problem: FlareProblem | undefined;
+
 function set(s: FlareState | null | undefined) {
   if (!s || typeof s !== "object") return;
   state = s;
+  problem = undefined;
   takePopups(s);
+  emit();
+}
+
+function setProblem(p: FlareProblem | undefined) {
+  if (problem === p) return;
+  problem = p;
   emit();
 }
 
 /** Asks the hub for the state (the hub also refreshes by itself when the data is older than 2 minutes). */
 export function loadFlare() {
   if (hub.status !== "online") return;
-  hub.request<FlareState>(FLARE_ID, "state").then(set, () => {});
+  // The hub drops a module that failed to start from its list: no use asking it.
+  if (!hub.hasModule(FLARE_ID)) {
+    if (!state) setProblem("not-running");
+    return;
+  }
+  hub.request<FlareState>(FLARE_ID, "state").then(set, (err: unknown) => {
+    console.warn("FlareSync: no state from the hub:", err);
+    if (!state) setProblem(hub.hasModule(FLARE_ID) ? "no-answer" : "not-running");
+  });
+}
+
+/** The reason the tab has no data, if it is known (see FlareProblem). */
+export const flareProblem = () => (state ? undefined : problem);
+
+/** "Try again" on the error: back to waiting, then one more request. */
+export function retryFlare() {
+  setProblem(undefined);
+  loadFlare();
 }
 
 /** Sends an action to FlareSync's hub side; a returned state is applied at once. Rejects with the hub's message. */
@@ -68,44 +100,32 @@ const FRESH_MS = 2 * 60_000;
 const MAX_QUEUE = 4;
 
 const seen = new Set<string>();
-let queue: FlarePopup[] = [];
-let shown: FlarePopup | undefined;
-let timer: number | undefined;
+const popups = createPopupQueue({
+  ms: POPUP_MS,
+  max: MAX_QUEUE,
+  timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (h) => window.clearTimeout(h as number), now: () => Date.now() },
+  onChange: emit,
+});
 
 function takePopups(s: FlareState) {
   const fresh = !!s.fetchedAt && Date.now() - s.fetchedAt < FRESH_MS;
+  const next: FlarePopup[] = [];
   for (const p of s.popups ?? []) {
     if (seen.has(p.key)) continue;
     seen.add(p.key);
-    if (fresh) queue.push(p);
+    if (fresh) next.push(p);
   }
-  queue = queue.slice(-MAX_QUEUE);
-  pump();
-}
-
-function pump() {
-  if (shown || !queue.length) return;
-  shown = queue.pop(); // newest first
-  timer = window.setTimeout(() => {
-    shown = undefined;
-    timer = undefined;
-    emit();
-    pump();
-  }, POPUP_MS);
-  emit();
+  popups.add(next);
 }
 
 /** The pop-up to show now, if any. */
-export const currentPopup = () => shown;
+export const currentPopup = () => popups.current();
 
 /** Closes the pop-up shown (the next one, if any, follows). */
-export function dropPopup() {
-  if (timer !== undefined) window.clearTimeout(timer);
-  shown = undefined;
-  timer = undefined;
-  emit();
-  pump();
-}
+export const dropPopup = () => popups.drop();
+
+/** An island that can show pop-ups is on screen: their time runs only then (call the result when it goes). */
+export const watchPopups = () => popups.watch();
 
 // ---------- start (view.js load) ----------
 
@@ -120,6 +140,7 @@ export function startFlare() {
     else {
       inMatch = false; // no end of match from a lost connection
       state = undefined;
+      problem = undefined;
       emit();
     }
   });

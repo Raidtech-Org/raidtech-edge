@@ -15,7 +15,7 @@ import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
 import { neededItems, popupsBetween, verdicts, itemRef } from "./compute.ts";
-import { fromCache, imageUrl, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
+import { fromCache, imageUrl, syncedOf, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
 import { FLARE_ID, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type StationRow, type Text } from "./types.ts";
 
 const MIN = 60_000;
@@ -168,7 +168,9 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
   const perMap: Record<string, number> = {};
   for (const r of raids) perMap[r.map] = (perMap[r.map] ?? 0) + 1;
 
-  const stashValue = user.stash.reduce((n, e) => n + e.qty * (pub.items.get(e.itemId)?.value ?? 0), 0);
+  // Stash slots and the overflow past them, priced like the Sell page (what Needed and verdicts count as owned,
+  // the loadout aside). ArcTracker's own stash `value` leaves the overflow out, so it is not used.
+  const stashValue = [...user.stash, ...(user.overflow ?? [])].reduce((n, e) => n + e.qty * (pub.items.get(e.itemId)?.value ?? 0), 0);
   const state: FlareState = {
     setup: "ok", fetchedAt: now,
     counters: {
@@ -382,10 +384,12 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   async function checkRound() {
     if (stopped || !keys || inflight || blockedUntil(1)) return;
     let ids: string[];
+    let synced: number | undefined;
     try {
       const r = await api.getUser("/api/v2/user/rounds?limit=1");
       const rounds = toRounds(r?.data ?? null, pub ?? { items: new Map(), quests: [], hideout: [], projects: [] });
       ids = rounds.map((x) => x.id);
+      synced = syncedOf({ rounds: r?.data ?? null });
     } catch (err) {
       ctx.log.warn(`after the match: ${errText(err)}`);
       if (err instanceof ApiError && err.kind !== "unreachable" && err.kind !== "http") cancelMatch();
@@ -394,6 +398,12 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     if (ids.length && !ids.includes(matchRound ?? "\0")) {
       cancelMatch();
       await refresh();
+      return;
+    }
+    // No new round yet, but ArcTracker may have synced since: the freshness label moves with it.
+    if (synced !== undefined && state.setup === "ok" && !inflight && synced > (state.syncedAt ?? -Infinity)) {
+      state = { ...state, syncedAt: synced, popups: [] };
+      push();
     }
   }
 
@@ -438,7 +448,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.0.0" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.0.1" },
 
     start(context) {
       ctx = context;
