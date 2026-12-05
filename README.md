@@ -78,8 +78,9 @@ Each Edge has its own page:
 |---|---|---|
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
+| **EdgePlay** | Steam and Epic games | Pick an installed Steam or Epic game on your Xeneon and launch it |
 
-Both are unofficial and not affiliated with Discord or Embark Studios.
+They are unofficial and not affiliated with Discord, Embark Studios, Valve or Epic Games.
 
 ### EdgeCord, for Discord
 

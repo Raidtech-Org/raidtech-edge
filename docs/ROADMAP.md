@@ -83,6 +83,17 @@
 - [ ] Validate on the device: does Lite mode stop the AMD driver freezes?
 - [x] 0.13.1: Media and System are in the Edges app too (built in: open and pin only); the Edges app loses its favorites
 
+## v0.14 — EdgePlay
+- [x] Installed Steam and Epic games as covers
+- [x] Game sheet: hero, logo, Play, playtime, last played, size, update pending
+- [x] Steam favorites and hidden list, with overrides on the Edge
+- [x] Sort (recent / playtime / A-Z) and Surprise me
+- [x] Launch through Steam / Epic; a game already open is brought to the front
+- [x] Session timer in the Edge, the Island and the Edges tile
+- [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout
+- [ ] Publish in the catalogue (raidtech-edge-modules)
+- [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)
