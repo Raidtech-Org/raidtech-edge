@@ -252,8 +252,10 @@ test("catalogue: install, update, revoke, uninstall, erase data", async () => {
     await until(() => st.state().jobs!.some((j) => j.id === "future" && j.phase === "error"));
     assert.ok(!fs.existsSync(path.join(dir, "future")));
 
-    // The catalogue icon is served by the hub.
-    const icon = await fetch(`http://127.0.0.1:${h.port}/m/store/catalog-icon/weather`);
+    // The catalogue icon is served by the hub, at an address that changes with the icon (no stale cache).
+    const iconUrl = st.state().catalog!.modules.find((m) => m.id === "weather")!.icon!;
+    assert.match(iconUrl, /^\/m\/store\/catalog-icon\/weather\?v=[0-9a-f]{12}$/);
+    const icon = await fetch(`http://127.0.0.1:${h.port}${iconUrl}`);
     assert.equal(icon.status, 200);
     assert.equal(await icon.text(), "<svg/>");
 

@@ -229,7 +229,8 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       description: e.manifest.description,
       author: e.manifest.author,
       verified: e.verified,
-      icon: e.manifest.icon ? `/m/${STORE_ID}/catalog-icon/${e.id}` : undefined,
+      // Its checksum in the URL: a new icon is a new address, never the old one from the cache.
+      icon: e.manifest.icon ? `/m/${STORE_ID}/catalog-icon/${e.id}?v=${e.files[e.manifest.icon]?.sha256.slice(0, 12) ?? ""}` : undefined,
       size: totalSize(e),
       installed,
       update: !!installed && isNewer(e.version, installed),
