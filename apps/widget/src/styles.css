@@ -796,8 +796,17 @@ code {
 /* Vertical mounting / tall slots: dock moves to the bottom. */
 @container (aspect-ratio < 1) {
   .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr var(--dock);
+    /* minmax(0, …): the dock's buttons must not widen the screen past its edge (749 px on a 720 px Xeneon). */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--dock);
+  }
+  /* The buttons get smaller instead when the dock holds more than fits. */
+  .dock-item {
+    flex: 0 1 calc(var(--dock) - 16px);
+    min-width: 0;
+  }
+  .dock-item .dock-btn {
+    width: 100%;
   }
   .stage {
     grid-row: 1;
