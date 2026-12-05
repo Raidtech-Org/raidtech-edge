@@ -527,6 +527,9 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       });
       const got = parseManifest(JSON.parse(fs.readFileSync(path.join(staging, "manifest.json"), "utf8")), opts.hubVersion);
       if (got.id !== id) throw new Error(tr("the downloaded Edge is another one", "l'Edge téléchargé en est un autre"));
+      // An add-on whose parent was uninstalled (or downgraded) during the download: it must not land alone.
+      const parentGone = parentReason(got.addonOf, got.addonOfMin);
+      if (parentGone) throw new Error(parentGone);
       fs.writeFileSync(path.join(staging, STORE_MARK), JSON.stringify({ commit: e.commit, version: e.version, installedAt: new Date().toISOString() }, null, 2));
 
       setJob({ id, phase: "installing" }, id);
@@ -550,6 +553,15 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       jobs.delete(id);
       await rescan();
       const l = loaded.get(id);
+      // The parent left while the files were being moved in: take the add-on out again (its data stays).
+      const orphan = l?.manifest?.addonOf ? parentReason(l.manifest.addonOf, undefined) : undefined;
+      if (orphan && l) {
+        await unload(id);
+        rmDir(l.dir);
+        log.info(`uninstalled: ${id} (its parent ${l.manifest!.addonOf} is gone)`);
+        await rescan();
+        throw new Error(orphan);
+      }
       if (l?.info.error) throw new Error(l.info.error);
       changed();
       return true;

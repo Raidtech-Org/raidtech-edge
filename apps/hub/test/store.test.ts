@@ -208,13 +208,22 @@ function fakeGitHub() {
     }
     return entry;
   };
+  /** Files of these module ids wait for `release()` (a download still running). */
+  let held: { ids: Set<string>; gate: Promise<void>; release(): void } | undefined;
   const doFetch = (async (input: string | URL) => {
     const u = new URL(String(input));
     if (u.pathname.endsWith("/main/catalog.json")) return Response.json(catalog);
+    if (held && [...held.ids].some((id) => u.pathname.includes(`/modules/${id}/`))) await held.gate;
     const data = files.get(u.pathname);
     return data ? new Response(new Uint8Array(data)) : new Response("nope", { status: 404 });
   }) as typeof fetch;
-  return { doFetch, publish, setCatalog: (c: unknown) => (catalog = c) };
+  const hold = (...ids: string[]) => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    held = { ids: new Set(ids), gate, release: () => { held = undefined; release(); } };
+    return held.release;
+  };
+  return { doFetch, publish, hold, setCatalog: (c: unknown) => (catalog = c) };
 }
 
 /** A catalogue with a parent 1.0.0 and an add-on that needs parent >= 1.1.0; returns helpers. */
@@ -282,6 +291,28 @@ test("uninstalling the parent removes its add-ons", async () => {
     assert.deepEqual(after.packages.map((p) => p.id), []);
     assert.ok(!fs.existsSync(path.join(s.dir, "addon")));
     assert.ok(fs.existsSync(path.join(s.dataDir, "addon")));
+  } finally {
+    await s.close();
+  }
+});
+
+test("the parent uninstalled while its add-on downloads: the add-on does not land alone", async () => {
+  const s = await addonSetup();
+  try {
+    s.gh.setCatalog({ schema: 1, modules: [s.parent11, s.addon], revoked: [] });
+    await s.call("check");
+    await s.installed("parent", "1.1.0");
+    const release = s.gh.hold("addon");
+    await s.call("install", "addon");
+    await until(() => s.st.state().jobs!.some((j) => j.id === "addon" && j.phase === "downloading"));
+    await s.call("uninstall", "parent");
+    release();
+    await until(() => s.st.state().jobs!.some((j) => j.id === "addon" && j.phase === "error"));
+    const job = s.st.state().jobs!.find((j) => j.id === "addon")!;
+    assert.match(job.message ?? "", /parent/i);
+    assert.deepEqual(s.st.state().packages.map((p) => p.id), []);
+    assert.ok(!fs.existsSync(path.join(s.dir, "addon")), "no add-on folder");
+    assert.ok(!fs.existsSync(path.join(s.dir, ".staging-addon")), "no staging folder");
   } finally {
     await s.close();
   }
