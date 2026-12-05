@@ -1,0 +1,666 @@
+/* ---------- EdgePlay: a shelf of covers, a sheet per game ---------- */
+
+.ep {
+  --ep-bg: #0a0d12;
+  --ep-panel: rgb(255 255 255 / 0.07);
+  --ep-line: rgb(255 255 255 / 0.12);
+  --ep-text: #eef2f6;
+  --ep-muted: #9aa5b4;
+  --ep-green: #2fd27a;
+  --ep-green-2: #18a058;
+  --ep-amber: #ffb547;
+  --ep-gap: clamp(10px, 2.2cqmin, 22px);
+  --ep-r: clamp(10px, 1.8cqmin, 16px);
+  --ep-touch: max(64px, 9cqmin);
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ep-gap);
+  padding: clamp(10px, 2cqmin, 18px) clamp(12px, 2.6cqmin, 26px);
+  border-radius: calc(var(--radius) - 6px);
+  background:
+    radial-gradient(ellipse 60% 80% at 15% 0%, rgb(24 160 88 / 0.16), transparent 70%),
+    radial-gradient(ellipse 70% 90% at 90% 110%, rgb(60 90 160 / 0.14), transparent 70%),
+    var(--ep-bg);
+  color: var(--ep-text);
+  container-type: size;
+  overflow: hidden;
+  isolation: isolate;
+}
+:where(.ep) button {
+  color: inherit;
+  padding: 0;
+}
+.ep svg {
+  flex: none;
+}
+
+/* ---------- top bar: title, shelves (sorts + Hidden), Surprise me ---------- */
+
+.ep-top {
+  display: flex;
+  align-items: center;
+  gap: var(--ep-gap);
+  flex: none;
+  min-height: var(--ep-touch);
+}
+.ep-title {
+  margin: 0;
+  font-size: clamp(20px, 4.4cqmin, 34px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.ep-sorts {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ep-panel);
+  box-shadow: inset 0 0 0 1px var(--ep-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.ep-sorts button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 64px;
+  min-width: 64px;
+  padding: 0 clamp(14px, 2.6cqmin, 26px);
+  border-radius: 999px;
+  color: var(--ep-muted);
+  font-size: clamp(14px, 2.7cqmin, 20px);
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color 0.18s, color 0.18s;
+}
+.ep-sorts button.on {
+  background: var(--ep-text);
+  color: #0b0e13;
+}
+.ep-sorts svg,
+.ep-surprise svg,
+.ep-refresh svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.ep-surprise,
+.ep-refresh {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: var(--ep-touch);
+  padding: 0 clamp(18px, 3.2cqmin, 32px);
+  margin-left: auto;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--ep-green), var(--ep-green-2));
+  color: #04170c;
+  font-size: clamp(15px, 2.9cqmin, 22px);
+  font-weight: 750;
+  white-space: nowrap;
+  box-shadow: 0 6px 22px rgb(24 160 88 / 0.3);
+}
+.ep-refresh {
+  margin: 0;
+}
+.ep button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- the shelf: a row of portrait covers across the screen, a grid when it stands up ---------- */
+
+.ep-shelf {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--ep-gap);
+  /* room for the running game's glow */
+  padding: 6px;
+  margin: -6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ep-tile {
+  flex: none;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--ep-r);
+  scroll-snap-align: start;
+  transition: transform 0.15s;
+}
+.ep-tile:active {
+  transform: scale(0.97);
+}
+.ep-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ep-r);
+  overflow: hidden;
+  background: #161b24;
+  box-shadow: 0 0 0 1px var(--ep-line), 0 10px 28px rgb(0 0 0 / 0.45);
+  container-type: size;
+}
+.ep-cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ep-letter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6cqh;
+  width: 100%;
+  height: 100%;
+  padding: 10cqw;
+  background:
+    radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.14), transparent 55%),
+    linear-gradient(160deg, hsl(var(--ep-hue) 45% 34%), hsl(var(--ep-hue) 50% 12%));
+  text-align: center;
+}
+.ep-letter b {
+  font-size: 46cqw;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.9;
+}
+.ep-letter small {
+  font-size: clamp(11px, 9cqw, 22px);
+  font-weight: 650;
+  line-height: 1.2;
+  opacity: 0.85;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ep-badge {
+  position: absolute;
+  top: 5cqw;
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 16cqw, 46px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(8 10 14 / 0.78);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.ep-badge svg {
+  width: 58%;
+  height: 58%;
+}
+.ep-badge.fav {
+  left: 5cqw;
+  color: #ffd25a;
+}
+.ep-badge.update {
+  right: 5cqw;
+  color: var(--ep-amber);
+}
+
+.ep-tile.running .ep-cover {
+  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+}
+.ep-playing {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 22cqw 4cqw 5cqw;
+  background: linear-gradient(180deg, transparent, rgb(4 14 8 / 0.92) 55%);
+  color: #c9ffe0;
+  font-size: clamp(12px, 8cqw, 20px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ep-dot {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--ep-green);
+  box-shadow: 0 0 0 0 rgb(47 210 122 / 0.6);
+  animation: ep-pulse 1.6s ease-out infinite;
+  flex: none;
+}
+@keyframes ep-pulse {
+  70% {
+    box-shadow: 0 0 0 0.6em rgb(47 210 122 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(47 210 122 / 0);
+  }
+}
+
+.ep-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ep-gap);
+  color: var(--ep-muted);
+  font-size: clamp(14px, 2.8cqmin, 20px);
+  text-align: center;
+}
+.ep-empty strong {
+  color: var(--ep-text);
+  font-size: clamp(20px, 4.4cqmin, 32px);
+}
+
+@container (aspect-ratio < 1) {
+  .ep-top {
+    flex-wrap: wrap;
+  }
+  .ep-sorts {
+    order: 3;
+    width: 100%;
+  }
+  .ep-sorts button {
+    flex: 1;
+    justify-content: center;
+  }
+  .ep-shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 29cqw, 280px), 1fr));
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: y proximity;
+  }
+  .ep-tile {
+    width: 100%;
+    height: auto;
+  }
+}
+@container (aspect-ratio >= 1) and (width < 900px) {
+  .ep-title {
+    display: none;
+  }
+  .ep-surprise {
+    font-size: 0;
+    gap: 0;
+    min-width: var(--ep-touch);
+    padding: 0;
+    justify-content: center;
+  }
+  .ep-surprise svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* ---------- game sheet: hero full-bleed, logo, Play, facts, switches ---------- */
+
+.ep-sheet {
+  padding: 0;
+  gap: 0;
+}
+.ep-hero {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #11151c;
+}
+.ep-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.ep-hero.from-cover img {
+  filter: blur(26px) brightness(0.62) saturate(1.2);
+  transform: scale(1.15);
+}
+.ep-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(8 10 14 / 0.92) 0%, rgb(8 10 14 / 0.62) 38%, rgb(8 10 14 / 0.05) 72%),
+    linear-gradient(0deg, rgb(8 10 14 / 0.85) 0%, transparent 45%);
+}
+
+.ep-back {
+  position: absolute;
+  top: clamp(10px, 2.4cqmin, 22px);
+  left: clamp(12px, 2.6cqmin, 26px);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--ep-touch);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(10 13 18 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(10px);
+}
+.ep-back svg {
+  width: 42%;
+  height: 42%;
+}
+
+.ep-sheet-body {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand ."
+    "facts actions"
+    "switches actions";
+  align-content: end;
+  align-items: end;
+  column-gap: clamp(20px, 4cqmin, 48px);
+  row-gap: clamp(12px, 2.8cqmin, 26px);
+  padding: calc(var(--ep-touch) + clamp(16px, 4cqmin, 36px)) clamp(20px, 4cqmin, 48px) clamp(16px, 3.6cqmin, 36px);
+}
+.ep-brand {
+  grid-area: brand;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(8px, 1.6cqmin, 14px);
+  min-width: 0;
+}
+.ep-logo {
+  display: block;
+  max-width: min(100%, 36cqw);
+  max-height: 34cqh;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.6));
+}
+.ep-name {
+  margin: 0;
+  max-width: 60cqw;
+  font-size: clamp(26px, 6.4cqmin, 60px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-shadow: 0 3px 18px rgb(0 0 0 / 0.6);
+}
+.ep-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.35em 0.8em;
+  border-radius: 999px;
+  background: rgb(255 181 71 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 181 71 / 0.5);
+  color: var(--ep-amber);
+  font-size: clamp(13px, 2.4cqmin, 18px);
+  font-weight: 650;
+}
+.ep-tag svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.ep-actions {
+  grid-area: actions;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: clamp(8px, 1.6cqmin, 14px);
+}
+.ep-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  color: #c9ffe0;
+  font-size: clamp(15px, 3cqmin, 24px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ep-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: max(72px, 16cqh);
+  min-width: clamp(200px, 26cqmin, 340px);
+  padding: 0 clamp(28px, 5cqmin, 56px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--ep-green), var(--ep-green-2));
+  color: #04170c;
+  font-size: clamp(22px, 5cqmin, 40px);
+  font-weight: 800;
+  box-shadow: 0 10px 34px rgb(24 160 88 / 0.42);
+  transition: transform 0.15s;
+}
+.ep-play:active {
+  transform: scale(0.97);
+}
+.ep-play.front {
+  background: var(--ep-text);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.45);
+}
+.ep-play svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.2;
+}
+.ep-play:not(.front) svg {
+  fill: currentColor;
+}
+
+.ep-facts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(18px, 4cqmin, 52px);
+}
+.ep-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ep-fact small {
+  color: var(--ep-muted);
+  font-size: clamp(12px, 2.2cqmin, 16px);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ep-fact strong {
+  font-size: clamp(18px, 3.8cqmin, 30px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ep-switches {
+  grid-area: switches;
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(8px, 1.6cqmin, 14px);
+}
+.ep-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: var(--ep-touch);
+  padding: 0 clamp(14px, 2.4cqmin, 22px);
+  border-radius: 999px;
+  background: rgb(10 13 18 / 0.6);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  font-size: clamp(14px, 2.7cqmin, 20px);
+  font-weight: 650;
+}
+.ep-switch svg {
+  width: 1.25em;
+  height: 1.25em;
+  color: var(--ep-muted);
+}
+.ep-switch.fav.on svg {
+  color: #ffd25a;
+}
+.ep-switch.hide.on svg {
+  color: var(--ep-text);
+}
+.ep-knob {
+  position: relative;
+  width: 2.4em;
+  height: 1.4em;
+  margin-left: 0.3em;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  transition: background-color 0.18s;
+}
+.ep-knob::after {
+  content: "";
+  position: absolute;
+  top: 0.2em;
+  left: 0.2em;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s;
+}
+.ep-switch.on .ep-knob {
+  background: var(--ep-green-2);
+}
+.ep-switch.on .ep-knob::after {
+  transform: translateX(1em);
+}
+
+/* Standing up: the hero on top, everything below it in one column. */
+@container (aspect-ratio < 1) {
+  .ep-hero {
+    inset: 0 0 auto 0;
+    height: 50%;
+    mask-image: linear-gradient(180deg, #000 50%, transparent 100%);
+  }
+  .ep-hero::after {
+    background: linear-gradient(0deg, rgb(10 13 18 / 0.7) 0%, transparent 50%);
+  }
+  .ep-sheet-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "brand" "actions" "facts" "switches";
+    align-content: start;
+    align-items: start;
+    padding-top: 36cqh;
+  }
+  .ep-logo {
+    max-width: 100%;
+    max-height: 12cqh;
+  }
+  .ep-name {
+    max-width: 100%;
+  }
+  .ep-actions {
+    align-items: stretch;
+  }
+  .ep-play {
+    min-height: max(80px, 7cqh);
+  }
+  .ep-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+}
+
+/* ---------- island: the game being played and its clock ---------- */
+
+.ep-isl {
+  --ep-green: #2fd27a;
+  --isl-h: clamp(52px, 9cqmin, 68px);
+  display: flex;
+  align-items: center;
+  height: var(--isl-h);
+  padding: 6px;
+  border-radius: 999px;
+  background: #080b10;
+  color: #eef2f6;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 2px rgb(47 210 122 / 0.65);
+  pointer-events: auto;
+  animation: ep-isl-drop 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+@keyframes ep-isl-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-120%) scale(0.4, 0.7);
+  }
+}
+.ep-isl-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 52px;
+  padding: 0 14px 0 0;
+  color: inherit;
+  text-align: left;
+}
+.ep-isl-cover {
+  position: relative;
+  display: block;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: calc(var(--isl-h) / 2) 8px 8px calc(var(--isl-h) / 2);
+  overflow: hidden;
+  background: #161b24;
+  container-type: size;
+  flex: none;
+}
+.ep-isl-cover .ep-letter {
+  padding: 0;
+}
+.ep-isl-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ep-isl-text strong {
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  font-weight: 800;
+}
+.ep-isl-text small {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--ep-green);
+  font-size: clamp(12px, 2.4cqmin, 15px);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Lite mode: no blur, nothing that loops ---------- */
+
+.ep-calm *,
+.ep-calm *::before,
+.ep-calm *::after {
+  animation: none !important;
+}
+.ep-calm .ep-back {
+  backdrop-filter: none;
+  background: rgb(10 13 18 / 0.85);
+}
+.ep-calm .ep-hero.from-cover img {
+  filter: brightness(0.4);
+  transform: none;
+}
+.ep-isl.ep-calm {
+  animation: none;
+}
