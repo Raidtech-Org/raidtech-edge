@@ -3,8 +3,10 @@
 import type { ComponentType } from "preact";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { ViewId } from "../types.ts";
+import { Carousel } from "./Carousel.tsx";
 import { Featured } from "./Featured.tsx";
 import { Grid } from "./Grid.tsx";
+import { Horizon } from "./Horizon.tsx";
 import { List } from "./List.tsx";
 import { Shelf } from "./Shelf.tsx";
 import type { ViewProps } from "./types.ts";
@@ -42,7 +44,7 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     line: () => tr("A row of covers, a grid standing up", "Une rangée de jaquettes, une grille debout"),
   },
   carousel: {
-    View: Shelf,
+    View: Carousel,
     group: "classic",
     lead: true,
     name: () => tr("Carousel", "Carrousel"),
@@ -63,7 +65,7 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     line: () => tr("Slide a cartridge into the console", "Glisse une cartouche dans la console"),
   },
   horizon: {
-    View: Shelf,
+    View: Horizon,
     group: "creative",
     lead: true,
     name: () => tr("Horizon", "Horizon"),
