@@ -1,0 +1,85 @@
+// FlareSync: state shared between the hub module and the Edge widget, plus the
+// normalized shapes the pure compute functions work on (no I/O here).
+
+export const FLARE_ID = "flaresync";
+
+export type Text = { en: string; fr?: string };
+export interface ItemRef { id: string; name: Text; rarity?: string; img?: string /* /m/flaresync/img/<id> or undefined */ }
+export interface NeedReason { kind: "quest" | "workshop" | "project"; label: Text; qty: number }
+export interface NeededItem extends ItemRef { need: number; have: number; reasons: NeedReason[] }
+export interface Verdict extends ItemRef { kind: "keep" | "sell" | "recycle"; qty: number; sell: number; materials: number; stackValue: number }
+export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; steps: { text: Text; done: boolean }[]; rewards: (ItemRef & { qty: number })[] }
+export interface RaidRow { id: string; map: string; at: number; durationS?: number; outcome: "extracted" | "died" | "unknown"; killedBy?: string; profit?: number; value?: number; xp?: number; kills?: number; damage?: number; loot: (ItemRef & { qty: number })[] }
+export interface StationRow { id: string; name: Text; level: number; max: number }
+export interface FlarePopup { key: string; kind: "quest-step" | "quest-ready" | "station" | "raid"; text: Text }
+export type FlareSetup = "keys-missing" | "keys-invalid" | "app-key-rejected" | "user-key-rejected" | "scope-missing" | "ok";
+export interface FlareState {
+  setup: FlareSetup; setupDetail?: Text; missingScopes?: string[];
+  fetchedAt?: number; error?: string; retryAt?: number;
+  profile?: { name: string; level: number };
+  counters?: { ready: number; quests: number; toFind: number; toFindItems: number; stash: number; stashValue: number };
+  needed: NeededItem[]; owned: NeededItem[]; verdicts: Verdict[]; quests: QuestRow[]; completedQuests: number;
+  raids: RaidRow[]; raidSummary?: { profit: number; avgProfit: number; perMap: Record<string, number> };
+  stations: StationRow[]; popups: FlarePopup[];
+}
+
+// ---- Normalized public data (items, quests, hideout, projects) ----
+
+export interface Requirement { itemId: string; qty: number }
+
+export interface PubItem {
+  id: string;
+  name: Text;
+  rarity?: string;
+  /** Sell value of one unit. */
+  value: number;
+  /** Materials one unit recycles into: material item id -> quantity. */
+  recyclesInto?: Record<string, number>;
+}
+
+export interface PubQuest {
+  id: string;
+  name: Text;
+  trader: string;
+  map?: string;
+  xp: number;
+  objectives: Text[];
+  requiredItemIds: Requirement[];
+  rewards: Requirement[];
+}
+
+export interface PubStation {
+  id: string;
+  name: Text;
+  /** One entry per level, `level` is 1-based. */
+  levels: { level: number; requirements: Requirement[] }[];
+}
+
+export interface PubProject {
+  id: string;
+  name: Text;
+  /** One entry per phase, `phase` is 1-based. */
+  phases: { phase: number; requirements: Requirement[] }[];
+}
+
+export interface PublicData {
+  items: Map<string, PubItem>;
+  quests: PubQuest[];
+  hideout: PubStation[];
+  projects: PubProject[];
+}
+
+// ---- Normalized user data ----
+
+export interface UserData {
+  stash: { itemId: string; qty: number }[];
+  loadout: { itemId: string; qty: number }[];
+  questsDone: Set<string>;
+  /** questId -> number of objectives done. */
+  questProgress: Map<string, number>;
+  /** stationId -> current level (absent = 0). */
+  stations: Map<string, number>;
+  /** projectId -> number of phases done. */
+  projectPhasesDone: Map<string, number>;
+  rounds: RaidRow[];
+}
