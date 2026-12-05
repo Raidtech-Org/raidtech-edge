@@ -41,6 +41,9 @@ export function parseSaved(raw: unknown): Saved {
   return saved;
 }
 
+/** Hidden on the Edge: our override wins, else Steam's hidden list, and tools are hidden by default. */
+export const isHidden = (g: Game, saved: Saved): boolean => saved.hidden[g.id] ?? (g.steamHidden || g.tool || false);
+
 export function toViews(games: Game[], saved: Saved, artUrl: (file: string) => string | undefined): GameView[] {
   return games.map((g) => {
     const session = saved.sessions[g.id];
@@ -54,7 +57,7 @@ export function toViews(games: Game[], saved: Saved, artUrl: (file: string) => s
       playtimeMin: g.playtimeMin ?? session?.playtimeMin,
       updatePending: g.updatePending,
       favorite: saved.favorites[g.id] ?? g.steamFavorite ?? false,
-      hidden: saved.hidden[g.id] ?? (g.steamHidden || g.tool || false),
+      hidden: isHidden(g, saved),
     };
     if (g.art.cover) view.cover = artUrl(g.art.cover);
     if (g.art.hero) view.hero = artUrl(g.art.hero);
@@ -107,7 +110,7 @@ export function trackRunning(saved: Saved, runningId: string | null, now: number
   if (!cur && runningId === null) return { saved, changed: false };
   const next: Saved = { ...saved, sessions: { ...saved.sessions } };
   if (cur) {
-    const minutes = Math.round((now - cur.since) / 60000);
+    const minutes = Math.max(0, Math.round((now - cur.since) / 60000)); // a clock set back never removes playtime
     next.sessions[cur.id] = {
       lastPlayed: now,
       playtimeMin: (saved.sessions[cur.id]?.playtimeMin ?? 0) + minutes,

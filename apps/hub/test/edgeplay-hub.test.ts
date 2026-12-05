@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, mock, test } from "node:test";
+import { after, afterEach, mock, test } from "node:test";
 import { silentLogger } from "../src/log.ts";
 import type { ModuleContext } from "../src/module.ts";
 import { createEdgePlay, type Deps } from "../../../modules/edgeplay/hub.ts";
@@ -22,15 +21,21 @@ function tmp(): string {
   return d;
 }
 
+/** Real install folders: a launch checks the game is still installed. */
+const INSTALLED = fs.mkdtempSync(path.join(os.tmpdir(), "edgeplay-games-"));
+after(() => fs.rmSync(INSTALLED, { recursive: true, force: true }));
+
 function game(id: string, name: string, extra: Partial<Game> = {}): Game {
   const source = id.startsWith("epic:") ? "epic" : "steam";
+  const installDir = path.join(INSTALLED, name);
+  fs.mkdirSync(installDir, { recursive: true });
   return {
     id,
     source,
     name,
     sizeOnDisk: 1000,
     updatePending: false,
-    installDir: `Q:\\nowhere\\steamapps\\common\\${name}`,
+    installDir,
     launch: source === "steam" ? `steam://rungameid/${id.slice(6)}` : `com.epicgames.launcher://apps/${id.slice(5)}`,
     art: {},
     ...extra,
@@ -69,9 +74,13 @@ function rig(over: Partial<Deps> & { dir?: string; focus?: "focused" | "closed" 
         calls.push("focus");
         return over.focus ?? "closed";
       },
+      running: async () => -1,
+      warm: () => {},
+      close: () => {},
+    },
+    raiser: {
       snap: async () => void calls.push("snap"),
       raise: async () => void calls.push("raise"),
-      running: async () => -1,
       warm: () => {},
       close: () => {},
     },
@@ -238,8 +247,6 @@ test("an Epic game is found through the window helper when Steam runs nothing", 
     scan: async () => [...GAMES, epic],
     front: {
       focus: async () => "closed",
-      snap: async () => {},
-      raise: async () => {},
       running: async (d) => {
         seen.push(d);
         return 0;
@@ -263,8 +270,6 @@ test("the window helper is not asked when there are no Epic games", async () => 
   const r = rig({
     front: {
       focus: async () => "closed",
-      snap: async () => {},
-      raise: async () => {},
       running: async () => {
         asked++;
         return -1;
@@ -365,6 +370,167 @@ test("polls do not overlap", async () => {
   await r.mod.stop!();
 });
 
+/** One poll tick, with time for the detection's awaits to settle. */
+async function pollTick() {
+  mock.timers.tick(5000);
+  for (let i = 0; i < 5; i++) await flush();
+}
+
+/** Like front.ps1: one command at a time, in order. */
+function queue() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(fn: () => Promise<T>): Promise<T> => {
+    const p = tail.then(fn);
+    tail = p.catch(() => {});
+    return p;
+  };
+}
+
+const noop = { warm: () => {}, close: () => {} };
+
+test("launch of a game uninstalled since the list was sent is refused and starts a rescan", async () => {
+  const removed = game("steam:9", "Removed");
+  fs.rmSync(removed.installDir, { recursive: true });
+  let scans = 0;
+  const r = rig({
+    scan: async () => {
+      scans++;
+      return [...GAMES, removed];
+    },
+  });
+  await r.mod.start!(r.ctx);
+  await r.mod.handle("state", undefined);
+  assert.equal(scans, 1);
+  await assert.rejects(async () => r.mod.handle("launch", { id: "steam:9" }), /no longer installed|plus install/);
+  assert.deepEqual(r.opened, []);
+  assert.deepEqual(r.calls, []);
+  await flush();
+  assert.equal(scans, 2);
+  await r.mod.stop!();
+});
+
+test("a launch's raise that never ends does not hold up the next focus or the running poll", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const frontQ = queue();
+  const raiseQ = queue();
+  let focusCalls = 0;
+  const epic = game("epic:Fortnite", "Fortnite");
+  const r = rig({
+    scan: async () => [...GAMES, epic],
+    front: {
+      focus: () => frontQ(async () => (++focusCalls === 1 ? "closed" : "focused")),
+      running: () => frontQ(async () => 0),
+      ...noop,
+    },
+    raiser: {
+      snap: () => raiseQ(async () => {}),
+      raise: () => raiseQ(() => new Promise<void>(() => {})), // the game's window never shows up
+      ...noop,
+    },
+  });
+  await r.mod.start!(r.ctx);
+  await r.mod.handle("launch", { id: "epic:Fortnite" });
+  const second = await Promise.race([
+    Promise.resolve(r.mod.handle("launch", { id: "epic:Fortnite" })).then(() => "done"),
+    new Promise((res) => setTimeout(() => res("blocked"), 500)),
+  ]);
+  assert.equal(second, "done");
+  assert.equal(focusCalls, 2);
+  assert.equal(r.opened.length, 1); // the second Play brought it to the front, never started it twice
+  await pollTick();
+  assert.deepEqual(r.events.find((e) => e.event === "running")?.payload, { id: "epic:Fortnite", since: 1_000_000 });
+  await r.mod.stop!();
+});
+
+test("a failed running check skips the tick: the session and its start stay", async () => {
+  for (const failing of ["steam", "front"] as const) {
+    mock.timers.enable({ apis: ["setInterval"] });
+    let now = 1_000_000;
+    let fail = false;
+    const epic = game("epic:Fortnite", "Fortnite");
+    const r = rig({
+      scan: async () => [...GAMES, epic],
+      now: () => now,
+      // A Steam game when Steam's check is the one failing, an Epic game for the window helper.
+      steamRunning: async () => {
+        if (failing === "front") return null;
+        if (fail) throw new Error("reg.exe timed out");
+        return "2";
+      },
+      front: {
+        focus: async () => "closed",
+        running: async () => {
+          if (failing === "steam") return -1;
+          if (fail) throw new Error("front helper timeout");
+          return 0;
+        },
+        ...noop,
+      },
+    });
+    await r.mod.start!(r.ctx);
+    await pollTick();
+    const session = { id: failing === "steam" ? "steam:2" : "epic:Fortnite", since: 1_000_000 };
+    assert.deepEqual(r.events.filter((e) => e.event === "running").map((e) => e.payload), [session], failing);
+    const file = fs.readFileSync(path.join(r.dir, "state.json"), "utf8");
+    const count = r.events.length;
+
+    fail = true;
+    now += 60_000;
+    await pollTick();
+    assert.equal(r.events.length, count, failing); // no broadcast
+    assert.equal(fs.readFileSync(path.join(r.dir, "state.json"), "utf8"), file, failing);
+
+    fail = false;
+    now += 60_000;
+    await pollTick();
+    assert.equal(r.events.length, count, failing);
+    assert.deepEqual(((await r.mod.handle("state", undefined)) as EdgePlayState).running, session, failing);
+    await r.mod.stop!();
+    mock.timers.reset();
+  }
+});
+
+test("a tool or hidden game Steam reports as running is ignored: the folder check finds the real game", async () => {
+  const tool = game("steam:993090", "Lossless Scaling", { tool: true });
+  const epic = game("epic:Fortnite", "Fortnite");
+  for (const appid of ["993090", "3"]) {
+    mock.timers.enable({ apis: ["setInterval"] });
+    const seen: string[][] = [];
+    const r = rig({
+      scan: async () => [...GAMES, tool, epic],
+      steamRunning: async () => appid,
+      front: {
+        focus: async () => "closed",
+        running: async (d) => {
+          seen.push(d);
+          return d.indexOf(GAMES[1]!.installDir); // Beta runs
+        },
+        ...noop,
+      },
+    });
+    await r.mod.start!(r.ctx);
+    await pollTick();
+    // Visible games only (Gamma is hidden in Steam, the tool is hidden by default), Steam and Epic alike.
+    assert.deepEqual(seen, [[GAMES[0]!.installDir, GAMES[1]!.installDir, epic.installDir]], appid);
+    assert.deepEqual(r.events.find((e) => e.event === "running")?.payload, { id: "steam:2", since: 1_000_000 }, appid);
+    await r.mod.stop!();
+    mock.timers.reset();
+  }
+});
+
+test("a tool running alone is not a session", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const r = rig({
+    scan: async () => [...GAMES, game("steam:993090", "Lossless Scaling", { tool: true })],
+    steamRunning: async () => "993090",
+  });
+  await r.mod.start!(r.ctx);
+  await pollTick();
+  assert.equal(r.events.filter((e) => e.event === "running").length, 0);
+  assert.equal(((await r.mod.handle("state", undefined)) as EdgePlayState).running, null);
+  await r.mod.stop!();
+});
+
 function fakeRes() {
   const res = {
     status: 0,
@@ -392,8 +558,7 @@ test("art is served only for files the scan found", async () => {
   const r = rig({ dir: r0.dir, scan: async () => withArt });
   await r.mod.start!(r.ctx);
   const s = (await r.mod.handle("state", undefined)) as EdgePlayState;
-  const key = createHash("sha1").update(art).digest("hex");
-  assert.equal(s.games[0]!.cover, `/m/edgeplay/art/${key}.jpg`);
+  const key = /^\/m\/edgeplay\/art\/([a-f0-9]{40})\.jpg$/.exec(s.games[0]!.cover!)![1]!;
 
   const ok = fakeRes();
   assert.equal(await r.mod.http!(`/art/${key}.jpg`, get, ok as unknown as ServerResponse), true);
@@ -408,6 +573,26 @@ test("art is served only for files the scan found", async () => {
     assert.equal(res.status, 404, bad);
   }
   assert.equal(await r.mod.http!("/other", get, fakeRes() as unknown as ServerResponse), false);
+  await r.mod.stop!();
+});
+
+test("art replaced in place gets a new url, so the Edge does not keep the old cover", async () => {
+  const dir = tmp();
+  const art = path.join(dir, "cover.jpg");
+  fs.writeFileSync(art, "OLD");
+  fs.utimesSync(art, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+  const r = rig({ dir, scan: async () => [game("steam:2", "Beta", { art: { cover: art } })] });
+  await r.mod.start!(r.ctx);
+  const before = ((await r.mod.handle("state", undefined)) as EdgePlayState).games[0]!.cover!;
+  assert.equal(((await r.mod.handle("state", undefined)) as EdgePlayState).games[0]!.cover, before); // stable
+  fs.writeFileSync(art, "NEW");
+  fs.utimesSync(art, new Date(1_700_000_100_000), new Date(1_700_000_100_000));
+  const next = ((await r.mod.handle("refresh", undefined)) as EdgePlayState).games[0]!.cover!;
+  assert.notEqual(next, before);
+  const res = fakeRes();
+  await r.mod.http!(next.slice("/m/edgeplay".length), get, res as unknown as ServerResponse);
+  assert.equal(res.status, 200);
+  assert.equal(res.body!.toString(), "NEW");
   await r.mod.stop!();
 });
 

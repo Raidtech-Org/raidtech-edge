@@ -19,6 +19,8 @@ export class FrontHelper {
   private seq = 0;
   private pending = new Map<number, Pending>();
   private readonly script: string;
+  /** Set by close(): from then on every call answers at once and PowerShell is never started again. */
+  private closed = false;
 
   constructor(script = resourcePath("front.ps1")) {
     this.script = script;
@@ -29,7 +31,7 @@ export class FrontHelper {
    * "focused": done; "closed": no window of it (launch it); "failed": open but Windows refused (do not launch twice).
    */
   focus(match: WindowMatch): Promise<"focused" | "closed" | "failed"> {
-    if (process.platform !== "win32") return Promise.resolve("closed");
+    if (process.platform !== "win32" || this.closed) return Promise.resolve("closed");
     return this.run({ focus: true, ...match }, 5000).then(
       () => "focused" as const,
       (err: Error) => (/not open/.test(err.message) ? ("closed" as const) : ("failed" as const)),
@@ -54,10 +56,11 @@ export class FrontHelper {
 
   /** Starts PowerShell ahead of time, so the first launch is not slower. */
   warm() {
-    if (process.platform === "win32") this.ensure();
+    if (process.platform === "win32" && !this.closed) this.ensure();
   }
 
   close() {
+    this.closed = true;
     const c = this.child;
     this.child = undefined;
     c?.stdin?.end();
@@ -65,7 +68,7 @@ export class FrontHelper {
   }
 
   private run(cmd: Record<string, unknown>, timeoutMs: number): Promise<number> {
-    if (process.platform !== "win32") return Promise.resolve(-1);
+    if (process.platform !== "win32" || this.closed) return Promise.resolve(-1);
     const child = this.ensure();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {

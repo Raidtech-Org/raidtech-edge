@@ -93,7 +93,7 @@ export function useEdgePlayGlance(): ModuleGlance {
   const game = runningGame(s);
   if (s?.running && game) return { text: `${game.name} · ${formatClock(now - s.running.since)}`, live: true };
   let last: GameView | undefined;
-  for (const g of s?.games ?? []) if (g.lastPlayed && (!last || g.lastPlayed > last.lastPlayed!)) last = g;
+  for (const g of s?.games ?? []) if (!g.hidden && g.lastPlayed && (!last || g.lastPlayed > last.lastPlayed!)) last = g;
   return last?.name ?? null;
 }
 

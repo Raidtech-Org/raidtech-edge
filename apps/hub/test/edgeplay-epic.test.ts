@@ -121,6 +121,19 @@ test("cacheArt returns an existing file without fetching", async () => {
   assert.equal(await withFetch(noFetch, () => cacheArt(url, dir)), file);
 });
 
+test("cacheArt writes through a temp file: a half-written one is never served nor left behind", async () => {
+  const dir = tmp();
+  const url = "https://cdn/tall";
+  const base = path.join(dir, `epic-${createHash("sha1").update(url).digest("hex")}`);
+  fs.writeFileSync(`${base}.png.tmp`, "trunc"); // left by a download killed mid-write
+  assert.equal(await withFetch(noFetch, () => cacheArt(url, dir)), undefined);
+  const ok = (async () =>
+    new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } })) as unknown as typeof fetch;
+  assert.equal(await withFetch(ok, () => cacheArt(url, dir)), `${base}.png`);
+  assert.deepEqual([...fs.readFileSync(`${base}.png`)], [1, 2, 3]);
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(`${base}.png`)]);
+});
+
 test("cacheArt refuses http, non-image and failed responses", async () => {
   const dir = tmp();
   assert.equal(await withFetch(noFetch, () => cacheArt("http://cdn/x", dir)), undefined);

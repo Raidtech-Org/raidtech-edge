@@ -120,6 +120,19 @@ test("readSteam works without libraryfolders.vdf or userId, and flags tools", as
   }
 });
 
+test("readSteam skips a manifest with no install folder (it would match every game of the library)", async () => {
+  const root = tmp();
+  try {
+    write(path.join(root, "steamapps", "appmanifest_10.acf"), manifest("10", "Empty", ""));
+    write(path.join(root, "steamapps", "appmanifest_11.acf"), manifest("11", "Dot", "."));
+    write(path.join(root, "steamapps", "appmanifest_12.acf"), manifest("12", "Good", "Good"));
+    const games = await readSteam({ steamPath: root });
+    assert.deepEqual(games.map((g) => g.id), ["steam:12"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("findSteamArt finds hashed subfolder and old flat names", () => {
   const root = tmp();
   try {

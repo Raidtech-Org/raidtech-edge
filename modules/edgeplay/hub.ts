@@ -13,7 +13,7 @@ import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { readEpic } from "./epic.ts";
 import { FrontHelper } from "./front.ts";
-import { parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
+import { isHidden, parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
 import { readSteam, steamPaths, steamRunningAppId } from "./steam.ts";
 import { EDGEPLAY_ID, type EdgePlayState, type Game, type Running, type SortBy } from "./types.ts";
 
@@ -27,9 +27,14 @@ const SORTS: SortBy[] = ["recent", "playtime", "name"];
 export interface Deps {
   /** Every installed game (Steam + Epic). Epic art is cached in `artDir`. */
   scan(artDir: string): Promise<Game[]>;
-  /** The appid Steam says is running, or null. */
+  /** The appid Steam says is running, or null. Rejects when it could not tell. */
   steamRunning(): Promise<string | null>;
-  front: Pick<FrontHelper, "focus" | "snap" | "raise" | "running" | "warm" | "close">;
+  /**
+   * Two window helpers, each a PowerShell that runs one command at a time: `raise` waits up to 30 s for a game's
+   * window, so it has its own (with its `snap`) and never holds up a second Play's `focus` or the running poll.
+   */
+  front: Pick<FrontHelper, "focus" | "running" | "warm" | "close">;
+  raiser: Pick<FrontHelper, "snap" | "raise" | "warm" | "close">;
   /** Opens a launcher URI the way the shell does. */
   open(uri: string): void;
   now(): number;
@@ -78,7 +83,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
   /** Steam folder found by the default scan, so a library with no game yet is still watched. */
   let steamRoot: string | undefined;
 
-  const defaults: Omit<Deps, "front"> = {
+  const defaults: Omit<Deps, "front" | "raiser"> = {
     async scan(artDir) {
       const paths = await steamPaths().catch(() => null);
       steamRoot = paths?.steamPath;
@@ -100,8 +105,13 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
       return [...out];
     },
   };
-  // A real FrontHelper (PowerShell) only when none is injected: tests always inject theirs.
-  const deps: Deps = { ...defaults, ...overrides, front: overrides.front ?? new FrontHelper() };
+  // Real FrontHelpers (PowerShell) only when none is injected: tests always inject theirs.
+  const deps: Deps = {
+    ...defaults,
+    ...overrides,
+    front: overrides.front ?? new FrontHelper(),
+    raiser: overrides.raiser ?? new FrontHelper(),
+  };
 
   let saved: Saved = parseSaved(undefined);
   let games: Game[] = [];
@@ -119,7 +129,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
   let debounce: NodeJS.Timeout | undefined;
   const watchers = new Map<string, fs.FSWatcher>();
 
-  /** Served art: sha1(file) → file. Only files found by our own scans are in it. */
+  /** Served art: sha1(file, mtime) → file. Only files found by our own scans are in it. */
   const art = new Map<string, string>();
 
   const stateFile = () => path.join(ctx.dir, "state.json");
@@ -129,7 +139,14 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     const ext = path.extname(file).toLowerCase();
     const kind = ext === ".jpg" || ext === ".jpeg" ? "jpg" : ext === ".png" ? "png" : undefined;
     if (!kind) return undefined;
-    const key = createHash("sha1").update(file).digest("hex");
+    // The file's mtime is in the key: a cover Steam replaces in place gets a new url (served with max-age).
+    let mtime = 0;
+    try {
+      mtime = fs.statSync(file).mtimeMs;
+    } catch {
+      // Gone: the url will answer 404.
+    }
+    const key = createHash("sha1").update(`${file}|${mtime}`).digest("hex");
     art.set(key, file);
     return `/m/${EDGEPLAY_ID}/art/${key}.${kind}`;
   }
@@ -229,14 +246,32 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     return scanning;
   }
 
-  /** Steam's id first (the poll is the truth, a game started from Steam counts), else an Epic game by its folder. */
-  async function detectRunning(): Promise<string | null> {
-    const appid = await deps.steamRunning().catch(() => null);
-    if (appid) return `steam:${appid}`;
-    const epic = games.filter((g) => g.source === "epic" && g.installDir);
-    if (epic.length === 0) return null;
-    const i = await deps.front.running(epic.map((g) => g.installDir)).catch(() => -1);
-    return i >= 0 ? (epic[i]?.id ?? null) : null;
+  /** Hidden games and tools never make a session (Lossless Scaling runs next to the real game). */
+  const ignored = (g: Game) => g.tool === true || isHidden(g, saved);
+
+  /**
+   * Steam's id first (the poll is the truth, a game started from Steam counts), else a game by its install folder:
+   * Epic ones when Steam runs nothing, every visible one when Steam's id is a hidden game or a tool.
+   * Undefined when a check failed or timed out: we cannot tell, and the session must not end for that.
+   */
+  async function detectRunning(): Promise<string | null | undefined> {
+    let appid: string | null;
+    try {
+      appid = await deps.steamRunning();
+    } catch {
+      return undefined;
+    }
+    const steamGame = appid ? games.find((g) => g.id === `steam:${appid}`) : undefined;
+    if (appid && !(steamGame && ignored(steamGame))) return `steam:${appid}`;
+    const candidates = games.filter((g) => g.installDir && !ignored(g) && (appid !== null || g.source === "epic"));
+    if (candidates.length === 0) return null;
+    let i: number;
+    try {
+      i = await deps.front.running(candidates.map((g) => g.installDir));
+    } catch {
+      return undefined;
+    }
+    return i >= 0 ? (candidates[i]?.id ?? null) : null;
   }
 
   async function poll() {
@@ -245,7 +280,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     try {
       await ready;
       const id = await detectRunning();
-      if (stopped) return;
+      if (stopped || id === undefined) return; // unknown: skip this tick, the session goes on as it was
       const before = saved.current;
       const now = deps.now();
       let base = saved;
@@ -278,17 +313,22 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
   }
 
   async function launch(game: Game) {
+    // Uninstalled since the list was sent (the folder watcher may not have caught it yet): refuse, and refresh.
+    if (!isDir(game.installDir)) {
+      rescan().catch((err) => ctx.log.warn("library scan failed:", String(err)));
+      throw gone();
+    }
     const match = { dirs: [game.installDir] };
     const found = await deps.front.focus(match);
     if (found !== "closed") return; // its window is in front now (or Windows refused: never start it twice)
-    await deps.front.snap().catch((err) => ctx.log.warn("window snapshot failed:", String(err)));
+    await deps.raiser.snap().catch((err) => ctx.log.warn("window snapshot failed:", String(err)));
     try {
       deps.open(game.launch);
     } catch (err) {
       ctx.log.warn(`cannot start ${game.id}:`, String(err));
       throw new ModuleError(tr("Could not start the game", "Impossible de lancer le jeu"));
     }
-    deps.front.raise(match, RAISE_WAIT_MS).catch((err) => ctx.log.info("no window to raise:", String(err)));
+    deps.raiser.raise(match, RAISE_WAIT_MS).catch((err) => ctx.log.info("no window to raise:", String(err)));
   }
 
   function request(payload: unknown): Record<string, unknown> {
@@ -320,6 +360,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
       firstPoll = true;
       saved = parseSaved(readJson(stateFile()));
       deps.front.warm();
+      deps.raiser.warm();
       ready = rescan();
       pollTimer = setInterval(() => void poll(), POLL_MS);
       pollTimer.unref?.();
@@ -332,6 +373,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
       for (const w of watchers.values()) w.close();
       watchers.clear();
       deps.front.close();
+      deps.raiser.close();
     },
 
     async handle(action, payload) {

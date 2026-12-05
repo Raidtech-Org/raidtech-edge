@@ -133,6 +133,11 @@ export async function readSteam(paths: SteamPaths | null): Promise<Game[]> {
       const text = readText(path.join(apps, file));
       const manifest = text ? parseAppManifest(text) : null;
       if (!manifest || seenIds.has(manifest.appid)) continue;
+      const common = path.join(apps, "common");
+      const installDir = path.join(common, manifest.installdir);
+      // No install folder ("" or "."): it would be common\ itself and match every game of this library.
+      const inside = path.relative(common, installDir);
+      if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
       seenIds.add(manifest.appid);
       const played = playtimes.get(manifest.appid);
       const game: Game = {
@@ -141,7 +146,7 @@ export async function readSteam(paths: SteamPaths | null): Promise<Game[]> {
         name: manifest.name,
         sizeOnDisk: manifest.sizeOnDisk,
         updatePending: updatePending(manifest.stateFlags),
-        installDir: path.join(apps, "common", manifest.installdir),
+        installDir,
         launch: steamLaunchUri(manifest.appid),
         art: {},
         steamFavorite: collections.favorites.has(manifest.appid),
@@ -164,11 +169,14 @@ export async function readSteam(paths: SteamPaths | null): Promise<Game[]> {
   return games;
 }
 
-/** `reg query <key> /v <name>` value, or null when the key or value is missing. */
-function regQuery(key: string, name: string): Promise<string | null> {
-  return new Promise((resolve) => {
+/**
+ * `reg query <key> /v <name>` value, or null when the key or value is missing (reg.exe exits with 1). Any other
+ * failure (timeout, reg.exe not started) is null too, unless `strict`: then it rejects.
+ */
+function regQuery(key: string, name: string, strict = false): Promise<string | null> {
+  return new Promise((resolve, reject) => {
     execFile("reg.exe", ["query", key, "/v", name], { windowsHide: true, timeout: 5000 }, (err, stdout) => {
-      if (err) return resolve(null);
+      if (err) return strict && err.code !== 1 ? reject(err) : resolve(null);
       resolve(parseRegValue(String(stdout), name) ?? null);
     });
   });
@@ -206,7 +214,8 @@ export async function steamPaths(): Promise<SteamPaths | null> {
   return userId ? { steamPath, userId } : { steamPath };
 }
 
+/** The appid Steam says is running, null for none. Rejects when the registry could not be read (we do not know). */
 export async function steamRunningAppId(): Promise<string | null> {
-  const id = await regQuery("HKCU\\Software\\Valve\\Steam", "RunningAppID");
+  const id = await regQuery("HKCU\\Software\\Valve\\Steam", "RunningAppID", true);
   return id && id !== "0" ? id : null;
 }

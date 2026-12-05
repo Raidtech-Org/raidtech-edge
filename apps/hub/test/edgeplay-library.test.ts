@@ -190,3 +190,13 @@ test("trackRunning: restored current with same id keeps since", () => {
   assert.equal(r.changed, false);
   assert.equal(r.saved.current!.since, 42);
 });
+
+test("trackRunning: a clock gone backward never removes saved playtime", () => {
+  const saved: Saved = {
+    ...empty(),
+    sessions: { "steam:9": { lastPlayed: 1, playtimeMin: 50 } },
+    current: { id: "steam:9", since: 100 * 60000 },
+  };
+  const r = trackRunning(saved, null, 40 * 60000);
+  assert.equal(r.saved.sessions["steam:9"]!.playtimeMin, 50);
+});

@@ -117,7 +117,9 @@ export async function cacheArt(url: string, artDir: string): Promise<string | un
     if (bytes.length === 0 || bytes.length > MAX_ART_BYTES) return undefined;
     const file = `${base}.${type === "image/png" ? "png" : "jpg"}`;
     fs.mkdirSync(artDir, { recursive: true });
-    fs.writeFileSync(file, bytes);
+    // Through a temp file: a download killed mid-write never leaves a truncated image that counts as cached.
+    fs.writeFileSync(`${file}.tmp`, bytes);
+    fs.renameSync(`${file}.tmp`, file);
     return file;
   } catch {
     return undefined;
