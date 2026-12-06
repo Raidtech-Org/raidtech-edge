@@ -91,6 +91,19 @@ An installed module is a folder:
 ```
 
 - `hub` or `view` may be left out (a module with only a view, or only a PC side).
+- `addonOf` (hub 0.14+) makes the module an add-on of another Edge: no dock button, a tab inside that Edge.
+  `addonOfMin` is the oldest version of that Edge it needs. The Store installs it only once that Edge is there (and new
+  enough), and uninstalling that Edge removes its add-ons too (their data stays).
+- `changelog` (hub 0.15+) lists what changed in each version, newest first; the Store shows it with updates (Updates
+  tab, the module's card, the **What's new** window after an update). It keeps the 10 newest versions; a malformed
+  entry is skipped, never an error. Older hubs ignore it.
+
+  ```json
+  "changelog": [
+    { "version": "1.1.0", "notes": [{ "en": "Bigger buttons.", "fr": "Boutons plus grands." }] },
+    { "version": "1.0.1", "notes": ["A fix, in English only."] }
+  ]
+  ```
 - The hub watches the folder: a module dropped, changed or deleted is loaded, reloaded or removed without restarting,
   and the Edge follows (a changed view reloads the page). The Edges app shows it; a module that cannot run says why
   there. Control panel → **Settings → Edges folder** reads the folder again or opens it on the PC.
@@ -102,8 +115,8 @@ An installed module is a folder:
 ### The Store
 
 The **Store** module (on the home screen, and from **Add Edges** in the Edges app) lists the modules of the catalogue
-[`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules): **Discover**, **Installed** and
-**Updates**. The hub reads its `catalog.json` at start, then every 6 hours (and when the Store is opened after 10
+[`raidtech-edge-modules`](https://github.com/raidoudou/raidtech-edge-modules): **Discover** (the Edges), **Add-Ons**
+(hub 0.15+), **Installed** and **Updates** (with each update's patch notes, from the manifest's `changelog`). The hub reads its `catalog.json` at start, then every 6 hours (and when the Store is opened after 10
 minutes).
 
 - Each catalogue entry pins its files to one commit of that repository, with the size and SHA-256 of every file. The hub

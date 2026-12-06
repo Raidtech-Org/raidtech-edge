@@ -72,15 +72,23 @@ Everything that is not built in comes from the Store, which installs modules fro
 [module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. It checks each
 file's SHA-256 before installing it. A removed module keeps its settings, so they are back if you reinstall it.
 
+The Store has four tabs: **Discover** (the Edges), **Add-Ons**, **Installed** and **Updates**. Each update shows its
+patch notes: the **Updates** tab lists what every new version brings, an Edge's card shows them too, and once an update
+is installed a **What's new** window sums it up.
+
+Add-ons plug into an Edge and show up as a tab inside it, with no dock button of their own. The **Add-Ons** tab lists
+them with the Edge they need; they install once that Edge is there, and leave with it when it is uninstalled.
+
 Each Edge has its own page:
 
 | Edge | For | What it does |
 |---|---|---|
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
+| **FlareSync** (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | **EdgePlay** | Steam and Epic games | Pick an installed Steam or Epic game on your Xeneon and launch it, in one of 8 views (Featured, Full grid, Shelf, Carousel, List, Cartridges, Horizon, Moons) |
 
-They are unofficial and not affiliated with Discord, Embark Studios, Valve or Epic Games.
+They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker, Valve or Epic Games.
 
 ### EdgeCord, for Discord
 
