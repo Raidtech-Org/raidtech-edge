@@ -746,18 +746,14 @@
   display: flex;
   gap: var(--ep-gap);
   container-type: size;
-  --rows: 2;
 }
-@container (height < 420px) {
-  .ep-rack,
-  .ep-console {
-    --rows: 1;
-  }
-}
-/* Lying: rows of cartridges that scroll sideways. */
+/* Lying: rows of cartridges that scroll sideways. The view sets --rows and --cart-h from the number of games, so
+   that a few cartridges grow to fill the rack; --max-rows rows at their smallest, then the rack scrolls. */
 .ep-rack {
-  /* as wide as its cartridges (it scrolls when there are more); the console takes the rest */
-  flex: 0 1 auto;
+  --max-rows: 2;
+  --rows: var(--max-rows);
+  /* the room the console leaves */
+  flex: 1 1 0;
   min-width: 0;
   display: grid;
   grid-auto-flow: column;
@@ -774,8 +770,13 @@
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
+@container (height < 420px) {
+  .ep-rack {
+    --max-rows: 1;
+  }
+}
 .ep-rack-item {
-  height: calc((100cqh - (var(--rows) - 1) * var(--ep-gap)) / var(--rows));
+  height: var(--cart-h, calc((100cqh - (var(--rows) - 1) * var(--ep-gap)) / var(--rows)));
   aspect-ratio: 9 / 14;
   border-radius: 12px;
   scroll-snap-align: start;
@@ -852,16 +853,12 @@
   opacity: 0.85;
 }
 
-/* The console: room on top for the cartridge that sticks out, then the body with the slot and its face. It is never
-   wider than with 12 cartridges in the rack, nor than one and a half times its height (fewer cartridges leave a gap,
-   the console stays in the bottom right corner); more make the rack scroll and the console narrower, down to its
-   basis. */
+/* The console: room on top for the cartridge that sticks out, then the body with the slot and its face. Its size
+   follows the screen only, never the number of games: one and a half times as wide as it is tall, in the bottom
+   right corner. */
 .ep-console {
-  --full: calc(12 / var(--rows));
-  --cart-w: calc((100cqh - (var(--rows) - 1) * var(--ep-gap)) / var(--rows) * 9 / 14);
-  flex: 1 0 clamp(300px, 34cqw, 640px);
-  max-width: min(62cqw, 150cqh, max(clamp(300px, 34cqw, 640px), 100cqw - var(--full) * var(--cart-w) - var(--full) * var(--ep-gap)));
-  margin-left: auto;
+  flex: none;
+  width: min(150cqh, 62cqw);
   display: flex;
   flex-direction: column;
   container-type: size;
@@ -1364,15 +1361,13 @@ button.ep-ckey::before {
     height: auto;
   }
   .ep-rack {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-height: 0;
   }
+  /* Full width, a fixed height (the same shape as lying, at most 62% of the height), whatever the number of games. */
   .ep-console {
-    max-width: none;
-    margin-left: 0;
-    margin-top: auto;
-    flex: 1 0 clamp(280px, 34cqh, 620px);
-    max-height: 62cqh;
+    width: auto;
+    height: min(62cqh, 100cqw / 1.5);
   }
 }
 

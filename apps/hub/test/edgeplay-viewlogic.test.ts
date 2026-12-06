@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calmClass, leadFirst, memoryFor, pickSelected } from "../../../modules/edgeplay/viewlogic.ts";
+import { calmClass, fitRack, leadFirst, memoryFor, pickSelected } from "../../../modules/edgeplay/viewlogic.ts";
 import type { GameView } from "../../../modules/edgeplay/types.ts";
 
 const g = (id: string, lastPlayed?: number) => ({ id, name: id, lastPlayed }) as unknown as GameView;
@@ -54,4 +54,23 @@ test("calmClass truth table", () => {
   assert.equal(calmClass(true, undefined), " ep-calm");
   assert.equal(calmClass(false, false), " ep-calm");
   assert.equal(calmClass(true, false), " ep-calm");
+});
+
+test("fitRack grows a few cartridges and keeps the smallest size for many", () => {
+  // A 1505 x 568 rack (the Xeneon Edge lying), 12 px between cartridges, 2 rows at most.
+  const fit = (n: number) => fitRack(n, 1505, 568, 12, 2);
+  assert.deepEqual(fit(1), { rows: 1, h: 568 });
+  assert.deepEqual(fit(4), { rows: 1, h: 568 });
+  // 6 in one row would be narrower than the height allows: they shrink to fit the width.
+  assert.equal(fit(6).rows, 1);
+  assert.ok(fit(6).h < 568 && fit(6).h > 278);
+  // Many: 2 rows filling the height, the rack scrolls.
+  assert.deepEqual(fit(40), { rows: 2, h: 278 });
+  // Never smaller than 2 full rows, never bigger than the height.
+  for (let n = 1; n <= 60; n++) {
+    const f = fit(n);
+    assert.ok(f.h >= 278 && f.h <= 568, `n=${n}`);
+  }
+  // A short widget: one row only.
+  assert.deepEqual(fitRack(30, 1505, 300, 12, 1), { rows: 1, h: 300 });
 });

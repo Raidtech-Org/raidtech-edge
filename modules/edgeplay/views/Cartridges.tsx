@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
+import { type Fit, fitRack } from "../viewlogic.ts";
 import { Banner } from "./banner.tsx";
 import { Inspect, useHold } from "./inspect.tsx";
 import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
@@ -104,6 +105,7 @@ const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
 const FLIGHT_MS = 400;
 
+
 export function Cartridges({ games, running, calm, memory, open, play, busy }: ViewProps) {
   const stage = useRef<HTMLDivElement>(null);
   const rack = useRef<HTMLDivElement>(null);
@@ -116,6 +118,31 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
   // Easter egg: a cartridge held down in the rack opens big (see inspect.tsx).
   const [inspecting, setInspecting] = useState<string | null>(null);
   const hold = useHold(setInspecting);
+
+  // The cartridges' size in the rack, from the number of games and the room the console leaves (lying only: standing,
+  // the rack is a grid). The one in the console keeps its own size.
+  const [fit, setFit] = useState<Fit | null>(null);
+  useLayoutEffect(() => {
+    const st = stage.current;
+    const el = rack.current;
+    if (!st || !el) return;
+    const measure = () => {
+      let next: Fit | null = null;
+      if (st.clientWidth >= st.clientHeight) {
+        const cs = getComputedStyle(el);
+        const pad = (a: string, b: string) => parseFloat(cs.getPropertyValue(a)) + parseFloat(cs.getPropertyValue(b));
+        const w = el.clientWidth - pad("padding-left", "padding-right");
+        const h = el.clientHeight - pad("padding-top", "padding-bottom");
+        const max = Number(cs.getPropertyValue("--max-rows")) || 2;
+        next = fitRack(games.length, w, h, parseFloat(cs.columnGap) || 0, max);
+      }
+      setFit((f) => (f?.rows === next?.rows && f?.h === next?.h ? f : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(st);
+    return () => ro.disconnect();
+  }, [games.length]);
 
   // Back from a sheet: the rack where it was (one axis scrolls, the other clamps to 0).
   useLayoutEffect(() => {
@@ -204,6 +231,7 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
       <div
         class="ep-rack"
         ref={rack}
+        style={fit ? { "--rows": fit.rows, "--cart-h": `${fit.h}px` } : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
           // A late event from a rack already gone (a sheet opened) would read 0.

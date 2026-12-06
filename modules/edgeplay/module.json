@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
   "name": "EdgePlay",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox and Minecraft.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox et Minecraft."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.12.4",
   "changelog": [
+    {
+      "version": "1.5.0",
+      "notes": [
+        {
+          "en": "Cartridges: the console keeps the same size whatever the number of games, in the bottom right corner (along the bottom when standing). With few games, the cartridges in the rack grow to fill the room, on one row; with many, they keep today's size on two rows and the rack scrolls.",
+          "fr": "Cartouches : la console garde la même taille quel que soit le nombre de jeux, dans le coin inférieur droit (en bas à la verticale). Avec peu de jeux, les cartouches du rack grandissent pour remplir la place, sur une rangée ; avec beaucoup, elles gardent leur taille actuelle sur deux rangées et le rack défile."
+        }
+      ]
+    },
     {
       "version": "1.4.2",
       "notes": [
