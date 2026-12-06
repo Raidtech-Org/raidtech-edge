@@ -1,6 +1,26 @@
 export const EDGEPLAY_ID = "edgeplay";
 
-export type Source = "steam" | "epic" | "battlenet" | "riot" | "ubisoft" | "gog" | "rockstar" | "ea" | "xbox";
+export type Source =
+  | "steam"
+  | "epic"
+  | "battlenet"
+  | "riot"
+  | "ubisoft"
+  | "gog"
+  | "rockstar"
+  | "ea"
+  | "xbox"
+  | "rsi"
+  | "roblox"
+  | "hoyoplay"
+  | "amazon"
+  | "minecraft"
+  | "prism"
+  | "polymc"
+  | "atlauncher";
+
+/** Minecraft and its launchers: their instances are not store games (no store art for them). */
+export const MINECRAFT_SOURCES: ReadonlySet<Source> = new Set(["minecraft", "prism", "polymc", "atlauncher"]);
 
 /** The launcher's own name, shown on a game's sheet. */
 export const SOURCE_NAMES: Record<Source, string> = {
@@ -13,6 +33,14 @@ export const SOURCE_NAMES: Record<Source, string> = {
   rockstar: "Rockstar Games",
   ea: "EA app",
   xbox: "Xbox",
+  rsi: "RSI Launcher",
+  roblox: "Roblox",
+  hoyoplay: "HoYoPlay",
+  amazon: "Amazon Games",
+  minecraft: "Minecraft Launcher",
+  prism: "Prism Launcher",
+  polymc: "PolyMC",
+  atlauncher: "ATLauncher",
 };
 
 /** A program the hub starts itself (launchers that have no URI for one game). */

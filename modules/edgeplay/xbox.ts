@@ -8,10 +8,12 @@ const SCRIPT = `
 $out = foreach ($p in Get-AppxPackage -ErrorAction SilentlyContinue) {
   if ($p.IsFramework -or $p.IsResourcePackage -or $p.SignatureKind -ne 'Store' -or -not $p.InstallLocation) { continue }
   $cfg = Join-Path $p.InstallLocation 'MicrosoftGame.config'
-  if (-not (Test-Path -LiteralPath $cfg)) { continue }
-  $app = $null; $name = $null
+  # Minecraft's launcher and Bedrock edition are Store packages without a game config.
+  $extra = @{ 'Microsoft.4297127D64EC6' = 'Minecraft Launcher'; 'Microsoft.MinecraftUWP' = 'Minecraft for Windows' }
+  if (-not (Test-Path -LiteralPath $cfg) -and -not $extra.ContainsKey($p.Name)) { continue }
+  $app = $null; $name = $extra[$p.Name]
   try { $m = [xml](Get-Content -LiteralPath (Join-Path $p.InstallLocation 'AppxManifest.xml') -Raw); $app = @($m.Package.Applications.Application)[0].Id } catch {}
-  try { $g = [xml](Get-Content -LiteralPath $cfg -Raw); $name = $g.Game.ShellVisuals.DefaultDisplayName } catch {}
+  if (-not $name) { try { $g = [xml](Get-Content -LiteralPath $cfg -Raw); $name = $g.Game.ShellVisuals.DefaultDisplayName } catch {} }
   [pscustomobject]@{ pfn = $p.PackageFamilyName; dir = $p.InstallLocation; app = [string]$app; name = [string]$name; pkg = $p.Name }
 }
 ConvertTo-Json -InputObject @($out) -Compress

@@ -1,4 +1,5 @@
-// PC side of EdgePlay: lists the installed games (Steam, Epic, Battle.net, Riot, Ubisoft, GOG, Rockstar, EA, Xbox), launches
+// PC side of EdgePlay: lists the installed games (Steam, Epic, Battle.net, Riot, Ubisoft, GOG, Rockstar, EA, Xbox,
+// RSI, Roblox, HoYoPlay, Amazon, Minecraft and its launchers), launches
 // them (or brings an open one to the front), follows which game runs and for how long, and serves the cover art it
 // found itself.
 //
@@ -20,7 +21,7 @@ import { addStoreArt } from "./storeart.ts";
 import { readAppx } from "./xbox.ts";
 import { isHidden, parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
 import { readSteam, steamPaths, steamRunningAppId } from "./steam.ts";
-import { EDGEPLAY_ID, VIEW_IDS, type EdgePlayState, type Exec, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
+import { EDGEPLAY_ID, MINECRAFT_SOURCES, VIEW_IDS, type EdgePlayState, type Exec, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
 
 const POLL_MS = 5000;
 const RESCAN_DEBOUNCE_MS = 2000;
@@ -107,7 +108,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
         readAppx().catch((err) => (ctx.log.warn("Xbox scan failed:", String(err)), [])),
       ]);
       const others = readLaunchers(reg, [...steam, ...epic], appx);
-      await addStoreArt(others, artDir).catch((err) => ctx.log.warn("store art failed:", String(err)));
+      await addStoreArt(others.filter((g) => !MINECRAFT_SOURCES.has(g.source)), artDir).catch((err) => ctx.log.warn("store art failed:", String(err)));
       return [...steam, ...epic, ...others];
     },
     steamRunning: steamRunningAppId,

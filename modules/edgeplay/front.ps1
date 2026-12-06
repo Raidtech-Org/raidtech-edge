@@ -93,7 +93,9 @@ public static class RtFront {
 $script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper",
   "Battle.net", "Agent", "RiotClientServices", "Riot Client", "RiotClientUx", "RiotClientUxRender", "UbisoftConnect", "upc", "UplayWebCore",
   "GalaxyClient", "GalaxyClient Helper", "Launcher", "LauncherPatcher", "RockstarService", "SocialClubHelper",
-  "EADesktop", "EALauncher", "EABackgroundService", "EALocalHostSvc", "XboxPcApp", "XboxPcAppFT", "gamingservices", "explorer")
+  "EADesktop", "EALauncher", "EABackgroundService", "EALocalHostSvc", "XboxPcApp", "XboxPcAppFT", "gamingservices", "explorer",
+  "Bloxstrap", "Fishstrap", "Voidstrap", "Lunastrap", "HYP", "HYPHelper", "Amazon Games", "Amazon Games UI",
+  "MinecraftLauncher", "Minecraft", "prismlauncher", "polymc", "ATLauncher")
 $script:before = @{}
 
 function Test-Skip([IntPtr]$h) {
@@ -136,17 +138,51 @@ function Test-InDirs([string]$path, [string[]]$dirs) {
   return $false
 }
 
-# The window belongs to the game when its process runs from one of the game's install folders.
+# Java games (Minecraft) run from Java's folder: theirs is in Java's command line (--gameDir, natives...).
+$script:javaNames = @("java", "javaw")
+
+function Get-CommandLine([uint32]$procId) {
+  try { return (Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction Stop).CommandLine } catch { return $null }
+}
+
+# A folder of `dirs` named in the command line, followed by a separator, a quote, a space or the end.
+function Test-CmdInDirs([string]$cmd, [string[]]$dirs) {
+  if (-not $cmd) { return $false }
+  $c = $cmd.Replace('/', '\').ToLowerInvariant()
+  foreach ($d in $dirs) {
+    $base = $d.TrimEnd('\')
+    $at = $c.IndexOf($base)
+    while ($at -ge 0) {
+      $end = $at + $base.Length
+      if ($end -ge $c.Length -or '\" '.Contains($c[$end])) { return $true }
+      $at = $c.IndexOf($base, $at + 1)
+    }
+  }
+  return $false
+}
+
+# The window belongs to the game when its process runs from one of the game's install folders (or, for Java,
+# names one in its command line).
 function Test-Ours([IntPtr]$h, [string[]]$dirs) {
-  return (Test-InDirs ([RtFront]::ProcessPath($h)) $dirs)
+  if (Test-InDirs ([RtFront]::ProcessPath($h)) $dirs) { return $true }
+  if ($script:javaNames -notcontains [RtFront]::ProcessName($h)) { return $false }
+  $procId = 0
+  [void][RtFront]::GetWindowThreadProcessId($h, [ref]$procId)
+  return (Test-CmdInDirs (Get-CommandLine $procId) $dirs)
 }
 
 # Index of the first folder with a running process inside it, -1 for none.
 function Get-Running([string[]]$dirs) {
-  $paths = @([System.Diagnostics.Process]::GetProcesses() | ForEach-Object { [RtFront]::ProcessPathById([uint32]$_.Id) } | Where-Object { $_ })
+  $procs = [System.Diagnostics.Process]::GetProcesses()
+  $paths = @($procs | ForEach-Object { [RtFront]::ProcessPathById([uint32]$_.Id) } | Where-Object { $_ })
+  # Command lines only for Java (they cost a WMI query each).
+  $cmds = @($procs | Where-Object { $script:javaNames -contains $_.ProcessName } | ForEach-Object { Get-CommandLine ([uint32]$_.Id) } | Where-Object { $_ })
   for ($i = 0; $i -lt $dirs.Count; $i++) {
     foreach ($p in $paths) {
       if (Test-InDirs $p @($dirs[$i])) { return $i }
+    }
+    foreach ($c in $cmds) {
+      if (Test-CmdInDirs $c @($dirs[$i])) { return $i }
     }
   }
   return -1

@@ -19,6 +19,9 @@ export const REG_ROOTS = [
 
 export const UNINSTALL_ROOTS: readonly string[] = REG_ROOTS.slice(0, 3);
 
+/** Read with every level below (HoYoPlay: HYP\1_0\hk4e_global); `key` is then the path under the root. */
+export const REG_TREES = ["HKCU:\\Software\\Cognosphere\\HYP", "HKCU:\\Software\\miHoYo\\HYP"] as const;
+
 /** JSON from the PowerShell below; anything unexpected is skipped. */
 export function parseRegJson(text: string): RegKey[] {
   let raw: unknown;
@@ -54,6 +57,15 @@ $out = foreach ($root in @(${REG_ROOTS.map((r) => `'${r}'`).join(",")})) {
     [pscustomobject]@{ root = $root; key = $k.PSChildName; values = $v }
   }
 }
+$out = @($out) + @(foreach ($root in @(${REG_TREES.map((r) => `'${r}'`).join(",")})) {
+  if (-not (Test-Path $root)) { continue }
+  $base = (Get-Item $root).Name.Length + 1
+  foreach ($k in Get-ChildItem $root -Recurse -ErrorAction SilentlyContinue) {
+    $v = @{}
+    foreach ($n in $k.GetValueNames()) { if ($n) { $v[$n] = [string]$k.GetValue($n) } }
+    if ($v.Count) { [pscustomobject]@{ root = $root; key = $k.Name.Substring($base); values = $v } }
+  }
+})
 ConvertTo-Json -InputObject @($out) -Depth 3 -Compress
 `;
 

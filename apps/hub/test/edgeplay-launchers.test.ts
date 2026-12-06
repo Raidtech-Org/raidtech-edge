@@ -14,9 +14,15 @@ import {
   readRockstar,
   readUbisoft,
   readXbox,
+  readAmazon,
+  readHoyo,
+  readRoblox,
+  readRsi,
   splitArgs,
+  starCitizenRoots,
   winPath,
 } from "../../../modules/edgeplay/launchers.ts";
+import { parseCfg, readMinecraft } from "../../../modules/edgeplay/minecraft.ts";
 import { parseAppxJson } from "../../../modules/edgeplay/xbox.ts";
 import { parseRegJson, type RegKey } from "../../../modules/edgeplay/registry.ts";
 import { normalizeName, pickApp } from "../../../modules/edgeplay/storeart.ts";
@@ -149,8 +155,10 @@ test("readLaunchers leaves a game Steam already lists (same folder) to Steam", (
   const root = "HKLM:\\SOFTWARE\\WOW6432Node\\Rockstar Games";
   const reg = [key(root, "Launcher", { InstallFolder: rgl }), key(root, "GTAV Enhanced", { InstallFolder: gta })];
   const steam = { id: "steam:3240220", source: "steam", installDir: gta } as Game;
-  assert.equal(readLaunchers(reg).length, 1);
-  assert.equal(readLaunchers(reg, [steam]).length, 0);
+  const none = path.join(ROOT, "none");
+  const places = { appData: none, localAppData: none, programFiles: none, programFilesX86: none };
+  assert.equal(readLaunchers(reg, [], [], places).length, 1);
+  assert.equal(readLaunchers(reg, [steam], [], places).length, 0);
 });
 
 const INSTALLER_DATA = `<?xml version="1.0" encoding="UTF-8"?>
@@ -210,6 +218,122 @@ test("Xbox: Store games started through their app id; plain names, else the Xbox
   );
   assert.deepEqual(parseAppxJson('{"pfn":"A_b","dir":"C:\\\\X","app":"","name":null}'), [{ pfn: "A_b", dir: "C:\\X", app: null, name: null, pkg: null }]);
   assert.deepEqual(parseAppxJson("nope"), []);
+});
+
+test("Amazon Games: entries removed by Amazon Game Remover, amazon-games://play/<product id>", () => {
+  const d = dir("amazon", "Fallout 3");
+  const remover = '"C:\\Users\\x\\AppData\\Local\\Amazon Games\\App\\Amazon Game Remover.exe" -m Game -p amzn1.adg.product.1234-ab';
+  const reg = [
+    key(UN_CU, "AmazonGames/Fallout 3", { DisplayName: "Fallout 3: GOTY", InstallLocation: d, UninstallString: remover }),
+    key(UN_CU, "AmazonGames/Gone", { DisplayName: "Gone", InstallLocation: path.join(ROOT, "gone"), UninstallString: remover }),
+  ];
+  assert.deepEqual(readAmazon(reg).map((g) => [g.id, g.name, g.launch]), [["amazon:amzn1.adg.product.1234-ab", "Fallout 3: GOTY", "amazon-games://play/amzn1.adg.product.1234-ab"]]);
+});
+
+test("HoYoPlay: GameInstallPath under HYP\\<version>\\<game code>, the game's own program", () => {
+  const gi = dir("hoyo", "Genshin Impact game");
+  file("hoyo", "Genshin Impact game", "GenshinImpact.exe");
+  const sr = dir("hoyo", "StarRail"); // program missing: skipped
+  const root = "HKCU:\\Software\\Cognosphere\\HYP";
+  const reg = [
+    key(root, "1_0\\hk4e_global", { GameInstallPath: gi }),
+    key(root, "1_0\\hkrpg_global", { GameInstallPath: sr }),
+    key(root, "1_0\\unknown_global", { GameInstallPath: gi }),
+    key(root, "1_0", { language: "fr-fr" }),
+  ];
+  assert.deepEqual(readHoyo(reg).map((g) => [g.id, g.name, g.exec]), [["hoyoplay:hk4e_global", "Genshin Impact", { file: path.join(gi, "GenshinImpact.exe"), args: [], cwd: gi }]]);
+});
+
+test("Roblox: through Bloxstrap when installed, else the newest official player", () => {
+  const blox = dir("roblox", "Bloxstrap");
+  file("roblox", "Bloxstrap", "Bloxstrap.exe");
+  const withBlox = readRoblox([key(UN_CU, "Bloxstrap", { InstallLocation: blox })], path.join(ROOT, "nolocal"));
+  assert.deepEqual(withBlox.map((g) => [g.id, g.name, g.exec]), [["roblox:player", "Roblox", { file: path.join(blox, "Bloxstrap.exe"), args: ["-player"], cwd: blox }]]);
+
+  const local = dir("roblox", "Local");
+  const old = dir("roblox", "Local", "Roblox", "Versions", "version-old");
+  file("roblox", "Local", "Roblox", "Versions", "version-old", "RobloxPlayerBeta.exe");
+  dir("roblox", "Local", "Roblox", "Versions", "version-studio"); // Studio only
+  fs.utimesSync(old, new Date(1000), new Date(1000));
+  const fresh = dir("roblox", "Local", "Roblox", "Versions", "version-new");
+  file("roblox", "Local", "Roblox", "Versions", "version-new", "RobloxPlayerBeta.exe");
+  const official = readRoblox([], local);
+  assert.equal(official[0]?.installDir, fresh);
+  assert.equal(official[0]?.exec?.file, path.join(fresh, "RobloxPlayerBeta.exe"));
+  assert.deepEqual(readRoblox([], path.join(ROOT, "nolocal")), []);
+});
+
+test("RSI Launcher: Star Citizen's folder from the launcher's logs, one tile per channel installed", () => {
+  const log = String.raw`{ "t":"x", "[main][info] ": "[PatcherPhase] Delta update completed (SC PTU) in Z:\\Old\\StarCitizen\\PTU" },
+{ "t":"y", "[main][info] ": "[PsoCacheGen] started: Z:\\Jeux\\Star Citizen\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe -PSOCacheGen" }`;
+  assert.deepEqual(starCitizenRoots(log), ["Z:\\Old\\StarCitizen", "Z:\\Jeux\\Star Citizen\\StarCitizen"]);
+
+  const appData = dir("rsi", "Roaming");
+  const pf = dir("rsi", "Program Files");
+  const launcher = file("rsi", "Program Files", "Roberts Space Industries", "RSI Launcher", "RSI Launcher.exe");
+  const sc = dir("rsi", "Games", "StarCitizen");
+  file("rsi", "Games", "StarCitizen", "LIVE", "Bin64", "StarCitizen.exe");
+  file("rsi", "Games", "StarCitizen", "PTU", "Bin64", "StarCitizen.exe");
+  dir("rsi", "Games", "StarCitizen", "EPTU"); // empty channel folder: not installed
+  fs.mkdirSync(path.join(appData, "rsilauncher", "logs"), { recursive: true });
+  fs.writeFileSync(path.join(appData, "rsilauncher", "logs", "log.log"), JSON.stringify({ m: `in ${sc}\\LIVE` }));
+  const games = readRsi([], appData, pf);
+  assert.deepEqual(
+    games.map((g) => [g.id, g.name, g.installDir, g.exec?.file]),
+    [
+      ["rsi:live", "Star Citizen", path.join(sc, "LIVE"), launcher],
+      ["rsi:ptu", "Star Citizen PTU", path.join(sc, "PTU"), launcher],
+    ],
+  );
+  assert.deepEqual(readRsi([], appData, path.join(ROOT, "nopf")), []); // no launcher, no tile
+});
+
+test("Minecraft: Prism instances (portable or not) with their playtime, the official launcher, ATLauncher", () => {
+  assert.deepEqual(parseCfg('[General]\nname="My, pack"\ntotalTimePlayed=3600\nInstanceDir=Z:/Mc/instances\n'), {
+    name: "My, pack",
+    totalTimePlayed: "3600",
+    InstanceDir: "Z:/Mc/instances",
+  });
+
+  const appData = dir("mc", "Roaming");
+  const local = dir("mc", "Local");
+  const prism = dir("mc", "Local", "Programs", "PrismLauncher");
+  const exe = file("mc", "Local", "Programs", "PrismLauncher", "prismlauncher.exe");
+  const inst = dir("mc", "Prism data", "instances");
+  fs.mkdirSync(path.join(appData, "PrismLauncher"), { recursive: true });
+  fs.writeFileSync(path.join(appData, "PrismLauncher", "prismlauncher.cfg"), `InstanceDir=${inst.replace(/\\/g, "/")}\n`);
+  const fab = dir("mc", "Prism data", "instances", "fabric");
+  fs.writeFileSync(path.join(fab, "instance.cfg"), "name=Fabulously Optimized\ntotalTimePlayed=7200\nlastLaunchTime=1700000000000\n");
+  dir("mc", "Prism data", "instances", "_MMC_TEMP");
+  dir("mc", "Prism data", "instances", "not-an-instance");
+
+  dir("mc", "Roaming", ".minecraft");
+  const pfx86 = dir("mc", "PF86");
+  const official = file("mc", "PF86", "Minecraft Launcher", "MinecraftLauncher.exe");
+
+  const atl = dir("mc", "Roaming", "ATLauncher");
+  file("mc", "Roaming", "ATLauncher", "ATLauncher.exe");
+  const sky = dir("mc", "Roaming", "ATLauncher", "instances", "SkyFactory4");
+  fs.writeFileSync(path.join(sky, "instance.json"), JSON.stringify({ launcher: { name: "SkyFactory 4" } }));
+
+  const places = { appData, localAppData: local, programFiles: dir("mc", "PF"), programFilesX86: pfx86 };
+  const games = readMinecraft([key(UN_CU, "PrismLauncher", { InstallLocation: prism })], [], places);
+  assert.deepEqual(
+    games.map((g) => [g.id, g.name, g.exec?.file, g.exec?.args, g.playtimeMin, g.lastPlayed]),
+    [
+      ["minecraft:java", "Minecraft", official, [], undefined, undefined],
+      ["prism:fabric", "Minecraft · Fabulously Optimized", exe, ["--launch", "fabric"], 120, 1700000000000],
+      ["atlauncher:SkyFactory4", "Minecraft · SkyFactory 4", path.join(atl, "ATLauncher.exe"), ["--launch", "SkyFactory 4"], undefined, undefined],
+    ],
+  );
+  assert.equal(games[0]!.installDir, path.join(appData, ".minecraft"));
+
+  // The Store launcher when there is no installed one; Xbox never lists it as a game.
+  const store = { pfn: "Microsoft.4297127D64EC6_8wekyb3d8bbwe", dir: dir("mc", "WindowsApps", "Launcher"), app: "Minecraft", name: "Minecraft Launcher" };
+  const viaStore = readMinecraft([], [store], { ...places, programFilesX86: path.join(ROOT, "none"), localAppData: path.join(ROOT, "none") });
+  assert.equal(viaStore[0]!.id, "minecraft:java");
+  assert.deepEqual(viaStore[0]!.exec?.args, ["shell:AppsFolder\\Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft"]);
+  assert.deepEqual(readXbox([store]), []);
 });
 
 test("store art: names match across trademarks, accents and Tom Clancy's", () => {
