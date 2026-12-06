@@ -62,7 +62,7 @@ export function EdgePlayIsland({ onOpen }: { onOpen(): void }) {
   if (!s?.running || !game) return null;
   return (
     <div class={`ep-isl${calm}`} role="status">
-      <button class="ep-isl-main" onClick={onOpen} aria-label={tr(`${game.name}: open EdgePlay`, `${game.name} : ouvrir EdgePlay`)}>
+      <button class="ep-isl-main" onClick={onOpen} aria-label={tr(`${game.name}: open EdgeStart`, `${game.name} : ouvrir EdgeStart`)}>
         <span class="ep-isl-cover">
           <Cover game={game} small />
         </span>

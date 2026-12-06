@@ -22,7 +22,7 @@
 your PC, your apps, system stats, and the modules you add from the Store. Those modules are called Edges.
 [EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
 [RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid,
-[EdgePlay](https://github.com/raidoudou/edgeplay) launches your PC games, and you can
+[EdgeStart](https://github.com/raidoudou/edgeplay) launches your PC games, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -87,7 +87,7 @@ Each Edge has its own page:
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 | **FlareSync** (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
-| [**EdgePlay**](https://github.com/raidoudou/edgeplay) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
+| [**EdgeStart**](https://github.com/raidoudou/edgeplay) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 
 They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker or the game stores.
 
@@ -102,7 +102,7 @@ button or text: it slides to a free spot, or shrinks away while there is none.
 | EdgeCord | The voice call, an incoming call, DMs and mentions, someone joining or leaving |
 | RaiderFlare | In a raid, shield, health, voice and ammo (an alert when you are downed); a reminder before a favorite map condition |
 | FlareSync | A pop-up when a sync brings progress (quest, workshop, new raid) |
-| EdgePlay | The game you are playing and its timer |
+| EdgeStart | The game you are playing and its timer |
 
 When several Edges have something to show, the most important goes first: an incoming call, then alerts, then what is
 going on, then pop-ups. The others wait as small dots; tap one to bring it forward. Swipe an island away to hide it,
@@ -139,7 +139,7 @@ Tap the faces to open Discord; hold hang up to leave the call. Streamer mode blu
 ## How it works
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgePlay), and talks to Windows, Discord and games, and GitHub." width="100%">
+  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart), and talks to Windows, Discord and games, and GitHub." width="100%">
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on

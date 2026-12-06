@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
-  "name": "EdgePlay",
-  "version": "1.7.0",
+  "name": "EdgeStart",
+  "version": "1.7.1",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox and Minecraft.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox et Minecraft."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.12.4",
   "changelog": [
+    {
+      "version": "1.7.1",
+      "notes": [
+        {
+          "en": "EdgePlay is now called EdgeStart. Your games, settings and playtime stay as they are.",
+          "fr": "EdgePlay s'appelle maintenant EdgeStart. Tes jeux, tes réglages et ton temps de jeu restent tels quels."
+        }
+      ]
+    },
     {
       "version": "1.7.0",
       "notes": [

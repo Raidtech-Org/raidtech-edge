@@ -203,7 +203,7 @@
   <rect x="914" y="336" width="108" height="34" rx="9" fill="#1a1f2d" stroke="#f97316" stroke-opacity=".35" stroke-dasharray="4 3"/>
   <text x="968" y="358" text-anchor="middle" class="chip" font-size="13">+ FlareSync</text>
   <rect x="1029" y="336" width="107" height="34" rx="9" fill="#1a1f2d" stroke="#22d3ee" stroke-opacity=".6"/>
-  <text x="1082" y="358" text-anchor="middle" class="chip" font-size="13">EdgePlay</text>
+  <text x="1082" y="358" text-anchor="middle" class="chip" font-size="13">EdgeStart</text>
   <text x="684" y="394" class="small">+ your own modules in %APPDATA%\RaidtechEdge\modules</text>
 
   <!-- externals -->

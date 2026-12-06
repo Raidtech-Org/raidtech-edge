@@ -120,8 +120,8 @@ export function EdgePlayView() {
         <div class="ep-empty">
           <strong>{tr("No games found", "Aucun jeu trouvé")}</strong>
           <span>{tr(
-            "EdgePlay shows the games installed with Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar Games, the EA app, Xbox, HoYoPlay, Amazon Games and the RSI Launcher, plus Roblox and Minecraft (official launcher, Prism, PolyMC, ATLauncher).",
-            "EdgePlay montre les jeux installés avec Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar Games, l'EA app, Xbox, HoYoPlay, Amazon Games et le RSI Launcher, plus Roblox et Minecraft (launcher officiel, Prism, PolyMC, ATLauncher).",
+            "EdgeStart shows the games installed with Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar Games, the EA app, Xbox, HoYoPlay, Amazon Games and the RSI Launcher, plus Roblox and Minecraft (official launcher, Prism, PolyMC, ATLauncher).",
+            "EdgeStart montre les jeux installés avec Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar Games, l'EA app, Xbox, HoYoPlay, Amazon Games et le RSI Launcher, plus Roblox et Minecraft (launcher officiel, Prism, PolyMC, ATLauncher).",
           )}</span>
           <button class="ep-refresh" onClick={refresh} disabled={busy}>
             <ReloadIcon />
