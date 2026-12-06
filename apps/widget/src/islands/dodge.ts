@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import type { IslandSettings } from "@raidtech/protocol";
 
 /** Room kept around the islands, in screen pixels. */
@@ -11,15 +11,30 @@ const SOLID = "button, a, input, select, textarea, img, svg, video, canvas, [rol
 
 type Span = [number, number];
 
+/** Pictures that can be a backdrop: one bigger than half the view in both ways is behind the view, not in it. */
+const PICTURE = "img, svg, video, canvas";
+
+/**
+ * Decoration the islands may cover: hidden from screen readers and not touchable (RaiderFlare's radar behind its view),
+ * or a picture as big as a backdrop. `data-island-avoid` always counts.
+ */
+function decorative(el: Element, r: DOMRect, view: DOMRect) {
+  if (el.hasAttribute("data-island-avoid")) return false;
+  if (el.getAttribute("aria-hidden") === "true" && getComputedStyle(el).pointerEvents === "none") return true;
+  return el.matches(PICTURE) && r.width > view.width / 2 && r.height > view.height / 2;
+}
+
 /** Horizontal spans of the view taken by buttons, pictures and text in the band [top, bottom]. */
 function obstacles(root: Element, top: number, bottom: number): Span[] {
   const out: Span[] = [];
   const hits = (r: DOMRect) => r.width > 0 && r.height > 0 && r.bottom > top && r.top < bottom;
   const range = document.createRange();
+  const box = root.getBoundingClientRect();
   const walk = (el: Element) => {
     const r = el.getBoundingClientRect();
     // Children stay in their parent's box here (cards clip their content), so a box off the band is skipped whole.
     if (!hits(r) && el !== root) return;
+    if (el !== root && decorative(el, r, box)) return;
     if (el !== root && el.matches(SOLID)) {
       out.push([r.left, r.right]);
       return;
@@ -45,22 +60,64 @@ function obstacles(root: Element, top: number, bottom: number): Span[] {
  * zone to keep clear with `data-island-avoid`.
  */
 export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSettings["avoid"], active: string) {
+  const again = useRef<() => void>();
+  // Another view: the islands slide from where they are to their new place (no reset, no snap). Placed at once, then
+  // once more when the view's entry has settled.
+  useEffect(() => {
+    again.current?.();
+    const t = window.setTimeout(() => again.current?.(), 400);
+    return () => clearTimeout(t);
+  }, [active]);
   useEffect(() => {
     const host = hostRef.current;
-    const view = host?.parentElement?.querySelector<HTMLElement>(":scope > .stage");
-    if (!host || !view) return;
+    if (!host) return;
     let empty = true;
     let timer = 0;
     let last = 0;
+    /** The view on screen: `.stage` is a new element for each Edge shown, so it is looked up on each pass. */
+    let view: HTMLElement | null = null;
 
     const reset = () => {
       host.style.removeProperty("--isl-dx");
       delete host.dataset.dodge;
     };
 
+    const schedule = () => {
+      if (timer) return;
+      timer = window.setTimeout(() => {
+        timer = 0;
+        last = Date.now();
+        place();
+      }, Math.max(0, THROTTLE_MS - (Date.now() - last)));
+    };
+    const ro = new ResizeObserver(schedule);
+    const mo = new MutationObserver(schedule);
+
+    /** Watches the view now on screen (a change in it, its size, the end of its entry: measure again). */
+    const bind = () => {
+      const now = host.parentElement?.querySelector<HTMLElement>(":scope > .stage") ?? null;
+      if (now === view) return view;
+      if (view) {
+        mo.disconnect();
+        ro.unobserve(view);
+        view.removeEventListener("animationend", schedule);
+        view.removeEventListener("transitionend", schedule);
+      }
+      view = now;
+      if (view) {
+        mo.observe(view, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style"] });
+        ro.observe(view);
+        // A view sliding or fading in is measured mid-way: once it has settled, measure again.
+        view.addEventListener("animationend", schedule);
+        view.addEventListener("transitionend", schedule);
+      }
+      return view;
+    };
+
     const place = () => {
+      const v = bind();
       const shown = [...host.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetWidth > 0);
-      if (!shown.length || mode === "off") {
+      if (!v || !shown.length || mode === "off") {
         empty = true;
         reset();
         return;
@@ -75,7 +132,7 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
       const width = host.offsetWidth;
       const home = left + (width - w) / 2;
 
-      const taken = obstacles(view, top - MARGIN / 2, top + host.offsetHeight + MARGIN / 2)
+      const taken = obstacles(v, top - MARGIN / 2, top + host.offsetHeight + MARGIN / 2)
         .map(([a, b]): Span => [a - MARGIN, b + MARGIN])
         .sort((p, q) => p[0] - q[0]);
       let best: number | null = null;
@@ -93,7 +150,7 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
         }
       }
       // Islands that just showed up land in their place at once (their own entry plays there); later moves slide,
-      // hiding shrinks them away, room again brings them back.
+      // a change of view included, hiding shrinks them away, room again brings them back.
       const snap = empty;
       empty = false;
       if (snap) host.style.transition = "none";
@@ -108,30 +165,24 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
       }
     };
 
-    const schedule = () => {
-      if (timer) return;
-      timer = window.setTimeout(() => {
-        timer = 0;
-        last = Date.now();
-        place();
-      }, Math.max(0, THROTTLE_MS - (Date.now() - last)));
-    };
-    const ro = new ResizeObserver(schedule);
-    const mo = new MutationObserver(schedule);
-    mo.observe(view, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style"] });
     // An island coming or going is placed before it is painted, never first over a button.
     const come = new MutationObserver(place);
     // (Direct children only: faces moving inside a pill would run it on every word; resizes come through ro.)
     come.observe(host, { childList: true });
-    ro.observe(view);
     ro.observe(host);
+    again.current = place;
     place();
     return () => {
+      again.current = undefined;
+      if (view) {
+        view.removeEventListener("animationend", schedule);
+        view.removeEventListener("transitionend", schedule);
+      }
       mo.disconnect();
       come.disconnect();
       ro.disconnect();
       clearTimeout(timer);
       reset();
     };
-  }, [mode, active]);
+  }, [mode]);
 }
