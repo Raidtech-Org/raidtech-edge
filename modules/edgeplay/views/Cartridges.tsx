@@ -12,13 +12,17 @@ import { Inspect, useHold } from "./inspect.tsx";
 import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
-/** The cartridge: grip ridges, the cover as its label, the name under it, contacts at the bottom. */
+/**
+ * The cartridge: grip ridges, the cover as its label, the name under it, contacts at the bottom. A favourite is a
+ * gold edition: a gold shell, and a foil label a rainbow glint crosses now and then.
+ */
 function Cartridge({ game, running, since }: { game: GameView; running: boolean; since: number }) {
   return (
-    <span class="ep-cartridge">
+    <span class={`ep-cartridge${game.favorite ? " fav" : ""}`}>
       <span class="ep-cart-body">
         <span class="ep-cart-grip" />
         <span class="ep-cart-label">
+          {game.favorite && <span class="ep-cart-foil" aria-hidden="true" />}
           <span class="ep-cover">
             <Cover game={game} small />
             <Badges game={game} />

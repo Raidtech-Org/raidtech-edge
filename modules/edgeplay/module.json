@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
   "name": "EdgePlay",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox and Minecraft.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox et Minecraft."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.12.4",
   "changelog": [
+    {
+      "version": "1.6.0",
+      "notes": [
+        {
+          "en": "Cartridges: a favorite is now a gold edition, with a gold shell and a foil label that a rainbow glint crosses every few seconds (a still sheen with animations off). It replaces the star.",
+          "fr": "Cartouches : un favori est maintenant une édition or, avec une coque dorée et une étiquette foil traversée par un reflet arc-en-ciel toutes les quelques secondes (un reflet fixe quand les animations sont coupées). Elle remplace l'étoile."
+        }
+      ]
+    },
     {
       "version": "1.5.1",
       "notes": [

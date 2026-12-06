@@ -852,6 +852,73 @@
   background: repeating-linear-gradient(90deg, #d9a93f 0 3px, transparent 3px 6px);
   opacity: 0.85;
 }
+/* A favourite is a gold edition: a gold shell (no star badge: the gold says it) and a foil label. */
+.ep-cartridge.fav {
+  background: linear-gradient(180deg, #e6be5c, #b0842a 55%, #8e6618);
+  box-shadow: inset 0 0 0 1px rgb(255 236 170 / 0.65), inset 0 2px 0 rgb(255 248 220 / 0.45), 0 8px 20px rgb(0 0 0 / 0.45);
+}
+.ep-cartridge.fav .ep-cart-grip {
+  background: repeating-linear-gradient(90deg, rgb(90 55 0 / 0.42) 0 2px, transparent 2px 6px), rgb(255 240 190 / 0.22);
+  border-bottom-color: rgb(90 55 0 / 0.35);
+}
+.ep-cartridge.fav .ep-cart-label {
+  background: rgb(60 35 0 / 0.45);
+}
+.ep-cartridge.fav .ep-cart-name {
+  color: #2e1f00;
+  text-shadow: 0 1px 0 rgb(255 240 190 / 0.4);
+}
+.ep-cartridge.fav .ep-cart-pins {
+  background: repeating-linear-gradient(90deg, #5e420c 0 3px, transparent 3px 6px);
+}
+.ep-cartridge .ep-badge.fav {
+  display: none;
+}
+/* The foil: fine holo lines always, and a rainbow glint that crosses the label every few seconds (transform only),
+   each cartridge in the rack at its own moment. Calm: the lines and a still sheen, no glint. */
+.ep-cart-foil {
+  position: absolute;
+  inset: 2px;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  pointer-events: none;
+  background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 6px);
+}
+.ep-cart-foil::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 70%;
+  background: linear-gradient(
+    105deg,
+    transparent 10%,
+    rgb(255 70 160 / 0.35) 28%,
+    rgb(255 220 70 / 0.45) 38%,
+    rgb(255 255 255 / 0.55) 46%,
+    rgb(80 255 170 / 0.4) 54%,
+    rgb(70 170 255 / 0.35) 64%,
+    transparent 85%
+  );
+  transform: translateX(-110%);
+  animation: ep-foil 7s ease-in-out calc(1.5s + var(--i, 0) * 0.9s) infinite;
+}
+@keyframes ep-foil {
+  0% {
+    transform: translateX(-110%);
+  }
+  18%,
+  100% {
+    transform: translateX(160%);
+  }
+}
+.ep-calm .ep-cart-foil::before {
+  animation: none;
+  transform: translateX(40%);
+  opacity: 0.35;
+}
 
 /* The console: room on top for the cartridge that sticks out, then the body with the slot and its face. Its size
    follows the screen only, never the number of games: one and a half times as wide as it is tall, in the bottom
