@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARROW, carouselLayout, clampIndex, horizonLayout, slotOffsets, stepIndex, swipeStep, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
+import { ARROW, carouselLayout, clampIndex, horizonLayout, MAX_SWIPE, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
 
 const SIZES: Array<[number, number]> = [
   [2560, 600],
@@ -29,6 +29,23 @@ test("swipe: along the span steps, a tap or a cross swipe does not", () => {
   assert.equal(swipeStep(5, 3, false), 0);
   assert.equal(swipeStep(-60, 200, false), 0);
   assert.equal(swipeStep(200, -60, true), 0);
+});
+
+test("one swipe moves as many games as it travelled, more when flicked", () => {
+  // Slow drag (1 s): by distance only.
+  assert.equal(swipeSteps(-300, 0, 1000, false, 300), 1);
+  assert.equal(swipeSteps(-900, 0, 1000, false, 300), 3);
+  assert.equal(swipeSteps(900, 0, 1000, false, 300), -3);
+  assert.equal(swipeSteps(0, -900, 1000, true, 300), 3);
+  // A short drag still moves one; a tap or a cross swipe moves none.
+  assert.equal(swipeStep(-60, 0, false), 1);
+  assert.equal(swipeSteps(-60, 0, 1000, false, 300), 1);
+  assert.equal(swipeSteps(5, 3, 100, false, 300), 0);
+  assert.equal(swipeSteps(-60, 200, 100, false, 300), 0);
+  // A quick flick of the same length goes further.
+  assert.ok(swipeSteps(-300, 0, 120, false, 300) > swipeSteps(-300, 0, 1000, false, 300));
+  // Never more than MAX_SWIPE, nor a crazy number from a 0 ms event.
+  assert.equal(swipeSteps(-5000, 0, 0, false, 300), MAX_SWIPE);
 });
 
 test("offsets grow by the half sizes plus the gap and end one slot beyond reach", () => {

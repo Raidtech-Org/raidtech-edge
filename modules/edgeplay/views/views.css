@@ -55,13 +55,14 @@
   min-height: 0;
   display: flex;
   gap: var(--ep-gap);
-  /* room for the running game's glow */
-  padding: 6px;
-  margin: -6px;
+  /* air above and below the covers (also room for the running game's glow) */
+  padding: clamp(12px, 2.4cqmin, 24px) 6px;
+  margin: 0 -6px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior: contain;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: 6px;
   scrollbar-width: none;
 }
 .ep-tile {
@@ -511,9 +512,11 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: clamp(80px, 10cqmin, 112px);
-  padding: 6px;
+  gap: 12px;
+  /* sizes come from the Edge (the line is its own container, so its children size in em) */
+  height: clamp(110px, 19cqmin, 170px);
+  padding: 10px;
+  font-size: clamp(20px, 4cqmin, 32px);
   border-radius: var(--ep-r);
   background: var(--ep-panel);
   box-shadow: inset 0 0 0 1px var(--ep-line);
@@ -533,7 +536,7 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: clamp(10px, 2cqw, 20px);
+  gap: clamp(14px, 2.4cqw, 28px);
   text-align: left;
 }
 .ep-line-cover {
@@ -545,8 +548,8 @@
   box-shadow: 0 0 0 1px var(--ep-line);
 }
 .ep-line .ep-badge {
-  top: 3px;
-  width: 18px;
+  top: 4px;
+  width: 24px;
 }
 .ep-line .ep-badge.fav {
   left: 3px;
@@ -565,7 +568,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: clamp(16px, 3.2cqmin, 24px);
+  font-size: 1.15em;
   font-weight: 750;
 }
 .ep-line-sub {
@@ -575,14 +578,14 @@
   overflow: hidden;
   white-space: nowrap;
   color: var(--ep-muted);
-  font-size: clamp(13px, 2.4cqmin, 18px);
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
 .ep-line-fact {
   display: none;
   flex: none;
   color: var(--ep-muted);
-  font-size: clamp(14px, 2.6cqmin, 20px);
+  font-size: 0.85em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -599,13 +602,13 @@
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  min-width: 64px;
-  min-height: 64px;
-  padding: 0 clamp(18px, 3cqw, 30px);
+  min-width: 80px;
+  min-height: 80px;
+  padding: 0 clamp(20px, 3.4cqw, 36px);
   border-radius: 999px;
   background: linear-gradient(180deg, var(--ep-brass), var(--ep-brass-2));
   color: #151a2c !important;
-  font-size: clamp(15px, 2.8cqmin, 22px);
+  font-size: 0.9em;
   font-weight: 800;
   white-space: nowrap;
   transition: transform 0.15s;

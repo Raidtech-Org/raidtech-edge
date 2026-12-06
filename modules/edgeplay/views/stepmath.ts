@@ -26,6 +26,23 @@ export function swipeStep(dx: number, dy: number, standing: boolean, min = SWIPE
   return along < 0 ? 1 : -1;
 }
 
+/** Most games one swipe can move. */
+export const MAX_SWIPE = 30;
+
+/**
+ * How many games a swipe moves, signed like swipeStep: one per `spacing` px the finger travelled along the span, plus
+ * a boost for a quick flick (speed above 1 px/ms), so one swipe can cross a whole library. 0 for a tap.
+ */
+export function swipeSteps(dx: number, dy: number, ms: number, standing: boolean, spacing: number): number {
+  const dir = swipeStep(dx, dy, standing);
+  if (!dir) return 0;
+  const dist = Math.abs(standing ? dy : dx);
+  const speed = dist / Math.max(16, ms);
+  const byDistance = spacing > 0 ? Math.round(dist / spacing) : 1;
+  const byFlick = Math.round(Math.max(0, speed - 1) * 5);
+  return dir * Math.min(MAX_SWIPE, Math.max(1, byDistance + byFlick));
+}
+
 /**
  * Offsets (px from the middle of slot 0) of slots 0, 1, 2... `sizeAt(k)` is the extent along the span of the cover at
  * slot k. Stops after the first slot beyond `reach`, so one more than the visible ones exists to glide in.

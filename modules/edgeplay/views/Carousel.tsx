@@ -1,4 +1,5 @@
-// Carrousel: the selected cover big in the middle, smaller ones either side; swipe or arrows move one game, a tap on a
+// Carrousel: the selected cover big in the middle, smaller ones either side; arrows move one game, a swipe as many as
+// it travelled (a flick goes further), a tap on a
 // side cover brings it to the middle, a tap on the middle one opens it. Name, playtime and Play sit under it.
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -25,7 +26,8 @@ export function Carousel({ games, running, memory, open, play, busy }: ViewProps
       redraw((n) => n + 1);
     }
   };
-  const swipe = useSwipe(L?.standing ?? false, (dir) => go(stepIndex(idx, dir, games.length)));
+  // One swipe can travel far: a game per neighbour-spacing the finger moved, more when flicked.
+  const swipe = useSwipe(L?.standing ?? false, (by) => go(stepIndex(idx, by, games.length)), L?.offsets[1] ?? 0);
 
   if (!sel) return <div class="ep-car" ref={ref} />;
   const slots: JSX.Element[] = [];
