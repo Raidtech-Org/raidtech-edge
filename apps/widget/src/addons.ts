@@ -29,8 +29,9 @@ export function registerAddon(def: AddonRegistration): void {
     parent: def.parent,
     tab: { label: def.tab.label },
     View: def.View,
-    // With useIsland, the interface draws its island itself: its parent must not draw the old one too.
-    Island: typeof def.Island === "function" && typeof def.useIsland !== "function" ? def.Island : undefined,
+    // Kept with useIsland too: the parent may draw it inside its own view (RaiderFlare's top bar). Over other views,
+    // the interface draws the useIsland one (a parent with useIsland does not draw its add-ons' islands).
+    Island: typeof def.Island === "function" ? def.Island : undefined,
     useIsland: typeof def.useIsland === "function" ? def.useIsland : undefined,
   });
   notify();

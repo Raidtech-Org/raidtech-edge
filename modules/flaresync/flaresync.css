@@ -1838,3 +1838,17 @@ html.lite .fs-img {
 .fs-down p {
   color: var(--fs-soft);
 }
+
+/* Inside the pill the hub draws (Raidtech Edge Hub 0.16+): the same content, the hub's pill around it. */
+.fs-isl-in {
+  --fs-text: #e8e8ea;
+  --fs-amber: #f5a524;
+  --fs-green: #22c55e;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  color: var(--fs-text);
+}
+.fs-isl-in .fs-isl-main {
+  padding-left: 0;
+}

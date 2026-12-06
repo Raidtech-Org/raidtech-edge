@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
   "name": "EdgePlay",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app and Xbox.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app et Xbox."
@@ -9,6 +9,17 @@
   "author": "raidoudou",
   "sdk": 1,
   "minHub": "0.12.4",
+  "changelog": [
+    {
+      "version": "1.3.0",
+      "notes": [
+        {
+          "en": "With Raidtech Edge Hub 0.16.1 or later, the game you are playing shows in the hub's Edge Island (cover, name, timer), placed and ordered with the other Edges' islands and following the island settings of the control panel.",
+          "fr": "Avec Raidtech Edge Hub 0.16.1 ou plus récent, le jeu en cours s'affiche dans une Edge Island du hub (jaquette, nom, chrono), placée et classée avec les Islands des autres Edges et suivant les réglages des Islands du panneau de contrôle."
+        }
+      ]
+    }
+  ],
   "hub": "hub.js",
   "view": "view.js",
   "style": "view.css",

@@ -11,6 +11,8 @@ import type { IslandLeading, IslandPriority, IslandSpec } from "../modules/types
 export interface IslandEntry {
   /** Edge or add-on id. */
   source: string;
+  /** The Edge's name (the add-on's tab label): the dot's label when the island has no title. */
+  name: string;
   /** Module opened by a tap (the parent for an add-on). */
   module: string;
   /** Position of the source in the user's order (ties between equal priorities). */

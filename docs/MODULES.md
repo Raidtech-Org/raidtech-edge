@@ -186,7 +186,9 @@ useIsland: () => (inCall ? {
   and its motion stay the interface's.
 - A view can keep a zone clear of islands with the `data-island-avoid` attribute.
 - An add-on gives `useIsland` too (`registerAddon`): its island is arbitrated with the others and opens its parent on
-  its tab.
+  its tab. It can keep `Island` too (hub 0.16.1+): its parent may draw it inside its own view, as RaiderFlare shows
+  FlareSync's pop-ups in its top bar. An add-on with only `Island` is drawn by the hub over other views when its
+  parent describes its island with `useIsland` (the parent no longer draws its add-ons' islands there).
 
 Give `Island` as well for hubs older than 0.16 (a component that draws its own pill; `onOpen` opens the Edge): newer
 hubs use `useIsland` when both are there, and still show an `Island` alone (placed and hidden with the others, not

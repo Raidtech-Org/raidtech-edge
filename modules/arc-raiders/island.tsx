@@ -1,6 +1,7 @@
 import { requestAddonTab, useAddons } from "../../apps/widget/src/addons.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
-import type { AddonRegistration } from "../../apps/widget/src/modules/types.ts";
+import type { AddonRegistration, IslandSpec } from "../../apps/widget/src/modules/types.ts";
+import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { useEffect } from "preact/hooks";
@@ -40,6 +41,105 @@ function RaidPill({ r, onOpen, calm }: { r: ArcRaid; onOpen(): void; calm: strin
       </button>
     </div>
   );
+}
+
+/** The raid's HUD (bars, voice, ammo) inside the pill the hub draws (0.16+). */
+function RaidInside({ open }: { open(): void }) {
+  const r = useRaid();
+  const calm = calmClass(useArc(), useLite());
+  if (!r || !inRaid(r)) return null;
+  const s = r.stats;
+  const down = isDown(r);
+  const pct = (v?: number) => `${Math.max(0, Math.min(100, v ?? 0))}%`;
+  return (
+    <div class={`arc-isl-in raid-isl${calm}${down ? " downed" : ""}`}>
+      <button class="arc-isl-main" onClick={open}>
+        <span class="raid-isl-bars">
+          <strong>{down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${s.health ?? "–"}`}</strong>
+          <span class="raid-isl-track shield">
+            <span style={{ width: pct(s.shield) }} />
+          </span>
+          <span class="raid-isl-track health">
+            <span style={{ width: pct(s.health) }} />
+          </span>
+        </span>
+        {(s.partyOpen === 1 || s.proximityOpen === 1) && (
+          <span class="raid-isl-voice" title={tr("Voice channel open", "Canal vocal ouvert")}>
+            {s.partyOpen === 1 && <PartyIcon />}
+            {s.proximityOpen === 1 && <ProximityIcon />}
+          </span>
+        )}
+        <span class={`raid-isl-ammo ammo-${ammoLevel(r)}`}>
+          <strong>{pad3(s.ammo)}</strong>
+          <small>{pad3(s.ammoReserve)}</small>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** A favorite condition starting soon, inside the pill the hub draws (0.16+): its art, icon, name and countdown. */
+function ReminderInside({ open }: { open(): void }) {
+  const { reminder: e, now } = useReminder();
+  if (!e) return null;
+  const left = e.start - now;
+  const art = conditionArt(e.name);
+  return (
+    <div class={`arc-isl-in${left <= 0 ? " started" : ""}`}>
+      {art && <img class="arc-isl-art" src={art} alt="" draggable={false} />}
+      <button class="arc-isl-main" onClick={open}>
+        <span class="arc-isl-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}</span>
+        <span class="arc-isl-text">
+          <strong>{e.label}</strong>
+          <small>
+            {e.map} · {left > 0 ? tr(`starts in ${countdown(left)}`, `commence dans ${countdown(left)}`) : tr("starting now", "commence maintenant")}
+          </small>
+        </span>
+      </button>
+      <button class="arc-isl-close" onClick={() => dismiss(e)} aria-label={tr("Close", "Fermer")}>
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * RaiderFlare's island as a description (Raidtech Edge Hub 0.16+: the hub draws the pill, places it, animates it and
+ * arbitrates it with the other Edges; its add-ons describe their own islands). The raid in progress (a game island:
+ * an alert while downed), else a favorite condition starting soon. Opens RaiderFlare by itself when a match starts.
+ */
+export function useArcIsland(): IslandSpec | null {
+  const r = useRaid();
+  const s = useArc();
+  const { reminder: e, now } = useReminder();
+  const { go } = useNav();
+  const live = inRaid(r);
+  useEffect(() => {
+    if (live && takeMatchStart() && s?.raid.autoOpen !== false) go(ARC_ID);
+  }, [live]);
+  if (r && live) {
+    const down = isDown(r);
+    return {
+      key: "raid",
+      priority: down ? "alert" : "live",
+      game: true,
+      tone: down ? "danger" : undefined,
+      title: down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${r.stats.health ?? "–"}`,
+      Custom: RaidInside,
+    };
+  }
+  if (!e) return null;
+  return {
+    key: `reminder-${e.name}-${e.start}`,
+    priority: "info",
+    notify: true,
+    tone: e.start - now <= 0 ? "danger" : undefined,
+    title: e.label,
+    subtitle: e.map,
+    leading: e.icon ? { image: HUB_HTTP + e.icon } : undefined,
+    onDismiss: () => dismiss(e),
+    Custom: ReminderInside,
+  };
 }
 
 /** The islands of RaiderFlare's add-ons (each draws nothing when it has nothing to say); onOpen gets the add-on's id. */

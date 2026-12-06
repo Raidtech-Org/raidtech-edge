@@ -1590,6 +1590,36 @@
   color: #e2271e;
 }
 
+/* Inside the pill the hub draws (Raidtech Edge Hub 0.16+): the same content, the hub's pill around it. */
+.arc-isl-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  color: #eef0f4;
+}
+.arc-isl-in.raid-isl,
+.arc-isl-in.raid-isl.downed {
+  box-shadow: none;
+  animation: none;
+}
+.arc-isl-in.raid-isl.downed .raid-isl-bars strong {
+  animation: ar-blink 1.2s ease-in-out infinite;
+}
+.arc-isl-in.started .arc-isl-text small {
+  color: #ff7a72;
+}
+.arc-isl-in:not(.raid-isl) .arc-isl-main {
+  padding-left: 0;
+}
+.hisl:has(.arc-isl-art) {
+  overflow: hidden;
+}
+html.lite .arc-isl-in *,
+.arc-isl-in.ar-calm * {
+  animation: none !important;
+}
+
 /* ---------- windows like the game's system menu: Raider and Quick use ---------- */
 
 /* A rounded navy window over the blurred background, framed rows inside. */

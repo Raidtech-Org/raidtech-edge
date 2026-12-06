@@ -4,6 +4,7 @@
 import { useEffect } from "preact/hooks";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { currentPopup, dropPopup, mapName, txt, useFlare, useLite, watchPopups } from "./store.ts";
+import type { IslandSpec } from "../../apps/widget/src/modules/types.ts";
 import type { FlarePopup } from "./types.ts";
 
 /** A raid pop-up names its map in the Edge's language ("the-spaceport" → "Port spatial"); others use the hub's text. */
@@ -33,6 +34,50 @@ const Glyph = ({ kind }: { kind: FlarePopup["kind"] }) => (
     )}
   </svg>
 );
+
+/** The pop-up inside the pill the hub draws (0.16+). Mounted only while shown whole: its 6 s run only then. */
+function PopupInside({ open }: { open(): void }) {
+  useLang();
+  useFlare();
+  const lite = useLite();
+  useEffect(() => watchPopups(), []);
+  const p = currentPopup();
+  if (!p) return null;
+  return (
+    <div class={`fs-isl-in fs-isl-${p.kind}${lite ? " fs-calm" : ""}`}>
+      <button class="fs-isl-main" onClick={open}>
+        <span class="fs-isl-icon">
+          <Glyph kind={p.kind} />
+        </span>
+        <span class="fs-isl-text">
+          <small>{KIND[p.kind]()}</small>
+          <strong>{popupText(p)}</strong>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * FlareSync's island as a description (Raidtech Edge Hub 0.16+): the hub draws the pill, arbitrates it with the other
+ * Edges (RaiderFlare's raid goes first) and opens RaiderFlare on the FlareSync tab. Kept in the recent list.
+ */
+export function useFlareIsland(): IslandSpec | null {
+  useLang();
+  useFlare(); // re-renders when the pop-up changes
+  const p = currentPopup();
+  if (!p) return null;
+  return {
+    key: `fs-${p.key}`,
+    priority: "info",
+    notify: true,
+    title: popupText(p),
+    subtitle: KIND[p.kind](),
+    onOpen: dropPopup,
+    onDismiss: dropPopup,
+    Custom: PopupInside,
+  };
+}
 
 export function FlareIsland({ onOpen }: { onOpen(): void }) {
   useLang();

@@ -29,8 +29,9 @@ class Guard extends Component<{ id: string; children: ComponentChildren }, { fai
 }
 
 /** Runs one Edge's useIsland and publishes what it describes. Renders nothing. */
-function Probe({ source, module, order, use, before, go }: {
+function Probe({ source, name, module, order, use, before, go }: {
   source: string;
+  name: string;
   module: string;
   order: number;
   use: () => IslandSpec | null | undefined;
@@ -44,6 +45,7 @@ function Probe({ source, module, order, use, before, go }: {
       spec && typeof spec.key === "string"
         ? {
             source,
+            name,
             module,
             order,
             spec,
@@ -70,7 +72,7 @@ export function IslandProbes({ modules, addons, go }: { modules: WidgetModule[];
       {modules.map((m, i) =>
         m.useIsland ? (
           <Guard key={m.id} id={m.id}>
-            <Probe source={m.id} module={m.id} order={i} use={m.useIsland} go={go} />
+            <Probe source={m.id} name={m.name} module={m.id} order={i} use={m.useIsland} go={go} />
           </Guard>
         ) : null,
       )}
@@ -78,7 +80,7 @@ export function IslandProbes({ modules, addons, go }: { modules: WidgetModule[];
         const i = modules.findIndex((m) => m.id === a.parent);
         return a.useIsland && i >= 0 ? (
           <Guard key={a.id} id={a.id}>
-            <Probe source={a.id} module={a.parent} order={i + 0.5} use={a.useIsland} before={() => requestAddonTab(a.parent, a.id)} go={go} />
+            <Probe source={a.id} name={a.tab.label()} module={a.parent} order={i + 0.5} use={a.useIsland} before={() => requestAddonTab(a.parent, a.id)} go={go} />
           </Guard>
         ) : null;
       })}
@@ -377,7 +379,7 @@ function useGhosts(ids: string[], host: { current: HTMLElement | null }) {
  * The islands at the top (or bottom) of the screen. `legacy`: the Edges available now; those that still draw their
  * own pill (an `Island` component, no `useIsland`) are shown after the others.
  */
-export function IslandHost({ active, legacy, go }: { active: string; legacy: WidgetModule[]; go(id: string): void }) {
+export function IslandHost({ active, legacy, addons, go }: { active: string; legacy: WidgetModule[]; addons: AddonRegistration[]; go(id: string): void }) {
   const { entries, settings } = useIslandStore();
   const lite = useLite();
   const host = useRef<HTMLDivElement>(null);
@@ -411,7 +413,7 @@ export function IslandHost({ active, legacy, go }: { active: string; legacy: Wid
       {dots.length > 0 && (
         <div class="hisl-dots">
           {dots.map((e) => (
-            <button key={e.source} class="hisl-dot" onClick={() => setFront(e.source)} aria-label={e.spec.title ?? e.source}>
+            <button key={e.source} class="hisl-dot" onClick={() => setFront(e.source)} aria-label={e.spec.title ?? e.name}>
               <LeadingDot l={e.spec.leading} />
             </button>
           ))}
@@ -426,6 +428,22 @@ export function IslandHost({ active, legacy, go }: { active: string; legacy: Wid
           </div>
         ) : null,
       )}
+      {/* Old-style add-on islands whose parent describes its own island (so no longer draws its add-ons'). */}
+      {addons.map((a) => {
+        const parent = legacy.find((m) => m.id === a.parent);
+        return a.Island && !a.useIsland && parent?.useIsland && parent.id !== active && !settings.muted.includes(a.id) ? (
+          <div key={`legacy-${a.id}`} class="hisl-legacy">
+            <Guard id={a.id}>
+              <a.Island
+                onOpen={() => {
+                  requestAddonTab(a.parent, a.id);
+                  go(a.parent);
+                }}
+              />
+            </Guard>
+          </div>
+        ) : null;
+      })}
     </div>
   );
 }

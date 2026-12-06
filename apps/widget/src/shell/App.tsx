@@ -78,7 +78,7 @@ export function App() {
           {available ? <active.View /> : <HubMissing name={active.name} />}
         </main>
         <IslandProbes modules={live} addons={addons} go={go} />
-        <IslandHost active={active.id} legacy={live} go={go} />
+        <IslandHost active={active.id} legacy={live} addons={addons} go={go} />
         {edges.map((m) =>
           m.useAlert && !pinned.includes(m.id) && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
             <EdgeAlertProbe key={m.id} id={m.id} use={m.useAlert} />
