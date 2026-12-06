@@ -749,7 +749,8 @@
   --rows: 2;
 }
 @container (height < 420px) {
-  .ep-rack {
+  .ep-rack,
+  .ep-console {
     --rows: 1;
   }
 }
@@ -851,10 +852,15 @@
   opacity: 0.85;
 }
 
-/* The console: room on top for the cartridge that sticks out, then the body with the slot and its face. */
+/* The console: room on top for the cartridge that sticks out, then the body with the slot and its face. It is never
+   wider than with 12 cartridges in the rack (fewer leave a gap, the console stays in the bottom right corner); more
+   make the rack scroll and the console narrower, down to its basis. */
 .ep-console {
+  --full: calc(12 / var(--rows));
+  --cart-w: calc((100cqh - (var(--rows) - 1) * var(--ep-gap)) / var(--rows) * 9 / 14);
   flex: 1 0 clamp(300px, 34cqw, 640px);
-  max-width: 62cqw;
+  max-width: min(62cqw, max(clamp(300px, 34cqw, 640px), 100cqw - var(--full) * var(--cart-w) - var(--full) * var(--ep-gap)));
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   container-type: size;
@@ -1362,6 +1368,8 @@ button.ep-ckey::before {
   }
   .ep-console {
     max-width: none;
+    margin-left: 0;
+    margin-top: auto;
     flex: 1 0 clamp(280px, 34cqh, 620px);
     max-height: 62cqh;
   }
