@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
   "name": "EdgePlay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam and Epic.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam et Epic."
