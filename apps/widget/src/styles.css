@@ -1139,10 +1139,10 @@ code {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* The icons take the secondary text color: the violet stays for focus and the app's own pages. */
+/* The icons take the dock's accent (the selected button's violet, or the color iCUE sets). */
 .module-card-icon {
   width: clamp(32px, 12cqh, 88px);
-  color: color-mix(in srgb, var(--text) 72%, var(--bg));
+  color: var(--accent);
 }
 
 @container (aspect-ratio < 1) {
