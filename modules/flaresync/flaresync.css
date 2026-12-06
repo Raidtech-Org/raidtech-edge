@@ -116,13 +116,14 @@
 .fs-nav {
   flex: 1;
   justify-content: flex-start;
-  gap: clamp(4px, 1cqmin, 10px);
+  gap: clamp(3px, 0.7cqmin, 10px);
   padding: 0;
   overflow: hidden;
 }
+/* Eight pages and the credit under them fit the Xeneon's height. */
 .fs-nav .ar-dest {
   width: 100%;
-  min-height: clamp(42px, 8cqh, 58px);
+  min-height: clamp(36px, 6.6cqh, 58px);
   padding: 4px 14px 4px 7px;
 }
 .fs-nav .ar-dest-name {
@@ -954,6 +955,15 @@ button.fs-cream:active {
   flex: none;
   padding: 2px 9px;
 }
+.fs-reason.craft {
+  flex: none;
+}
+.fs-reason.craft > i {
+  background: #6fd38a;
+}
+.fs-reason.craft em {
+  color: #6fd38a;
+}
 .fs-need.done {
   opacity: 0.8;
 }
@@ -1259,6 +1269,44 @@ button.fs-cream:active {
 .fs-src.vendor > i {
   background: var(--fs-amber);
   color: var(--fs-ink);
+}
+.fs-src.craft > i {
+  background: #6fd38a;
+  color: var(--fs-ink);
+}
+.fs-src.craft:not(.ok) > i {
+  background: rgb(255 255 255 / 0.22);
+  color: var(--fs-text);
+}
+.fs-src.craft.ok {
+  color: #6fd38a;
+  font-weight: 800;
+}
+/* The ARC's threat after its name, coloured as it rises. */
+.fs-threat {
+  flex: none;
+  color: var(--fs-muted);
+  font-size: 0.9em;
+  font-style: normal;
+}
+.fs-src.t-high .fs-threat {
+  color: var(--fs-amber);
+}
+.fs-src.t-critical .fs-threat,
+.fs-src.t-extreme .fs-threat {
+  color: var(--fs-red);
+  font-weight: 800;
+}
+/* One line under the sources: craft now, the ARC's maps and weak point, a trader's limit. */
+.fs-where-note {
+  display: block;
+  min-width: 0;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--fs-muted);
+  font-size: 0.74em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Quests: research tasks ---------- */

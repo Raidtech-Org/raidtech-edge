@@ -1,9 +1,11 @@
 // Map conditions by map, after the game's destination screen: the maps as labels on a relief (drawn here, not
 // the game's map), the conditions in progress beside each with a countdown ring (red near the end), and a cream
-// destination card for the chosen map.
+// destination card for the chosen map. Its right column shows what comes next, or the ARC met there (arcs.ts): kind,
+// threat, and, touched, the weak point and XP.
 import { useMemo, useState } from "preact/hooks";
+import { arcsOn, THREATS, type ArcUnit } from "./arcs.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
-import { tr } from "../../apps/widget/src/i18n.ts";
+import { getLang, tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { arcRequest, clock, span } from "./store.ts";
 import { favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
@@ -71,6 +73,31 @@ export function Relief() {
   );
 }
 
+const say = (t: { en: string; fr: string }) => (getLang() === "fr" ? t.fr : t.en);
+
+/** One ARC of the map: name, kind and threat; touched, its weak point and the XP it gives. */
+function ArcRow({ a, open, onPress }: { a: ArcUnit; open: boolean; onPress(): void }) {
+  return (
+    <button class={`ar-card-row ar-arc t-${a.threat}${open ? " open" : ""}`} aria-expanded={open} onClick={onPress}>
+      <span class="ar-arc-mark" aria-hidden="true">
+        <i />
+      </span>
+      <span class="ar-card-text">
+        <strong>{say(a.name)}</strong>
+        <small>
+          {say(a.kind)} · {tr(`${THREATS[a.threat].en.toLowerCase()} threat`, `menace ${THREATS[a.threat].fr.toLowerCase()}`)}
+        </small>
+        {open && (
+          <span class="ar-arc-more">
+            <span>{say(a.weakness)}</span>
+            <em>{tr(`${a.destroyXp} XP destroyed · ${a.lootXp} XP looted`, `${a.destroyXp} XP détruit · ${a.lootXp} XP fouillé`)}</em>
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHours(): void }) {
   const { toast } = useNav();
   const live = (id: string) => s.events.filter((e) => e.mapId === id && e.start <= now && e.end > now);
@@ -91,6 +118,11 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
 
   const now_ = sel ? live(sel.id) : [];
   const next = sel ? coming(sel.id).slice(0, NEXT) : [];
+  // The ARC of the map, and the bosses its conditions in progress bring (Matriarch, Harvester's Queen).
+  const arcs = sel ? arcsOn(sel.id, now_.map((e) => e.name)) : [];
+  const [side, setSide] = useState<"next" | "arc">("next");
+  const [arcOpen, setArcOpen] = useState<string | undefined>(undefined);
+  const showArc = arcs.length > 0 && (side === "arc" || !next.length);
 
   return (
     <div class="ar-maps">
@@ -170,9 +202,27 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
               </button>
             </div>
             </div>
-            {next.length > 0 && (
+            {(next.length > 0 || arcs.length > 0) && (
             <div class="ar-card-next">
-              <h3>{tr("Coming up", "À venir")}</h3>
+              <div class="ar-card-side-tabs" role="tablist">
+                {next.length > 0 && (
+                  <button role="tab" aria-selected={!showArc} class={!showArc ? "on" : ""} onClick={() => setSide("next")}>
+                    {tr("Coming up", "À venir")}
+                  </button>
+                )}
+                {arcs.length > 0 && (
+                  <button role="tab" aria-selected={showArc} class={showArc ? "on" : ""} onClick={() => setSide("arc")}>
+                    {tr(`ARC here (${arcs.length})`, `ARC ici (${arcs.length})`)}
+                  </button>
+                )}
+              </div>
+              {showArc ? (
+                <div class="ar-card-list ar-card-nexts ar-arcs">
+                  {arcs.map((a) => (
+                    <ArcRow key={a.id} a={a} open={arcOpen === a.id} onPress={() => setArcOpen(arcOpen === a.id ? undefined : a.id)} />
+                  ))}
+                </div>
+              ) : (
               <div class="ar-card-list ar-card-nexts">
               {next.map((e) => (
                 <button key={`${e.name}${e.start}`} class="ar-card-row next" onClick={() => toggleEvent(e)}>
@@ -188,6 +238,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
                 </button>
               ))}
               </div>
+              )}
             </div>
             )}
           </div>

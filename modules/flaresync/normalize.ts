@@ -135,12 +135,46 @@ export function toPublicData(raw: PublicRaw): PublicData {
     const cls = isObj(v.mechanics) && isObj(v.mechanics.classification) ? v.mechanics.classification : undefined;
     const enemy = cls && Array.isArray(cls.dropEnemy) ? str(cls.dropEnemy[0], 60) : undefined;
     if (enemy) it.dropEnemy = enemy;
+    // Traders: { trader, cost: { itemId: qty }, limit, refreshSeconds, requiredLevel }.
     const vendors: NonNullable<PubItem["vendors"]> = [];
     for (const s of values(v.vendors)) {
-      const trader = isObj(s) ? str(s.trader, 60) : undefined;
-      if (trader) vendors.push({ trader, cost: dictReqs((s as Obj).cost) });
+      if (!isObj(s)) continue;
+      const trader = str(s.trader, 60);
+      if (!trader) continue;
+      const vd: NonNullable<PubItem["vendors"]>[number] = { trader, cost: dictReqs(s.cost) };
+      const limit = num(s.limit);
+      const refreshS = num(s.refreshSeconds);
+      const level = num(s.requiredLevel);
+      if (limit !== undefined && limit > 0) vd.limit = limit;
+      if (refreshS !== undefined && refreshS > 0) vd.refreshS = refreshS;
+      if (level !== undefined && level > 0) vd.level = level;
+      vendors.push(vd);
     }
     if (vendors.length) it.vendors = vendors;
+    const stack = num(v.stackSize);
+    if (stack !== undefined && stack >= 1) it.stack = stack;
+    const weight = num(v.weightKg);
+    if (weight !== undefined && weight >= 0) it.weight = weight;
+    // Recipe: { recipe: { itemId: qty }, craftBench, stationLevelRequired, craftQuantity, blueprintLocked }.
+    const recipe = dictReqs(v.recipe);
+    const bench = str(v.craftBench, 40);
+    if (recipe.length && bench) {
+      const craft: NonNullable<PubItem["craft"]> = { bench, level: Math.max(0, num(v.stationLevelRequired) ?? 0), cost: recipe, qty: Math.max(1, num(v.craftQuantity) ?? 1) };
+      if (v.blueprintLocked === true) craft.blueprint = true;
+      it.craft = craft;
+    }
+    // Upgrades: { to, cost: { itemId: qty }, requires: [{ itemId }] }, one or a list.
+    const ups: NonNullable<PubItem["upgrades"]> = [];
+    for (const u of Array.isArray(v.upgrades) ? v.upgrades : [v.upgrades]) {
+      if (!isObj(u)) continue;
+      const to = str(u.to, 80);
+      if (!to) continue;
+      const up: NonNullable<PubItem["upgrades"]>[number] = { to, cost: dictReqs(u.cost) };
+      const requires = values(u.requires).map((r) => (isObj(r) ? str(r.itemId) : str(r))).filter((x): x is string => !!x);
+      if (requires.length) up.requires = requires;
+      ups.push(up);
+    }
+    if (ups.length) it.upgrades = ups;
     items.set(id, it);
   }
 
@@ -211,12 +245,13 @@ export function toPublicData(raw: PublicRaw): PublicData {
   return { items, quests, hideout, projects };
 }
 
-/** What public.json keeps (a Map is not JSON). */
-export interface PublicCache { fetchedAt: number; items: PubItem[]; quests: PubQuest[]; hideout: PubStation[]; projects: PubProject[] }
+/** What public.json keeps (a Map is not JSON). `v`: its layout; an older one is fetched again. */
+export const CACHE_V = 2;
+export interface PublicCache { v: number; fetchedAt: number; items: PubItem[]; quests: PubQuest[]; hideout: PubStation[]; projects: PubProject[] }
 export const toCache = (p: PublicData, fetchedAt: number): PublicCache =>
-  ({ fetchedAt, items: [...p.items.values()], quests: p.quests, hideout: p.hideout, projects: p.projects });
+  ({ v: CACHE_V, fetchedAt, items: [...p.items.values()], quests: p.quests, hideout: p.hideout, projects: p.projects });
 export function fromCache(c: unknown): { pub: PublicData; fetchedAt: number } | undefined {
-  if (!isObj(c) || !Array.isArray(c.items) || !Array.isArray(c.quests) || !Array.isArray(c.hideout) || !Array.isArray(c.projects)) return undefined;
+  if (!isObj(c) || c.v !== CACHE_V || !Array.isArray(c.items) || !Array.isArray(c.quests) || !Array.isArray(c.hideout) || !Array.isArray(c.projects)) return undefined;
   const fetchedAt = num(c.fetchedAt);
   if (fetchedAt === undefined) return undefined;
   const items = new Map<string, PubItem>();

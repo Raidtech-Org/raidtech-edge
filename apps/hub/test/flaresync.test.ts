@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.ts";
-import { itemRef, neededItems, popupsBetween, projectRows, raidSummary, rarityRank, researchRows, sortNeeded, stashState, withLocal, withLocalRaids } from "../../../modules/flaresync/compute.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, raidSummary, rarityRank, researchRows, sortNeeded, stashState, upgradeRows, withLocal, withLocalRaids } from "../../../modules/flaresync/compute.ts";
 import { readLocal } from "../../../modules/flaresync/local.ts";
 import createFlareSyncModule, { mergeRounds } from "../../../modules/flaresync/hub.ts";
 import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
@@ -119,13 +119,92 @@ test("neededItems: where to find: the ARC named after its parts, kinds of places
   p.items.get("fabric")!.vendors = [{ trader: "Celeste", cost: [{ itemId: "coins", qty: 300 }] }];
   p.quests[0]!.requiredItemIds.push({ itemId: "queen_reactor", qty: 1 }, { itemId: "damaged_rocketeer_driver", qty: 1 });
   const { needed } = neededItems(p, user());
-  assert.deepEqual(needed.find((n) => n.id === "queen_reactor")!.where, { enemy: { en: "Queen", fr: "Reine" } }); // "ARC" said by the enemy
+  const queen = needed.find((n) => n.id === "queen_reactor")!.where!;
+  assert.deepEqual(queen.enemy, { en: "Queen", fr: "Reine" });
+  assert.equal(queen.zones, undefined); // "ARC" said by the enemy
+  assert.equal(queen.arc!.threat, "extreme");
   assert.deepEqual(needed.find((n) => n.id === "damaged_rocketeer_driver")!.where!.enemy, { en: "Rocketeer", fr: "Artificier" });
   const fabric = needed.find((n) => n.id === "fabric")!.where!;
   assert.deepEqual(fabric.zones, ["Residential", "Commercial"]);
   assert.equal(fabric.vendors![0]!.trader, "Celeste");
   assert.deepEqual(fabric.vendors![0]!.cost.map((c) => [c.id, c.qty]), [["coins", 300]]);
   assert.equal(needed.find((n) => n.id === "bolt")!.where, undefined);
+});
+
+test("neededItems: an ARC the data does not know is named after its parts; a common ARC material lists the easiest ARC", () => {
+  const p = pub();
+  p.items.set("skulker_driver", { ...item("skulker_driver", 0), name: { en: "Skulker Driver", fr: "Pilote de Rôdeur" }, dropEnemy: "Meerkat" });
+  p.items.set("arc_alloy", { ...item("arc_alloy", 0), foundIn: "ARC" });
+  p.quests[0]!.requiredItemIds.push({ itemId: "skulker_driver", qty: 1 }, { itemId: "arc_alloy", qty: 4 });
+  const { needed } = neededItems(p, user());
+  const sk = needed.find((n) => n.id === "skulker_driver")!.where!;
+  assert.deepEqual(sk.enemy, { en: "Skulker", fr: "Rôdeur" });
+  assert.equal(sk.arc, undefined);
+  const alloy = needed.find((n) => n.id === "arc_alloy")!.where!;
+  assert.equal(alloy.arcs!.length, 3);
+  assert.equal(alloy.arcs![0]!.en, "Surveyor"); // the only low threat ARC
+  assert.equal(alloy.zones, undefined);
+});
+
+test("neededItems: slots and kilos of what is left to find; traders' limits", () => {
+  const p = pub();
+  Object.assign(p.items.get("fabric")!, { stack: 10, weight: 0.25, vendors: [{ trader: "Celeste", cost: [{ itemId: "coins", qty: 300 }], limit: 3, refreshS: 86400, level: 7 }] });
+  const fabric = neededItems(p, user()).needed.find((n) => n.id === "fabric")!; // 30 asked, 15 owned
+  assert.equal(fabric.slots, 2);
+  assert.equal(fabric.weight, 3.8);
+  assert.deepEqual(fabric.where!.vendors![0], { trader: "Celeste", cost: [{ id: "coins", name: { en: "coins" }, qty: 300 }], limit: 3, refreshS: 86400, level: 7 });
+  assert.equal(neededItems(p, user()).needed.find((n) => n.id === "bolt")!.slots, undefined); // no stack size known
+});
+
+test("craft: how many the stash makes, or what blocks it (station level, blueprint, materials)", () => {
+  const p = pub();
+  p.hideout.push({ id: "weapon_bench", name: { en: "Gunsmith", fr: "Armurier" }, levels: [{ level: 1, requirements: [] }, { level: 2, requirements: [] }] });
+  p.items.get("plate")!.craft = { bench: "weapon_bench", level: 2, cost: [{ itemId: "fabric", qty: 5 }], qty: 1 };
+  p.items.get("bolt")!.craft = { bench: "workbench", level: 0, cost: [{ itemId: "fabric", qty: 4 }], qty: 5, blueprint: true };
+  const where = (u: UserData, id: string) => neededItems(p, u).needed.find((n) => n.id === id)!.where!.craft!;
+  // plate: the Gunsmith is at 0 (needs 2)
+  assert.equal(where(user(), "plate").blocked, "bench");
+  assert.equal(where(user(), "plate").benchName.fr, "Armurier");
+  // at level 2: 15 fabric / 5 → 3
+  const c = where(user({ stations: new Map([["st1", 1], ["weapon_bench", 2]]) }), "plate");
+  assert.equal(c.can, 3);
+  assert.equal(c.blocked, undefined);
+  // bolt: workbench needs no level; ×5 per craft; a blueprint not learned blocks it, unknown blueprints do not
+  assert.equal(where(user(), "bolt").can, 15);
+  assert.equal(where(user({ blueprintsLearned: new Set() }), "bolt").blocked, "blueprint");
+  assert.equal(where(user({ stash: [], loadout: [] }), "bolt").blocked, "items");
+});
+
+test("upgradeRows: owned items that upgrade, ready first, with what each costs and what it asks first", () => {
+  const p = pub();
+  p.items.set("gun_i", { ...item("gun_i", 0), upgrades: [{ to: "gun_ii", cost: [{ itemId: "fabric", qty: 10 }] }] });
+  p.items.set("gun_ii", item("gun_ii", 0));
+  p.items.set("axe_i", { ...item("axe_i", 0), upgrades: [{ to: "axe_ii", cost: [{ itemId: "gem", qty: 1 }], requires: ["shard"] }] });
+  p.items.set("axe_ii", item("axe_ii", 0));
+  p.items.set("bow_i", { ...item("bow_i", 0), upgrades: [{ to: "bow_ii", cost: [{ itemId: "bolt", qty: 1 }] }] }); // not owned
+  const rows = upgradeRows(p, user({ stash: [{ itemId: "fabric", qty: 12 }, { itemId: "axe_i", qty: 1 }, { itemId: "gem", qty: 1 }], loadout: [{ itemId: "gun_i", qty: 1 }] }));
+  assert.deepEqual(rows.map((r) => [r.from.id, r.to.id, r.ready]), [["gun_i", "gun_ii", true], ["axe_i", "axe_ii", false]]);
+  assert.deepEqual(rows[1]!.requires!.map((r) => r.id), ["shard"]);
+  assert.deepEqual(rows[0]!.cost.map((c) => [c.id, c.qty, c.have]), [["fabric", 10, 12]]);
+});
+
+test("toPublicData: stack, weight, recipe, upgrades and traders' limits", () => {
+  const pubd = toPublicData({
+    items: { items: [
+      { id: "anvil_i", name: { en: "Anvil I" }, value: 1, stackSize: 1, weightKg: 5, recipe: { hand_drill: 3 }, craftBench: "weapon_bench", stationLevelRequired: 1, blueprintLocked: true, upgrades: { to: "anvil_ii", cost: { heavy_gun_parts: 1 } } },
+      { id: "anvil_amp", name: { en: "Anvil Amp" }, value: 1, upgrades: [{ to: "x", cost: { a: 3 }, requires: [{ itemId: "b" }] }], vendors: [{ trader: "Tian Wen", cost: { coins: 1920 }, requiredLevel: 7, limit: 5, refreshSeconds: 86400 }] },
+      { id: "ammo", name: { en: "Ammo" }, value: 1, recipe: { metal: 1 }, craftBench: "workbench", craftQuantity: 25 },
+    ] },
+    quests: {}, hideout: {}, projects: {},
+  });
+  const a = pubd.items.get("anvil_i")!;
+  assert.equal(a.stack, 1);
+  assert.equal(a.weight, 5);
+  assert.deepEqual(a.craft, { bench: "weapon_bench", level: 1, cost: [{ itemId: "hand_drill", qty: 3 }], qty: 1, blueprint: true });
+  assert.deepEqual(a.upgrades, [{ to: "anvil_ii", cost: [{ itemId: "heavy_gun_parts", qty: 1 }] }]);
+  assert.deepEqual(pubd.items.get("anvil_amp")!.upgrades, [{ to: "x", cost: [{ itemId: "a", qty: 3 }], requires: ["b"] }]);
+  assert.deepEqual(pubd.items.get("anvil_amp")!.vendors, [{ trader: "Tian Wen", cost: [{ itemId: "coins", qty: 1920 }], limit: 5, refreshS: 86400, level: 7 }]);
+  assert.deepEqual(pubd.items.get("ammo")!.craft, { bench: "workbench", level: 0, cost: [{ itemId: "metal", qty: 1 }], qty: 25 });
 });
 
 test("researchRows: perks by stash and task, blueprints by learned (unknown without the scope), designs unknown", () => {

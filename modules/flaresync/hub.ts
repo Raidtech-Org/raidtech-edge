@@ -16,7 +16,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
-import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState, withLocal, withLocalRaids } from "./compute.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState, upgradeRows, withLocal, withLocalRaids } from "./compute.ts";
 import { defaultLocalDb, localStamp, readLocal, type LocalData } from "./local.ts";
 import { fromCache, imageUrl, roundsTotalOf, syncedOf, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
 import { FLARE_ID, OPTIONAL_SCOPES, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type RaidRow, type StationRow, type Text } from "./types.ts";
@@ -205,7 +205,7 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
     needed, owned, quests, completedQuests: user.questsDone.size,
     raids, raidSummary: withLocalRaids(raidSummary(all, user.roundsTotal), local?.raids),
     stations, popups: [],
-    research: researchRows(pub, user), projects: projectRows(live, user), stash,
+    research: researchRows(pub, user), projects: projectRows(live, user), stash, upgrades: upgradeRows(pub, user),
   };
   if (profile) state.profile = profile;
   if (user.syncedAt !== undefined) state.syncedAt = user.syncedAt;
@@ -549,7 +549,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.3.0" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.4.0" },
 
     start(context) {
       ctx = context;

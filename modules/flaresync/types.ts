@@ -20,8 +20,27 @@ export interface NeedReason { kind: "quest" | "workshop" | "project" | "research
  * Where an item comes from, as far as ArcTracker's item list says: the ARC that drops it (`enemy`, named after its
  * parts), the kinds of places it lies in (`zones`: "Industrial", "Residential"…), traders that sell it.
  */
-export interface ItemWhere { enemy?: Text; zones?: string[]; vendors?: { trader: string; cost: ItemQty[] }[] }
-export interface NeededItem extends ItemRef { need: number; have: number; reasons: NeedReason[]; where?: ItemWhere }
+export interface ItemWhere {
+  enemy?: Text;
+  /** The named ARC's sheet, when RaiderFlare's ARC data knows it: threat, weak point, the maps it roams. */
+  arc?: { threat: string; weakness: Text; maps: string[] };
+  /** ARC that drop it among others (a common ARC material), easiest first. */
+  arcs?: Text[];
+  zones?: string[];
+  /** `limit` a day (`refreshS`: how often it comes back), `level`: the player level it asks. */
+  vendors?: { trader: string; cost: ItemQty[]; limit?: number; refreshS?: number; level?: number }[];
+  craft?: CraftInfo;
+}
+/**
+ * Crafting it: at `bench` (a workshop station id, "workbench", or "in_raid") from `level` on. `can`: how many the
+ * stash makes now (0 when `blocked`): "bench" the station's level is too low, "blueprint" the blueprint is not learned,
+ * "items" materials are missing.
+ */
+export interface CraftInfo { bench: string; benchName: Text; level: number; qty: number; cost: (ItemQty & { have: number })[]; can: number; blocked?: "bench" | "blueprint" | "items" }
+/** `slots`, `weight`: the stash slots and the kilos what is still to find takes (from its stack size and weight). */
+export interface NeededItem extends ItemRef { need: number; have: number; reasons: NeedReason[]; where?: ItemWhere; slots?: number; weight?: number }
+/** A weapon (or other item) owned that upgrades: to what, at what cost, what the stash holds. */
+export interface UpgradeRow { from: ItemRef; to: ItemRef; owned: number; cost: (ItemQty & { have: number })[]; ready: boolean; requires?: ItemRef[] }
 /** `research`: a Research Station task (a weapon perk's condition), not a trader's quest. */
 export interface QuestRow { id: string; name: Text; trader: string; map?: string; done: number; total: number; xp: number; ready: boolean; research?: boolean; steps: { text: Text; done: boolean }[]; rewards: ItemQty[] }
 /** `map`: the API's slug ("the-spaceport"); `mapLabel`: its display name when it gives one ("Spaceport"). */
@@ -69,6 +88,7 @@ export interface FlareState {
   raids: RaidRow[]; raidSummary?: RaidSummary;
   stations: StationRow[]; popups: FlarePopup[];
   research?: ResearchRow[]; projects?: ProjectRow[]; stash?: StashState;
+  upgrades?: UpgradeRow[];
 }
 
 // ---- Normalized public data (items, quests, hideout, projects) ----
@@ -92,7 +112,14 @@ export interface PubItem {
   /** Kinds of places it lies in ("Industrial, Mechanical"), the ARC that drops it (code name), traders selling it. */
   foundIn?: string;
   dropEnemy?: string;
-  vendors?: { trader: string; cost: Requirement[] }[];
+  vendors?: { trader: string; cost: Requirement[]; limit?: number; refreshS?: number; level?: number }[];
+  /** How many fit in one stash slot, and the weight of one (kg). */
+  stack?: number;
+  weight?: number;
+  /** Its recipe: the station (`craftBench`), its level, the materials, how many one craft makes, a blueprint to learn. */
+  craft?: { bench: string; level: number; cost: Requirement[]; qty: number; blueprint?: boolean };
+  /** What it upgrades into, the cost, and items the upgrade asks to own first. */
+  upgrades?: { to: string; cost: Requirement[]; requires?: string[] }[];
 }
 
 export interface PubQuest {

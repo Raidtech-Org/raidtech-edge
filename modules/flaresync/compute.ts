@@ -1,10 +1,11 @@
 // FlareSync: pure computations on normalized public + user data.
 
+import { arcByCode, arcsDropping } from "../arc-raiders/arcs.ts";
 import type { LocalData, LocalRaids } from "./types.ts";
 import { FLARE_ID } from "./types.ts";
 import type {
-  FlarePopup, FlareState, ItemRef, ItemWhere, NeedReason, NeededItem, ProjectPhase, ProjectRow, PubItem, PubQuest, PublicData,
-  RaidRow, RaidSummary, Requirement, ResearchRow, StashState, Text, UserData,
+  CraftInfo, FlarePopup, FlareState, ItemRef, ItemWhere, NeedReason, NeededItem, ProjectPhase, ProjectRow, PubItem, PubQuest, PublicData,
+  RaidRow, RaidSummary, Requirement, ResearchRow, StashState, Text, UpgradeRow, UserData,
 } from "./types.ts";
 
 export type { PublicData, UserData } from "./types.ts";
@@ -77,8 +78,15 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
   const enemies = enemyNames(pub);
   for (const n of byId.values()) {
     n.reasons.sort((a, b) => a.step - b.step || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
-    const where = whereOf(pub, n.id, enemies);
+    const where = whereOf(pub, n.id, enemies, user, have);
     if (where) n.where = where;
+    // What is still to find takes this room in the stash, and this weight.
+    const it = pub.items.get(n.id);
+    const left = Math.max(0, n.need - n.have);
+    if (it && left > 0) {
+      if (it.stack) n.slots = Math.ceil(left / it.stack);
+      if (it.weight) n.weight = Math.round(left * it.weight * 10) / 10;
+    }
   }
 
   const needed: NeededItem[] = [];
@@ -137,9 +145,16 @@ function frEnemy(s: string): string {
   const m = /(?:\s(?:de|du|des)\s|\sd['’])([^]*)$/i.exec(t);
   return (m ? m[1]! : t).trim();
 }
-/** ARC code name → its name, read on the parts it drops ("Queen Reactor" → Queen; "Réacteur de Reine" → Reine). */
+/**
+ * ARC code name → its name: RaiderFlare's ARC data when it knows the ARC, else read on the parts it drops
+ * ("Queen Reactor" → Queen; "Réacteur de Reine" → Reine).
+ */
 function enemyNames(pub: PublicData): Map<string, Text> {
   const out = new Map<string, Text>();
+  for (const it of pub.items.values()) {
+    const a = it.dropEnemy ? arcByCode(it.dropEnemy) : undefined;
+    if (a && !out.has(it.dropEnemy!)) out.set(it.dropEnemy!, a.name);
+  }
   for (const it of pub.items.values()) {
     if (!it.dropEnemy || /^damaged\s/i.test(it.name.en)) continue;
     if (out.has(it.dropEnemy)) continue;
@@ -152,18 +167,84 @@ function enemyNames(pub: PublicData): Map<string, Text> {
   return out;
 }
 
-export function whereOf(pub: PublicData, id: string, enemies = enemyNames(pub)): ItemWhere | undefined {
+/** ARC listed for a common ARC material. */
+const MAX_ARCS = 3;
+
+export function whereOf(pub: PublicData, id: string, enemies = enemyNames(pub), user?: UserData, have = user ? haveMap(user) : new Map<string, number>()): ItemWhere | undefined {
   const it = pub.items.get(id);
   if (!it) return undefined;
   const w: ItemWhere = {};
   if (it.dropEnemy) {
     const e = enemies.get(it.dropEnemy);
     if (e) w.enemy = e;
+    const a = arcByCode(it.dropEnemy);
+    if (a) w.arc = { threat: a.threat, weakness: a.weakness, maps: a.maps };
   }
-  const zones = (it.foundIn ?? "").split(/\s*,\s*/).filter((z) => z && !(w.enemy && /^arc$/i.test(z)));
+  // A material many ARC drop: the easiest ones.
+  if (!w.enemy) {
+    const by = arcsDropping(id);
+    if (by.length) w.arcs = by.slice(0, MAX_ARCS).map((a) => a.name);
+  }
+  const zones = (it.foundIn ?? "").split(/\s*,\s*/).filter((z) => z && !((w.enemy || w.arcs) && /^arc$/i.test(z)));
   if (zones.length) w.zones = zones;
-  if (it.vendors?.length) w.vendors = it.vendors.map((v) => ({ trader: v.trader, cost: v.cost.map((c) => ({ ...ref(pub, c.itemId), qty: c.qty })) }));
-  return w.enemy || w.zones || w.vendors ? w : undefined;
+  if (it.vendors?.length)
+    w.vendors = it.vendors.map((v) => {
+      const o: NonNullable<ItemWhere["vendors"]>[number] = { trader: v.trader, cost: v.cost.map((c) => ({ ...ref(pub, c.itemId), qty: c.qty })) };
+      if (v.limit !== undefined) o.limit = v.limit;
+      if (v.refreshS !== undefined) o.refreshS = v.refreshS;
+      if (v.level !== undefined) o.level = v.level;
+      return o;
+    });
+  const craft = user ? craftOf(pub, user, have, id) : undefined;
+  if (craft) w.craft = craft;
+  return w.enemy || w.arcs || w.zones || w.vendors || w.craft ? w : undefined;
+}
+
+/** Names of the stations an item is crafted at that are not in the workshop list. */
+const BENCHES: Record<string, Text> = {
+  workbench: { en: "Workbench", fr: "Établi" },
+  in_raid: { en: "In raid", fr: "En raid" },
+};
+
+/** Crafting an item: where, from which level, its materials, and how many the stash makes now. */
+export function craftOf(pub: PublicData, user: UserData, have: Map<string, number>, id: string): CraftInfo | undefined {
+  const c = pub.items.get(id)?.craft;
+  if (!c) return undefined;
+  const station = pub.hideout.find((s) => s.id === c.bench);
+  const benchName = station?.name ?? BENCHES[c.bench] ?? { en: c.bench };
+  const cost = c.cost.map((r) => ({ ...ref(pub, r.itemId), qty: r.qty, have: have.get(r.itemId) ?? 0 }));
+  const info: CraftInfo = { bench: c.bench, benchName, level: c.level, qty: c.qty, cost, can: 0 };
+  // A station with levels must be up to the recipe's (the workbench and in-raid crafting ask for none).
+  const levelled = !!station && station.levels.length > 0;
+  if (levelled && (user.stations.get(c.bench) ?? 0) < c.level) info.blocked = "bench";
+  else if (c.blueprint && user.blueprintsLearned && !user.blueprintsLearned.has(id)) info.blocked = "blueprint";
+  else {
+    const n = Math.min(...cost.map((r) => Math.floor(r.have / r.qty)));
+    if (n > 0) info.can = n * c.qty;
+    else info.blocked = "items";
+  }
+  return info;
+}
+
+/** Items owned that upgrade (a weapon I into II…): every way each one upgrades, ready ones first. */
+export function upgradeRows(pub: PublicData, user: UserData): UpgradeRow[] {
+  const have = haveMap(user);
+  const out: UpgradeRow[] = [];
+  for (const [id, owned] of have) {
+    for (const u of pub.items.get(id)?.upgrades ?? []) {
+      const cost = u.cost.map((r) => ({ ...ref(pub, r.itemId), qty: r.qty, have: have.get(r.itemId) ?? 0 }));
+      const requires = u.requires?.map((r) => ref(pub, r));
+      const row: UpgradeRow = {
+        from: ref(pub, id), to: ref(pub, u.to), owned, cost,
+        ready: cost.every((r) => r.have >= r.qty) && (u.requires ?? []).every((r) => have.has(r)),
+      };
+      if (requires?.length) row.requires = requires;
+      out.push(row);
+    }
+  }
+  // Ready first, then the closest to ready (share of the cost on hand), then by name.
+  const share = (r: UpgradeRow) => (r.cost.length ? r.cost.reduce((n, c) => n + Math.min(1, c.have / c.qty), 0) / r.cost.length : 1);
+  return out.sort((a, b) => Number(b.ready) - Number(a.ready) || share(b) - share(a) || a.from.name.en.localeCompare(b.from.name.en));
 }
 
 // ---- Research, projects, stash ----
