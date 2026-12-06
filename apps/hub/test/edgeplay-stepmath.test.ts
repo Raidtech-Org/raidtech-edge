@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARROW, carouselLayout, clampIndex, horizonLayout, MAX_SWIPE, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
+import { ARROW, carouselLayout, clampIndex, MAX_SWIPE, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
 
 const SIZES: Array<[number, number]> = [
   [2560, 600],
@@ -85,36 +85,14 @@ test("carousel: slots never overlap, stay on screen, selected is the middle", ()
   }
 });
 
-test("horizon: satellites never overlap, stay on the orbit and above the planet", () => {
-  for (const [w, h] of SIZES) {
-    const L = horizonLayout(w, h, 14);
-    const label = `${w}x${h}`;
-    assert.ok(L.slot(0).visible, label);
-    noOverlap(L, (k) => (k === 0 ? 1 : 0.62), label);
-    for (let j = -12; j <= 12; j++) {
-      const s = L.slot(j);
-      const d = Math.hypot(s.x - L.cx, s.y - L.cy);
-      assert.ok(Math.abs(d - L.R) < 0.5, `${label} slot ${j} on the orbit`);
-      assert.ok(d > L.planetR, `${label} slot ${j} above the planet`);
-      if (s.visible) assert.ok(s.x >= 0 && s.x <= w && s.y >= 0 && s.y <= h, `${label} slot ${j} on screen`);
-    }
-    // symmetric about the zenith
-    const a = L.slot(2);
-    const b = L.slot(-2);
-    if (L.standing) assert.ok(Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y + b.y - h) < 0.01, label);
-    else assert.ok(Math.abs(a.y - b.y) < 0.01 && Math.abs(a.x + b.x - w) < 0.01, label);
-  }
-});
-
 test("1 and 2 games: slot 0 is always visible and the layout is finite", () => {
   for (const [w, h] of SIZES) {
-    for (const L of [carouselLayout(w, h, 14), horizonLayout(w, h, 14)]) {
+    for (const L of [carouselLayout(w, h, 14)]) {
       const s = L.slot(0);
       assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y) && s.visible);
       assert.ok(L.cw > 0 && L.ch > 0);
     }
   }
   // not measured yet
-  assert.ok(Number.isFinite(horizonLayout(0, 0, 0).slot(1).x));
   assert.ok(Number.isFinite(carouselLayout(0, 0, 0).slot(1).x));
 });

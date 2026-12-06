@@ -1,4 +1,4 @@
-// Carousel and Horizon: index stepping, swipe reading and the position of every slot. Pure, so it is tested.
+// Carousel (and the sunrise view's stepping and swipes): index stepping, swipe reading and the position of every slot. Pure, so it is tested.
 //
 // Both views lay their games out along one axis ("span": x when lying, y when standing). Slot 0 is the selected game
 // at the middle of the span, slot +-k the k-th game after / before it. A slot's offset along the span comes from the
@@ -133,86 +133,6 @@ export function carouselLayout(W: number, H: number, gap: number): StepLayout {
     reach,
     prev: standing ? { x: cx, y: ARROW / 2 } : { x: ARROW / 2, y: cy },
     next: standing ? { x: cx, y: regionH - ARROW / 2 } : { x: W - ARROW / 2, y: cy },
-    slot,
-  };
-}
-
-export interface HorizonLayout extends StepLayout {
-  /** Orbit radius and centre (the planet is concentric, smaller). */
-  R: number;
-  cx: number;
-  cy: number;
-  planetR: number;
-  /** Size (px) of the dock under (lying) or beside (standing) the selected satellite: its depth along the planet axis. */
-  dock: number;
-}
-
-/** Satellites at this fraction of the selected one's size. */
-export const SIDE_SCALE = 0.62;
-
-/**
- * Horizon: a flat arc of satellites above a planet. Lying: the zenith is at the top, the planet fills the bottom and
- * carries the dock. Standing: the span runs down the screen, the planet is on the left, the zenith on the right.
- */
-export function horizonLayout(W: number, H: number, gap: number): HorizonLayout {
-  const standing = H > W;
-  const A = standing ? H : W;
-  const B = standing ? W : H;
-  const dock = standing ? clamp(B * 0.36, 112, 240) : DOCK;
-  const depth = Math.max(40, B - dock - gap * 2 - 8);
-  let ch: number;
-  let cw: number;
-  if (!standing) {
-    ch = depth;
-    cw = ch * COVER_ASPECT;
-  } else {
-    cw = depth;
-    ch = cw / COVER_ASPECT;
-  }
-  const su0 = standing ? ch : cw;
-  if (su0 > A * 0.4) {
-    const k = (A * 0.4) / su0;
-    cw *= k;
-    ch *= k;
-  }
-  const su = standing ? ch : cw;
-  const sv = standing ? cw : ch;
-  const sideU = su * SIDE_SCALE;
-  const reach = Math.max(0, A / 2 - ARROW - gap - sideU / 2);
-  const drop = Math.min(sv * 0.3, dock * 0.8);
-  const R = reach > 0 && drop > 0 ? (reach * reach + drop * drop) / (2 * drop) : 1e6;
-  const offsets = slotOffsets((k) => (k === 0 ? su : sideU), gap, reach);
-  // Depth of the zenith centre from the far edge (top lying, right standing), and of the orbit centre.
-  const zv = gap + sv / 2;
-  const cv = zv + R;
-  const cx = standing ? B - cv : A / 2;
-  const cy = standing ? A / 2 : cv;
-  const slot = (j: number): Slot => {
-    const k = Math.abs(j);
-    const u = Math.sign(j) * (offsets[Math.min(k, offsets.length - 1)] ?? 0);
-    const along = Math.asin(clamp(u / R, -1, 1));
-    const rise = R * Math.cos(along);
-    return {
-      x: standing ? cx + rise : cx + u,
-      y: standing ? cy + u : cy - rise,
-      scale: k === 0 ? 1 : SIDE_SCALE,
-      visible: k < offsets.length && offsets[k]! <= reach,
-    };
-  };
-  const z = slot(0);
-  return {
-    standing,
-    cw,
-    ch,
-    offsets,
-    reach,
-    R,
-    cx,
-    cy,
-    planetR: R - sv / 2 - 8,
-    dock,
-    prev: standing ? { x: z.x, y: ARROW / 2 } : { x: ARROW / 2, y: z.y },
-    next: standing ? { x: z.x, y: A - ARROW / 2 } : { x: A - ARROW / 2, y: z.y },
     slot,
   };
 }

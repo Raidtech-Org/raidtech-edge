@@ -352,7 +352,7 @@
 /* ---------- Carrousel and Horizon: covers placed by script (translate + scale) along one axis ---------- */
 
 .ep-car,
-.ep-hz {
+.ep-sun-stage {
   flex: 1;
   min-height: 0;
   position: relative;
@@ -456,23 +456,6 @@
   padding: 0 clamp(22px, 7cqi, 40px);
   font-size: clamp(16px, 4.4cqi, 24px);
 }
-/* Beside the planet when standing: a narrow column, the name may wrap and Play shrinks to its icon. */
-.ep-hz.standing .ep-dock {
-  justify-content: center;
-  padding: 0 10px 0 clamp(8px, 2cqmin, 16px);
-}
-.ep-hz.standing .ep-dock-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ep-hz.standing .ep-dock-facts {
-  flex-wrap: wrap;
-  justify-content: center;
-  white-space: normal;
-}
 @container (max-width: 190px) {
   .ep-dock-play span {
     display: none;
@@ -482,14 +465,116 @@
     padding: 0;
   }
 }
-.ep-planet {
+/* ---------- Lever de soleil ("horizon"): a big half-sun rising from the horizon, small ones waiting on it ---------- */
+
+.ep-sky {
   position: absolute;
   left: 0;
+  right: 0;
   top: 0;
   z-index: 0;
   pointer-events: none;
+  /* dawn: night at the top, the glow of the rising sun on the horizon */
+  background: linear-gradient(180deg, #0a0e1a, #1d1a33 45%, #5a2a3a 78%, #c4602a);
+  border-radius: var(--ep-r) var(--ep-r) 0 0;
 }
-
+.ep-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: #07090f;
+  box-shadow: 0 -2px 0 rgb(246 162 74 / 0.8);
+}
+.ep-sun-dock {
+  z-index: 15;
+  justify-content: flex-start;
+  padding-top: 6px;
+}
+.ep-bigsun {
+  position: absolute;
+  z-index: 5;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9999px 9999px 0 0;
+  box-shadow: 0 0 0 3px #f6a24a, 0 0 60px rgb(246 162 74 / 0.45);
+  transform-origin: 50% 100%;
+  animation: ep-sunrise 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ep-bigsun.running {
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 60px rgb(244 182 63 / 0.5);
+}
+.ep-bigsun-disc {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+@keyframes ep-sunrise {
+  from {
+    transform: translateY(45%) scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* A small sun glides to its new place: one shot, transform and opacity only. Calm: it jumps. */
+.ep-ssun {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.32s;
+}
+.ep-calm .ep-ssun {
+  transition: none !important;
+}
+.ep-ssun.away {
+  pointer-events: none;
+}
+.ep-ssun-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9999px 9999px 0 0;
+  box-shadow: 0 0 0 2px rgb(246 162 74 / 0.45);
+}
+.ep-ssun.running .ep-ssun-btn {
+  box-shadow: 0 0 0 3px var(--ep-brass);
+}
+.ep-ssun-btn .ep-badge {
+  top: auto;
+  bottom: 4px;
+}
+.ep-ssun-btn .ep-badge.fav {
+  left: 18%;
+}
+.ep-ssun-btn .ep-badge.update {
+  right: 18%;
+}
+.ep-ssun-name {
+  display: block;
+  max-width: 100%;
+  padding-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c9d3df;
+  font-size: clamp(13px, 2.4cqmin, 17px);
+  font-weight: 650;
+  text-align: center;
+}
 /* ---------- Liste: a line per game, two columns on a wide lying screen ---------- */
 
 .ep-list {

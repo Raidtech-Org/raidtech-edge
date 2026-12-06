@@ -69,8 +69,8 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
     View: Horizon,
     group: "creative",
     lead: true,
-    name: () => tr("Horizon", "Horizon"),
-    line: () => tr("Games orbit a planet, the top one is picked", "Les jeux en orbite, celui du sommet est choisi"),
+    name: () => tr("Sunrise", "Lever de soleil"),
+    line: () => tr("Your game rises over the horizon", "Ton jeu se lève sur l'horizon"),
   },
   moons: {
     View: Moons,

@@ -1,4 +1,4 @@
-// What Carousel and Horizon share: the measured stage, swipe reading, the side arrows and the dock (name, facts, Play).
+// What Carousel and the sunrise view share: the measured stage, swipe reading, the side arrows and the dock (name, facts, Play).
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
