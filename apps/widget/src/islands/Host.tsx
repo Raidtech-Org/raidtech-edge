@@ -143,12 +143,17 @@ function Faces({ people }: { people: IslandPerson[] }) {
 
 function Leading({ l }: { l: IslandLeading }) {
   if ("faces" in l) return <Faces people={l.faces} />;
-  if ("image" in l)
+  if ("image" in l) {
+    const ring = typeof l.ring === "number" ? Math.max(0, Math.min(1, l.ring)) : undefined;
     return (
-      <span class={`hisl-pic${l.round === false ? "" : " round"}`}>
+      <span
+        class={`hisl-pic${l.poster ? " poster" : l.round === false && ring === undefined ? "" : " round"}${ring !== undefined ? " ringed" : ""}`}
+        style={ring !== undefined ? { "--ring": `${ring * 100}%` } : undefined}
+      >
         <img src={l.image} alt="" draggable={false} />
       </span>
     );
+  }
   if ("icon" in l)
     return (
       <span class="hisl-icon" style={l.color ? { color: l.color } : undefined}>
@@ -179,7 +184,7 @@ export function LeadingDot({ l }: { l?: IslandLeading }) {
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-function Clock({ since }: { since: number }) {
+function Clock({ since, short }: { since: number; short?: boolean }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -187,6 +192,7 @@ function Clock({ since }: { since: number }) {
   }, []);
   const s = Math.max(0, Math.floor((now - since) / 1000));
   const h = Math.floor(s / 3600);
+  if (short) return <span class="hisl-clock short">{`${h}:${two(Math.floor(s / 60) % 60)}`}</span>;
   return <span class="hisl-clock">{h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`}</span>;
 }
 
@@ -295,8 +301,12 @@ function useSwipe(onAway: () => void, bottom: boolean) {
 
 const MORPH_MS = 480;
 
-function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean; from: number; calm: boolean; bottom: boolean }) {
-  const s = e.spec;
+/** The view drawn: the island's own, or its slim one while it shares the row. */
+function viewOf(spec: IslandSpec, slim: boolean): IslandSpec {
+  return slim && spec.slim ? { ...spec, ...spec.slim, key: `${spec.key}:slim` } : spec;
+}
+
+function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSpec; morph: boolean; from: number; calm: boolean; bottom: boolean }) {
   const swipe = useSwipe(() => dismissIsland(e), bottom);
   const el = useRef<HTMLDivElement>(null);
   // A new view: the width slides from the old view's to this one's.
@@ -333,6 +343,7 @@ function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean
       {...swipe.handlers}
     >
       {s.tone === "ring" && <span class="hisl-glow" aria-hidden="true" />}
+      {s.backdrop && <span class="hisl-backdrop" style={{ backgroundImage: `url(${JSON.stringify(s.backdrop)})` }} aria-hidden="true" />}
       {s.Custom ? (
         <Guard id={e.source}>
           <s.Custom open={e.open} />
@@ -350,10 +361,15 @@ function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean
                     {!!s.badge && s.badge > 1 && <span class="hisl-badge">{s.badge}</span>}
                   </strong>
                 )}
-                {s.subtitle && <small>{s.subtitle}</small>}
+                {s.subtitle && (
+                  <small>
+                    {s.live && <i class="hisl-live" />}
+                    {s.subtitle}
+                  </small>
+                )}
               </span>
             )}
-            {s.timer !== undefined && <Clock since={s.timer} />}
+            {s.timer !== undefined && <Clock since={s.timer} short={s.timerShort} />}
           </button>
           {s.actions?.map((a) => (
             <ActionButton key={a.id} a={a} />
@@ -370,24 +386,25 @@ function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean
 }
 
 /** One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes. */
-function Slot({ e, bottom, calm }: { e: IslandEntry; bottom: boolean; calm: boolean }) {
+function Slot({ e, bottom, calm, slim }: { e: IslandEntry; bottom: boolean; calm: boolean; slim: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const morph = useRef(false);
   const from = useRef(0);
   /** The pill's width on screen after the last render. */
   const shown = useRef(0);
-  if (e.spec.key !== last.current) {
+  const s = viewOf(e.spec, slim);
+  if (s.key !== last.current) {
     morph.current = last.current !== null;
     from.current = morph.current ? shown.current : 0;
-    last.current = e.spec.key;
+    last.current = s.key;
   }
   useLayoutEffect(() => {
     shown.current = (box.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
   });
   return (
     <div ref={box} class="hisl-slot" data-isl={e.source}>
-      <Pill key={e.spec.key} e={e} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
+      <Pill key={s.key} e={e} s={s} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
     </div>
   );
 }
@@ -456,7 +473,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   return (
     <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`}>
       {whole.map((e) => (
-        <Slot key={e.source} e={e} bottom={bottom} calm={calm} />
+        <Slot key={e.source} e={e} bottom={bottom} calm={calm} slim={whole.length + (dots.length ? 1 : 0) > 1} />
       ))}
       {!calm &&
         ghosts.map((g) => (

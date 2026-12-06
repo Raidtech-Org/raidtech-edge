@@ -1,7 +1,7 @@
 {
   "id": "edgeplay",
   "name": "EdgePlay",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": {
     "en": "Your installed games on your Xeneon: covers, a sheet with your playtime and last session, a Play button, and a timer while you play. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox and Minecraft.",
     "fr": "Tes jeux installés sur ton Xeneon : jaquettes, une fiche avec ton temps de jeu et ta dernière partie, un bouton Jouer, et un chrono pendant que tu joues. Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, HoYoPlay, Amazon, Star Citizen, Roblox et Minecraft."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.12.4",
   "changelog": [
+    {
+      "version": "1.7.0",
+      "notes": [
+        {
+          "en": "New Edge Island while you play (Raidtech Edge Hub 0.16.5 or later): alone, the game's art fills the pill behind its box cover, with a live dot next to \"Playing\"; next to other islands, it shrinks to the round cover and the time played, with a ring that goes round each hour.",
+          "fr": "Nouvelle Edge Island pendant que tu joues (Raidtech Edge Hub 0.16.5 ou plus récent) : seule, l'art du jeu remplit la pastille derrière sa jaquette, avec un point vivant à côté de « En jeu » ; à côté d'autres Islands, elle se réduit à la jaquette ronde et au temps de jeu, avec un anneau qui fait le tour à chaque heure."
+        }
+      ]
+    },
     {
       "version": "1.6.1",
       "notes": [

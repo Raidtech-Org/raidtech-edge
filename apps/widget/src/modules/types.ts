@@ -104,6 +104,17 @@ export interface IslandSpec {
   badge?: number;
   /** A running clock (since this time, ms) after the text: a call, a game session. */
   timer?: number;
+  /** The clock as hours:minutes only (Raidtech Edge Hub 0.16.5+). */
+  timerShort?: boolean;
+  /** A green pulsing dot before the subtitle: something live (Raidtech Edge Hub 0.16.5+). */
+  live?: boolean;
+  /** A picture behind the pill (e.g. the game's art), fading into the black from left to right (Raidtech Edge Hub 0.16.5+). */
+  backdrop?: string;
+  /**
+   * The view used while the island shares the row with other islands (or dots): fields here replace the island's own,
+   * `undefined` removes one. E.g. only the picture and the clock (Raidtech Edge Hub 0.16.5+; ignored before).
+   */
+  slim?: Partial<Omit<IslandSpec, "key" | "priority" | "slim" | "Custom">>;
   /** Round buttons on the right. */
   actions?: IslandAction[];
   /**
@@ -131,7 +142,11 @@ export type IslandPriority = "call" | "alert" | "live" | "info";
 
 export type IslandLeading =
   | { faces: IslandPerson[] }
-  | { image: string; round?: boolean }
+  /**
+   * `poster`: portrait like a box cover. `ring` (0–1): a progress ring around a round picture (Raidtech Edge Hub
+   * 0.16.5+ for both).
+   */
+  | { image: string; round?: boolean; poster?: boolean; ring?: number }
   | { icon: () => JSX.Element; color?: string }
   | { meters: IslandMeter[] };
 

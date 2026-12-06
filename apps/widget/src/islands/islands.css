@@ -214,6 +214,52 @@
   height: 100%;
   object-fit: cover;
 }
+/* A box cover: portrait, a thin light edge. */
+.hisl-pic.poster {
+  width: calc(var(--isl-face) * 0.72);
+  margin-left: 6px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.3), 0 4px 10px rgb(0 0 0 / 0.5);
+}
+/* A progress ring around a round picture (e.g. each hour of a game session). */
+.hisl-pic.ringed {
+  padding: 3px;
+  box-sizing: border-box;
+  background: conic-gradient(#3ddc84 var(--ring, 0%), rgb(255 255 255 / 0.14) 0);
+}
+.hisl-pic.ringed img {
+  border-radius: 50%;
+}
+/* A picture behind the pill, fading into the black from left to right. */
+.hisl-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: center / cover no-repeat;
+  pointer-events: none;
+}
+.hisl-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.82) 45%, #000 75%);
+}
+.hisl:has(.hisl-backdrop) {
+  overflow: hidden;
+}
+/* Something live: a green dot that pulses before the subtitle. */
+.hisl-live {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #3ddc84;
+  vertical-align: 0.05em;
+  animation: hisl-live 1.6s ease-in-out infinite;
+}
 .hisl-icon {
   display: grid;
   place-items: center;
@@ -246,6 +292,10 @@
   transition: width 0.3s;
 }
 
+/* No picture before the text: the same room on both sides. */
+.hisl-main > .hisl-text:first-child {
+  padding-left: 8px;
+}
 .hisl-text {
   display: grid;
   min-width: 0;
@@ -287,6 +337,12 @@
   font-weight: 600;
   font-size: calc(var(--isl-h) * 0.26);
   color: rgb(255 255 255 / 0.8);
+}
+/* Hours:minutes alone next to a picture (a slim view): bigger, the only text. */
+.hisl-clock.short {
+  padding-right: 6px;
+  font-size: calc(var(--isl-h) * 0.32);
+  color: #fff;
 }
 
 .hisl-btn {
@@ -581,6 +637,15 @@
 @keyframes hisl-pop {
   from {
     transform: scale(0);
+  }
+}
+@keyframes hisl-live {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(61 220 132 / 0);
   }
 }
 @keyframes hisl-talk {
