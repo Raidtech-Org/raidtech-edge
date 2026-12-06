@@ -19,7 +19,7 @@
   --fs-r-rare: #3b9cff;
   --fs-r-epic: #c04df9;
   --fs-r-legendary: #f5c542;
-  --fs-r: 6px;
+  --fs-r: 8px;
   --fs-head: "Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
 }
 
@@ -28,13 +28,13 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.6cqmin, 14px);
-  padding: clamp(10px, 2cqmin, 16px) clamp(12px, 2.2cqmin, 20px) clamp(6px, 1.2cqmin, 10px);
+  gap: clamp(11px, 2.2cqmin, 19px);
+  padding: clamp(13.5px, 2.7cqmin, 21.5px) clamp(16px, 3cqmin, 27px) clamp(8px, 1.6cqmin, 13.5px);
   border: 1px solid var(--fs-line);
   border-radius: var(--fs-r);
   background: var(--fs-bg);
   color: var(--fs-text);
-  font-size: clamp(14px, 2.6cqmin, 18px);
+  font-size: clamp(19px, 3.5cqmin, 24.5px);
   animation: fs-in 0.25s ease-out both;
 }
 .ar-calm .fs {
@@ -56,7 +56,7 @@
 .fs-title {
   margin: 0;
   font-family: var(--fs-head);
-  font-size: clamp(20px, 4.2cqmin, 30px);
+  font-size: clamp(27px, 5.7cqmin, 40.5px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -68,7 +68,7 @@
 .fs-card {
   min-width: 0;
   min-height: 0;
-  padding: clamp(10px, 2cqmin, 16px);
+  padding: clamp(13.5px, 2.7cqmin, 21.5px);
   border: 1px solid var(--fs-line);
   border-radius: var(--fs-r);
   background: var(--fs-card);
@@ -78,7 +78,7 @@
 .fs-credit {
   flex: none;
   color: var(--fs-muted);
-  font-size: clamp(11px, 1.9cqmin, 13px);
+  font-size: clamp(15px, 2.6cqmin, 17.5px);
   text-align: right;
 }
 
@@ -88,23 +88,23 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 21.5px;
 }
 .fs-seg {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 5.5px;
+  padding: 5.5px;
   border: 1px solid var(--fs-line);
   border-radius: 999px;
   background: var(--fs-card);
 }
 .fs-seg button {
-  min-height: clamp(40px, 8cqh, 54px);
-  padding: 0 clamp(14px, 2.4cqmin, 24px);
+  min-height: clamp(54px, 10.8cqh, 73px);
+  padding: 0 clamp(19px, 3.2cqmin, 32.5px);
   border-radius: 999px;
   color: var(--fs-soft);
   font-family: var(--fs-head);
-  font-size: clamp(15px, 3cqmin, 21px);
+  font-size: clamp(20.5px, 4.1cqmin, 28.5px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -122,12 +122,12 @@
   margin-left: auto;
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 13.5px;
   white-space: nowrap;
 }
 .fs-profile strong {
   font-family: var(--fs-head);
-  font-size: clamp(16px, 3.2cqmin, 22px);
+  font-size: clamp(21.5px, 4.3cqmin, 29.5px);
   text-transform: uppercase;
 }
 .fs-profile em {
@@ -162,14 +162,14 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: clamp(12px, 2.4cqmin, 22px);
+  gap: clamp(16px, 3.2cqmin, 29.5px);
   overflow: auto;
 }
 .fs-setup-intro {
   flex: 0 0 26%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
 }
 .fs-setup-intro > p {
@@ -177,9 +177,9 @@
   line-height: 1.4;
 }
 .fs-problem {
-  padding: 10px 14px;
+  padding: 13.5px 19px;
   border: 1px solid color-mix(in srgb, var(--fs-red) 55%, transparent);
-  border-left-width: 4px;
+  border-left-width: 5.5px;
   border-radius: var(--fs-r);
   background: color-mix(in srgb, var(--fs-red) 12%, var(--fs-card));
   color: #ffd6d6;
@@ -190,12 +190,12 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(10px, 2cqmin, 18px);
+  gap: clamp(13.5px, 2.7cqmin, 24.5px);
 }
 .fs-step {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 13.5px;
   line-height: 1.4;
 }
 .fs-step.problem {
@@ -205,12 +205,12 @@
 .fs-step-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 .fs-step-head h3 {
   margin: 0;
   font-family: var(--fs-head);
-  font-size: clamp(17px, 3.3cqmin, 24px);
+  font-size: clamp(23px, 4.5cqmin, 32.5px);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -231,8 +231,8 @@
   color: #fff;
 }
 .fs-menu {
-  padding: 1px 7px;
-  border-radius: 4px;
+  padding: 1px 9.5px;
+  border-radius: 5.5px;
   background: var(--fs-card-2);
   color: var(--fs-text);
   font-weight: 700;
@@ -245,13 +245,13 @@
 .fs-scopes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .fs-scopes li {
-  padding: 3px 10px;
+  padding: 3px 13.5px;
   border: 1px solid var(--fs-line);
   border-radius: 999px;
   background: var(--fs-card-2);
@@ -266,13 +266,13 @@
 .fs-cta {
   align-self: flex-start;
   margin-top: auto;
-  min-height: clamp(48px, 9cqh, 62px);
-  padding: 0 28px;
+  min-height: clamp(65px, 12.2cqh, 83.5px);
+  padding: 0 38px;
   border-radius: 999px;
   background: var(--fs-amber);
   color: #17130a;
   font-family: var(--fs-head);
-  font-size: clamp(16px, 3.2cqmin, 22px);
+  font-size: clamp(21.5px, 4.3cqmin, 29.5px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -299,7 +299,7 @@
 .fs-page {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.6cqmin, 14px);
+  gap: clamp(11px, 2.2cqmin, 19px);
 }
 .fs-scroll {
   flex: 1;
@@ -318,13 +318,13 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px 24px;
+  gap: 16px 32.5px;
   flex-wrap: wrap;
 }
 .fs-chips {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   flex-wrap: wrap;
 }
 .fs-sorts {
@@ -339,9 +339,9 @@
 .fs-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: clamp(40px, 8cqh, 52px);
-  padding: 0 clamp(12px, 2.2cqmin, 20px);
+  gap: 11px;
+  min-height: clamp(54px, 10.8cqh, 70px);
+  padding: 0 clamp(16px, 3cqmin, 27px);
   border: 1px solid var(--fs-line);
   border-radius: 999px;
   background: var(--fs-card);
@@ -352,7 +352,7 @@
 }
 .fs-chip em {
   min-width: 1.6em;
-  padding: 1px 7px;
+  padding: 1px 9.5px;
   border-radius: 999px;
   background: var(--fs-card-2);
   color: var(--fs-text);
@@ -371,7 +371,7 @@
 }
 .fs-chip.static {
   min-height: 0;
-  padding-block: 6px;
+  padding-block: 8px;
 }
 .fs-chip:not(.static):active {
   background: var(--fs-card-2);
@@ -380,7 +380,7 @@
 /* Small coloured label: Sell / Recycle / Keep, Extracted / Dead. */
 .fs-tag {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 2px 13.5px;
   border-radius: 999px;
   background: var(--fs-card-2);
   color: var(--fs-soft);
@@ -420,11 +420,11 @@
 }
 
 .fs-empty {
-  padding: clamp(14px, 3cqmin, 26px) 4px;
+  padding: clamp(19px, 4.1cqmin, 35px) 5.5px;
   color: var(--fs-muted);
 }
 .fs-sub {
-  margin: 4px 0 0;
+  margin: 5.5px 0 0;
   color: var(--fs-muted);
   font-size: 0.85em;
   font-weight: 700;
@@ -441,7 +441,7 @@
 .fs-col-head {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: 16px;
 }
 .fs-card-head > :last-child:not(:first-child) {
   margin-left: auto;
@@ -454,15 +454,15 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(56px, 11cqmin, 80px);
+  width: clamp(75.5px, 14.9cqmin, 108px);
   aspect-ratio: 1;
   border-radius: var(--fs-r);
   background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--fs-rar) 22%, var(--fs-card-2)), var(--fs-card-2) 70%);
-  border-bottom: 4px solid var(--fs-rar);
+  border-bottom: 5.5px solid var(--fs-rar);
   overflow: hidden;
 }
 .fs-img.small {
-  width: clamp(40px, 8cqmin, 56px);
+  width: clamp(54px, 10.8cqmin, 75.5px);
 }
 .fs-img img {
   width: 84%;
@@ -478,9 +478,9 @@
 .fs-img b {
   position: absolute;
   right: 3px;
-  bottom: 6px;
-  padding: 0 4px;
-  border-radius: 4px;
+  bottom: 8px;
+  padding: 0 5.5px;
+  border-radius: 5.5px;
   background: rgb(0 0 0 / 0.7);
   font-size: 0.75em;
 }
@@ -503,8 +503,8 @@
 .fs-bar {
   display: block;
   flex: 1;
-  min-width: 60px;
-  height: 6px;
+  min-width: 81px;
+  height: 8px;
   border-radius: 999px;
   background: var(--fs-card-2);
   overflow: hidden;
@@ -521,7 +521,7 @@
 .fs-owned {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   color: var(--fs-soft);
   white-space: nowrap;
 }
@@ -532,20 +532,20 @@
 /* Cards in columns; the list scrolls, rows stay touch-sized. */
 .fs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 56cqmin, 420px), 1fr));
-  gap: clamp(8px, 1.4cqmin, 12px);
+  grid-template-columns: repeat(auto-fill, minmax(clamp(405px, 75.6cqmin, 567px), 1fr));
+  gap: clamp(11px, 1.9cqmin, 16px);
 }
 .fs-grid.wide {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(360px, 70cqmin, 520px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(486px, 94.5cqmin, 702px), 1fr));
 }
 .fs-grid.quests {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(320px, 62cqmin, 460px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(432px, 83.7cqmin, 621px), 1fr));
   align-items: start;
 }
 .fs-list {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.4cqmin, 12px);
+  gap: clamp(11px, 1.9cqmin, 16px);
 }
 .fs-page-empty {
   flex: 0 0 auto !important;
@@ -556,12 +556,12 @@
 .fs-home {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: clamp(10px, 2cqmin, 18px);
+  gap: clamp(13.5px, 2.7cqmin, 24.5px);
 }
 .fs-counters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(8px, 1.6cqmin, 14px);
+  gap: clamp(11px, 2.2cqmin, 19px);
 }
 .fs-counter {
   display: flex;
@@ -580,7 +580,7 @@
 }
 .fs-counter strong {
   font-family: var(--fs-head);
-  font-size: clamp(30px, 8cqmin, 56px);
+  font-size: clamp(40.5px, 10.8cqmin, 75.5px);
   line-height: 1.05;
 }
 .fs-counter span {
@@ -599,7 +599,7 @@
 .fs-home-card {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.6cqmin, 14px);
+  gap: clamp(11px, 2.2cqmin, 19px);
   overflow: hidden;
 }
 .fs-last {
@@ -609,11 +609,11 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 11px 19px;
 }
 .fs-last-map strong {
   font-family: var(--fs-head);
-  font-size: clamp(24px, 6cqmin, 40px);
+  font-size: clamp(32.5px, 8.1cqmin, 54px);
   text-transform: uppercase;
 }
 .fs-stations {
@@ -622,14 +622,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  gap: 8px 20px;
+  gap: 11px 27px;
   overflow-y: auto;
 }
 .fs-stations li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
+  gap: 13.5px;
+  min-height: 54px;
 }
 .fs-station-name {
   flex: 1;
@@ -643,8 +643,8 @@
   gap: 3px;
 }
 .fs-pips i {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
   background: var(--fs-card-2);
   box-shadow: inset 0 0 0 1px var(--fs-line);
@@ -666,7 +666,7 @@
 .fs-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px clamp(18px, 4cqmin, 34px);
+  gap: 13.5px clamp(24.5px, 5.4cqmin, 46px);
   margin: 0;
 }
 .fs-stats.col {
@@ -682,7 +682,7 @@
 .fs-stats dd {
   margin: 0;
   font-family: var(--fs-head);
-  font-size: clamp(20px, 4.6cqmin, 32px);
+  font-size: clamp(27px, 6.2cqmin, 43px);
   font-weight: 700;
 }
 
@@ -690,9 +690,9 @@
 
 .fs-need {
   display: flex;
-  gap: 14px;
+  gap: 19px;
   align-items: center;
-  padding: 10px;
+  padding: 13.5px;
 }
 .fs-need-main,
 .fs-verdict-main {
@@ -700,16 +700,16 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .fs-reasons {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 7px;
 }
 .fs-reason {
   max-width: 100%;
-  padding: 2px 9px;
+  padding: 2px 12px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--fs-card-2);
@@ -736,14 +736,14 @@
   opacity: 0.75;
 }
 .fs-owned-sec {
-  margin-top: 14px;
+  margin-top: 19px;
 }
 .fs-fold {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  margin-bottom: 10px;
+  gap: 13.5px;
+  min-height: 65px;
+  margin-bottom: 13.5px;
   color: var(--fs-soft);
   font-family: var(--fs-head);
   font-size: 1.1em;
@@ -751,7 +751,7 @@
   text-transform: uppercase;
 }
 .fs-fold em {
-  padding: 0 8px;
+  padding: 0 11px;
   border-radius: 999px;
   background: var(--fs-card-2);
   font-style: normal;
@@ -778,7 +778,7 @@
   color: var(--fs-soft);
 }
 .fs-total strong {
-  margin-left: 6px;
+  margin-left: 8px;
   color: var(--fs-text);
   font-family: var(--fs-head);
   font-size: 1.4em;
@@ -786,8 +786,8 @@
 .fs-verdict {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 10px;
+  gap: 19px;
+  padding: 13.5px 19px 13.5px 13.5px;
 }
 .fs-verdict p {
   color: var(--fs-soft);
@@ -815,19 +815,19 @@
 .fs-quests {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr);
-  gap: clamp(10px, 2cqmin, 18px);
+  gap: clamp(13.5px, 2.7cqmin, 24.5px);
 }
 .fs-col {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 13.5px;
 }
 .fs-col-head .fs-title {
-  font-size: clamp(17px, 3.3cqmin, 24px);
+  font-size: clamp(23px, 4.5cqmin, 32.5px);
 }
 .fs-count {
-  padding: 0 9px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--fs-card-2);
   font-style: normal;
@@ -844,8 +844,8 @@
 .fs-quest {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 0 14px 12px;
+  gap: 11px;
+  padding: 0 19px 16px;
 }
 .fs-quest.ready {
   border-color: color-mix(in srgb, var(--fs-green) 55%, var(--fs-line));
@@ -853,8 +853,8 @@
 .fs-quest-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: clamp(52px, 10cqh, 64px);
+  gap: 16px;
+  min-height: clamp(70px, 13.5cqh, 86.5px);
   color: inherit;
   text-align: left;
 }
@@ -876,8 +876,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: start;
-  gap: 8px 18px;
-  padding-top: 8px;
+  gap: 11px 24.5px;
+  padding-top: 11px;
   border-top: 1px solid var(--fs-line);
 }
 .fs-quest-more > :only-child {
@@ -886,7 +886,7 @@
 .fs-quest-rewards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 11px;
 }
 .fs-quest-rewards .fs-loot {
   flex-direction: column;
@@ -901,12 +901,12 @@
 .fs-steps-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .fs-steps-list li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 13.5px;
   line-height: 1.35;
 }
 .fs-steps-list li.done {
@@ -919,7 +919,7 @@
   height: 1em;
   margin-top: 0.15em;
   border: 2px solid var(--fs-line);
-  border-radius: 4px;
+  border-radius: 5.5px;
 }
 .done > .fs-check {
   border-color: var(--fs-green);
@@ -928,12 +928,12 @@
 .fs-loot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 11px 19px;
 }
 .fs-loot li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   max-width: 100%;
   min-width: 0;
 }
@@ -948,14 +948,14 @@
 .fs-raids {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.8fr) minmax(0, 1.4fr);
-  gap: clamp(10px, 2cqmin, 18px);
+  gap: clamp(13.5px, 2.7cqmin, 24.5px);
 }
 .fs-raid-sum,
 .fs-raid-list,
 .fs-raid-detail {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   overflow: hidden;
 }
 .fs-raid-sum,
@@ -965,20 +965,20 @@
 .fs-maps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .fs-raid-list ul {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .fs-raid {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  min-height: clamp(56px, 11cqh, 68px);
-  padding: 6px 14px;
+  min-height: clamp(75.5px, 14.9cqh, 92px);
+  padding: 8px 19px;
   border: 1px solid transparent;
   border-radius: var(--fs-r);
   background: var(--fs-card-2);
@@ -1008,7 +1008,7 @@
 }
 .fs-raid-nums {
   display: flex;
-  gap: 14px;
+  gap: 19px;
   white-space: nowrap;
 }
 .fs-raid-nums b {
@@ -1019,15 +1019,15 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 8px 14px;
-  border-left: 4px solid var(--fs-line);
+  gap: 5.5px 19px;
+  padding: 11px 19px;
+  border-left: 5.5px solid var(--fs-line);
   border-radius: var(--fs-r);
   background: var(--fs-card-2);
 }
 .fs-banner strong {
   font-family: var(--fs-head);
-  font-size: clamp(20px, 4.2cqmin, 30px);
+  font-size: clamp(27px, 5.7cqmin, 40.5px);
   text-transform: uppercase;
 }
 .fs-banner span {
@@ -1207,9 +1207,9 @@ html.lite .fs-img {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   max-width: 60ch;
-  padding: clamp(14px, 2.6cqmin, 24px);
+  padding: clamp(19px, 3.5cqmin, 32.5px);
   border: 1px solid color-mix(in srgb, var(--fs-red) 55%, transparent);
   border-radius: var(--fs-r);
   background: color-mix(in srgb, var(--fs-red) 10%, var(--fs-card));
@@ -1218,7 +1218,7 @@ html.lite .fs-img {
 }
 .fs-down strong {
   font-family: var(--fs-head);
-  font-size: clamp(18px, 3.6cqmin, 26px);
+  font-size: clamp(24.5px, 4.9cqmin, 35px);
   text-transform: uppercase;
 }
 .fs-down p {
