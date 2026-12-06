@@ -373,8 +373,8 @@
     opacity 0.32s;
 }
 .ep-calm .ep-slot,
-.ep-car.dragging .ep-slot {
-  /* under the finger the covers follow it exactly; they glide again from where they are on release */
+.ep-car .ep-slot {
+  /* the carousel moves its ribbon itself, frame by frame (one glide for every cover) */
   transition: none !important;
 }
 .ep-slot.away {

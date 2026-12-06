@@ -112,6 +112,24 @@ export function dragPlaces(along: number, spacing: number, idx: number, n: numbe
   return f;
 }
 
+/**
+ * Where the covers settle when the finger lets go, in places from the selected game: the nearest place to where they
+ * were pulled; a swipe of at least SWIPE_MIN px always moves at least one; a quick flick (above 1 px/ms) carries on
+ * further. `start` is where the drag began (a glide caught mid-way), `along` the px travelled since then.
+ */
+export function releaseTarget(pull: number, start: number, along: number, ms: number, idx: number, n: number): number {
+  const dir = along < 0 ? 1 : -1;
+  let t = Math.round(pull);
+  if (Math.abs(along) >= SWIPE_MIN && t === Math.round(start)) t += dir;
+  const speed = Math.abs(along) / Math.max(16, ms);
+  t += dir * Math.round(Math.max(0, speed - 1) * 5);
+  t = Math.max(Math.round(start) - MAX_SWIPE, Math.min(Math.round(start) + MAX_SWIPE, t));
+  return Math.max(-idx, Math.min(n - 1 - idx, t));
+}
+
+/** How long (ms) the covers take to glide `places` places: quick for one, never over 400 ms. */
+export const glideMs = (places: number): number => Math.min(400, 180 + 55 * Math.abs(places));
+
 /** Carousel: the selected cover big in the middle of the area above the dock, smaller covers either side. */
 const LEVELS = [1, 0.64, 0.44];
 export const levelScale = (k: number): number => LEVELS[Math.min(k, LEVELS.length - 1)]!;
