@@ -1,12 +1,13 @@
 // EdgeCord's Edge Island as a description (Raidtech Edge Hub 0.16+): the interface draws, places and animates it.
 // Same views and order as the pill drawn by island.tsx for older hubs: an incoming call, a DM or mention, someone
 // joining / leaving the call, else the call itself.
+import { useRef } from "preact/hooks";
 import type { DiscordVoiceUser } from "@raidtech/protocol";
 import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
-import type { IslandPerson, IslandSpec } from "../types.ts";
+import type { IslandAction, IslandPerson, IslandSpec } from "../types.ts";
 import { STREAMER } from "./DiscordView.tsx";
 import { isSpeaking, useVoiceEvent } from "./island.tsx";
 import { splitTitle } from "./notifs.ts";
@@ -21,10 +22,20 @@ export function useDiscordIsland(): IslandSpec | null {
   const { state, popups } = useDiscord();
   const call = useDiscordCall();
   const evt = useVoiceEvent(state?.status === "ready" ? state.channel : null);
+  /** Who spoke last: the slim call shows them while nobody speaks. */
+  const lastSpeaker = useRef<string>();
   if (state?.status !== "ready") return null;
 
   const ring = state.ringing;
-  if (ring)
+  if (ring) {
+    const answer: IslandAction = {
+      id: "answer",
+      icon: PhoneIcon,
+      label: tr("Answer", "Répondre"),
+      tone: "accept",
+      pulse: true,
+      onTap: () => call("answer", { channelId: ring.channelId }, 20_000).catch(ignore),
+    };
     return {
       key: "ring",
       priority: "call",
@@ -33,17 +44,13 @@ export function useDiscordIsland(): IslandSpec | null {
       title: ring.title,
       subtitle: tr("is calling you", "t'appelle"),
       actions: [
-        {
-          id: "answer",
-          icon: PhoneIcon,
-          label: tr("Answer", "Répondre"),
-          tone: "accept",
-          pulse: true,
-          onTap: () => call("answer", { channelId: ring.channelId }, 20_000).catch(ignore),
-        },
+        answer,
         { id: "decline", icon: HangUpIcon, label: tr("Decline", "Refuser"), tone: "leave", onTap: () => call("ignore-call", undefined, 8000).catch(ignore) },
       ],
+      // Next to other islands: the caller and Answer (a swipe up still declines).
+      slim: { title: undefined, subtitle: undefined, actions: [answer] },
     };
+  }
 
   const msg = popups[popups.length - 1];
   if (msg) {
@@ -63,6 +70,8 @@ export function useDiscordIsland(): IslandSpec | null {
       onOpen: () => requestOpen(msg),
       onDismiss: dismiss,
       actions: [{ id: "close", icon: CloseIcon, label: tr("Close", "Fermer"), onTap: dismiss }],
+      // Next to other islands: the round avatar, the count on it, the time left as a ring around it.
+      slim: { size: undefined, title: undefined, subtitle: undefined, actions: undefined },
     };
   }
 
@@ -78,25 +87,33 @@ export function useDiscordIsland(): IslandSpec | null {
       leading: { faces: [person(evt.user)] },
       title: evt.user.name,
       subtitle: evt.kind === "join" ? tr("joined the call", "a rejoint l'appel") : tr("left the call", "a quitté l'appel"),
+      // Next to other islands: the round avatar with a small + or −.
+      slim: { size: undefined, title: undefined, subtitle: undefined },
     };
 
+  const speaking = ch.users.find(isSpeaking);
+  if (speaking) lastSpeaker.current = speaking.id;
+  const shown = speaking ?? ch.users.find((u) => u.id === lastSpeaker.current) ?? ch.users[0];
+  const mic: IslandAction = state.deaf
+    ? // Deafened: the button undeafens, so sound (and mic) come back from the island.
+      { id: "deaf", icon: () => HeadphonesIcon({ off: true }), label: tr("Undeafen", "Réactiver le son"), tone: "danger", pressed: true, onTap: () => call("deafen").catch(ignore) }
+    : {
+        id: "mute",
+        icon: () => MicIcon({ off: state.mute }),
+        label: state.mute ? tr("Unmute", "Réactiver le micro") : tr("Mute", "Couper le micro"),
+        pressed: state.mute,
+        onTap: () => call("mute").catch(ignore),
+      };
   return {
     key: "call",
     priority: "live",
-    tone: ch.users.some(isSpeaking) ? "live" : undefined,
+    tone: speaking ? "live" : undefined,
     leading: { faces: ch.users.map(person) },
     timer: ch.since || undefined,
+    // Next to other islands: who speaks (else who spoke last), hours:minutes and the mic; hanging up needs the full island.
+    slim: { leading: { faces: shown ? [person(shown)] : [] }, timerShort: true, actions: [mic] },
     actions: [
-      state.deaf
-        ? // Deafened: the button undeafens, so sound (and mic) come back from the island.
-          { id: "deaf", icon: () => HeadphonesIcon({ off: true }), label: tr("Undeafen", "Réactiver le son"), tone: "danger", pressed: true, onTap: () => call("deafen").catch(ignore) }
-        : {
-            id: "mute",
-            icon: () => MicIcon({ off: state.mute }),
-            label: state.mute ? tr("Unmute", "Réactiver le micro") : tr("Mute", "Couper le micro"),
-            pressed: state.mute,
-            onTap: () => call("mute").catch(ignore),
-          },
+      mic,
       {
         id: "leave",
         icon: HangUpIcon,

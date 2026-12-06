@@ -1852,3 +1852,42 @@ html.lite .fs-img {
 .fs-isl-in .fs-isl-main {
   padding-left: 0;
 }
+/* Next to other islands (the hub's slim view): the glyph alone, in a ring that empties over the pop-up's time. */
+.fs-slim .fs-isl-main {
+  padding: 0;
+}
+@property --fs-left {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+.fs-slim-ring {
+  --fs-ring: var(--fs-amber);
+  display: grid;
+  place-items: center;
+  width: calc(var(--isl-h) - 12px);
+  height: calc(var(--isl-h) - 12px);
+  flex: none;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: conic-gradient(var(--fs-ring) var(--fs-left), color-mix(in srgb, var(--fs-ring) 18%, transparent) 0);
+  animation: fs-left linear forwards;
+}
+.fs-isl-raid .fs-slim-ring,
+.fs-isl-quest-ready .fs-slim-ring {
+  --fs-ring: var(--fs-green);
+}
+.fs-slim-ring .fs-isl-icon {
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 0 0 2px #000;
+}
+.fs-slim.fs-calm .fs-slim-ring {
+  animation: none;
+}
+@keyframes fs-left {
+  to {
+    --fs-left: 0%;
+  }
+}

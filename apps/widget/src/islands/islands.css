@@ -140,6 +140,65 @@
 .hisl.solo .hisl-pic:not(.round) {
   border-radius: 50%;
 }
+.hisl.solo .hisl-main {
+  position: relative;
+}
+/* Its count, on the picture. */
+.hisl-badge.pin {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 1.4em;
+  margin: 0;
+  font-size: calc(var(--isl-h) * 0.2);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #000;
+  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s both;
+}
+/* Someone joining or leaving: a small + or − on the face. */
+.hisl.solo.tone-join .hisl-main::after,
+.hisl.solo.tone-leave .hisl-main::after {
+  content: "+";
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--isl-h) * 0.3);
+  height: calc(var(--isl-h) * 0.3);
+  border-radius: 50%;
+  background: #23a55a;
+  box-shadow: 0 0 0 2px #000;
+  font-weight: 800;
+  font-size: calc(var(--isl-h) * 0.26);
+  line-height: 1;
+  color: #fff;
+  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s both;
+}
+.hisl.solo.tone-leave .hisl-main::after {
+  content: "−";
+  background: #5c6370;
+}
+/* Time left, alone with a picture: a ring in the Edge's color around it, emptying. */
+@property --isl-left {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+.hisl-timering {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--isl-bar) var(--isl-left), rgb(255 255 255 / 0.12) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  pointer-events: none;
+  animation: hisl-left linear forwards;
+}
+@keyframes hisl-left {
+  to {
+    --isl-left: 0%;
+  }
+}
 
 .hisl-faces {
   display: flex;
@@ -782,6 +841,7 @@
   background: #da373c;
   color: #fff;
 }
-.hisl-host.calm .hisl-rail {
+.hisl-host.calm .hisl-rail,
+.hisl-host.calm .hisl-timering {
   display: none;
 }

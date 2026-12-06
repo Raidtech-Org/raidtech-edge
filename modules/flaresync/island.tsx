@@ -3,7 +3,7 @@
 // run while this island is on screen: a pop-up nobody can see waits for it.
 import { useEffect } from "preact/hooks";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
-import { currentPopup, dropPopup, mapName, txt, useFlare, useLite, watchPopups } from "./store.ts";
+import { POPUP_MS, currentPopup, dropPopup, mapName, txt, useFlare, useLite, watchPopups } from "./store.ts";
 import type { IslandSpec } from "../../apps/widget/src/modules/types.ts";
 import type { FlarePopup } from "./types.ts";
 
@@ -59,6 +59,30 @@ function PopupInside({ open }: { open(): void }) {
 }
 
 /**
+ * The pop-up next to other islands (hub 0.16.5+, `slim`): its glyph alone, in a ring that empties over the pop-up's
+ * time. Watches the pop-ups too: their time runs while either view is on screen.
+ */
+function PopupSlim({ open }: { open(): void }) {
+  useLang();
+  useFlare();
+  const lite = useLite();
+  useEffect(() => watchPopups(), []);
+  const p = currentPopup();
+  if (!p) return null;
+  return (
+    <div class={`fs-isl-in fs-slim fs-isl-${p.kind}${lite ? " fs-calm" : ""}`}>
+      <button class="fs-isl-main" onClick={open} aria-label={`${KIND[p.kind]()} · ${popupText(p)}`}>
+        <span key={p.key} class="fs-slim-ring" style={{ animationDuration: `${POPUP_MS}ms` }}>
+          <span class="fs-isl-icon">
+            <Glyph kind={p.kind} />
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/**
  * FlareSync's island as a description (Raidtech Edge Hub 0.16+): the hub draws the pill, arbitrates it with the other
  * Edges (RaiderFlare's raid goes first) and opens RaiderFlare on the FlareSync tab. Kept in the recent list.
  */
@@ -76,6 +100,7 @@ export function useFlareIsland(): IslandSpec | null {
     onOpen: dropPopup,
     onDismiss: dropPopup,
     Custom: PopupInside,
+    slim: { Custom: PopupSlim },
   };
 }
 

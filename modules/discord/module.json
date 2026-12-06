@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,15 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.4.0",
+      "notes": [
+        {
+          "en": "Next to other islands (Raidtech Edge Hub 0.16.7 or later), EdgeCord's island goes compact: a call shows only who is speaking (or who spoke last), the time and the mic; an incoming call the caller and Answer; a message the round avatar with the count on it and the time left as a ring; someone joining or leaving their avatar with a small + or −.",
+          "fr": "À côté d'autres Islands (Raidtech Edge Hub 0.16.7 ou plus récent), l'Island d'EdgeCord devient compacte : un appel ne montre que la personne qui parle (ou la dernière qui a parlé), la durée et le micro ; un appel entrant la personne qui appelle et Répondre ; un message l'avatar rond avec le nombre dessus et le temps restant en anneau ; une arrivée ou un départ l'avatar avec un petit + ou −."
+        }
+      ]
+    },
     {
       "version": "1.3.1",
       "notes": [

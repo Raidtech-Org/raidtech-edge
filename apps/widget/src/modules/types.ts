@@ -112,9 +112,12 @@ export interface IslandSpec {
   backdrop?: string;
   /**
    * The view used while the island shares the row with other islands (or dots): fields here replace the island's own,
-   * `undefined` removes one. E.g. only the picture and the clock (Raidtech Edge Hub 0.16.5+; ignored before).
+   * `undefined` removes one. E.g. only the picture and the clock (Raidtech Edge Hub 0.16.5+; ignored before). It may
+   * give its own `Custom` too, or remove the island's (0.16.7+). Only a picture left (no text, clock nor button): a round
+   * pill, where `progress` runs as a ring around the picture, `badge` sits on it and the "join" / "leave" tones add a
+   * small + or − (0.16.7+).
    */
-  slim?: Partial<Omit<IslandSpec, "key" | "priority" | "slim" | "Custom">>;
+  slim?: Partial<Omit<IslandSpec, "key" | "priority" | "slim">>;
   /** Round buttons on the right. */
   actions?: IslandAction[];
   /**

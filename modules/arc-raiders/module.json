@@ -1,7 +1,7 @@
 {
   "id": "arc-raiders",
   "name": "RaiderFlare",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": {
     "en": "An unofficial Edge for ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo and carry load, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites, and the 24 ARC met on each map (how tough, how many, weak point, XP). Map conditions from Embark (MetaForge as a backup), ARC data from arctracker.io and RaidTheory's arcraiders-data. Not affiliated with Embark Studios.",
     "fr": "Un Edge non officiel pour ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions et ton poids porté, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris, et les 24 ARC de chaque carte (résistance, nombre, point faible, XP). Conditions des cartes par Embark (MetaForge en secours), données des ARC par arctracker.io et arcraiders-data de RaidTheory. Sans lien avec Embark Studios."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.14.0",
   "changelog": [
+    {
+      "version": "1.13.0",
+      "notes": [
+        {
+          "en": "Next to other islands (Raidtech Edge Hub 0.16.5 or later), RaiderFlare's island goes compact: in a raid, shield and health as two rings around your health, then your magazine; downed, a red ring around a \"!\"; a condition reminder, its icon in a ring that empties until it starts, and the countdown.",
+          "fr": "À côté d'autres Islands (Raidtech Edge Hub 0.16.5 ou plus récent), l'Island de RaiderFlare devient compacte : en raid, bouclier et santé en deux anneaux autour de ta santé, puis ton chargeur ; à terre, un anneau rouge autour d'un « ! » ; un rappel de condition, son icône dans un anneau qui se vide jusqu'au début, et le compte à rebours."
+        }
+      ]
+    },
     {
       "version": "1.12.0",
       "notes": [

@@ -1615,6 +1615,100 @@
 .hisl:has(.arc-isl-art) {
   overflow: hidden;
 }
+
+/* Next to other islands (the hub's slim view): rings and numbers only. */
+.raid-slim .arc-isl-main,
+.rem-slim .arc-isl-main {
+  gap: 8px;
+  padding: 0 10px 0 0;
+}
+.raid-slim.downed .arc-isl-main,
+.rem-slim.started .arc-isl-main {
+  padding: 0;
+}
+.raid-ring,
+.rem-ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+/* Shield outside, health inside: each ring is its color up to --v, a faint track after. */
+.raid-ring.shield {
+  width: calc(var(--isl-h) - 12px);
+  height: calc(var(--isl-h) - 12px);
+  padding: 4px;
+  box-sizing: border-box;
+  background: conic-gradient(#3aa3c6 var(--v), rgb(58 163 198 / 0.18) 0);
+}
+.raid-ring.health {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  box-sizing: border-box;
+  background: conic-gradient(#f1f2f4 var(--v), rgb(255 255 255 / 0.16) 0);
+  box-shadow: 0 0 0 2px #000;
+}
+.raid-ring.health b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #000;
+  font-size: clamp(11px, 2.1cqmin, 14px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.raid-slim-ammo {
+  color: #f3ead8;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: clamp(17px, 3.4cqmin, 22px);
+  font-weight: 700;
+}
+.raid-slim-ammo.ammo-low {
+  color: #f0912f;
+}
+.raid-slim-ammo.ammo-empty {
+  color: #ff6a62;
+}
+.raid-slim.downed .raid-ring.shield {
+  background: rgb(226 39 30 / 0.2);
+}
+.raid-slim.downed .raid-ring.health {
+  background: conic-gradient(#e2271e var(--v), rgb(226 39 30 / 0.25) 0);
+}
+.raid-slim.downed .raid-ring.health b {
+  color: #ff6a62;
+  font-size: clamp(16px, 3.2cqmin, 20px);
+  animation: ar-blink 1.2s ease-in-out infinite;
+}
+/* The condition's icon in a ring that empties until it starts; red once started. */
+.rem-ring {
+  width: calc(var(--isl-h) - 12px);
+  height: calc(var(--isl-h) - 12px);
+  padding: 3px;
+  box-sizing: border-box;
+  background: conic-gradient(#ffc11e var(--v), rgb(255 193 30 / 0.18) 0);
+}
+.rem-ring img {
+  width: 100%;
+  height: 100%;
+  padding: 14%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #141a2a;
+  object-fit: contain;
+}
+.rem-slim.started .rem-ring {
+  background: #e2271e;
+}
+.rem-slim-time {
+  color: #ffc11e;
+  font-size: clamp(15px, 3cqmin, 19px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 html.lite .arc-isl-in *,
 .arc-isl-in.ar-calm * {
   animation: none !important;

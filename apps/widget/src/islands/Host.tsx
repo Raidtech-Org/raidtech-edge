@@ -321,7 +321,8 @@ function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSp
     });
   }, []);
   const text = s.title || s.subtitle;
-  // Only a picture (no text, clock or button): a round pill with the picture in its middle.
+  // Only a picture (no text, clock or button): a round pill with the picture in its middle; its time left runs as a
+  // ring around the picture, its count sits on it.
   const solo = !s.Custom && !text && s.timer === undefined && !s.actions?.length && !!s.leading && !("meters" in s.leading);
   const cls = [
     "hisl",
@@ -370,13 +371,15 @@ function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSp
               </span>
             )}
             {s.timer !== undefined && <Clock since={s.timer} short={s.timerShort} />}
+            {solo && !!s.badge && s.badge > 1 && <span class="hisl-badge pin">{s.badge}</span>}
           </button>
           {s.actions?.map((a) => (
             <ActionButton key={a.id} a={a} />
           ))}
         </>
       )}
-      {!!s.progress && (
+      {!!s.progress && solo && <span key={s.key} class="hisl-timering" style={{ animationDuration: `${s.progress}ms` }} aria-hidden="true" />}
+      {!!s.progress && !solo && (
         <span class="hisl-rail" aria-hidden="true">
           <span key={s.key} class="hisl-progress" style={{ animationDuration: `${s.progress}ms` }} />
         </span>

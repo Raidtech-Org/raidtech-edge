@@ -5,7 +5,7 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { useEffect } from "preact/hooks";
-import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useLite, useRaid, useReminder } from "./store.ts";
+import { REMIND_MS, ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useLite, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import { ARC_ID, type ArcRaid } from "./types.ts";
 import { pad3 } from "./ui.tsx";
@@ -78,6 +78,48 @@ function RaidInside({ open }: { open(): void }) {
   );
 }
 
+/**
+ * The raid next to other islands (hub 0.16.5+, `slim`): shield (outside) and health (inside) as two rings around the
+ * health, then the magazine. Downed: a red ring around a "!".
+ */
+function RaidSlim({ open }: { open(): void }) {
+  const r = useRaid();
+  const calm = calmClass(useArc(), useLite());
+  if (!r || !inRaid(r)) return null;
+  const s = r.stats;
+  const down = isDown(r);
+  const pct = (v?: number) => `${Math.max(0, Math.min(100, v ?? 0))}%`;
+  return (
+    <div class={`arc-isl-in raid-slim${calm}${down ? " downed" : ""}`}>
+      <button class="arc-isl-main" onClick={open} aria-label={down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${s.health ?? "–"}`}>
+        <span class="raid-ring shield" style={{ "--v": pct(s.shield) }}>
+          <span class="raid-ring health" style={{ "--v": pct(s.health) }}>
+            <b>{down ? "!" : (s.health ?? "–")}</b>
+          </span>
+        </span>
+        {!down && <strong class={`raid-slim-ammo ammo-${ammoLevel(r)}`}>{s.ammo ?? "–"}</strong>}
+      </button>
+    </div>
+  );
+}
+
+/** A favorite condition next to other islands (hub 0.16.5+, `slim`): its icon in a ring emptying until it starts, the countdown. */
+function ReminderSlim({ open }: { open(): void }) {
+  const { reminder: e, now } = useReminder();
+  if (!e) return null;
+  const left = e.start - now;
+  return (
+    <div class={`arc-isl-in rem-slim${left <= 0 ? " started" : ""}`}>
+      <button class="arc-isl-main" onClick={open} aria-label={e.label}>
+        <span class="rem-ring" style={{ "--v": `${Math.max(0, Math.min(1, left / REMIND_MS)) * 100}%` }}>
+          {e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}
+        </span>
+        {left > 0 && <strong class="rem-slim-time">{countdown(left)}</strong>}
+      </button>
+    </div>
+  );
+}
+
 /** A favorite condition starting soon, inside the pill the hub draws (0.16+): its art, icon, name and countdown. */
 function ReminderInside({ open }: { open(): void }) {
   const { reminder: e, now } = useReminder();
@@ -126,6 +168,7 @@ export function useArcIsland(): IslandSpec | null {
       tone: down ? "danger" : undefined,
       title: down ? tr("Downed", "À terre") : `${tr("Health", "Santé")} ${r.stats.health ?? "–"}`,
       Custom: RaidInside,
+      slim: { Custom: RaidSlim },
     };
   }
   if (!e) return null;
@@ -139,6 +182,7 @@ export function useArcIsland(): IslandSpec | null {
     leading: e.icon ? { image: HUB_HTTP + e.icon } : undefined,
     onDismiss: () => dismiss(e),
     Custom: ReminderInside,
+    slim: { Custom: ReminderSlim },
   };
 }
 
