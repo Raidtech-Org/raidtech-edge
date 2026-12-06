@@ -15,7 +15,8 @@ export function HomeView() {
 
   return (
     <div class="home">
-      <div class="home-clock">
+      {/* The islands center on this panel rather than on the whole screen (dodge.ts). */}
+      <div class="home-clock" data-island-home>
         <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
         <div class="date">{now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
         {stats && (

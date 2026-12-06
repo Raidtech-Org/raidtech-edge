@@ -311,8 +311,11 @@ function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean
     });
   }, []);
   const text = s.title || s.subtitle;
+  // Only a picture (no text, clock or button): a round pill with the picture in its middle.
+  const solo = !s.Custom && !text && s.timer === undefined && !s.actions?.length && !!s.leading && !("meters" in s.leading);
   const cls = [
     "hisl",
+    solo ? "solo" : "",
     s.size === "wide" ? "wide" : "",
     s.tone ? `tone-${s.tone}` : "",
     s.blur ? "blurred" : "",

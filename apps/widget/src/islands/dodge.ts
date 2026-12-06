@@ -57,7 +57,7 @@ function obstacles(root: Element, top: number, bottom: number): Span[] {
  * Keeps the islands off the view's buttons and text, whatever the view: "move" slides them sideways to the nearest
  * gap (or hides them while there is none), "hide" only hides them when they would cover something, "off" leaves them
  * over the view. Sets `--isl-dx` and `data-dodge="hide"` on the host; the motion is in islands.css. A view marks a
- * zone to keep clear with `data-island-avoid`.
+ * zone to keep clear with `data-island-avoid`, and the part the islands center on with `data-island-home`.
  */
 export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSettings["avoid"], active: string) {
   const again = useRef<() => void>();
@@ -123,14 +123,18 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
         return;
       }
       for (const c of shown) ro.observe(c);
-      const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
-      // Layout sizes, not boxes: entry animations and the hiding scale them.
-      const w = shown.reduce((s, c) => s + c.offsetWidth, 0) + gap * (shown.length - 1);
+      // Layout sizes, not boxes: entry animations and the hiding scale them. Measured where the row really lays them
+      // out (an old-style Edge's empty box still takes a gap in it), not assumed to be in the middle.
+      const start = Math.min(...shown.map((c) => c.offsetLeft));
+      const w = Math.max(...shown.map((c) => c.offsetLeft + c.offsetWidth)) - start;
       const parent = (host.offsetParent ?? document.body).getBoundingClientRect();
       const left = parent.left + host.offsetLeft;
       const top = parent.top + host.offsetTop;
       const width = host.offsetWidth;
-      const home = left + (width - w) / 2;
+      // Their place: the middle of the host, or of the part of the view marked `data-island-home` (Home's info panel).
+      const anchor = v.querySelector("[data-island-home]")?.getBoundingClientRect();
+      const middle = anchor && anchor.width > 0 ? anchor.left + anchor.width / 2 : left + width / 2;
+      const home = Math.min(Math.max(middle - w / 2, left), left + width - w);
 
       const taken = obstacles(v, top - MARGIN / 2, top + host.offsetHeight + MARGIN / 2)
         .map(([a, b]): Span => [a - MARGIN, b + MARGIN])
@@ -157,7 +161,8 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
       if (best === null) host.dataset.dodge = "hide";
       else {
         delete host.dataset.dodge;
-        host.style.setProperty("--isl-dx", `${Math.round(best - home)}px`);
+        // The shift is from where the row lays them out.
+        host.style.setProperty("--isl-dx", `${Math.round(best - (left + start))}px`);
       }
       if (snap) {
         void host.offsetWidth;
