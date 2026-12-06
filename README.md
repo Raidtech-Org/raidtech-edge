@@ -117,7 +117,7 @@ Tap the faces to open Discord. The Animations switch in EdgeCord's settings stil
 ## How it works
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the modules (Discord, Media, Apps, System, Interface, Update) and talks to the Discord app, Windows and GitHub." width="100%">
+  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgePlay), and talks to Windows, Discord and games, and GitHub." width="100%">
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on
