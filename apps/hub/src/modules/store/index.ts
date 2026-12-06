@@ -9,6 +9,7 @@ import {
   MODULE_SDK,
   STORE_ID,
   type CatalogItem,
+  type ChangelogEntry,
   type LocalText,
   type ModuleManifest,
   type PackageInfo,
@@ -100,6 +101,25 @@ function isLocalText(v: unknown): v is LocalText {
   return typeof o.en === "string" && o.en.trim().length > 0 && (o.fr === undefined || typeof o.fr === "string");
 }
 
+const MAX_CHANGELOG = 10;
+
+/**
+ * The changelog of a manifest, newest first, at most 10 versions. Lenient: a malformed entry is dropped (the
+ * changelog is only shown, a typo in it must never stop a module from installing).
+ */
+export function parseChangelog(raw: unknown): ChangelogEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: ChangelogEntry[] = [];
+  for (const e of raw) {
+    const o = (e ?? {}) as Record<string, unknown>;
+    if (typeof o.version !== "string" || !/^\d+(\.\d+)*/.test(o.version) || !Array.isArray(o.notes)) continue;
+    const notes = o.notes.filter(isLocalText);
+    if (notes.length && !out.some((x) => x.version === o.version)) out.push({ version: o.version, notes });
+  }
+  out.sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0));
+  return out.length ? out.slice(0, MAX_CHANGELOG) : undefined;
+}
+
 /** Checks a manifest.json; throws a readable error (in the current language). */
 export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest {
   if (!raw || typeof raw !== "object") throw new Error(tr("manifest.json is not an object", "manifest.json n'est pas un objet"));
@@ -142,6 +162,7 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     icon: m.icon as string | undefined,
     addonOf: m.addonOf as string | undefined,
     addonOfMin: m.addonOfMin as string | undefined,
+    changelog: parseChangelog(m.changelog),
   };
 }
 
@@ -271,6 +292,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       compatible: !reason,
       reason,
       addonOf: e.manifest.addonOf,
+      changelog: e.manifest.changelog,
     };
   };
 

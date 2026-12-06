@@ -9,6 +9,24 @@
   "author": "raidoudou",
   "sdk": 1,
   "minHub": "0.14.0",
+  "changelog": [
+    {
+      "version": "1.9.1",
+      "notes": [{ "en": "The \"Not in a raid\" arrow stays inside its square.", "fr": "La flèche « Pas en raid » reste dans son carré." }]
+    },
+    {
+      "version": "1.9.0",
+      "notes": [{ "en": "The 24 ARC from arctracker.io/arc, on each map.", "fr": "Les 24 ARC d'arctracker.io/arc, sur chaque carte." }]
+    },
+    {
+      "version": "1.8.0",
+      "notes": [{ "en": "ARC data from RaidTheory's arcraiders-data.", "fr": "Données des ARC tirées d'arcraiders-data de RaidTheory." }]
+    },
+    {
+      "version": "1.7.0",
+      "notes": [{ "en": "Tabs and island for add-ons (FlareSync).", "fr": "Onglets et île pour les add-ons (FlareSync)." }]
+    }
+  ],
   "hub": "hub.js",
   "view": "view.js",
   "style": "view.css",

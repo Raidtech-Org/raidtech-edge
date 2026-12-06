@@ -11,6 +11,38 @@
   "minHub": "0.14.0",
   "addonOf": "arc-raiders",
   "addonOfMin": "1.7.0",
+  "changelog": [
+    {
+      "version": "1.5.2",
+      "notes": [
+        { "en": "Bigger menu buttons.", "fr": "Boutons du menu plus grands." },
+        { "en": "Credit moved to the bottom right corner.", "fr": "Crédit déplacé en bas à droite." },
+        { "en": "The pick pop-up stays inside the menu.", "fr": "La fenêtre de choix reste dans le menu." }
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "notes": [
+        { "en": "Research perks whose task is in progress count in Needed items.", "fr": "Les bonus de recherche dont la tâche est en cours comptent dans les objets à trouver." },
+        { "en": "Bigger name and level.", "fr": "Nom et niveau plus grands." }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "notes": [{ "en": "The 24 ARC from arctracker.io/arc.", "fr": "Les 24 ARC d'arctracker.io/arc." }]
+    },
+    {
+      "version": "1.4.0",
+      "notes": [{ "en": "ARC data from RaidTheory's arcraiders-data.", "fr": "Données des ARC tirées d'arcraiders-data de RaidTheory." }]
+    },
+    {
+      "version": "1.3.0",
+      "notes": [
+        { "en": "Reads ARC Tracker's PC app data on this PC (read-only): real level, items tracked in its overlay (a Tracked filter in Needed items), quests in progress, Research Station states and raid totals.", "fr": "Lit les données de l'app PC d'ARC Tracker sur ce PC (lecture seule) : vrai niveau, objets suivis dans son overlay (filtre Suivis dans les objets à trouver), quêtes en cours, états de la station de recherche et totaux des raids." },
+        { "en": "Rebuilt when that file changes, without API calls.", "fr": "Mis à jour quand ce fichier change, sans appel à l'API." }
+      ]
+    }
+  ],
   "hub": "hub.js",
   "view": "view.js",
   "style": "view.css",

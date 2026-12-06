@@ -39,6 +39,26 @@ module.exports = () => ({ info: { id: ${JSON.stringify(id)}, name: "x", version:
   return dir;
 }
 
+test("manifest changelog: sorted newest first, bad entries dropped, never an error", () => {
+  const changelog = [
+    { version: "1.9.0", notes: ["Older"] },
+    { version: "1.10.0", notes: [{ en: "Newer", fr: "Plus récent" }, 42] },
+    { version: "v2", notes: ["bad version"] },
+    { version: "1.8.0", notes: [] },
+    { version: "1.7.0", notes: "not a list" },
+    null,
+  ];
+  assert.deepEqual(parseManifest(manifest({ changelog }), "0.10.0").changelog, [
+    { version: "1.10.0", notes: [{ en: "Newer", fr: "Plus récent" }] },
+    { version: "1.9.0", notes: ["Older"] },
+  ]);
+  assert.equal(parseManifest(manifest({ changelog: "nope" }), "0.10.0").changelog, undefined);
+  const many = Array.from({ length: 15 }, (_, i) => ({ version: `1.${i}.0`, notes: ["x"] }));
+  const kept = parseManifest(manifest({ changelog: many }), "0.10.0").changelog!;
+  assert.equal(kept.length, 10);
+  assert.equal(kept[0]!.version, "1.14.0");
+});
+
 test("manifest checks", () => {
   assert.equal(parseManifest(manifest(), "0.10.0").id, "hello");
   assert.throws(() => parseManifest(manifest({ id: "Bad Id" }), "0.10.0"), /id/);

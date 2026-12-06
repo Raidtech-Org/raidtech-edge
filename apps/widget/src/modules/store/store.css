@@ -308,6 +308,47 @@
 .store-update-all {
   align-self: flex-start;
 }
+
+/* Add-Ons tab: which Edge the add-on plugs into, and why it cannot be installed yet. */
+.store-card-parent {
+  display: block;
+  color: var(--muted);
+  font-size: clamp(12px, 2.4cqmin, 15px);
+}
+.store-card-reason {
+  color: #f5b342;
+}
+
+/* Patch notes: in the Updates tab under each update, on a module's card, after an update. */
+.store-update {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.store-update > .store-changes {
+  margin-left: calc(clamp(48px, 12cqh, 72px) + 14px + clamp(12px, 2.6cqmin, 20px));
+}
+.store-update.addon > .store-changes {
+  margin-left: calc(clamp(20px, 5cqmin, 40px) + clamp(48px, 12cqh, 72px) + 14px + clamp(12px, 2.6cqmin, 20px));
+}
+.store-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: clamp(14px, 2.7cqmin, 18px);
+}
+.store-changes-version strong {
+  font-size: 0.95em;
+  color: var(--accent);
+}
+.store-changes ul {
+  margin: 2px 0 0;
+  padding-left: 1.3em;
+  color: var(--muted);
+}
+.store-changes li + li {
+  margin-top: 2px;
+}
 .store-empty {
   display: flex;
   align-items: center;

@@ -1,21 +1,104 @@
 import { useEffect, useState } from "preact/hooks";
-import { STORE_ID, type CatalogItem, type PackageInfo, type StoreJob, type StoreState } from "@raidtech/protocol";
+import { STORE_ID, type CatalogItem, type ChangelogEntry, type PackageInfo, type StoreJob, type StoreState } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
 import { CheckIcon, CloseIcon, DownloadIcon, GridIcon, ReloadIcon, TrashIcon, VerifiedIcon } from "../../icons.tsx";
 import { localText, useStoreState } from "../../packages.ts";
-import { storeUpdates, updatableNow } from "../../storeUpdates.ts";
+import { notesBetween, storeUpdates, updatableNow } from "../../storeUpdates.ts";
 import { useNav } from "../../shell/nav.ts";
 import { requestAddonTab } from "../../addons.ts";
 import { useModules } from "../registry.ts";
 import type { WidgetModule } from "../types.ts";
 import "./store.css";
 
-type Tab = "discover" | "installed" | "updates";
+type Tab = "discover" | "addons" | "installed" | "updates";
 type Action = "check" | "install" | "uninstall" | "erase-data";
 
 /** The catalogue is read again when the Store opens if the last read is older than this. */
 const STALE_MS = 10 * 60 * 1000;
+
+/**
+ * Updates started from the Store (id -> version before), then the ones done whose notes are still to show.
+ * In sessionStorage: an updated Edge reloads the whole page (packages.ts), which comes back on the Store.
+ */
+const UPDATES_KEY = "raidtech:store-updates";
+type WhatsNewEntry = { id: string; from: string };
+const savedUpdates = (() => {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(UPDATES_KEY) ?? "{}") as { updating?: Record<string, string>; whatsNew?: WhatsNewEntry[] };
+    return { updating: o.updating ?? {}, whatsNew: Array.isArray(o.whatsNew) ? o.whatsNew : [] };
+  } catch {
+    return { updating: {}, whatsNew: [] };
+  }
+})();
+const updating = new Map<string, string>(Object.entries(savedUpdates.updating));
+let whatsNewQueue: WhatsNewEntry[] = savedUpdates.whatsNew;
+const saveUpdates = () => {
+  try {
+    sessionStorage.setItem(UPDATES_KEY, JSON.stringify({ updating: Object.fromEntries(updating), whatsNew: whatsNewQueue }));
+  } catch {
+    /* ignore */
+  }
+};
+
+/** What changed, version by version, newest first. */
+function ChangeNotes({ entries }: { entries: ChangelogEntry[] }) {
+  return (
+    <div class="store-changes">
+      {entries.map((e) => (
+        <div key={e.version} class="store-changes-version">
+          <strong>v{e.version}</strong>
+          <ul>
+            {e.notes.map((n, i) => (
+              <li key={i}>{localText(n)}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Shown once an update started from the Store is installed: what the new version brings. */
+function WhatsNew({ item, from, onClose, open }: { item: CatalogItem; from: string; onClose(): void; open(id: string): void }) {
+  const entries = notesBetween(item.changelog, item.version, from);
+  return (
+    <div class="store-sheet-backdrop" onClick={onClose}>
+      <div class="store-sheet" role="dialog" aria-label={tr("What's new", "Nouveautés")} onClick={(e) => e.stopPropagation()}>
+        <button class="store-sheet-close" onClick={onClose} aria-label={tr("Close", "Fermer")}>
+          <CloseIcon />
+        </button>
+        <div class="store-sheet-head">
+          <ItemIcon src={item.icon} />
+          <div>
+            <h2>{tr(`${localText(item.name)} is up to date`, `${localText(item.name)} est à jour`)}</h2>
+            <div class="store-meta">
+              <span>
+                {from} → {item.version}
+              </span>
+            </div>
+          </div>
+        </div>
+        {entries.length ? (
+          <div class="store-addons">
+            <h3>{tr("What's new", "Nouveautés")}</h3>
+            <ChangeNotes entries={entries} />
+          </div>
+        ) : (
+          <p class="store-note">{tr("No notes for this version.", "Pas de notes pour cette version.")}</p>
+        )}
+        <div class="store-sheet-actions">
+          <button class="store-btn primary" onClick={() => open(item.id)}>
+            {tr("Open", "Ouvrir")}
+          </button>
+          <button class="store-btn" onClick={onClose}>
+            {tr("Close", "Fermer")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const sizeText = (bytes: number) =>
   bytes < 1024 * 1024
@@ -137,6 +220,7 @@ function Sheet({
   jobs,
   addons,
   dataKept,
+  parentName,
   onClose,
   run,
   open,
@@ -146,12 +230,16 @@ function Sheet({
   jobs: Map<string, StoreJob>;
   addons: CatalogItem[];
   dataKept: boolean;
+  /** For an add-on: the name of the Edge it plugs into. */
+  parentName?: string;
   onClose(): void;
   run(a: Action, id: string): void;
   open(id: string): void;
 }) {
   const confirm = useConfirm();
   const busy = !!job && job.phase !== "error";
+  // An update lists every version it brings; otherwise the notes of the current version.
+  const changes = item.update ? notesBetween(item.changelog, item.version, item.installed) : notesBetween(item.changelog, item.version);
   return (
     <div class="store-sheet-backdrop" onClick={onClose}>
       <div class="store-sheet" role="dialog" aria-label={localText(item.name)} onClick={(e) => e.stopPropagation()}>
@@ -164,6 +252,7 @@ function Sheet({
             <h2>{localText(item.name)}</h2>
             <div class="store-meta">
               <Badge item={item} />
+              {parentName && <span>{tr(`Add-on of ${parentName}`, `Add-on de ${parentName}`)}</span>}
               {item.author && <span>{tr(`by ${item.author}`, `par ${item.author}`)}</span>}
               <span>v{item.version}</span>
               <span>{sizeText(item.size)}</span>
@@ -171,6 +260,12 @@ function Sheet({
           </div>
         </div>
         {item.description && <p class="store-desc">{localText(item.description)}</p>}
+        {changes.length > 0 && (
+          <div class="store-addons">
+            <h3>{item.update ? tr(`What's new since version ${item.installed}`, `Nouveautés depuis la version ${item.installed}`) : tr("What's new", "Nouveautés")}</h3>
+            <ChangeNotes entries={changes} />
+          </div>
+        )}
         {item.installed && (
           <p class="store-note">
             {item.update
@@ -212,7 +307,22 @@ function Sheet({
   );
 }
 
-function Card({ item, job, onOpen, run, open }: { item: CatalogItem; job?: StoreJob; onOpen(): void; run(a: Action, id: string): void; open(id: string): void }) {
+function Card({
+  item,
+  job,
+  parentName,
+  onOpen,
+  run,
+  open,
+}: {
+  item: CatalogItem;
+  job?: StoreJob;
+  /** For an add-on: the name of the Edge it plugs into. */
+  parentName?: string;
+  onOpen(): void;
+  run(a: Action, id: string): void;
+  open(id: string): void;
+}) {
   return (
     <div class="store-card" role="button" tabIndex={0} onClick={onOpen}>
       <div class="store-card-top">
@@ -220,9 +330,10 @@ function Card({ item, job, onOpen, run, open }: { item: CatalogItem; job?: Store
         <div class="store-card-title">
           <strong>{localText(item.name)}</strong>
           <Badge item={item} />
+          {parentName && <span class="store-card-parent">{tr(`Add-on of ${parentName}`, `Add-on de ${parentName}`)}</span>}
         </div>
       </div>
-      <p>{localText(item.description)}</p>
+      <p>{parentName && !item.compatible && item.reason ? <span class="store-card-reason">{item.reason}</span> : localText(item.description)}</p>
       <div class="store-card-bottom">
         {job?.phase === "error" ? <span class="store-card-error">{tr("Failed: tap for details", "Échec : touche pour le détail")}</span> : <span />}
         <PrimaryButton item={item} job={job} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
@@ -266,12 +377,14 @@ export function StoreView() {
   const { go, toast } = useNav();
   const [tab, setTab] = useState<Tab>("discover");
   const [sheet, setSheet] = useState<string>();
+  const [whatsNew, setWhatsNew] = useState(whatsNewQueue);
   const confirm = useConfirm();
 
   const catalog = s.catalog;
   const items = catalog?.modules ?? [];
-  // Add-ons are shown on their parent's card (and under it in Installed), not on their own.
+  // Discover lists the Edges; add-ons have their own tab (and are on their parent's card, under it in Installed).
   const topItems = items.filter((m) => !m.addonOf);
+  const addonItems = items.filter((m) => m.addonOf);
   const jobs = new Map((s.jobs ?? []).map((j) => [j.id, j]));
   // Add-on updates are listed too, each right after its parent: the Store's red dot counts the same list.
   const updates = storeUpdates(items);
@@ -285,7 +398,42 @@ export function StoreView() {
   // An add-on whose parent is not installed (should not happen: it leaves with it) stays visible at the top level.
   const topPackages = packages.filter((p) => !p.addonOf || !packages.some((x) => x.id === p.addonOf));
   const builtins = ordered.filter((m) => m.source === "builtin");
-  const run = (a: Action, id: string) => void act(a, id, toast);
+  const run = (a: Action, id: string) => {
+    const m = items.find((x) => x.id === id);
+    // An update: its notes are shown once it is installed.
+    if (a === "install" && m?.installed && m.update) {
+      updating.set(id, m.installed);
+      saveUpdates();
+    }
+    void act(a, id, toast);
+  };
+
+  // An update started here is done (the new version is installed): queue its notes. Failed or removed: forget it.
+  useEffect(() => {
+    if (!items.length) return; // the catalogue is not here yet (page just loaded)
+    // Notes of a module that left the catalogue would block the ones after it.
+    const kept = whatsNewQueue.filter((w) => items.some((x) => x.id === w.id));
+    let queued = kept.length !== whatsNewQueue.length;
+    whatsNewQueue = kept;
+    for (const [id, from] of updating) {
+      const m = items.find((x) => x.id === id);
+      const job = jobs.get(id);
+      if (!m || job?.phase === "error") updating.delete(id);
+      else if (job) continue; // still downloading or installing (installed is gone meanwhile)
+      else if (m.installed === m.version) {
+        updating.delete(id);
+        whatsNewQueue = [...whatsNewQueue.filter((w) => w.id !== id), { id, from }];
+        queued = true;
+      } else if (!m.installed) updating.delete(id);
+    }
+    saveUpdates();
+    if (queued) setWhatsNew(whatsNewQueue);
+  }, [s]);
+  const closeWhatsNew = () => {
+    whatsNewQueue = whatsNewQueue.slice(1);
+    saveUpdates();
+    setWhatsNew(whatsNewQueue);
+  };
   /** Opens a module; an add-on opens its parent on the add-on's tab. */
   const open = (id: string) => {
     const parent = items.find((m) => m.id === id)?.addonOf ?? packages.find((p) => p.id === id)?.addonOf;
@@ -309,6 +457,8 @@ export function StoreView() {
   else status = tr("Not read yet", "Pas encore lu");
 
   const sheetItem = sheet ? items.find((m) => m.id === sheet) : undefined;
+  // One at a time, over the sheet; one whose module left the catalogue is skipped.
+  const whatsNewItem = whatsNew[0] && items.find((m) => m.id === whatsNew[0]!.id);
   const iconOf = (m: WidgetModule) => (
     <span class="store-icon">
       {m.art ? <m.art /> : <m.icon />}
@@ -326,6 +476,9 @@ export function StoreView() {
         <div class="store-tabs" role="tablist">
           <button role="tab" aria-selected={tab === "discover"} class={tab === "discover" ? "on" : ""} onClick={() => setTab("discover")}>
             {tr("Discover", "Découvrir")}
+          </button>
+          <button role="tab" aria-selected={tab === "addons"} class={tab === "addons" ? "on" : ""} onClick={() => setTab("addons")}>
+            {tr("Add-Ons", "Add-Ons")}
           </button>
           <button role="tab" aria-selected={tab === "installed"} class={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
             {tr("Installed", "Installés")}
@@ -353,6 +506,23 @@ export function StoreView() {
                 : catalog?.error
                   ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
                   : tr("No Edge in the Store yet.", "Aucun Edge dans le Store pour l'instant.")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {tab === "addons" && (
+        <div class="store-grid">
+          {addonItems.map((m) => (
+            <Card key={m.id} item={m} job={jobs.get(m.id)} parentName={nameOf(m.addonOf!)} onOpen={() => setSheet(m.id)} run={run} open={open} />
+          ))}
+          {!addonItems.length && (
+            <p class="store-empty">
+              {catalog?.checking
+                ? tr("Reading the store…", "Lecture du store…")
+                : catalog?.error
+                  ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
+                  : tr("No add-on in the Store yet.", "Aucun add-on dans le Store pour l'instant.")}
             </p>
           )}
         </div>
@@ -446,10 +616,14 @@ export function StoreView() {
               `${m.installed} → ${m.version}`,
               !m.compatible && m.reason ? m.reason : "",
             ];
+            const changes = notesBetween(m.changelog, m.version, m.installed);
             return (
-              <Row key={m.id} addon={nested} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={parts.filter(Boolean).join(" · ")} error={jobs.get(m.id)?.message}>
-                <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
-              </Row>
+              <div key={m.id} class={`store-update${nested ? " addon" : ""}`}>
+                <Row addon={nested} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={parts.filter(Boolean).join(" · ")} error={jobs.get(m.id)?.message}>
+                  <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
+                </Row>
+                {changes.length > 0 && <ChangeNotes entries={changes} />}
+              </div>
             );
           })}
           {!updates.length && (
@@ -468,10 +642,23 @@ export function StoreView() {
           jobs={jobs}
           addons={items.filter((m) => m.addonOf === sheetItem.id)}
           dataKept={(s.data ?? []).includes(sheetItem.id)}
+          parentName={sheetItem.addonOf ? nameOf(sheetItem.addonOf) : undefined}
           onClose={() => setSheet(undefined)}
           run={run}
           open={(id) => {
             setSheet(undefined);
+            open(id);
+          }}
+        />
+      )}
+
+      {whatsNewItem && (
+        <WhatsNew
+          item={whatsNewItem}
+          from={whatsNew[0]!.from}
+          onClose={closeWhatsNew}
+          open={(id) => {
+            closeWhatsNew();
             open(id);
           }}
         />

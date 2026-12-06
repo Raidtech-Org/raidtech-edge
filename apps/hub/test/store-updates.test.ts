@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CatalogItem } from "@raidtech/protocol";
-import { storeUpdates, updatableNow } from "../../widget/src/storeUpdates.ts";
+import { notesBetween, storeUpdates, updatableNow, versionNewer } from "../../widget/src/storeUpdates.ts";
+
+test("Store notes: an update shows every version it brings, a card only its own", () => {
+  const log = ["1.10.0", "1.9.1", "1.9.0", "1.8.0"].map((version) => ({ version, notes: [version] }));
+  assert.deepEqual(notesBetween(log, "1.10.0", "1.9.0").map((e) => e.version), ["1.10.0", "1.9.1"]);
+  assert.deepEqual(notesBetween(log, "1.9.1", "1.8.0").map((e) => e.version), ["1.9.1", "1.9.0"]);
+  assert.deepEqual(notesBetween(log, "1.10.0").map((e) => e.version), ["1.10.0"]);
+  assert.deepEqual(notesBetween(undefined, "1.0.0", "0.9.0"), []);
+  assert.ok(versionNewer("1.10.0", "1.9.9"));
+  assert.ok(!versionNewer("1.9.0", "1.9.0"));
+});
 
 const item = (id: string, extra: Partial<CatalogItem> = {}): CatalogItem => ({
   id,

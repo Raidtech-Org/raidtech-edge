@@ -173,6 +173,14 @@ export interface ModuleManifest {
   addonOf?: string;
   /** Oldest version of that Edge it needs. */
   addonOfMin?: string;
+  /** What changed in each version (hub 0.15+), newest first: the Store shows it with updates. */
+  changelog?: ChangelogEntry[];
+}
+
+/** What changed in one version of a module: one line per change. */
+export interface ChangelogEntry {
+  version: string;
+  notes: LocalText[];
 }
 
 /** An installed module, as the store reports it. */
@@ -220,6 +228,8 @@ export interface CatalogItem {
   /** Runs on this hub; otherwise `reason` says why (hub too old…). */
   compatible: boolean;
   reason?: string;
+  /** What changed in its latest versions, newest first (at most 10). */
+  changelog?: ChangelogEntry[];
 }
 
 export interface StoreJob {
