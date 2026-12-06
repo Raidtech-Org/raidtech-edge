@@ -291,7 +291,7 @@ function PlayBanner({ title, text }: { title: string; text: string }) {
       <div class="ar-play">
         <span class="ar-play-mark">
           <svg viewBox="0 0 80 80" aria-hidden="true">
-            <polygon points="0,6 22,6 56,40 22,74 0,74 34,40" />
+            <polygon points="12,6 34,6 68,40 34,74 12,74 46,40" />
           </svg>
         </span>
         <span class="ar-play-text">

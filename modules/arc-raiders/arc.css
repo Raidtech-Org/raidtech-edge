@@ -371,14 +371,16 @@
 .ar-play-mark {
   flex: none;
   display: grid;
-  place-items: center start;
+  place-items: center;
   width: clamp(90px, 22cqmin, 170px);
   overflow: hidden;
   border-radius: clamp(6px, 1.4cqmin, 12px);
   background: #0c0f18;
 }
+/* The chevron, centred with room around it: its nudge stays inside the square. */
 .ar-play-mark svg {
-  width: 100%;
+  width: 72%;
+  max-height: 72%;
   aspect-ratio: 1;
   fill: #ffbc12;
 }
@@ -2564,10 +2566,10 @@
 @keyframes ar-nudge {
   0%,
   100% {
-    transform: translateX(0);
+    transform: translateX(-8%);
   }
   50% {
-    transform: translateX(12%);
+    transform: translateX(8%);
   }
 }
 @keyframes ar-wheel-in {
