@@ -1,98 +1,110 @@
-// Quests: ready to hand in, in progress (trader, map, steps done/total, XP; steps and rewards when touched),
-// and how many are completed.
+// Quests: the quests in pages (ready to hand in first), filters All / Ready / In progress, and the one touched as a
+// cream card, as RaiderFlare's destination card: trader, map, steps, rewards, XP.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { mapName, num, txt } from "../store.ts";
 import type { FlareState, QuestRow } from "../types.ts";
-import { Bar, Empty, ItemImg, itemName, useKept } from "./parts.tsx";
+import { Bar, Chip, Empty, ItemImg, itemName, Pager, useKept, usePager } from "./parts.tsx";
+
+type Filter = "all" | "ready" | "doing";
 
 const trader = (t: string) => t.replace(/[_-]+/g, " ").replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+const meta = (q: QuestRow) => [q.trader ? trader(q.trader) : "", mapName(q.map)].filter(Boolean).join(" · ");
 
-function QuestCard({ q, open, onToggle }: { q: QuestRow; open: boolean; onToggle(): void }) {
-  const meta = [q.trader ? trader(q.trader) : "", mapName(q.map)].filter(Boolean).join(" · ");
+function Detail({ q }: { q: QuestRow }) {
   return (
-    <li class={`fs-card fs-quest${q.ready ? " ready" : ""}${open ? " open" : ""}`}>
-      <button class="fs-quest-head" aria-expanded={open} onClick={onToggle}>
-        <span class="fs-quest-title">
-          <strong class="fs-name">{txt(q.name) || q.id}</strong>
-          {meta && <small>{meta}</small>}
-        </span>
-        {q.xp > 0 && <span class="fs-xp">{`+${num(q.xp)} XP`}</span>}
-        <span class="fs-caret" aria-hidden="true" />
-      </button>
-      {q.total > 0 && (
-        <div class="fs-owned">
-          <span>
-            {q.ready ? (
-              <b class="green">{tr("Ready to hand in", "Prête à rendre")}</b>
-            ) : (
-              tr(`${q.done} / ${q.total} steps`, `${q.done} / ${q.total} étapes`)
-            )}
-          </span>
-          <Bar value={q.done} max={q.total} ok={q.ready} />
-        </div>
-      )}
-      {open && (
-        <div class="fs-quest-more">
-          {q.steps.length > 0 && (
-            <ul class="fs-steps-list">
-              {q.steps.map((st, i) => (
-                <li key={i} class={st.done ? "done" : ""}>
-                  <span class="fs-check" aria-hidden="true" />
-                  {txt(st.text)}
+    <article class="ar-card fs-cream fs-quest-detail">
+      <div class="ar-card-top">
+        {q.ready ? <span class="ar-tag green">{tr("Ready to hand in", "Prête à rendre")}</span> : <span class="ar-tag dark">{tr("In progress", "En cours")}</span>}
+        {q.xp > 0 && <span class="fs-cream-when">{`+${num(q.xp)} XP`}</span>}
+      </div>
+      <div class="fs-cream-body">
+        {meta(q) && <small class="ar-card-kicker">{meta(q)}</small>}
+        <h2>{txt(q.name) || q.id}</h2>
+        {q.steps.length > 0 && (
+          <ul class="fs-steps-list">
+            {q.steps.map((st, i) => (
+              <li key={i} class={st.done ? "done" : ""}>
+                <span class="fs-check" aria-hidden="true" />
+                <span>{txt(st.text)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {q.rewards.length > 0 && (
+          <>
+            <header class="fs-cream-head">
+              <h3>{tr("Rewards", "Récompenses")}</h3>
+            </header>
+            <ul class="fs-rewards">
+              {q.rewards.map((r, i) => (
+                <li key={`${r.id}:${i}`}>
+                  <ItemImg item={r} qty={r.qty} small />
+                  <span>{itemName(r)}</span>
                 </li>
               ))}
             </ul>
-          )}
-          {q.rewards.length > 0 && (
-            <div class="fs-quest-rewards">
-              <h4 class="fs-sub">{tr("Rewards", "Récompenses")}</h4>
-              <ul class="fs-loot">
-                {q.rewards.map((r, i) => (
-                  <li key={`${r.id}:${i}`}>
-                    <ItemImg item={r} qty={r.qty} small />
-                    <span>{itemName(r)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-    </li>
+          </>
+        )}
+      </div>
+    </article>
   );
 }
 
 export function Quests({ s }: { s: FlareState }) {
-  const [open, setOpen] = useKept<string | undefined>("quest-open", undefined);
+  const [filter, setFilter] = useKept<Filter>("quest-filter", "all");
+  const [picked, pick] = useKept<string | undefined>("quest-open", undefined);
   const ready = s.quests.filter((q) => q.ready);
   const doing = s.quests.filter((q) => !q.ready);
-  const card = (q: QuestRow) => <QuestCard key={q.id} q={q} open={open === q.id} onToggle={() => setOpen(open === q.id ? undefined : q.id)} />;
+  const list = filter === "ready" ? ready : filter === "doing" ? doing : [...ready, ...doing];
+  const pager = usePager(list, "quests", filter);
+  const sel = list.find((q) => q.id === picked) ?? list[0];
 
   return (
     <div class="fs-quests">
-      <section class="fs-col fs-col-ready">
-        <header class="fs-col-head">
-          <h3 class="fs-title">{tr("Ready to hand in", "Prêtes à rendre")}</h3>
-          <em class="fs-count amber">{num(ready.length)}</em>
-        </header>
-        <div class="fs-scroll">
-          {ready.length ? <ul class="fs-list">{ready.map(card)}</ul> : <Empty>{tr("None ready yet.", "Aucune prête pour l'instant.")}</Empty>}
+      <div class="fs-page">
+        <div class="fs-tools">
+          <div class="fs-chips">
+            <Chip on={filter === "all"} count={s.quests.length} onPress={() => setFilter("all")}>
+              {tr("All", "Toutes")}
+            </Chip>
+            <Chip on={filter === "ready"} count={ready.length} onPress={() => setFilter("ready")}>
+              {tr("Ready to hand in", "Prêtes à rendre")}
+            </Chip>
+            <Chip on={filter === "doing"} count={doing.length} onPress={() => setFilter("doing")}>
+              {tr("In progress", "En cours")}
+            </Chip>
+          </div>
+          <span class="fs-total">{tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)}</span>
+          <Pager page={pager.page} pages={pager.pages} go={pager.go} />
         </div>
-      </section>
-      <section class="fs-col fs-col-doing">
-        <header class="fs-col-head">
-          <h3 class="fs-title">{tr("In progress", "En cours")}</h3>
-          <em class="fs-count">{num(doing.length)}</em>
-          <span class="fs-done-count">{tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)}</span>
-        </header>
-        <div class="fs-scroll">
-          {doing.length ? (
-            <ul class="fs-grid quests">{doing.map(card)}</ul>
-          ) : (
-            <Empty>{tr("No quest in progress.", "Aucune quête en cours.")}</Empty>
-          )}
-        </div>
-      </section>
+        {list.length ? (
+          <ul class="fs-grid quests" {...pager.list}>
+            {pager.items.map((q) => (
+              <li key={q.id}>
+                <button class={`ar-panel fs-quest${q.ready ? " ready" : ""}${q.id === sel?.id ? " on" : ""}`} onClick={() => pick(q.id)}>
+                  <span class="fs-quest-title">
+                    <strong class="fs-name">{txt(q.name) || q.id}</strong>
+                    <small>{meta(q)}</small>
+                  </span>
+                  <span class="fs-quest-side">
+                    {q.ready ? (
+                      <span class="ar-tag green">{tr("Ready", "Prête")}</span>
+                    ) : q.total > 0 ? (
+                      <span class="fs-have">
+                        <b>{q.done}</b>/{q.total}
+                      </span>
+                    ) : null}
+                    {q.total > 0 && <Bar value={q.done} max={q.total} ok={q.ready} />}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>{filter === "ready" ? tr("None ready yet.", "Aucune prête pour l'instant.") : tr("No quest in progress.", "Aucune quête en cours.")}</Empty>
+        )}
+      </div>
+      {sel ? <Detail q={sel} /> : <div />}
     </div>
   );
 }

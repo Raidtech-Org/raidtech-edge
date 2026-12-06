@@ -1,6 +1,6 @@
 // Small pieces the five FlareSync pages share: item picture with its rarity stripe, chips, empty states, numbers.
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../../../apps/widget/src/i18n.ts";
 import { clock, imgSrc, num, txt } from "../store.ts";
 import type { ItemRef } from "../types.ts";
@@ -85,3 +85,84 @@ export function useKept<T>(key: string, init: T): [T, (v: T) => void] {
     },
   ];
 }
+
+/** How many cards fit, per list, kept so a remounted page shows the right count at once. */
+const fits = new Map<string, number>();
+
+/**
+ * Pages instead of a scroll bar: the list is a CSS grid with fixed rows (`grid-auto-rows`), so the cards that fit are
+ * its columns × the rows its height takes. `reset` (a filter, a sort) sends the list back to its first page.
+ */
+export function usePager<T>(items: T[], id: string, reset = "") {
+  const ref = useRef<HTMLUListElement>(null);
+  const [per, setPer] = useState(fits.get(id) ?? 1);
+  const [st, setSt] = useKept(`${id}:page`, { k: reset, p: 0 });
+  const pages = Math.max(1, Math.ceil(items.length / per));
+  const page = Math.min(st.k === reset ? st.p : 0, pages - 1);
+  const go = (p: number) => setSt({ k: reset, p: Math.max(0, Math.min(pages - 1, p)) });
+  const shown = items.length > 0;
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const cols = cs.gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+      const rowH = parseFloat(cs.gridAutoRows);
+      const gap = parseFloat(cs.rowGap) || 0;
+      if (!(rowH > 0) || el.clientHeight <= 0) return;
+      const n = cols * Math.max(1, Math.floor((el.clientHeight + gap) / (rowH + gap)));
+      fits.set(id, n);
+      setPer(n);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown]);
+
+  // A horizontal swipe on the list turns the page, as on the Xeneon's other lists.
+  const x0 = useRef(NaN);
+  const list = {
+    ref,
+    onPointerDown: (e: PointerEvent) => (x0.current = e.clientX),
+    onPointerUp: (e: PointerEvent) => {
+      const dx = e.clientX - x0.current;
+      x0.current = NaN;
+      if (Math.abs(dx) > 60) go(page + (dx < 0 ? 1 : -1));
+    },
+  };
+  return { items: items.slice(page * per, page * per + per), page, pages, go, list };
+}
+
+const Chevron = ({ left }: { left?: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={left ? "M14.5 5.5 8 12l6.5 6.5" : "M9.5 5.5 16 12l-6.5 6.5"} />
+  </svg>
+);
+
+/** ‹ 2 / 5 › (nothing when everything fits). */
+export function Pager({ page, pages, go }: { page: number; pages: number; go(p: number): void }) {
+  if (pages <= 1) return null;
+  return (
+    <div class="fs-pager">
+      <button class="fs-pg" disabled={page === 0} aria-label={tr("Previous page", "Page précédente")} onClick={() => go(page - 1)}>
+        <Chevron left />
+      </button>
+      <span>
+        <b>{page + 1}</b> / {pages}
+      </span>
+      <button class="fs-pg" disabled={page >= pages - 1} aria-label={tr("Next page", "Page suivante")} onClick={() => go(page + 1)}>
+        <Chevron />
+      </button>
+    </div>
+  );
+}
+
+/** Label on the left, value on the right, on one line (stats, summaries, workshop). */
+export const Line = ({ label, children, cls }: { label: ComponentChildren; children: ComponentChildren; cls?: string }) => (
+  <div class={`fs-line${cls ? ` ${cls}` : ""}`}>
+    <dt>{label}</dt>
+    <dd>{children}</dd>
+  </div>
+);

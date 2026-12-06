@@ -1,14 +1,14 @@
-// Needed items: what quests, workshop upgrades and projects still ask for, minus the stash and loadout.
-// Filters All / Quests / Workshop / Projects, four sorts, and a collapsed "Fully owned" section.
+// Needed items: what quests, workshop upgrades and projects still ask for, minus the stash and loadout, in pages.
+// Filters All / Quests / Workshop / Projects / Fully owned, and one sort button that cycles its four orders.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { sortNeeded, type NeedSort as Sort } from "../compute.ts";
 import { num, txt } from "../store.ts";
 import type { FlareState, NeededItem, NeedReason } from "../types.ts";
-import { Bar, Chip, Empty, ItemImg, itemName, useKept } from "./parts.tsx";
+import { Bar, Chip, Empty, ItemImg, itemName, Pager, useKept, usePager } from "./parts.tsx";
 
-type Filter = "all" | NeedReason["kind"];
+type Filter = "all" | NeedReason["kind"] | "owned";
 
-const FILTERS: { id: Filter; label: () => string }[] = [
+const FILTERS: { id: Exclude<Filter, "owned">; label: () => string }[] = [
   { id: "all", label: () => tr("All", "Tout") },
   { id: "quest", label: () => tr("Quests", "Quêtes") },
   { id: "workshop", label: () => tr("Workshop", "Atelier") },
@@ -25,31 +25,33 @@ const KIND: Record<NeedReason["kind"], () => string> = {
   workshop: () => tr("Workshop", "Atelier"),
   project: () => tr("Project", "Projet"),
 };
-/** Reason chips shown on a card before "+N" (the nearest needs: compute.ts sorts them by step). */
-const MAX_REASONS = 3;
+/** Reasons named on a card before "+N" (the nearest need: compute.ts sorts them by step); one, so its name reads in full. */
+const MAX_REASONS = 1;
 
 function NeedCard({ n, filter }: { n: NeededItem; filter: Filter }) {
-  const reasons = filter === "all" ? n.reasons : n.reasons.filter((r) => r.kind === filter);
+  const reasons = filter === "all" || filter === "owned" ? n.reasons : n.reasons.filter((r) => r.kind === filter);
   const done = n.have >= n.need;
   return (
-    <li class={`fs-card fs-need${done ? " done" : ""}`}>
+    <li class={`ar-panel fs-item fs-need${done ? " done" : ""}`}>
       <ItemImg item={n} />
-      <div class="fs-need-main">
+      <div class="fs-item-main">
         <strong class="fs-name">{itemName(n)}</strong>
-        <div class="fs-owned">
-          <span>
-            <b class={done ? "green" : n.have === 0 ? "red" : ""}>{num(n.have)}</b> / {num(n.need)} {tr("owned", n.have > 1 ? "possédés" : "possédé")}
-          </span>
-          <Bar value={n.have} max={n.need} ok={done} />
-        </div>
         <div class="fs-reasons">
           {reasons.slice(0, MAX_REASONS).map((r, i) => (
             <span key={i} class={`fs-reason ${r.kind}`}>
-              {KIND[r.kind]()} · {txt(r.label)} <em>×{num(r.qty)}</em>
+              <i>{KIND[r.kind]()}</i>
+              <span>{txt(r.label)}</span>
+              <em>×{num(r.qty)}</em>
             </span>
           ))}
           {reasons.length > MAX_REASONS && <span class="fs-reason more">+{reasons.length - MAX_REASONS}</span>}
         </div>
+      </div>
+      <div class="fs-item-side">
+        <span class="fs-have">
+          <b class={done ? "pos" : n.have === 0 ? "neg" : ""}>{num(n.have)}</b>/{num(n.need)}
+        </span>
+        <Bar value={n.have} max={n.need} ok={done} />
       </div>
     </li>
   );
@@ -58,65 +60,49 @@ function NeedCard({ n, filter }: { n: NeededItem; filter: Filter }) {
 export function Needed({ s }: { s: FlareState }) {
   const [filter, setFilter] = useKept<Filter>("need-filter", "all");
   const [sort, setSort] = useKept<Sort>("need-sort", "soonest");
-  const [openOwned, setOpenOwned] = useKept("need-owned", false);
 
-  const match = (n: NeededItem) => filter === "all" || n.reasons.some((r) => r.kind === filter);
-  const count = (f: Filter) => s.needed.filter((n) => f === "all" || n.reasons.some((r) => r.kind === f)).length;
-  const list = sortNeeded(s.needed.filter(match), sort, itemName);
-  const owned = sortNeeded(s.owned.filter(match), "name", itemName);
+  const match = (f: Filter) => (n: NeededItem) => f === "all" || f === "owned" || n.reasons.some((r) => r.kind === f);
+  const list = filter === "owned" ? sortNeeded(s.owned, "name", itemName) : sortNeeded(s.needed.filter(match(filter)), sort, itemName);
+  const pager = usePager(list, "needed", `${filter}:${sort}`);
+  const sortAt = SORTS.findIndex((o) => o.id === sort);
 
   return (
     <div class="fs-page">
       <div class="fs-tools">
         <div class="fs-chips">
           {FILTERS.map((f) => (
-            <Chip key={f.id} on={filter === f.id} count={count(f.id)} onPress={() => setFilter(f.id)}>
+            <Chip key={f.id} on={filter === f.id} count={s.needed.filter(match(f.id)).length} onPress={() => setFilter(f.id)}>
               {f.label()}
             </Chip>
           ))}
-        </div>
-        <div class="fs-chips fs-sorts">
-          <span class="fs-label">{tr("Sort", "Tri")}</span>
-          {SORTS.map((o) => (
-            <Chip key={o.id} on={sort === o.id} onPress={() => setSort(o.id)}>
-              {o.label()}
-            </Chip>
-          ))}
-        </div>
-      </div>
-
-      <div class="fs-scroll">
-        {list.length ? (
-          <ul class="fs-grid">
-            {list.map((n) => (
-              <NeedCard key={n.id} n={n} filter={filter} />
-            ))}
-          </ul>
-        ) : (
-          <Empty>
-            {s.needed.length
-              ? tr("Nothing left to find here.", "Plus rien à trouver ici.")
-              : tr("Nothing left to find: your stash covers every quest, upgrade and project.", "Plus rien à trouver : ton coffre couvre toutes les quêtes, améliorations et projets.")}
-          </Empty>
-        )}
-
-        {owned.length > 0 && (
-          <section class="fs-owned-sec">
-            <button class={`fs-fold${openOwned ? " open" : ""}`} aria-expanded={openOwned} onClick={() => setOpenOwned(!openOwned)}>
-              <span class="fs-caret" aria-hidden="true" />
+          {s.owned.length > 0 && (
+            <Chip on={filter === "owned"} count={s.owned.length} onPress={() => setFilter("owned")}>
               {tr("Fully owned", "Déjà possédés")}
-              <em>{num(owned.length)}</em>
-            </button>
-            {openOwned && (
-              <ul class="fs-grid">
-                {owned.map((n) => (
-                  <NeedCard key={n.id} n={n} filter={filter} />
-                ))}
-              </ul>
-            )}
-          </section>
+            </Chip>
+          )}
+        </div>
+        {filter !== "owned" && (
+          <button class="fs-chip fs-sort" onClick={() => setSort(SORTS[(sortAt + 1) % SORTS.length]!.id)}>
+            <span class="fs-label">{tr("Sort", "Tri")}</span>
+            {SORTS[sortAt]?.label()}
+          </button>
         )}
+        <Pager page={pager.page} pages={pager.pages} go={pager.go} />
       </div>
+
+      {list.length ? (
+        <ul class="fs-grid" {...pager.list}>
+          {pager.items.map((n) => (
+            <NeedCard key={n.id} n={n} filter={filter} />
+          ))}
+        </ul>
+      ) : (
+        <Empty>
+          {s.needed.length
+            ? tr("Nothing left to find here.", "Plus rien à trouver ici.")
+            : tr("Nothing left to find: your stash covers every quest, upgrade and project.", "Plus rien à trouver : ton coffre couvre toutes les quêtes, améliorations et projets.")}
+        </Empty>
+      )}
     </div>
   );
 }

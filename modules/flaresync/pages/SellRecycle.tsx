@@ -3,7 +3,7 @@
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { num, txt } from "../store.ts";
 import type { FlareState, NeedReason, Verdict } from "../types.ts";
-import { Chip, Empty, has, ItemImg, itemName, useKept } from "./parts.tsx";
+import { Chip, Empty, has, ItemImg, itemName, Pager, useKept, usePager } from "./parts.tsx";
 
 type Filter = "all" | Verdict["kind"];
 
@@ -18,6 +18,8 @@ const VERDICT: Record<Verdict["kind"], () => string> = {
   recycle: () => tr("Recycle", "Recycler"),
   keep: () => tr("Keep", "Garder"),
 };
+/** RaiderFlare's tag colors: sell green, recycle orange, keep yellow-dark. */
+const TAG: Record<Verdict["kind"], string> = { sell: "green", recycle: "orange", keep: "keep" };
 /** Needs named in a "Keep" line before "…". */
 const MAX_NEEDS = 2;
 
@@ -49,6 +51,7 @@ export function SellRecycle({ s }: { s: FlareState }) {
   const count = (f: Filter) => (f === "all" ? s.verdicts.length : s.verdicts.filter((v) => v.kind === f).length);
   const list = s.verdicts.filter((v) => filter === "all" || v.kind === filter);
   const total = list.reduce((n, v) => n + (has(v.stackValue) ? v.stackValue : 0), 0);
+  const pager = usePager(list, "sell", filter);
 
   return (
     <div class="fs-page">
@@ -65,38 +68,36 @@ export function SellRecycle({ s }: { s: FlareState }) {
             {tr("Worth", "Valeur")} <strong>{num(total)}</strong>
           </span>
         )}
+        <Pager page={pager.page} pages={pager.pages} go={pager.go} />
       </div>
 
-      <div class="fs-scroll">
-        {list.length ? (
-          <ul class="fs-grid wide">
-            {list.map((v) => (
-              <li key={v.id} class={`fs-card fs-verdict ${v.kind}`}>
-                <ItemImg item={v} qty={v.qty} />
-                <div class="fs-verdict-main">
-                  <strong class="fs-name">{itemName(v)}</strong>
-                  <p>
-                    <span class={`fs-tag ${v.kind === "sell" ? "green" : v.kind === "recycle" ? "blue" : "amber"}`}>{VERDICT[v.kind]()}</span>{" "}
-                    {reason(v, needs.get(v.id))}
-                  </p>
+      {list.length ? (
+        <ul class="fs-grid" {...pager.list}>
+          {pager.items.map((v) => (
+            <li key={v.id} class={`ar-panel fs-item fs-verdict ${v.kind}`}>
+              <ItemImg item={v} qty={v.qty} />
+              <div class="fs-item-main">
+                <strong class="fs-name">{itemName(v)}</strong>
+                <p class="fs-why">
+                  <span class={`ar-tag ${TAG[v.kind]}`}>{VERDICT[v.kind]()}</span> {reason(v, needs.get(v.id))}
+                </p>
+              </div>
+              {has(v.stackValue) && v.stackValue > 0 && (
+                <div class="fs-item-side">
+                  <strong class="fs-value">{num(v.stackValue)}</strong>
+                  <small>{v.qty > 1 ? `${num(v.qty)} × ${num(v.kind === "recycle" ? v.materials : v.sell)}` : tr("one", "unité")}</small>
                 </div>
-                {has(v.stackValue) && v.stackValue > 0 && (
-                  <span class="fs-stack">
-                    <strong>{num(v.stackValue)}</strong>
-                    <small>{v.qty > 1 ? `${num(v.qty)} × ${num(v.kind === "recycle" ? v.materials : v.sell)}` : tr("stack", "pile")}</small>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>
-            {s.verdicts.length
-              ? tr("Nothing in this category.", "Rien dans cette catégorie.")
-              : tr("Your stash looks empty, or ArcTracker has not synced it yet.", "Ton coffre semble vide, ou ArcTracker ne l'a pas encore synchronisé.")}
-          </Empty>
-        )}
-      </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>
+          {s.verdicts.length
+            ? tr("Nothing in this category.", "Rien dans cette catégorie.")
+            : tr("Your stash looks empty, or ArcTracker has not synced it yet.", "Ton coffre semble vide, ou ArcTracker ne l'a pas encore synchronisé.")}
+        </Empty>
+      )}
     </div>
   );
 }

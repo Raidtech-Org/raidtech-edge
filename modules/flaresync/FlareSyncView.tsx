@@ -1,5 +1,6 @@
 // FlareSync's tab inside RaiderFlare: RaiderFlare's frame (tabs, hints), and in it the user's ArcTracker account in
-// ArcTracker's look, one sub-page at a time (segmented control), or the setup page until both keys work.
+// RaiderFlare's look, one sub-page at a time (a menu on the left, as its map list), or the setup page until both keys
+// work. No page scrolls: long lists turn pages.
 import type { ComponentChildren } from "preact";
 import { useEffect, useReducer, useState } from "preact/hooks";
 import type { AddonHint, AddonViewProps } from "../../apps/widget/src/modules/types.ts";
@@ -183,28 +184,36 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
   ];
   const right = <Freshness s={s} />;
 
+  // A count beside a page's name when it has something waiting.
+  const badge: Partial<Record<FlarePage, number>> = {
+    needed: s.counters?.toFindItems ?? s.needed.length,
+    quests: s.counters?.ready ?? s.quests.filter((q) => q.ready).length,
+  };
+
   return (
     <Frame hints={hints} right={right}>
-      <div class={`fs${blocked ? " fs-blocked" : ""}`}>
-        <header class="fs-head">
-          <nav class="fs-seg" role="tablist">
+      <div class={`fs fs-app${blocked ? " fs-blocked" : ""}`}>
+        <aside class="fs-side">
+          {s.profile && (
+            <div class="fs-profile">
+              <strong>{s.profile.name}</strong>
+              <span class="ar-tag">{tr(`Level ${s.profile.level}`, `Niveau ${s.profile.level}`)}</span>
+            </div>
+          )}
+          <nav class="ar-dests fs-nav" role="tablist">
             {PAGES.map((p) => (
-              <button key={p.id} role="tab" aria-selected={p.id === page} class={p.id === page ? "on" : ""} onClick={() => go(p.id)}>
-                {p.label()}
+              <button key={p.id} role="tab" aria-selected={p.id === page} class={`ar-dest${p.id === page ? " on" : ""}`} onClick={() => go(p.id)}>
+                <span class="ar-dest-dot" />
+                <span class="ar-dest-name">{p.label()}</span>
+                {!!badge[p.id] && <em class={`fs-badge${p.id === "quests" ? " ready" : ""}`}>{badge[p.id]}</em>}
               </button>
             ))}
           </nav>
-          {s.profile && (
-            <span class="fs-profile">
-              <strong>{s.profile.name}</strong>
-              <em>{tr(`Level ${s.profile.level}`, `Niveau ${s.profile.level}`)}</em>
-            </span>
-          )}
-        </header>
+          <p class="fs-credit">{credit()}</p>
+        </aside>
         <div class="fs-body">
           <PageBody page={page} s={s} go={go} />
         </div>
-        <p class="fs-credit">{credit()}</p>
       </div>
     </Frame>
   );

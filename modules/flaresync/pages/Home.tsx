@@ -1,5 +1,5 @@
-// Home: four counters, the last raid and the workshop, side by side (a counter or card opens its page).
-import type { ComponentChildren } from "preact";
+// Home: four counters, the last raid (a cream card, as RaiderFlare's destination card) and the workshop, side by side.
+// A counter or the card opens its page.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { FlarePage } from "../FlareSyncView.tsx";
 import { mapName, num, txt } from "../store.ts";
@@ -9,23 +9,13 @@ import { Empty, has, when } from "./parts.tsx";
 
 function Counter({ label, value, sub, accent, onPress }: { label: string; value: string; sub?: string; accent?: boolean; onPress(): void }) {
   return (
-    <button class={`fs-card fs-counter${accent ? " accent" : ""}`} onClick={onPress}>
+    <button class={`ar-panel fs-counter${accent ? " accent" : ""}`} onClick={onPress}>
       <small>{label}</small>
       <strong>{value}</strong>
-      {sub && <span>{sub}</span>}
+      <span>{sub ?? " "}</span>
     </button>
   );
 }
-
-const Card = ({ title, side, onPress, children, cls }: { title: string; side?: ComponentChildren; onPress?(): void; children: ComponentChildren; cls: string }) => (
-  <section class={`fs-card fs-home-card ${cls}`} onClick={onPress}>
-    <header class="fs-card-head">
-      <h3 class="fs-title">{title}</h3>
-      {side}
-    </header>
-    {children}
-  </section>
-);
 
 export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
   // The hub always sends counters with an ok state; if not, the lists give the same numbers.
@@ -43,8 +33,8 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
   return (
     <div class="fs-home">
       <div class="fs-counters">
-        <Counter accent label={tr("Ready to hand in", "Prêtes à rendre")} value={num(c.ready)} onPress={() => go("quests")} />
-        <Counter label={tr("Quests in progress", "Quêtes en cours")} value={num(c.quests)} onPress={() => go("quests")} />
+        <Counter accent label={tr("Ready to hand in", "Prêtes à rendre")} value={num(c.ready)} sub={tr("quests", "quêtes")} onPress={() => go("quests")} />
+        <Counter label={tr("Quests in progress", "Quêtes en cours")} value={num(c.quests)} sub={tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)} onPress={() => go("quests")} />
         <Counter
           label={tr("Still to find", "Encore à trouver")}
           value={num(c.toFind)}
@@ -59,21 +49,26 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
         />
       </div>
 
-      <Card cls="fs-last" title={tr("Last raid", "Dernier raid")} side={last && <span class="fs-soft">{when(last.at)}</span>} onPress={() => go("raids")}>
-        {last ? (
-          <>
-            <div class="fs-last-map">
-              <strong>{mapName(last.map, last.mapLabel)}</strong>
-              <Outcome r={last} />
-            </div>
-            <RaidStats r={last} keys={["profit", "value", "xp", "kills"]} />
-          </>
-        ) : (
-          <Empty>{tr("No raid yet: they show up once ArcTracker has synced a match.", "Aucun raid : ils arrivent quand ArcTracker a synchronisé une partie.")}</Empty>
-        )}
-      </Card>
+      <button class="ar-card fs-cream fs-last" onClick={() => go("raids")}>
+        <div class="ar-card-top">
+          {last ? <Outcome r={last} /> : <span />}
+          {last && <span class="fs-cream-when">{when(last.at)}</span>}
+        </div>
+        <div class="fs-cream-body">
+          <small class="ar-card-kicker">{tr("Last raid", "Dernier raid")}</small>
+          {last ? (
+            <>
+              <h2>{mapName(last.map, last.mapLabel)}</h2>
+              <RaidStats r={last} keys={["profit", "value", "xp", "kills", "arcKills", "playerKills", "durationS"]} />
+            </>
+          ) : (
+            <Empty>{tr("No raid yet: they show up once ArcTracker has synced a match.", "Aucun raid : ils arrivent quand ArcTracker a synchronisé une partie.")}</Empty>
+          )}
+        </div>
+      </button>
 
-      <Card cls="fs-workshop" title={tr("Workshop", "Atelier")}>
+      <section class="ar-panel fs-workshop">
+        <h3 class="ar-h">{tr("Workshop", "Atelier")}</h3>
         {stations.length ? (
           <ul class="fs-stations">
             {stations.map((st) => (
@@ -93,7 +88,7 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
         ) : (
           <Empty>{tr("No workshop data yet.", "Pas encore de données d'atelier.")}</Empty>
         )}
-      </Card>
+      </section>
     </div>
   );
 }
