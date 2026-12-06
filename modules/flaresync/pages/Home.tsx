@@ -67,7 +67,7 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
           {last ? (
             <>
               <h2>{mapName(last.map, last.mapLabel)}</h2>
-              <RaidStats r={last} keys={["profit", "value", "xp", "kills", "arcKills", "playerKills", "durationS"]} />
+              <RaidStats r={last} keys={["profit", "value", "xp", "kills", "arcKills", "playerKills", "durationS"]} cols />
             </>
           ) : (
             <Empty>{tr("No raid yet: they show up once ArcTracker has synced a match.", "Aucun raid : ils arrivent quand ArcTracker a synchronisé une partie.")}</Empty>

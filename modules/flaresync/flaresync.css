@@ -639,6 +639,10 @@
   display: flex;
   flex-direction: column;
 }
+.fs-cream-body > .fs-stats {
+  min-height: 0;
+  overflow: hidden;
+}
 .fs-stats.cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -732,19 +736,23 @@
   overflow: hidden;
 }
 .fs-cream .ar-card-kicker {
+  flex: none;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The map's name never gives up room: the stats under it do. */
 .fs-cream h2 {
+  flex: none;
   display: -webkit-box;
   margin: 0 0 4px;
+  padding-bottom: 0.08em;
   overflow: hidden;
   font-family: var(--fs-head);
   font-size: clamp(22px, 4.8cqmin, 34px);
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1.15;
   text-transform: uppercase;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
