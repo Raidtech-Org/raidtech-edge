@@ -868,14 +868,22 @@
   color: #2e1f00;
   text-shadow: 0 1px 0 rgb(255 240 190 / 0.4);
 }
+/* Its contacts sit in a recess: light gold pins at the bottom of a shaded dark brown slot. */
 .ep-cartridge.fav .ep-cart-pins {
-  background: repeating-linear-gradient(90deg, #5e420c 0 3px, transparent 3px 6px);
+  height: 6cqi;
+  margin: 0 9cqi;
+  padding: 0 3cqi;
+  border-radius: 4px 4px 0 0;
+  background: repeating-linear-gradient(90deg, #ffe08a 0 3px, transparent 3px 6px) left 3cqi bottom / calc(100% - 6cqi) 65% no-repeat,
+    #4a3205;
+  box-shadow: inset 0 2px 3px #1c1200;
+  opacity: 1;
 }
 .ep-cartridge .ep-badge.fav {
   display: none;
 }
-/* The foil: fine holo lines always, and a rainbow glint that crosses the label every few seconds (transform only),
-   each cartridge in the rack at its own moment. Calm: the lines and a still sheen, no glint. */
+/* The foil: a rainbow glint that crosses the label every few seconds (transform only), each cartridge in the rack at
+   its own moment. Calm: a still sheen, no glint. */
 .ep-cart-foil {
   position: absolute;
   inset: 2px;
@@ -883,7 +891,6 @@
   overflow: hidden;
   border-radius: 4px;
   pointer-events: none;
-  background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 6px);
 }
 .ep-cart-foil::before {
   content: "";
