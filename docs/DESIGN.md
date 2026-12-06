@@ -46,7 +46,8 @@ Rules:
   white, Media builds `--media-accent` from the artwork's color.
 - **Status colors** (fixed, not themed): green `#22c55e` live / connected, amber `#f59e0b` connecting, red `#ef4444`
   error / alert (`#f87171` for a destructive button's text, `#fca5a5` for a red line of text on dark), gold `#facc15`
-  favorites. Discord's own colors (`#5865f2`, `#23a55a`) only inside Discord things.
+  favorites. Discord's own colors (`#5865f2`, `#23a55a`) only inside Discord things. The islands use the same green
+  and red (`--isl-green`, `--isl-red`), the green lifted with white (`--isl-green-hi`) where it is thin on black.
 - No gradients on the shell. Gradients belong to tiles (an app's or an Edge's color, light to dark at 160°) and to the
   islands' black.
 
@@ -88,7 +89,8 @@ Rules:
 - Surfaces are flat. Elevation comes from `--surface` / `--surface-2`, plus a 1 px `--line` border where two grays
   meet.
 - Shadows are **neutral black**, never colored: `0 12px 30px rgb(0 0 0 / 0.5)` for something lifted (a dragged
-  item, a picker), smaller for icons. No colored glows (Edge tiles lost theirs in 0.16.11, the hub dot in 0.16.15).
+  item, a picker), smaller for icons. No colored glows (Edge tiles lost theirs in 0.16.11, the hub dot in 0.16.15, the
+  islands' live, ringing and time-bar halos in 0.16.19): a tone is a 1–1.5 px ring, nothing more.
 - Overlays dim what is under them: `rgb(0 0 0 / 0.35)` for edit mode, `0.55` for a modal picker, or
   `color-mix(in srgb, var(--bg) 70%, transparent)` for a sheet over an app.
 - Backdrop blur only where it earns it (the rearrange keys, Media's artwork) and always off in Lite mode.
@@ -128,7 +130,7 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 | Ring | 10 px stroke, `--surface-2` track, accent value, round cap | `.ring` |
 | Alert dot | Red dot with a ring of the surface it sits on; with an icon when it says what (mic cut) | `.alert-dot` |
 | Toast | `--surface-2`, 14 px radius, bottom right; red border for an error | `.toast` |
-| Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow, white text; the Edge's color only on its time bar and fresh dot | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
+| Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow, white text (title 600); the Edge's color only on its time bar and the still ring of a fresh dot; tones (live, join, danger) as a thin ring | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
 
 Edges may have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), but they keep the
 shell's tokens for their own controls and use the islands the hub draws ([MODULES.md](MODULES.md)).
@@ -140,7 +142,8 @@ shell's tokens for their own controls and use the islands the hub draws ([MODULE
 - Views and sheets enter with `enter`: fade in from 6 px lower. Backdrops fade in.
 - Press: `scale(0.94–0.97)` on `:active`.
 - **No looping attention**: no pulsing badges, breathing buttons or shimmer. A loop is allowed only while something is
-  live or in progress (a spinner, a speaker ring, edit mode's wiggle).
+  live or in progress (a spinner, a speaker ring, edit mode's wiggle, an incoming call). Something new waiting (an
+  island's dot) is marked still, not blinking.
 - **Springs** (overshoot curves like `cubic-bezier(0.3, 1.6, 0.6, 1)`) only for something small appearing: an alert
   dot popping in, an island dropping in, a rearrange key. Never on controls (switches, buttons) and never on things
   that move sideways (islands glide on `cubic-bezier(0.25, 1, 0.5, 1)`).

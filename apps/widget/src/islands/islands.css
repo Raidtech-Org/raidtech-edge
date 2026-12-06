@@ -2,14 +2,14 @@
 
 .hisl-host {
   position: absolute;
-  top: 10px;
+  top: 12px;
   left: var(--dock);
   right: 0;
   z-index: 40;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   pointer-events: none;
   /* Placement (dodge.ts): glides sideways (no spring: a long, soft ease-out on the GPU), shrinks away when there is
      no room. The bar's width slides on the same curve and time (Host.tsx, BAR_MS) so both moves read as one. */
@@ -25,7 +25,7 @@
 }
 .hisl-host.bottom {
   top: auto;
-  bottom: 10px;
+  bottom: 12px;
   align-items: flex-end;
   transform-origin: 50% 100%;
 }
@@ -74,10 +74,16 @@
   --isl-drop: 0 12px 32px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.5);
   --isl-black: linear-gradient(#0c0c0f, #000 55%);
 }
+.hisl-host {
+  /* The status colors (DESIGN.md), and the green lifted with white where it is thin on black (a dot, a ring). */
+  --isl-green: #22c55e;
+  --isl-green-hi: color-mix(in srgb, #22c55e 70%, #fff);
+  --isl-red: #ef4444;
+}
 .hisl,
 .hisl-dot {
   /* The Edge's color (its `color`, set as --isl-tint), lightened to show on black: time bar, fresh dot. */
-  --isl-bar: color-mix(in srgb, var(--isl-tint, #5865f2) 55%, #fff);
+  --isl-bar: color-mix(in srgb, var(--isl-tint, var(--accent)) 55%, #fff);
 }
 .hisl {
   --isl-h: clamp(52px, 9cqmin, 68px);
@@ -112,14 +118,19 @@
   color: inherit;
   font: inherit;
 }
+.hisl button:focus-visible,
+.hisl-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .hisl-main {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   height: 100%;
-  padding: 0 10px 0 4px;
+  padding: 0 12px 0 4px;
   border-radius: 999px;
   text-align: left;
 }
@@ -169,7 +180,7 @@
   width: calc(var(--isl-h) * 0.3);
   height: calc(var(--isl-h) * 0.3);
   border-radius: 50%;
-  background: #23a55a;
+  background: var(--isl-green);
   box-shadow: 0 0 0 2px #000;
   font-weight: 800;
   font-size: calc(var(--isl-h) * 0.26);
@@ -239,7 +250,7 @@
 /* Who speaks: the green ring breathes. */
 .hisl-face.speaking {
   z-index: 1;
-  box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #23a55a;
+  box-shadow: 0 0 0 2px #000, 0 0 0 4.5px var(--isl-green);
   transform: scale(1.06);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both, hisl-talk 1.3s ease-in-out 0.45s infinite;
 }
@@ -254,7 +265,7 @@
   border-radius: 50%;
   background: #26282e;
   box-shadow: 0 0 0 2px #000;
-  font-weight: 650;
+  font-weight: 700;
   font-size: calc(var(--isl-face) * 0.34);
   color: rgb(255 255 255 / 0.85);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
@@ -278,7 +289,7 @@
 /* A box cover: portrait, a thin light edge. */
 .hisl-pic.poster {
   width: calc(var(--isl-face) * 0.72);
-  margin-left: 6px;
+  margin-left: 8px;
   border-radius: 6px;
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.3), 0 4px 10px rgb(0 0 0 / 0.5);
 }
@@ -286,7 +297,7 @@
 .hisl-pic.ringed {
   padding: 3px;
   box-sizing: border-box;
-  background: conic-gradient(#3ddc84 var(--ring, 0%), rgb(255 255 255 / 0.14) 0);
+  background: conic-gradient(var(--isl-green-hi) var(--ring, 0%), rgb(255 255 255 / 0.14) 0);
 }
 .hisl-pic.ringed img {
   border-radius: 50%;
@@ -315,9 +326,9 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 6px;
+  margin-right: 8px;
   border-radius: 50%;
-  background: #3ddc84;
+  background: var(--isl-green-hi);
   vertical-align: 0.05em;
   animation: hisl-live 1.6s ease-in-out infinite;
 }
@@ -336,7 +347,7 @@
 }
 .hisl-meters {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   width: clamp(90px, 14cqmin, 140px);
   padding-left: 8px;
 }
@@ -370,7 +381,7 @@
   text-overflow: ellipsis;
 }
 .hisl-text strong {
-  font-weight: 700;
+  font-weight: 600;
   font-size: calc(var(--isl-h) * 0.26);
 }
 .hisl-text small {
@@ -388,7 +399,7 @@
   margin-left: 8px;
   padding: 0 0.35em;
   border-radius: 999px;
-  background: #da373c;
+  background: var(--isl-red);
   font-size: 0.75em;
   vertical-align: middle;
 }
@@ -401,7 +412,7 @@
 }
 /* Hours:minutes alone next to a picture (a slim view): bigger, the only text. */
 .hisl-clock.short {
-  padding-right: 6px;
+  padding-right: 8px;
   font-size: calc(var(--isl-h) * 0.32);
   color: #fff;
 }
@@ -427,11 +438,11 @@
 }
 .hisl-btn.pressed,
 .hisl-btn.danger {
-  background: #da373c;
+  background: var(--isl-red);
 }
 .hisl-btn.leave {
-  background: rgb(218 55 60 / 0.22);
-  color: #ff6b6f;
+  background: color-mix(in srgb, var(--isl-red) 22%, transparent);
+  color: #f87171;
 }
 .hisl-btn.leave svg {
   width: 76%;
@@ -440,32 +451,32 @@
 }
 /* Holding to hang up: the button fills like a clock hand. */
 .hisl-btn.leave.holding {
-  background: conic-gradient(#da373c var(--hold-fill), rgb(218 55 60 / 0.22) 0);
+  background: conic-gradient(var(--isl-red) var(--hold-fill), color-mix(in srgb, var(--isl-red) 22%, transparent) 0);
   color: #fff;
   animation: hisl-hold var(--hold, 0.7s) linear forwards;
 }
 .hisl-btn.accept {
-  background: #23a55a;
+  background: var(--isl-green);
 }
 /* Answer: rings go out from it. */
 .hisl-btn.pulse {
   animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.4s ease-out 0.6s infinite;
 }
 .tone-ring .hisl-btn.leave {
-  background: #da373c;
+  background: var(--isl-red);
   color: #fff;
 }
 
 /* ---------- tones ---------- */
 
 .hisl.tone-live {
-  box-shadow: var(--isl-lift), 0 0 0 1px rgb(35 165 90 / 0.45), 0 0 22px rgb(35 165 90 / 0.28), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1px color-mix(in srgb, var(--isl-green) 55%, transparent), var(--isl-drop);
 }
 .hisl.tone-join {
-  box-shadow: var(--isl-lift), 0 0 0 1.5px rgb(35 165 90 / 0.8), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1.5px color-mix(in srgb, var(--isl-green) 80%, transparent), var(--isl-drop);
 }
 .hisl.tone-join .hisl-text small {
-  color: #3ddc84;
+  color: var(--isl-green-hi);
 }
 .hisl.tone-leave .hisl-text {
   opacity: 0.7;
@@ -474,11 +485,11 @@
   animation: hisl-fade-out 1.4s ease-in 0.3s both;
 }
 .hisl.tone-danger {
-  box-shadow: var(--isl-lift), 0 0 0 1.5px rgb(218 55 60 / 0.85), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1.5px color-mix(in srgb, var(--isl-red) 85%, transparent), var(--isl-drop);
 }
 .hisl.tone-ring {
   background: transparent;
-  box-shadow: 0 0 22px rgb(61 220 132 / 0.24), var(--isl-drop);
+  box-shadow: var(--isl-drop);
 }
 .hisl-glow {
   position: absolute;
@@ -494,7 +505,7 @@
   left: 50%;
   width: 300%;
   aspect-ratio: 1;
-  background: conic-gradient(from 0deg, transparent 0 55%, rgb(35 165 90 / 0.25) 70%, #3ddc84 88%, #b9ffd6 92%, transparent 100%);
+  background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--isl-green) 25%, transparent) 70%, var(--isl-green-hi) 88%, #b9ffd6 92%, transparent 100%);
   transform: translate(-50%, -50%);
   animation: hisl-spin 1.6s linear infinite;
 }
@@ -534,7 +545,6 @@
   height: 100%;
   border-radius: inherit;
   background: var(--isl-bar);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--isl-bar) 70%, transparent);
   transform-origin: left;
   animation: hisl-time linear forwards;
 }
@@ -591,13 +601,13 @@
 }
 /* Their tones as an inner edge of their part. */
 .hisl-bar .hisl.tone-live {
-  box-shadow: inset 0 0 0 1px rgb(35 165 90 / 0.45), inset 0 0 18px rgb(35 165 90 / 0.22);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-green) 55%, transparent);
 }
 .hisl-bar .hisl.tone-join {
-  box-shadow: inset 0 0 0 1.5px rgb(35 165 90 / 0.8);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--isl-green) 80%, transparent);
 }
 .hisl-bar .hisl.tone-danger {
-  box-shadow: inset 0 0 0 1.5px rgb(218 55 60 / 0.85);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--isl-red) 85%, transparent);
 }
 .hisl-bar .hisl.tone-ring {
   box-shadow: none;
@@ -681,9 +691,9 @@
   border-radius: 50%;
   background: rgb(255 255 255 / 0.6);
 }
-/* A waiting Edge whose island changed since it became a dot: it glows in its color, with a red mark. */
+/* A waiting Edge whose island changed since it became a dot: a still ring in its color, with a red mark. */
 .hisl-dot.fresh {
-  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both, hisl-glow 1.8s ease-in-out 0.4s infinite;
+  box-shadow: 0 0 0 2px var(--isl-bar);
 }
 .hisl-dot.fresh::after {
   content: "";
@@ -693,7 +703,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #da373c;
+  background: var(--isl-red);
   box-shadow: 0 0 0 2px #000;
   animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
@@ -796,15 +806,15 @@
 @keyframes hisl-live {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--isl-green-hi) 50%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 5px rgb(61 220 132 / 0);
+    box-shadow: 0 0 0 5px transparent;
   }
 }
 @keyframes hisl-talk {
   50% {
-    box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #2fc46d, 0 0 0 8px rgb(35 165 90 / 0.3);
+    box-shadow: 0 0 0 2px #000, 0 0 0 4.5px var(--isl-green), 0 0 0 8px color-mix(in srgb, var(--isl-green) 30%, transparent);
   }
 }
 @property --hold-fill {
@@ -819,15 +829,10 @@
 }
 @keyframes hisl-pulse {
   from {
-    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.7);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--isl-green-hi) 70%, transparent);
   }
   to {
-    box-shadow: 0 0 0 12px rgb(61 220 132 / 0);
-  }
-}
-@keyframes hisl-glow {
-  50% {
-    box-shadow: 0 0 14px 2px color-mix(in srgb, var(--isl-bar) 80%, transparent);
+    box-shadow: 0 0 0 12px transparent;
   }
 }
 @keyframes hisl-spin {
@@ -842,10 +847,10 @@
 }
 @keyframes hisl-burst {
   from {
-    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.9);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--isl-green-hi) 90%, transparent);
   }
   to {
-    box-shadow: 0 0 0 calc(var(--isl-face) * 0.6) rgb(61 220 132 / 0);
+    box-shadow: 0 0 0 calc(var(--isl-face) * 0.6) transparent;
   }
 }
 @keyframes hisl-fade-out {
@@ -875,12 +880,15 @@
   margin: 0;
   color: var(--muted);
 }
+/* One list split by hairlines, like the settings above it (no box per row). */
 .cp-islands-recent {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.cp-islands-recent li + li {
+  border-top: 1px solid var(--line);
 }
 .cp-islands-recent button {
   display: flex;
@@ -888,10 +896,16 @@
   gap: 12px;
   width: 100%;
   min-height: 64px;
-  padding: 8px 16px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  padding: 12px 0;
   text-align: left;
+  transition: opacity 0.12s var(--cp-ease);
+}
+.cp-islands-recent button:active {
+  opacity: 0.6;
+}
+.cp-islands-recent time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 .cp-islands-text strong {
   font-weight: 500;
@@ -937,7 +951,7 @@
 }
 /* Holding still shows its fill, without motion: at once when the hold starts. */
 .hisl-host.calm .hisl-btn.leave.holding {
-  background: #da373c;
+  background: var(--isl-red);
   color: #fff;
 }
 .hisl-host.calm .hisl-rail,
