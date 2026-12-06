@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARROW, carouselLayout, clampIndex, dragPlaces, MAX_SWIPE, slotAt, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
+import { ARROW, carouselLayout, clampIndex, dragPlaces, glideMs, MAX_SWIPE, releaseTarget, slotAt, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
 
 const SIZES: Array<[number, number]> = [
   [2560, 600],
@@ -65,6 +65,29 @@ test("dragging: covers sit between places, match the places at whole numbers, re
   // at the first game, pulling back only gives a little
   assert.ok(dragPlaces(600, 300, 0, 10) > -1 && dragPlaces(600, 300, 0, 10) < 0);
   assert.equal(dragPlaces(100, 0, 0, 10), 0);
+});
+
+test("release: nearest place, a real swipe moves at least one, a flick goes further, never past the ends", () => {
+  // slow drag of 1.6 places to the left: lands on 2
+  assert.equal(releaseTarget(1.6, 0, -480, 2000, 3, 20), 2);
+  // short but real swipe (60 px, 0.2 place): still one game
+  assert.equal(releaseTarget(0.2, 0, -60, 600, 3, 20), 1);
+  assert.equal(releaseTarget(-0.2, 0, 60, 600, 3, 20), -1);
+  // a tap-sized wiggle goes back
+  assert.equal(releaseTarget(0.1, 0, -30, 600, 3, 20), 0);
+  // same distance, flicked: further
+  assert.ok(releaseTarget(1, 0, -300, 100, 3, 20) > releaseTarget(1, 0, -300, 2000, 3, 20));
+  // ends: never before the first game nor after the last
+  assert.equal(releaseTarget(-2.5, 0, 900, 50, 3, 20), -3);
+  assert.equal(releaseTarget(5, 0, -3000, 50, 17, 20), 2);
+  // caught mid-glide at 3.4 and nudged a little: stays on 3
+  assert.equal(releaseTarget(3.3, 3.4, 20, 500, 0, 20), 3);
+});
+
+test("glides are short for one game and capped at 400 ms", () => {
+  assert.ok(glideMs(1) < 300);
+  assert.equal(glideMs(12), 400);
+  assert.ok(glideMs(0.3) <= glideMs(1));
 });
 
 test("offsets grow by the half sizes plus the gap and end one slot beyond reach", () => {
