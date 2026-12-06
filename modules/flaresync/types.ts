@@ -22,8 +22,8 @@ export interface NeedReason { kind: "quest" | "workshop" | "project" | "research
  */
 export interface ItemWhere {
   enemy?: Text;
-  /** The named ARC's sheet, when RaiderFlare's ARC data knows it: threat, weak point, the maps it roams. */
-  arc?: { threat: string; weakness: Text; maps: string[] };
+  /** The named ARC's sheet, when RaiderFlare's ARC data knows it: toughness (fragile, light, sturdy, heavy, boss), weak point, the maps it spawns on. */
+  arc?: { tough: string; weakness?: Text; maps: string[] };
   /** ARC that drop it among others (a common ARC material), easiest first. */
   arcs?: Text[];
   zones?: string[];

@@ -2118,8 +2118,8 @@
   height: 3px;
   background: var(--ar-ink);
 }
-/* An ARC row: a threat bar (one to five notches, red from critical), its name, kind and threat; opened, the weak
-   point and the XP under it. */
+/* An ARC row: a toughness bar (fragile to boss, red from heavy), its name, how it moves, how tough, how many; opened,
+   the weak point, detection range and XP under it. */
 .ar-arc {
   align-items: flex-start;
 }
@@ -2138,11 +2138,13 @@
   background: linear-gradient(to right, var(--ar-ink) var(--fill), rgb(18 23 38 / 0.15) var(--fill));
   clip-path: polygon(0 80%, 100% 0, 100% 100%, 0 100%);
 }
-.ar-arc.t-low .ar-arc-mark i { --fill: 20%; }
-.ar-arc.t-moderate .ar-arc-mark i { --fill: 40%; }
-.ar-arc.t-high .ar-arc-mark i { --fill: 60%; }
-.ar-arc.t-critical .ar-arc-mark i { --fill: 80%; background: linear-gradient(to right, #d8381c var(--fill), rgb(18 23 38 / 0.15) var(--fill)); }
-.ar-arc.t-extreme .ar-arc-mark i { --fill: 100%; background: #d8381c; }
+.ar-arc.t-fragile .ar-arc-mark i { --fill: 20%; }
+.ar-arc.t-light .ar-arc-mark i { --fill: 40%; }
+.ar-arc.t-sturdy .ar-arc-mark i { --fill: 60%; }
+.ar-arc.t-heavy .ar-arc-mark i { --fill: 80%; background: linear-gradient(to right, #d8381c var(--fill), rgb(18 23 38 / 0.15) var(--fill)); }
+.ar-arc.t-boss .ar-arc-mark i { --fill: 100%; background: #d8381c; }
+/* More of them while a condition on now lasts: the row's subtitle turns orange. */
+.ar-arc.boost .ar-card-text small { color: #c2541a; }
 .ar-arc.open {
   background: rgb(18 23 38 / 0.06);
 }

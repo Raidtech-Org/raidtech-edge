@@ -122,7 +122,7 @@ test("neededItems: where to find: the ARC named after its parts, kinds of places
   const queen = needed.find((n) => n.id === "queen_reactor")!.where!;
   assert.deepEqual(queen.enemy, { en: "Queen", fr: "Reine" });
   assert.equal(queen.zones, undefined); // "ARC" said by the enemy
-  assert.equal(queen.arc!.threat, "extreme");
+  assert.equal(queen.arc!.tough, "boss");
   assert.deepEqual(needed.find((n) => n.id === "damaged_rocketeer_driver")!.where!.enemy, { en: "Rocketeer", fr: "Artificier" });
   const fabric = needed.find((n) => n.id === "fabric")!.where!;
   assert.deepEqual(fabric.zones, ["Residential", "Commercial"]);
@@ -133,16 +133,16 @@ test("neededItems: where to find: the ARC named after its parts, kinds of places
 
 test("neededItems: an ARC the data does not know is named after its parts; a common ARC material lists the easiest ARC", () => {
   const p = pub();
-  p.items.set("skulker_driver", { ...item("skulker_driver", 0), name: { en: "Skulker Driver", fr: "Pilote de Rôdeur" }, dropEnemy: "Meerkat" });
+  p.items.set("gizmo_driver", { ...item("gizmo_driver", 0), name: { en: "Gizmo Driver", fr: "Pilote de Gadget" }, dropEnemy: "Gecko" });
   p.items.set("arc_alloy", { ...item("arc_alloy", 0), foundIn: "ARC" });
-  p.quests[0]!.requiredItemIds.push({ itemId: "skulker_driver", qty: 1 }, { itemId: "arc_alloy", qty: 4 });
+  p.quests[0]!.requiredItemIds.push({ itemId: "gizmo_driver", qty: 1 }, { itemId: "arc_alloy", qty: 4 });
   const { needed } = neededItems(p, user());
-  const sk = needed.find((n) => n.id === "skulker_driver")!.where!;
-  assert.deepEqual(sk.enemy, { en: "Skulker", fr: "Rôdeur" });
+  const sk = needed.find((n) => n.id === "gizmo_driver")!.where!;
+  assert.deepEqual(sk.enemy, { en: "Gizmo", fr: "Gadget" });
   assert.equal(sk.arc, undefined);
   const alloy = needed.find((n) => n.id === "arc_alloy")!.where!;
   assert.equal(alloy.arcs!.length, 3);
-  assert.equal(alloy.arcs![0]!.en, "Surveyor"); // the only low threat ARC
+  assert.equal(alloy.arcs![0]!.en, "Tick"); // the least tough
   assert.equal(alloy.zones, undefined);
 });
 

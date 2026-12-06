@@ -1282,18 +1282,18 @@ button.fs-cream:active {
   color: #6fd38a;
   font-weight: 800;
 }
-/* The ARC's threat after its name, coloured as it rises. */
+/* How tough the ARC is, after its name, coloured as it rises. */
 .fs-threat {
   flex: none;
   color: var(--fs-muted);
   font-size: 0.9em;
   font-style: normal;
 }
-.fs-src.t-high .fs-threat {
+.fs-src.t-sturdy .fs-threat {
   color: var(--fs-amber);
 }
-.fs-src.t-critical .fs-threat,
-.fs-src.t-extreme .fs-threat {
+.fs-src.t-heavy .fs-threat,
+.fs-src.t-boss .fs-threat {
   color: var(--fs-red);
   font-weight: 800;
 }

@@ -1,6 +1,6 @@
 // Needed items: what open quests, workshop upgrades, projects and the research one can start still ask for, minus the
 // stash and loadout, in pages (plus the items tracked in ARC Tracker's overlay). Filters All / Tracked / Quests / Workshop / Projects / Research / Fully owned, one sort button that
-// cycles its four orders, and "Where to find": the ARC that drops each item (its threat, maps, weak point), the kinds
+// cycles its four orders, and "Where to find": the ARC that drops each item (how tough, its maps, weak point), the kinds
 // of places it lies in, traders (their limits), crafting. Each card also tells the room what is left takes (slots, kg)
 // and how many the stash can craft now.
 import { locale, tr } from "../../../apps/widget/src/i18n.ts";
@@ -59,12 +59,13 @@ const ZONES: Record<string, () => string> = {
 };
 export const zoneName = (z: string) => ZONES[z.toLowerCase()]?.() ?? z;
 
-const THREAT: Record<string, () => string> = {
-  low: () => tr("low threat", "menace faible"),
-  moderate: () => tr("moderate threat", "menace modérée"),
-  high: () => tr("high threat", "menace élevée"),
-  critical: () => tr("critical threat", "menace critique"),
-  extreme: () => tr("extreme threat", "menace extrême"),
+/** How tough the ARC is (arctracker.io's scale). */
+const TOUGH: Record<string, () => string> = {
+  fragile: () => tr("fragile", "fragile"),
+  light: () => tr("light", "légère"),
+  sturdy: () => tr("sturdy", "robuste"),
+  heavy: () => tr("heavy", "lourde"),
+  boss: () => tr("boss", "boss"),
 };
 /** "3 a day" / "3 per 12 h". */
 function perDay(limit: number, refreshS: number | undefined) {
@@ -80,8 +81,8 @@ function whereNote(w: ItemWhere): string | undefined {
   if (w.arc) {
     // Its maps only when they narrow the search (most ARC roam every map).
     const maps = w.arc.maps.length <= 2 ? w.arc.maps.map((m) => mapName(m)).join(", ") : "";
-    const weak = tr(`Weak point: ${txt(w.arc.weakness)}`, `Point faible : ${txt(w.arc.weakness)}`);
-    return maps ? `${maps} · ${weak}` : weak;
+    const weak = w.arc.weakness ? tr(`Weak point: ${txt(w.arc.weakness)}`, `Point faible : ${txt(w.arc.weakness)}`) : "";
+    return [maps, weak].filter(Boolean).join(" · ") || undefined;
   }
   if (c?.blocked === "bench") return tr(`Craftable from ${txt(c.benchName)} ${c.level}`, `Fabricable dès ${txt(c.benchName)} ${c.level}`);
   if (c?.blocked === "blueprint") return tr("Craftable once its blueprint is learned", "Fabricable une fois son plan appris");
@@ -104,10 +105,10 @@ function Where({ w }: { w: ItemWhere | undefined }) {
     <>
       <span class="fs-where">
         {(w.enemy || w.arcs || anyArc) && (
-          <span class={`fs-src enemy${w.arc ? ` t-${w.arc.threat}` : ""}`} title={w.arc ? THREAT[w.arc.threat]?.() : undefined}>
+          <span class={`fs-src enemy${w.arc ? ` t-${w.arc.tough}` : ""}`} title={w.arc ? TOUGH[w.arc.tough]?.() : undefined}>
             <i>ARC</i>
             {w.enemy ? txt(w.enemy) : w.arcs ? w.arcs.map(txt).join(", ") : tr("any ARC", "tous les ARC")}
-            {w.arc && <em class="fs-threat">{THREAT[w.arc.threat]?.()}</em>}
+            {w.arc && <em class="fs-threat">{TOUGH[w.arc.tough]?.()}</em>}
           </span>
         )}
         {w.craft && (

@@ -1,9 +1,9 @@
 // Map conditions by map, after the game's destination screen: the maps as labels on a relief (drawn here, not
 // the game's map), the conditions in progress beside each with a countdown ring (red near the end), and a cream
-// destination card for the chosen map. Its right column shows what comes next, or the ARC met there (arcs.ts): kind,
-// threat, and, touched, the weak point and XP.
+// destination card for the chosen map. Its right column shows what comes next, or the ARC met there (arcs.ts): how they move, how
+// tough, how many, and, touched, the weak point, detection range and XP.
 import { useMemo, useState } from "preact/hooks";
-import { arcsOn, THREATS, type ArcUnit } from "./arcs.ts";
+import { arcsOn, MOVES, TOUGHNESS, type ArcHere } from "./arcs.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { getLang, tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
@@ -75,22 +75,33 @@ export function Relief() {
 
 const say = (t: { en: string; fr: string }) => (getLang() === "fr" ? t.fr : t.en);
 
-/** One ARC of the map: name, kind and threat; touched, its weak point and the XP it gives. */
-function ArcRow({ a, open, onPress }: { a: ArcUnit; open: boolean; onPress(): void }) {
+/** How many there are on the map: "12 spots", "+6 escorting", or the condition that alone brings them. */
+function spawnText({ spawn, boost }: ArcHere) {
+  if (spawn.only) return tr("event", "événement");
+  const bits: string[] = [];
+  if (spawn.sites) bits.push(tr(`${spawn.sites} spots`, `${spawn.sites} points`));
+  if (spawn.escort) bits.push(spawn.sites ? `+${spawn.escort} ${tr("escort", "escorte")}` : tr(`${spawn.escort} escorting`, `${spawn.escort} en escorte`));
+  if (boost.length) bits.push(tr("more now", "plus nombreux"));
+  return bits.join(" · ");
+}
+
+/** One ARC of the map: name, how it moves, how tough, how many; touched, its weak point, detection range and XP. */
+function ArcRow({ h, open, onPress }: { h: ArcHere; open: boolean; onPress(): void }) {
+  const a = h.arc;
+  const xp = a.destroyXp ? tr(`${a.destroyXp} XP destroyed · ${a.lootXp} XP looted`, `${a.destroyXp} XP détruit · ${a.lootXp} XP fouillé`) : "";
+  const spot = a.spot ? tr(`spots you at ${a.spot} m`, `te repère à ${a.spot} m`) : "";
   return (
-    <button class={`ar-card-row ar-arc t-${a.threat}${open ? " open" : ""}`} aria-expanded={open} onClick={onPress}>
+    <button class={`ar-card-row ar-arc t-${a.tough}${h.boost.length ? " boost" : ""}${open ? " open" : ""}`} aria-expanded={open} onClick={onPress}>
       <span class="ar-arc-mark" aria-hidden="true">
         <i />
       </span>
       <span class="ar-card-text">
         <strong>{say(a.name)}</strong>
-        <small>
-          {say(a.kind)} · {tr(`${THREATS[a.threat].en.toLowerCase()} threat`, `menace ${THREATS[a.threat].fr.toLowerCase()}`)}
-        </small>
+        <small>{[say(MOVES[a.move]), a.move === "boss" ? "" : say(TOUGHNESS[a.tough]), spawnText(h)].filter(Boolean).join(" · ")}</small>
         {open && (
           <span class="ar-arc-more">
-            <span>{say(a.weakness)}</span>
-            <em>{tr(`${a.destroyXp} XP destroyed · ${a.lootXp} XP looted`, `${a.destroyXp} XP détruit · ${a.lootXp} XP fouillé`)}</em>
+            {a.weakness && <span>{say(a.weakness)}</span>}
+            {(spot || xp) && <em>{[spot, xp].filter(Boolean).join(" · ")}</em>}
           </span>
         )}
       </span>
@@ -218,8 +229,8 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
               </div>
               {showArc ? (
                 <div class="ar-card-list ar-card-nexts ar-arcs">
-                  {arcs.map((a) => (
-                    <ArcRow key={a.id} a={a} open={arcOpen === a.id} onPress={() => setArcOpen(arcOpen === a.id ? undefined : a.id)} />
+                  {arcs.map((h) => (
+                    <ArcRow key={h.arc.id} h={h} open={arcOpen === h.arc.id} onPress={() => setArcOpen(arcOpen === h.arc.id ? undefined : h.arc.id)} />
                   ))}
                 </div>
               ) : (

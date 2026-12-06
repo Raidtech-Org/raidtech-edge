@@ -162,7 +162,7 @@ function ConditionsSettings({ s }: { s: ArcState }) {
 }
 
 const credit = (s: ArcState) =>
-  `${s.source === "metaforge" ? tr("Data: MetaForge (Embark unavailable)", "Données : MetaForge (Embark indisponible)") : tr("Data: Embark Studios", "Données : Embark Studios")} · ${tr("ARC: RaidTheory/arcraiders-data", "ARC : RaidTheory/arcraiders-data")} · ${tr("unofficial Edge for ARC Raiders", "Edge non officiel pour ARC Raiders")}`;
+  `${s.source === "metaforge" ? tr("Data: MetaForge (Embark unavailable)", "Données : MetaForge (Embark indisponible)") : tr("Data: Embark Studios", "Données : Embark Studios")} · ${tr("ARC: arctracker.io, RaidTheory", "ARC : arctracker.io, RaidTheory")} · ${tr("unofficial Edge for ARC Raiders", "Edge non officiel pour ARC Raiders")}`;
 
 export function ArcView() {
   useLang();

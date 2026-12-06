@@ -178,7 +178,7 @@ export function whereOf(pub: PublicData, id: string, enemies = enemyNames(pub), 
     const e = enemies.get(it.dropEnemy);
     if (e) w.enemy = e;
     const a = arcByCode(it.dropEnemy);
-    if (a) w.arc = { threat: a.threat, weakness: a.weakness, maps: a.maps };
+    if (a) w.arc = { tough: a.tough, ...(a.weakness ? { weakness: a.weakness } : {}), maps: a.spawns.map((s) => s.map) };
   }
   // A material many ARC drop: the easiest ones.
   if (!w.enemy) {
