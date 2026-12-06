@@ -1,7 +1,7 @@
 {
   "id": "flaresync",
   "name": "FlareSync",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": {
     "en": "An unofficial add-on to RaiderFlare for ArcTracker users: your ArcTracker account in a FlareSync tab on your Xeneon. Items still needed for quests, workshop and projects (with the stash room they take, what you can craft now and where to find them), weapon upgrades you can make, quests in progress, research, stash, recent raids and workshop levels, with a pop-up when a sync brings progress. Uses your own ArcTracker app and personal keys, kept on your PC. Not affiliated with ArcTracker or Embark Studios.",
     "fr": "Un module complémentaire non officiel de RaiderFlare pour les utilisateurs d'ArcTracker : ton compte ArcTracker dans un onglet FlareSync sur ton Xeneon. Objets encore à trouver pour les quêtes, l'atelier et les projets (avec la place qu'ils prennent, ce que tu peux fabriquer tout de suite et où les trouver), améliorations d'armes possibles, quêtes en cours, recherche, réserve, derniers raids et niveaux de l'atelier, avec une notification quand une synchro apporte du progrès. Utilise ta propre app et tes clés ArcTracker, gardées sur ton PC. Sans lien avec ArcTracker ni Embark Studios."
@@ -12,6 +12,15 @@
   "addonOf": "arc-raiders",
   "addonOfMin": "1.12.0",
   "changelog": [
+    {
+      "version": "1.8.1",
+      "notes": [
+        {
+          "en": "After a raid, FlareSync looks for it on ArcTracker 15 and 30 seconds after the end (then at 1, 2, 3 and 5 minutes as before), so the new raid, stash and quests usually show within half a minute. The hub's log now says when a match ended and when the new raid was found.",
+          "fr": "Après un raid, FlareSync le cherche sur ArcTracker 15 et 30 secondes après la fin (puis à 1, 2, 3 et 5 minutes comme avant) : le nouveau raid, la réserve et les quêtes arrivent en général en moins d'une demi-minute. Le journal du hub indique maintenant la fin du match et le moment où le nouveau raid est trouvé."
+        }
+      ]
+    },
     {
       "version": "1.8.0",
       "notes": [

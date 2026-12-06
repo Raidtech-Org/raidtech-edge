@@ -101,6 +101,7 @@
 - [ ] Island cosmetics (Store tab "Cosmetics", CSS-only packages in the catalogue): Liquid glass, Edge tint, Notch, Sound aura — design canvas https://claude.ai/artifact/LCtZoJmFBVfxtrmcrANj99
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
 - [x] RaiderFlare 1.9.0 / FlareSync 1.5.0: the 24 ARC from arctracker.io/arc (all maps, official French names, how they move, toughness, spawns per map and the conditions that bring more, detection range)
+- [x] FlareSync 1.8.1: after a match, the rounds checks start at +15 s and +30 s (ArcTracker has the raid ~15 s after the end), then +1, +2, +3, +5 min; the hub's log says when a match ended, when the new raid was found and when it gave up
 - [ ] Validate on the device: FlareSync pages on the Xeneon, side by side with the ArcTracker app (room per page, text size, image scrolling in iCUE)
 
 ## v0.14 — EdgePlay

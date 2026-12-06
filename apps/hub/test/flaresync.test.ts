@@ -721,8 +721,11 @@ function setupHub(opts: { keys?: string | null; files?: Record<string, string>; 
     watch: false,
     localDb: opts.localDb ?? null,
   });
-  const ctx: ModuleContext = { log: silentLogger, dir, broadcast: (event, payload) => events.push({ event, payload: structuredClone(payload) as FlareState }), clientCount: () => 1 };
-  return { mod, dir, arc, clock, timers, opened, events, ctx, start: async () => { await mod.start?.(ctx); await mod.idle(); } };
+  const logs: string[] = [];
+  const record = (...a: unknown[]) => void logs.push(a.map(String).join(" "));
+  const log = { ...silentLogger, info: record, warn: record, error: record };
+  const ctx: ModuleContext = { log, dir, broadcast: (event, payload) => events.push({ event, payload: structuredClone(payload) as FlareState }), clientCount: () => 1 };
+  return { mod, dir, arc, clock, timers, opened, events, ctx, logs, start: async () => { await mod.start?.(ctx); await mod.idle(); } };
 }
 
 const userCalls = (arc: Fake) => arc.calls.filter((c) => c.path.startsWith("/api/v2/user/"));
@@ -946,25 +949,41 @@ test("hub: no raid popup on keys error → ok, then one for a new raid", async (
   await h.mod.stop?.();
 });
 
-test("hub: match-ended retries at +1, +2, +3, +5 min until a new round, then a full refresh", async () => {
+test("hub: match-ended retries at +15 s, +30 s, +1, +2, +3, +5 min until a new round, then a full refresh", async () => {
   const h = setupHub();
   await h.start();
   assert.equal(await h.mod.handle("match-ended", null), null);
   const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);
-  assert.deepEqual(retries.map((t) => t.ms), [60_000, 120_000, 180_000, 300_000]);
+  assert.deepEqual(retries.map((t) => t.ms), [15_000, 30_000, 60_000, 120_000, 180_000, 300_000]);
   const before = userCalls(h.arc).length;
-  h.clock.t += 60_000;
+  h.clock.t += 15_000;
   retries[0]!.fn();
   await h.mod.idle();
   assert.equal(userCalls(h.arc).length, before + 1, "a retry only asks for the rounds");
   h.arc.routes.set("/api/v2/user/rounds", () => env({ rounds: [{ id: "r9", map: "blue-gate", endedAt: T0, outcome: "extracted" }] }));
-  h.clock.t += 60_000;
+  h.clock.t += 15_000;
   retries[1]!.fn();
   await h.mod.idle();
   const s = await st(h);
   assert.equal(s.raids[0]!.id, "r9");
   assert.ok(userCalls(h.arc).length >= before + 1 + 7, "full refresh after the new round");
-  assert.ok(retries[2]!.cleared && retries[3]!.cleared, "remaining retries cancelled");
+  assert.ok(retries.slice(2).every((t) => t.cleared), "remaining retries cancelled");
+  assert.ok(h.logs.some((l) => l.includes("new raid r9, full refresh")), "logged");
+  await h.mod.stop?.();
+});
+
+test("hub: match-ended with no new round after the last check: logged once, back to the normal refresh", async () => {
+  const h = setupHub();
+  await h.start();
+  await h.mod.handle("match-ended", null);
+  assert.ok(h.logs.some((l) => l.includes("match ended: checking ArcTracker")));
+  const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);
+  for (const t of retries) {
+    h.clock.t = T0 + t.ms;
+    t.fn();
+    await h.mod.idle();
+  }
+  assert.equal(h.logs.filter((l) => l.includes("no new raid on ArcTracker yet")).length, 1);
   await h.mod.stop?.();
 });
 

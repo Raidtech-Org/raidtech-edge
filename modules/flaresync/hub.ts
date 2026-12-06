@@ -3,7 +3,7 @@
 // Keys: modules-data\flaresync\keys.json ({ "appKey": "arc_k1_…", "userKey": "arc_u1_…" }), written by the user in
 // Notepad (action open-keys), read again when saved. They never leave the hub: the Edge only gets FlareState.
 // Refresh: every 10 minutes, on `state` when the data is older than 2 minutes, on `refresh`, and after a match
-// (`match-ended`: the rounds alone at +1, +2, +3, +5 min until a new one shows, then everything). A full refresh is
+// (`match-ended`: the rounds alone at +15 s, +30 s, +1, +2, +3, +5 min until a new one shows, then everything). A full refresh is
 // 8 user requests (9 with a second stash page), plus up to 3 pages of older raids until the whole history is read;
 // our own budget is 50 per rolling hour, ArcTracker allows 500.
 // Public data (items, quests, hideout, projects) is cached in public.json for 24 h, the last good state in
@@ -28,7 +28,8 @@ const REFRESH_MS = 10 * MIN;
 const STALE_MS = 2 * MIN;
 const ERROR_RETRY_MS = 5 * MIN;
 const PUBLIC_MS = 24 * HOUR;
-const MATCH_RETRIES = [1, 2, 3, 5].map((m) => m * MIN);
+/** Rounds checks after a match: ArcTracker usually has the raid ~15 s after it ends, later when its app is slow. */
+const MATCH_RETRIES = [15_000, 30_000, ...[1, 2, 3, 5].map((m) => m * MIN)];
 /** Requests per rolling hour we allow ourselves (8 full refreshes' worth). */
 const HOURLY_BUDGET = 50;
 const FULL_REFRESH = 9;
@@ -499,6 +500,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     }
     if (ids.length && !ids.includes(matchRound ?? "\0")) {
       cancelMatch();
+      ctx.log.info(`after the match: new raid ${ids[0]}, full refresh`);
       await refresh();
       return;
     }
@@ -550,7 +552,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.6.0" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.8.1" },
 
     start(context) {
       ctx = context;
@@ -633,9 +635,19 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
         case "match-ended": {
           cancelMatch();
           matchRound = newest(state)?.id;
+          ctx.log.info(keys ? "match ended: checking ArcTracker for the new raid" : "match ended (no keys: nothing to check)");
+          const last = MATCH_RETRIES[MATCH_RETRIES.length - 1];
           for (const ms of MATCH_RETRIES)
             matchTimers.push(timers.set(() => {
-              const p: Promise<void> = checkRound().finally(() => pending.delete(p));
+              const p: Promise<void> = checkRound()
+                .then(() => {
+                  // Still waiting after the last check (a new raid cancels the timers): the 10-minute refresh takes over.
+                  if (ms === last && matchTimers.length) {
+                    matchTimers = [];
+                    ctx.log.info("after the match: no new raid on ArcTracker yet, back to the 10-minute refresh");
+                  }
+                })
+                .finally(() => pending.delete(p));
               pending.add(p);
             }, ms));
           return null;
