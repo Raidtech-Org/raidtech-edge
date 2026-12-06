@@ -1,4 +1,4 @@
-// Carousel and Horizon: index stepping, swipe reading and the position of every slot. Pure, so it is tested.
+// Carousel (and the sunrise view's stepping and swipes): index stepping, swipe reading and the position of every slot. Pure, so it is tested.
 //
 // Both views lay their games out along one axis ("span": x when lying, y when standing). Slot 0 is the selected game
 // at the middle of the span, slot +-k the k-th game after / before it. A slot's offset along the span comes from the
@@ -24,6 +24,23 @@ export function swipeStep(dx: number, dy: number, standing: boolean, min = SWIPE
   const across = standing ? dx : dy;
   if (Math.abs(along) < min || Math.abs(along) < Math.abs(across)) return 0;
   return along < 0 ? 1 : -1;
+}
+
+/** Most games one swipe can move. */
+export const MAX_SWIPE = 30;
+
+/**
+ * How many games a swipe moves, signed like swipeStep: one per `spacing` px the finger travelled along the span, plus
+ * a boost for a quick flick (speed above 1 px/ms), so one swipe can cross a whole library. 0 for a tap.
+ */
+export function swipeSteps(dx: number, dy: number, ms: number, standing: boolean, spacing: number): number {
+  const dir = swipeStep(dx, dy, standing);
+  if (!dir) return 0;
+  const dist = Math.abs(standing ? dy : dx);
+  const speed = dist / Math.max(16, ms);
+  const byDistance = spacing > 0 ? Math.round(dist / spacing) : 1;
+  const byFlick = Math.round(Math.max(0, speed - 1) * 5);
+  return dir * Math.min(MAX_SWIPE, Math.max(1, byDistance + byFlick));
 }
 
 /**
@@ -66,6 +83,33 @@ export interface StepLayout {
   prev: { x: number; y: number };
   next: { x: number; y: number };
   slot(j: number): Slot;
+}
+
+/** Opacity of a cover k places from the middle (0 when out of the stage). */
+const alphaOf = (L: StepLayout, k: number): number => (!L.slot(k).visible ? 0 : k === 0 ? 1 : k === 1 ? 0.92 : 0.6);
+
+/**
+ * A cover at a fractional place t (0 = the middle, 1.5 = halfway between the first and second on the right): position,
+ * size and opacity interpolated between the two places, so covers can follow the finger during a drag.
+ */
+export function slotAt(L: StepLayout, t: number): { x: number; y: number; scale: number; alpha: number } {
+  const lo = Math.floor(t);
+  const w = t - lo;
+  const a = L.slot(lo);
+  const b = L.slot(lo + 1);
+  const mix = (p: number, q: number) => p + (q - p) * w;
+  return { x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), alpha: mix(alphaOf(L, Math.abs(lo)), alphaOf(L, Math.abs(lo + 1))) };
+}
+
+/** How far (in places) a drag of `along` px has moved the covers: the finger pulls them, and past the ends it resists. */
+export function dragPlaces(along: number, spacing: number, idx: number, n: number): number {
+  if (!(spacing > 0)) return 0;
+  const f = -along / spacing;
+  const lo = -idx;
+  const hi = n - 1 - idx;
+  if (f < lo) return lo - (lo - f) / 3;
+  if (f > hi) return hi + (f - hi) / 3;
+  return f;
 }
 
 /** Carousel: the selected cover big in the middle of the area above the dock, smaller covers either side. */
@@ -116,86 +160,6 @@ export function carouselLayout(W: number, H: number, gap: number): StepLayout {
     reach,
     prev: standing ? { x: cx, y: ARROW / 2 } : { x: ARROW / 2, y: cy },
     next: standing ? { x: cx, y: regionH - ARROW / 2 } : { x: W - ARROW / 2, y: cy },
-    slot,
-  };
-}
-
-export interface HorizonLayout extends StepLayout {
-  /** Orbit radius and centre (the planet is concentric, smaller). */
-  R: number;
-  cx: number;
-  cy: number;
-  planetR: number;
-  /** Size (px) of the dock under (lying) or beside (standing) the selected satellite: its depth along the planet axis. */
-  dock: number;
-}
-
-/** Satellites at this fraction of the selected one's size. */
-export const SIDE_SCALE = 0.62;
-
-/**
- * Horizon: a flat arc of satellites above a planet. Lying: the zenith is at the top, the planet fills the bottom and
- * carries the dock. Standing: the span runs down the screen, the planet is on the left, the zenith on the right.
- */
-export function horizonLayout(W: number, H: number, gap: number): HorizonLayout {
-  const standing = H > W;
-  const A = standing ? H : W;
-  const B = standing ? W : H;
-  const dock = standing ? clamp(B * 0.36, 112, 240) : DOCK;
-  const depth = Math.max(40, B - dock - gap * 2 - 8);
-  let ch: number;
-  let cw: number;
-  if (!standing) {
-    ch = depth;
-    cw = ch * COVER_ASPECT;
-  } else {
-    cw = depth;
-    ch = cw / COVER_ASPECT;
-  }
-  const su0 = standing ? ch : cw;
-  if (su0 > A * 0.4) {
-    const k = (A * 0.4) / su0;
-    cw *= k;
-    ch *= k;
-  }
-  const su = standing ? ch : cw;
-  const sv = standing ? cw : ch;
-  const sideU = su * SIDE_SCALE;
-  const reach = Math.max(0, A / 2 - ARROW - gap - sideU / 2);
-  const drop = Math.min(sv * 0.3, dock * 0.8);
-  const R = reach > 0 && drop > 0 ? (reach * reach + drop * drop) / (2 * drop) : 1e6;
-  const offsets = slotOffsets((k) => (k === 0 ? su : sideU), gap, reach);
-  // Depth of the zenith centre from the far edge (top lying, right standing), and of the orbit centre.
-  const zv = gap + sv / 2;
-  const cv = zv + R;
-  const cx = standing ? B - cv : A / 2;
-  const cy = standing ? A / 2 : cv;
-  const slot = (j: number): Slot => {
-    const k = Math.abs(j);
-    const u = Math.sign(j) * (offsets[Math.min(k, offsets.length - 1)] ?? 0);
-    const along = Math.asin(clamp(u / R, -1, 1));
-    const rise = R * Math.cos(along);
-    return {
-      x: standing ? cx + rise : cx + u,
-      y: standing ? cy + u : cy - rise,
-      scale: k === 0 ? 1 : SIDE_SCALE,
-      visible: k < offsets.length && offsets[k]! <= reach,
-    };
-  };
-  const z = slot(0);
-  return {
-    standing,
-    cw,
-    ch,
-    offsets,
-    reach,
-    R,
-    cx,
-    cy,
-    planetR: R - sv / 2 - 8,
-    dock,
-    prev: standing ? { x: z.x, y: ARROW / 2 } : { x: ARROW / 2, y: z.y },
-    next: standing ? { x: z.x, y: A - ARROW / 2 } : { x: A - ARROW / 2, y: z.y },
     slot,
   };
 }

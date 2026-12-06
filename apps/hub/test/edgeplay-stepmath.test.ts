@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARROW, carouselLayout, clampIndex, horizonLayout, slotOffsets, stepIndex, swipeStep, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
+import { ARROW, carouselLayout, clampIndex, dragPlaces, MAX_SWIPE, slotAt, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
 
 const SIZES: Array<[number, number]> = [
   [2560, 600],
@@ -29,6 +29,42 @@ test("swipe: along the span steps, a tap or a cross swipe does not", () => {
   assert.equal(swipeStep(5, 3, false), 0);
   assert.equal(swipeStep(-60, 200, false), 0);
   assert.equal(swipeStep(200, -60, true), 0);
+});
+
+test("one swipe moves as many games as it travelled, more when flicked", () => {
+  // Slow drag (1 s): by distance only.
+  assert.equal(swipeSteps(-300, 0, 1000, false, 300), 1);
+  assert.equal(swipeSteps(-900, 0, 1000, false, 300), 3);
+  assert.equal(swipeSteps(900, 0, 1000, false, 300), -3);
+  assert.equal(swipeSteps(0, -900, 1000, true, 300), 3);
+  // A short drag still moves one; a tap or a cross swipe moves none.
+  assert.equal(swipeStep(-60, 0, false), 1);
+  assert.equal(swipeSteps(-60, 0, 1000, false, 300), 1);
+  assert.equal(swipeSteps(5, 3, 100, false, 300), 0);
+  assert.equal(swipeSteps(-60, 200, 100, false, 300), 0);
+  // A quick flick of the same length goes further.
+  assert.ok(swipeSteps(-300, 0, 120, false, 300) > swipeSteps(-300, 0, 1000, false, 300));
+  // Never more than MAX_SWIPE, nor a crazy number from a 0 ms event.
+  assert.equal(swipeSteps(-5000, 0, 0, false, 300), MAX_SWIPE);
+});
+
+test("dragging: covers sit between places, match the places at whole numbers, resist past the ends", () => {
+  const L = carouselLayout(2384, 600, 16);
+  for (const j of [-2, -1, 0, 1, 2]) {
+    const s = slotAt(L, j);
+    assert.ok(Math.abs(s.x - L.slot(j).x) < 0.01 && Math.abs(s.scale - L.slot(j).scale) < 0.01, `place ${j}`);
+  }
+  const half = slotAt(L, 0.5);
+  assert.ok(half.x > L.slot(0).x && half.x < L.slot(1).x);
+  assert.ok(half.scale < 1 && half.scale > L.slot(1).scale);
+  const neg = slotAt(L, -0.5);
+  assert.ok(neg.x < L.slot(0).x && neg.x > L.slot(-1).x);
+  // finger moves left (negative px): covers move toward the next game (positive places)
+  assert.equal(dragPlaces(-300, 300, 2, 10), 1);
+  assert.equal(dragPlaces(600, 300, 2, 10), -2);
+  // at the first game, pulling back only gives a little
+  assert.ok(dragPlaces(600, 300, 0, 10) > -1 && dragPlaces(600, 300, 0, 10) < 0);
+  assert.equal(dragPlaces(100, 0, 0, 10), 0);
 });
 
 test("offsets grow by the half sizes plus the gap and end one slot beyond reach", () => {
@@ -68,36 +104,14 @@ test("carousel: slots never overlap, stay on screen, selected is the middle", ()
   }
 });
 
-test("horizon: satellites never overlap, stay on the orbit and above the planet", () => {
-  for (const [w, h] of SIZES) {
-    const L = horizonLayout(w, h, 14);
-    const label = `${w}x${h}`;
-    assert.ok(L.slot(0).visible, label);
-    noOverlap(L, (k) => (k === 0 ? 1 : 0.62), label);
-    for (let j = -12; j <= 12; j++) {
-      const s = L.slot(j);
-      const d = Math.hypot(s.x - L.cx, s.y - L.cy);
-      assert.ok(Math.abs(d - L.R) < 0.5, `${label} slot ${j} on the orbit`);
-      assert.ok(d > L.planetR, `${label} slot ${j} above the planet`);
-      if (s.visible) assert.ok(s.x >= 0 && s.x <= w && s.y >= 0 && s.y <= h, `${label} slot ${j} on screen`);
-    }
-    // symmetric about the zenith
-    const a = L.slot(2);
-    const b = L.slot(-2);
-    if (L.standing) assert.ok(Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y + b.y - h) < 0.01, label);
-    else assert.ok(Math.abs(a.y - b.y) < 0.01 && Math.abs(a.x + b.x - w) < 0.01, label);
-  }
-});
-
 test("1 and 2 games: slot 0 is always visible and the layout is finite", () => {
   for (const [w, h] of SIZES) {
-    for (const L of [carouselLayout(w, h, 14), horizonLayout(w, h, 14)]) {
+    for (const L of [carouselLayout(w, h, 14)]) {
       const s = L.slot(0);
       assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y) && s.visible);
       assert.ok(L.cw > 0 && L.ch > 0);
     }
   }
   // not measured yet
-  assert.ok(Number.isFinite(horizonLayout(0, 0, 0).slot(1).x));
   assert.ok(Number.isFinite(carouselLayout(0, 0, 0).slot(1).x));
 });

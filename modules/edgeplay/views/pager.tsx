@@ -1,4 +1,4 @@
-// What Carousel and Horizon share: the measured stage, swipe reading, the side arrows and the dock (name, facts, Play).
+// What Carousel and the sunrise view share: the measured stage, swipe reading, the side arrows and the dock (name, facts, Play).
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
@@ -6,7 +6,7 @@ import { PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
 import { SessionClock } from "./parts.tsx";
-import { ARROW, swipeStep, TAP_SLOP } from "./stepmath.ts";
+import { ARROW, swipeStep, swipeSteps, TAP_SLOP } from "./stepmath.ts";
 
 /** The size of an element and its gap in px, kept up to date. 0 x 0 until measured. */
 export function useBox(ref: RefObject<HTMLElement>) {
@@ -26,13 +26,16 @@ export function useBox(ref: RefObject<HTMLElement>) {
   return box;
 }
 
-/** Pointer handlers for the stage: a swipe along the span steps once, and the click it ends with is swallowed. */
-export function useSwipe(standing: boolean, onStep: (dir: 1 | -1) => void) {
-  const from = useRef<{ x: number; y: number } | null>(null);
+/**
+ * Pointer handlers for the stage: a swipe along the span moves by as many games as it travelled (`spacing` px each,
+ * more for a quick flick; one when `spacing` is 0), and the click it ends with is swallowed.
+ */
+export function useSwipe(standing: boolean, onStep: (by: number) => void, spacing = 0) {
+  const from = useRef<{ x: number; y: number; t: number } | null>(null);
   const dragged = useRef(false);
   return {
     onPointerDown: (e: PointerEvent) => {
-      from.current = { x: e.clientX, y: e.clientY };
+      from.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
       dragged.current = false;
     },
     onPointerUp: (e: PointerEvent) => {
@@ -42,8 +45,8 @@ export function useSwipe(standing: boolean, onStep: (dir: 1 | -1) => void) {
       const dx = e.clientX - f.x;
       const dy = e.clientY - f.y;
       if (Math.hypot(dx, dy) > TAP_SLOP) dragged.current = true;
-      const dir = swipeStep(dx, dy, standing);
-      if (dir) onStep(dir);
+      const by = spacing > 0 ? swipeSteps(dx, dy, e.timeStamp - f.t, standing, spacing) : swipeStep(dx, dy, standing);
+      if (by) onStep(by);
     },
     onPointerCancel: () => {
       from.current = null;

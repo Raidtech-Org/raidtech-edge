@@ -115,28 +115,31 @@ const Cartridges = () => (
   </>
 );
 
-/** Point at t on the quadratic curve (10,70) (160,-10) (310,70): the Horizon orbit. */
-const orbitAt = (t: number) => ({
-  x: (1 - t) ** 2 * 10 + 2 * (1 - t) * t * 160 + t * t * 310,
-  y: (1 - t) ** 2 * 70 + 2 * (1 - t) * t * -10 + t * t * 70,
-});
-
-/** Horizon: a planet's curve, satellites on the orbit above it, the top one raised and bigger, Play under it. */
+/** Lever de soleil: name and Play at the top, the selected game rising as a big half-sun, the others small on the horizon. */
 const Horizon = () => (
   <>
-    <path d="M0 92Q160 44 320 92Z" fill="#3a2c12" />
-    <path d="M0 92Q160 44 320 92" fill="none" stroke={BRASS} stroke-opacity={0.5} stroke-width={1.5} />
-    <path d="M10 70Q160 -10 310 70" fill="none" stroke={MUTED} stroke-width={1} stroke-dasharray="3 4" />
-    {[0.1, 0.27, 0.73, 0.9].map((t, i) => {
-      const p = orbitAt(t);
-      return <circle key={t} cx={p.x} cy={p.y} r={8} fill={tintAt(i + 1)} />;
+    <defs>
+      <linearGradient id="ep-ill-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color={DEEP} />
+        <stop offset="1" stop-color="#7a3d1c" />
+      </linearGradient>
+    </defs>
+    <rect width={320} height={70} fill="url(#ep-ill-sky)" />
+    <path d="M118 70A42 42 0 0 1 202 70Z" fill={tintAt(0)} stroke={BRASS} stroke-width={2} />
+    {[-3, -2, -1, 1, 2, 3].map((k, i) => {
+      const x = 160 + Math.sign(k) * (58 + (Math.abs(k) - 1) * 32);
+      return (
+        <g key={k}>
+          <path d={`M${x - 12} 70A12 12 0 0 1 ${x + 12} 70Z`} fill={tintAt(i + 1)} />
+          <Bar x={x - 10} y={77} w={20} h={3} fill={MUTED} />
+        </g>
+      );
     })}
-    <circle cx={160} cy={22} r={14} fill={tintAt(0)} stroke={BRASS} stroke-width={2} />
-    <Bar x={140} y={42} w={40} />
-    <Pill x={136} y={74} w={48} h={11} />
+    <rect y={70} width={320} height={1.5} fill={BRASS} fill-opacity={0.7} />
+    <Bar x={136} y={6} w={48} h={6} />
+    <Pill x={142} y={16} w={36} h={9} />
   </>
 );
-
 /** Lunes: the selected game in the centre (with its progress ring), the others on one elliptical orbit. */
 const Moons = () => (
   <>
