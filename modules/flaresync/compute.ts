@@ -46,11 +46,18 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
     if (user.questsDone.has(q.id) || !questOpen(pub, user, q)) continue;
     for (const r of q.requiredItemIds) add(r, { kind: "quest", label: q.name, step: 1 });
   }
-  // Weapon perks the Research Station can research now (their task done, not researched yet).
+  // Weapon perks not researched yet whose task is done (researchable now) or in progress (needed once it is done), as
+  // ArcTracker's overlay counts them; a perk whose task has not started asks for nothing yet.
   for (const it of pub.items.values()) {
     if (researchKind(it) !== "perk" || isResearched(user, have, it.id)) continue;
-    if (it.research!.quest && !user.questsDone.has(it.research!.quest)) continue;
-    for (const r of it.research!.cost) add(r, { kind: "research", label: it.name, step: 1 });
+    const task = it.research!.quest;
+    let step = 1;
+    if (task && !user.questsDone.has(task)) {
+      const q = pub.quests.find((x) => x.id === task || x.slug === task);
+      if (!q || !questOpen(pub, user, q)) continue;
+      step = 2;
+    }
+    for (const r of it.research!.cost) add(r, { kind: "research", label: it.name, step });
   }
   // Items tracked in ARC Tracker's overlay: as many as it aims for (one when it sets no amount).
   const trackedLabel: Text = { en: "in ARC Tracker", fr: "dans ARC Tracker" };

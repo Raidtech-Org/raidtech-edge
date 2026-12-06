@@ -1210,8 +1210,10 @@ button.fs-cream:active {
   gap: 10px;
   min-width: 0;
 }
+/* The account's name and level, big enough to read from the chair. */
 .fs-who strong {
   overflow: hidden;
+  font-size: clamp(18px, 3.4cqmin, 26px);
   font-weight: 800;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -1219,8 +1221,12 @@ button.fs-cream:active {
 }
 .fs-who .ar-tag {
   flex: none;
-  background: var(--fs-amber);
-  color: var(--fs-ink);
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: clamp(15px, 2.8cqmin, 20px);
+  /* In RaiderFlare's top bar, outside FlareSync's page and its colours. */
+  background: var(--fs-amber, var(--ar-yellow, #ffc11e));
+  color: var(--fs-ink, var(--ar-ink, #121726));
 }
 
 /* ---------- Needed items: where to find ---------- */

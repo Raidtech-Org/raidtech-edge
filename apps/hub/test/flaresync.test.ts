@@ -98,15 +98,19 @@ test("neededItems: project phases not done, unknown id keeps fallback name", () 
   assert.equal(m.reasons[0]!.kind, "project");
 });
 
-test("neededItems: a weapon perk the Research Station can research adds its cost; one waiting for its task does not", () => {
+test("neededItems: a weapon perk adds its cost once its task is done or in progress; not before it starts", () => {
   const p = pub();
+  p.quests.push({ id: "q3", name: { en: "Later" }, trader: "Research Station", xp: 0, objectives: [], requiredItemIds: [], rewards: [], previous: ["q1"] });
+  p.items.set("perk_d", { ...item("perk_d", 0), type: "Research", research: { level: 2, points: 600, cost: [{ itemId: "plate", qty: 9 }], quest: "q3" } });
   p.items.set("perk_a", { ...item("perk_a", 0), type: "Research", research: { level: 1, points: 300, cost: [{ itemId: "gem", qty: 2 }], quest: "q2" } });
   p.items.set("perk_b", { ...item("perk_b", 0), type: "Research", research: { level: 2, points: 600, cost: [{ itemId: "shard", qty: 5 }], quest: "q1" } });
   p.items.set("perk_c", { ...item("perk_c", 0), type: "Research", research: { level: 1, points: 300, cost: [{ itemId: "scrap", qty: 1 }], quest: "q2" } });
   const { needed } = neededItems(p, user({ overflow: [{ itemId: "perk_c", qty: 1 }] })); // perk_c researched
   const gem = needed.find((n) => n.id === "gem")!;
   assert.deepEqual(gem.reasons.map((r) => [r.kind, r.label.en, r.step]), [["research", "PERK_A", 1]]);
-  assert.ok(!needed.some((n) => n.id === "shard")); // q1 (its task) not done
+  // q1, its task, is in progress: wanted after what is researchable now.
+  assert.deepEqual(needed.find((n) => n.id === "shard")!.reasons.map((r) => [r.kind, r.step]), [["research", 2]]);
+  assert.ok(!needed.find((n) => n.id === "plate")!.reasons.some((r) => r.kind === "research")); // q3 not started
   assert.ok(!needed.some((n) => n.id === "scrap"));
 });
 
