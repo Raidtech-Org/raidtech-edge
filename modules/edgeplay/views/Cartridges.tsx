@@ -132,6 +132,14 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
     setFlying(calm ? null : { id: g.id, from });
     redraw((k) => k + 1);
   };
+  /** EJECT: the cartridge pops out and flies back to its place in the rack; the slot is empty. */
+  const eject = () => {
+    if (!inSlot || !stage.current) return;
+    if (seat.current && !calm) setEjecting({ game: inSlot, from: boxIn(seat.current, stage.current) });
+    memory.slot = undefined;
+    setFlying(null);
+    redraw((k) => k + 1);
+  };
 
   // Fly the new cartridge in: from its place in the rack, over in an arc, then down into the slot.
   useLayoutEffect(() => {
@@ -205,8 +213,18 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
             </span>
           )}
         </div>
-        <div class="ep-cbody">
+        <div class={`ep-cbody${inSlot ? " loaded" : ""}`}>
+          <span class="ep-cridges" aria-hidden="true" />
           <span class="ep-cslot" aria-hidden="true" />
+          {/* The flap closes over an empty slot and swings up when a cartridge goes in. */}
+          <span class="ep-cflap" aria-hidden="true" />
+          <div class="ep-ctop" aria-hidden="true">
+            <span class="ep-clogo">EDGEPLAY</span>
+            <span class="ep-cpower">
+              <i />
+              POWER
+            </span>
+          </div>
           <div class="ep-cface">
             <button class="ep-cbtn sheet ep-press" onClick={() => inSlot && open(inSlot.id)} disabled={!inSlot} aria-label={tr("Sheet", "Fiche")}>
               <span class="ep-led" />
@@ -240,6 +258,24 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
               )}
             </div>
           </div>
+          <div class="ep-cbottom">
+            <span class="ep-cports" aria-hidden="true">
+              <i />
+              <i />
+            </span>
+            <span class="ep-ckeys">
+              <button class="ep-ckey ep-press" onClick={eject} disabled={!inSlot} aria-label={tr("Eject", "Éjecter")}>
+                EJECT
+              </button>
+              <span class="ep-ckey" aria-hidden="true">
+                RESET
+              </span>
+            </span>
+            <span class="ep-cvents" aria-hidden="true" />
+          </div>
+          <span class="ep-cband" aria-hidden="true">
+            EDGEPLAY · 8 BITS
+          </span>
         </div>
       </div>
 
