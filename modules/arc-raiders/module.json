@@ -1,7 +1,7 @@
 {
   "id": "arc-raiders",
   "name": "RaiderFlare",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": {
     "en": "An unofficial Edge for ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo and carry load, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites, and the 24 ARC met on each map (how tough, how many, weak point, XP). Map conditions from Embark (MetaForge as a backup), ARC data from arctracker.io and RaidTheory's arcraiders-data. Not affiliated with Embark Studios.",
     "fr": "Un Edge non officiel pour ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions et ton poids porté, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris, et les 24 ARC de chaque carte (résistance, nombre, point faible, XP). Conditions des cartes par Embark (MetaForge en secours), données des ARC par arctracker.io et arcraiders-data de RaidTheory. Sans lien avec Embark Studios."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.14.0",
   "changelog": [
+    {
+      "version": "1.10.0",
+      "notes": [
+        {
+          "en": "The emote wheel shows each emote's icon and its in-game name (icons from Teralix42's ArcRaidersAssets).",
+          "fr": "La roue des emotes montre l'icône de chaque emote et son nom dans le jeu (icônes d'ArcRaidersAssets de Teralix42)."
+        }
+      ]
+    },
     {
       "version": "1.9.1",
       "notes": [{ "en": "The \"Not in a raid\" arrow stays inside its square.", "fr": "La flèche « Pas en raid » reste dans son carré." }]
@@ -35,7 +44,8 @@
     "hub": "hub.ts",
     "view": "view.ts",
     "files": {
-      "icon.svg": "icon.svg"
+      "icon.svg": "icon.svg",
+      "emotes.png": "emotes.png"
     }
   }
 }

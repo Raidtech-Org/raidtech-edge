@@ -15,6 +15,7 @@ import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { getLang, onLangChange, tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
+import { resourcePath } from "../../apps/hub/src/runtime.ts";
 import { ACTIONS, createGameLink, type ArcAction } from "./gamelink.ts";
 import { ARC_ID, ARC_REGIONS, RAID_KEYS, type ArcChoice, type ArcEvent, type ArcRegion, type ArcSource, type ArcState, type RaidKey } from "./types.ts";
 
@@ -357,7 +358,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "RaiderFlare", version: "1.9.1" },
+    info: { id: ARC_ID, name: "RaiderFlare", version: "1.10.0" },
 
     start(context) {
       ctx = context;
@@ -469,8 +470,21 @@ export default function createArcRaidersModule(): HubModule {
     },
 
     async http(subPath: string, req: IncomingMessage, res: ServerResponse) {
+      if (req.method !== "GET") return false;
+      // The emote icons, one sprite shipped with the Edge (emotes.ts says where each one is).
+      if (subPath === "/emotes.png") {
+        let body: Buffer;
+        try {
+          body = fs.readFileSync(resourcePath("emotes.png"));
+        } catch {
+          return false;
+        }
+        res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff" });
+        res.end(body);
+        return true;
+      }
       const m = /^\/icon\/([^/]+)$/.exec(subPath);
-      if (!m || req.method !== "GET") return false;
+      if (!m) return false;
       return serveIcon(decodeURIComponent(m[1]!), res);
     },
   };

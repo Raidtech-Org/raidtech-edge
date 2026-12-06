@@ -7,32 +7,30 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { BackpackIcon, FlashlightIcon, HudIcon, LoudnessIcon, MapIcon, PartyIcon, PingIcon, ProximityIcon } from "./raidIcons.tsx";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { ammoLevel, arcRequest, inCamera, inRaid, isDown, isLatched, raidAction, raidDial, raidEmote, raidSince, setLatched, useRaid } from "./store.ts";
-import { PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
+import { ARC_ID, PLAYER, RAID_KEYS, VOICE, type ArcRaid, type RaidKey, type RaidOptions } from "./types.ts";
 import { ArcBackdrop } from "./RadarBackdrop.tsx";
+import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
+import { EMOTE_COLS, EMOTE_ROWS, EMOTE_TILE, emoteIcon, emoteNames } from "./emotes.ts";
 import { Section, SettingsPage, Tag, Toggle, pad3 } from "./ui.tsx";
 
-/** Known emotes (the game sends its internal names). */
-const EMOTES: Record<string, [string, string]> = {
-  DontShoot: ["Don't shoot", "Ne tire pas"],
-  Sorry: ["Sorry", "Désolé"],
-  No: ["No", "Non"],
-  Yes: ["Yes", "Oui"],
-  CantHearYou: ["Can't hear you", "Je t'entends pas"],
-  JustStop: ["Just stop", "Arrête"],
-  Greet: ["Hello", "Salut"],
-  Thank: ["Thanks", "Merci"],
-  Thanks: ["Thanks", "Merci"],
-  Dance: ["Dance", "Danse"],
-  TeamUp: ["Team up", "On fait équipe"],
-  Wave: ["Wave", "Coucou"],
-};
-
-/** "CantHearYou_00" → "Can't hear you" (known) or "Cant Hear You" (spaced). */
+/** "CantHearYou_00" → the game's own name ("Can't Hear You" / "J'entends rien"), else "Cant Hear You" (spaced). */
 export function emoteName(raw: string) {
-  const base = raw.replace(/_\d+$/, "");
-  const known = EMOTES[base];
+  const known = emoteNames(raw);
   if (known) return tr(known[0], known[1]);
-  return base.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
+  return raw.replace(/_\d+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
+}
+
+const EMOTE_SHEET = `${HUB_HTTP}/m/${ARC_ID}/emotes.png`;
+
+/** One tile of emotes.png, as an SVG box of `size` centred on (x, y). */
+function EmoteIcon({ tile, x, y, size }: { tile: number; x: number; y: number; size: number }) {
+  const tx = (tile % EMOTE_COLS) * EMOTE_TILE;
+  const ty = Math.floor(tile / EMOTE_COLS) * EMOTE_TILE;
+  return (
+    <svg class="ar-wedge-icon" x={x - size / 2} y={y - size / 2} width={size} height={size} viewBox={`${tx} ${ty} ${EMOTE_TILE} ${EMOTE_TILE}`}>
+      <image href={EMOTE_SHEET} width={EMOTE_COLS * EMOTE_TILE} height={EMOTE_ROWS * EMOTE_TILE} />
+    </svg>
+  );
 }
 
 const ignore = () => {};
@@ -147,8 +145,21 @@ function Wheel({ emotes, onPick }: { emotes: (string | null)[]; onPick(i: number
           const a0 = i * 45 - 22.5;
           const a1 = a0 + 45;
           const d = `M${at(a0, IN)} L${at(a0, R)} A${R} ${R} 0 0 1 ${at(a1, R)} L${at(a1, IN)} A${IN} ${IN} 0 0 0 ${at(a0, IN)}Z`;
-          const lines = e ? twoLines(emoteName(e).toUpperCase()) : [tr("Empty", "Vide").toUpperCase()];
-          const [x, y] = xy(i * 45, 76);
+          const name = e ? emoteName(e).toUpperCase() : tr("Empty", "Vide").toUpperCase();
+          const tile = e ? emoteIcon(e) : undefined;
+          const [x, y] = xy(i * 45, 75);
+          if (tile !== undefined)
+            // The game's icon, its name in small type under it (squeezed when it would spill on the next slice).
+            return (
+              <g key={i} class="ar-wedge" role="button" aria-label={name} onClick={() => onPick(i)}>
+                <path d={d} />
+                <EmoteIcon tile={tile} x={x} y={y - 4} size={30} />
+                <text class="ar-wedge-name" x={x} y={y + 14} {...(name.length > 13 ? { textLength: 40, lengthAdjust: "spacingAndGlyphs" } : {})}>
+                  {name}
+                </text>
+              </g>
+            );
+          const lines = twoLines(name);
           return (
             <g key={i} class={`ar-wedge${e ? "" : " empty"}`} role="button" aria-disabled={!e} onClick={() => e && onPick(i)}>
               <path d={d} />
