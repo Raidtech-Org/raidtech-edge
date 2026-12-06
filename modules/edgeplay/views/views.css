@@ -372,7 +372,9 @@
     transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.32s;
 }
-.ep-calm .ep-slot {
+.ep-calm .ep-slot,
+.ep-car.dragging .ep-slot {
+  /* under the finger the covers follow it exactly; they glide again from where they are on release */
   transition: none !important;
 }
 .ep-slot.away {

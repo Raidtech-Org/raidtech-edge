@@ -85,6 +85,33 @@ export interface StepLayout {
   slot(j: number): Slot;
 }
 
+/** Opacity of a cover k places from the middle (0 when out of the stage). */
+const alphaOf = (L: StepLayout, k: number): number => (!L.slot(k).visible ? 0 : k === 0 ? 1 : k === 1 ? 0.92 : 0.6);
+
+/**
+ * A cover at a fractional place t (0 = the middle, 1.5 = halfway between the first and second on the right): position,
+ * size and opacity interpolated between the two places, so covers can follow the finger during a drag.
+ */
+export function slotAt(L: StepLayout, t: number): { x: number; y: number; scale: number; alpha: number } {
+  const lo = Math.floor(t);
+  const w = t - lo;
+  const a = L.slot(lo);
+  const b = L.slot(lo + 1);
+  const mix = (p: number, q: number) => p + (q - p) * w;
+  return { x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), alpha: mix(alphaOf(L, Math.abs(lo)), alphaOf(L, Math.abs(lo + 1))) };
+}
+
+/** How far (in places) a drag of `along` px has moved the covers: the finger pulls them, and past the ends it resists. */
+export function dragPlaces(along: number, spacing: number, idx: number, n: number): number {
+  if (!(spacing > 0)) return 0;
+  const f = -along / spacing;
+  const lo = -idx;
+  const hi = n - 1 - idx;
+  if (f < lo) return lo - (lo - f) / 3;
+  if (f > hi) return hi + (f - hi) / 3;
+  return f;
+}
+
 /** Carousel: the selected cover big in the middle of the area above the dock, smaller covers either side. */
 const LEVELS = [1, 0.64, 0.44];
 export const levelScale = (k: number): number => LEVELS[Math.min(k, LEVELS.length - 1)]!;

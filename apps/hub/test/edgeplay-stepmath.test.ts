@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARROW, carouselLayout, clampIndex, MAX_SWIPE, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
+import { ARROW, carouselLayout, clampIndex, dragPlaces, MAX_SWIPE, slotAt, slotOffsets, stepIndex, swipeStep, swipeSteps, type StepLayout } from "../../../modules/edgeplay/views/stepmath.ts";
 
 const SIZES: Array<[number, number]> = [
   [2560, 600],
@@ -46,6 +46,25 @@ test("one swipe moves as many games as it travelled, more when flicked", () => {
   assert.ok(swipeSteps(-300, 0, 120, false, 300) > swipeSteps(-300, 0, 1000, false, 300));
   // Never more than MAX_SWIPE, nor a crazy number from a 0 ms event.
   assert.equal(swipeSteps(-5000, 0, 0, false, 300), MAX_SWIPE);
+});
+
+test("dragging: covers sit between places, match the places at whole numbers, resist past the ends", () => {
+  const L = carouselLayout(2384, 600, 16);
+  for (const j of [-2, -1, 0, 1, 2]) {
+    const s = slotAt(L, j);
+    assert.ok(Math.abs(s.x - L.slot(j).x) < 0.01 && Math.abs(s.scale - L.slot(j).scale) < 0.01, `place ${j}`);
+  }
+  const half = slotAt(L, 0.5);
+  assert.ok(half.x > L.slot(0).x && half.x < L.slot(1).x);
+  assert.ok(half.scale < 1 && half.scale > L.slot(1).scale);
+  const neg = slotAt(L, -0.5);
+  assert.ok(neg.x < L.slot(0).x && neg.x > L.slot(-1).x);
+  // finger moves left (negative px): covers move toward the next game (positive places)
+  assert.equal(dragPlaces(-300, 300, 2, 10), 1);
+  assert.equal(dragPlaces(600, 300, 2, 10), -2);
+  // at the first game, pulling back only gives a little
+  assert.ok(dragPlaces(600, 300, 0, 10) > -1 && dragPlaces(600, 300, 0, 10) < 0);
+  assert.equal(dragPlaces(100, 0, 0, 10), 0);
 });
 
 test("offsets grow by the half sizes plus the gap and end one slot beyond reach", () => {
