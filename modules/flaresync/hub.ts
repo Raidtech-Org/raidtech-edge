@@ -448,7 +448,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.0.2" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.0.3" },
 
     start(context) {
       ctx = context;
