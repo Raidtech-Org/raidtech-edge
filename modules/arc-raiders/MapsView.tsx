@@ -4,6 +4,8 @@
 // tough, how many, and, touched, the weak point, detection range and XP.
 import { useMemo, useState } from "preact/hooks";
 import { arcsOn, MOVES, TOUGHNESS, type ArcHere } from "./arcs.ts";
+import { arcPhoto, arcPing, conditionArt, fullMap, mapArt } from "./art.ts";
+import { MapViewer } from "./MapViewer.tsx";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { getLang, tr } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
@@ -90,9 +92,12 @@ function ArcRow({ h, open, onPress }: { h: ArcHere; open: boolean; onPress(): vo
   const a = h.arc;
   const xp = a.destroyXp ? tr(`${a.destroyXp} XP destroyed · ${a.lootXp} XP looted`, `${a.destroyXp} XP détruit · ${a.lootXp} XP fouillé`) : "";
   const spot = a.spot ? tr(`spots you at ${a.spot} m`, `te repère à ${a.spot} m`) : "";
+  const hp = a.hp ? tr(`frame ${a.hp.toLocaleString("en")} HP`, `châssis ${a.hp.toLocaleString("fr")} PV`) : "";
   return (
     <button class={`ar-card-row ar-arc t-${a.tough}${h.boost.length ? " boost" : ""}${open ? " open" : ""}`} aria-expanded={open} onClick={onPress}>
+      {/* The silhouette the game shows when you ping it, over a toughness bar (fragile to boss, red from heavy). */}
       <span class="ar-arc-mark" aria-hidden="true">
+        <img src={arcPing(a.id)} alt="" draggable={false} />
         <i />
       </span>
       <span class="ar-card-text">
@@ -100,8 +105,9 @@ function ArcRow({ h, open, onPress }: { h: ArcHere; open: boolean; onPress(): vo
         <small>{[say(MOVES[a.move]), a.move === "boss" ? "" : say(TOUGHNESS[a.tough]), spawnText(h)].filter(Boolean).join(" · ")}</small>
         {open && (
           <span class="ar-arc-more">
+            <img class="ar-arc-photo" src={arcPhoto(a.id)} alt="" draggable={false} />
             {a.weakness && <span>{say(a.weakness)}</span>}
-            {(spot || xp) && <em>{[spot, xp].filter(Boolean).join(" · ")}</em>}
+            {(hp || spot || xp) && <em>{[hp, spot, xp].filter(Boolean).join(" · ")}</em>}
           </span>
         )}
       </span>
@@ -134,6 +140,12 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
   const [side, setSide] = useState<"next" | "arc">("next");
   const [arcOpen, setArcOpen] = useState<string | undefined>(undefined);
   const showArc = arcs.length > 0 && (side === "arc" || !next.length);
+  const [viewing, setViewing] = useState(false);
+  const whole = sel ? fullMap(sel.id) : undefined;
+  // The card's picture, like the game's destination screen: the condition on now (a major one first), else the map.
+  const art =
+    [...now_].sort((a, b) => Number(b.category === "major") - Number(a.category === "major")).map((e) => conditionArt(e.name)).find(Boolean) ??
+    (sel ? mapArt(sel.id) : undefined);
 
   return (
     <div class="ar-maps">
@@ -171,8 +183,8 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
 
       {sel && (
         <aside key={sel.id} class="ar-card">
-          <div class="ar-card-top">
-            <Relief />
+          <div class={`ar-card-top${art ? " art" : ""}`}>
+            {art ? <img class="ar-card-art" src={art} alt="" draggable={false} /> : <Relief />}
             {now_.some((e) => e.category === "major") ? <Tag kind="red">{tr("Major condition", "Condition majeure")}</Tag> : now_.length ? <Tag>{tr("Minor condition", "Condition mineure")}</Tag> : <Tag kind="dark">{tr("Quiet", "Calme")}</Tag>}
             <span class="ar-card-icons">
               {now_.map((e) => (
@@ -205,9 +217,15 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
               )}
             </div>
             <div class="ar-card-actions">
-              <button class="ar-pill dark" onClick={onHours}>
-                {tr("List view", "Vue liste")}
-              </button>
+              {whole ? (
+                <button class="ar-pill dark" onClick={() => setViewing(true)}>
+                  {tr("See the map", "Voir la carte")}
+                </button>
+              ) : (
+                <button class="ar-pill dark" onClick={onHours}>
+                  {tr("List view", "Vue liste")}
+                </button>
+              )}
               <button class={`ar-pill yellow${mapOn ? " on" : ""}`} onClick={toggleMap}>
                 {mapOn ? tr("Reminders on ✓", "Rappels activés ✓") : tr("Remind me on this map", "Rappels sur cette carte")}
               </button>
@@ -255,6 +273,7 @@ export function MapsView({ s, now, onHours }: { s: ArcState; now: number; onHour
           </div>
         </aside>
       )}
+      {viewing && whole && sel && <MapViewer src={whole} title={sel.label} onClose={() => setViewing(false)} />}
     </div>
   );
 }

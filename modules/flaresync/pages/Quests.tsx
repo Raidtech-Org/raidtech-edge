@@ -1,14 +1,26 @@
 // Quests: the quests in pages (ready to hand in first), filters All / Ready / In progress / Research tasks (the
 // Research Station's conditions for weapon perks), and the one touched as a
 // cream card, as RaiderFlare's destination card: trader, map, steps, rewards, XP.
+import { HUB_HTTP } from "../../../apps/widget/src/hub.ts";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { mapName, num, txt } from "../store.ts";
-import type { FlareState, QuestRow } from "../types.ts";
+import { FLARE_ID, type FlareState, type QuestRow } from "../types.ts";
 import { Bar, Chip, Empty, ItemImg, itemName, Pager, useKept, usePager } from "./parts.tsx";
 
 type Filter = "all" | "ready" | "doing" | "tasks";
 
 const trader = (t: string) => t.replace(/[_-]+/g, " ").replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+
+/** Traders with a portrait (art/trader, the game's own). */
+const PORTRAITS = new Set(["apollo", "bilguun", "celeste", "ermal", "lance", "shani", "tianwen"]);
+function portrait(q: QuestRow) {
+  const key = q.trader.toLowerCase().replace(/[^a-z]/g, "");
+  return !q.research && PORTRAITS.has(key) ? `${HUB_HTTP}/m/${FLARE_ID}/art/trader/${key}.png` : undefined;
+}
+const Portrait = ({ q, big }: { q: QuestRow; big?: boolean }) => {
+  const src = portrait(q);
+  return src ? <img class={`fs-trader${big ? " big" : ""}`} src={src} alt={trader(q.trader)} draggable={false} /> : null;
+};
 const meta = (q: QuestRow) =>
   [q.research ? tr("Research Station", "Station de recherche") : q.trader ? trader(q.trader) : "", mapName(q.map)].filter(Boolean).join(" · ");
 
@@ -26,8 +38,13 @@ function Detail({ q }: { q: QuestRow }) {
         {q.xp > 0 && <span class="fs-cream-when">{`+${num(q.xp)} XP`}</span>}
       </div>
       <div class="fs-cream-body">
-        {meta(q) && <small class="ar-card-kicker">{meta(q)}</small>}
-        <h2>{txt(q.name) || q.id}</h2>
+        <div class="fs-quest-head">
+          <Portrait q={q} big />
+          <div>
+            {meta(q) && <small class="ar-card-kicker">{meta(q)}</small>}
+            <h2>{txt(q.name) || q.id}</h2>
+          </div>
+        </div>
         {q.steps.length > 0 && (
           <ul class="fs-steps-list">
             {q.steps.map((st, i) => (
@@ -96,6 +113,7 @@ export function Quests({ s }: { s: FlareState }) {
             {pager.items.map((q) => (
               <li key={q.id}>
                 <button class={`ar-panel fs-quest${q.ready ? " ready" : ""}${q.research ? " task" : ""}${q.id === sel?.id ? " on" : ""}`} onClick={() => pick(q.id)}>
+                  <Portrait q={q} />
                   <span class="fs-quest-title">
                     <strong class="fs-name">{txt(q.name) || q.id}</strong>
                     <small>{meta(q)}</small>

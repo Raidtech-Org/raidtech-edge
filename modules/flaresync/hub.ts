@@ -15,6 +15,7 @@ import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
+import { resourcePath } from "../../apps/hub/src/runtime.ts";
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
 import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState, upgradeRows, withLocal, withLocalRaids } from "./compute.ts";
 import { defaultLocalDb, localStamp, readLocal, type LocalData } from "./local.ts";
@@ -549,7 +550,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.5.3" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.6.0" },
 
     start(context) {
       ctx = context;
@@ -654,8 +655,22 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     },
 
     async http(subPath: string, req: IncomingMessage, res: ServerResponse) {
+      if (req.method !== "GET") return false;
+      // The traders' portraits shipped with the add-on (art/, made by modules/tools/game-art.ps1).
+      const art = /^\/(art\/trader\/[a-z]{1,30}\.png)$/.exec(subPath);
+      if (art) {
+        let body: Buffer;
+        try {
+          body = fs.readFileSync(resourcePath(art[1]!));
+        } catch {
+          return false;
+        }
+        res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff" });
+        res.end(body);
+        return true;
+      }
       const m = /^\/img\/([A-Za-z0-9_-]{1,100})$/.exec(subPath);
-      if (!m || req.method !== "GET") return false;
+      if (!m) return false;
       return serveImage(m[1]!, res);
     },
   };

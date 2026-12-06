@@ -1,7 +1,7 @@
 {
   "id": "arc-raiders",
   "name": "RaiderFlare",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": {
     "en": "An unofficial Edge for ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo and carry load, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites, and the 24 ARC met on each map (how tough, how many, weak point, XP). Map conditions from Embark (MetaForge as a backup), ARC data from arctracker.io and RaidTheory's arcraiders-data. Not affiliated with Embark Studios.",
     "fr": "Un Edge non officiel pour ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions et ton poids porté, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris, et les 24 ARC de chaque carte (résistance, nombre, point faible, XP). Conditions des cartes par Embark (MetaForge en secours), données des ARC par arctracker.io et arcraiders-data de RaidTheory. Sans lien avec Embark Studios."
@@ -10,6 +10,27 @@
   "sdk": 1,
   "minHub": "0.14.0",
   "changelog": [
+    {
+      "version": "1.11.0",
+      "notes": [
+        {
+          "en": "The ARC on each map show the silhouette the game pings them with; opened, their photo and their frame's health.",
+          "fr": "Les ARC de chaque carte ont la silhouette que le jeu montre quand on les signale ; ouverts, leur photo et la santé de leur châssis."
+        },
+        {
+          "en": "The destination card shows the game's picture of the map or of the condition on now, and \"See the map\" opens the in-game map (drag, pinch, double tap).",
+          "fr": "La carte de destination montre l'illustration du jeu pour la carte ou la condition en cours, et « Voir la carte » ouvre la carte du jeu (glisser, pincer, toucher deux fois)."
+        },
+        {
+          "en": "Map condition names in French are the game's own (Lush Blooms is « Saison des récoltes »), with the newer conditions.",
+          "fr": "Les noms français des conditions sont ceux du jeu (Lush Blooms devient « Saison des récoltes »), avec les conditions plus récentes."
+        },
+        {
+          "en": "Pictures and game data from Teralix42's ArcRaidersAssets.",
+          "fr": "Images et données du jeu tirées d'ArcRaidersAssets de Teralix42."
+        }
+      ]
+    },
     {
       "version": "1.10.0",
       "notes": [
@@ -45,7 +66,8 @@
     "view": "view.ts",
     "files": {
       "icon.svg": "icon.svg",
-      "emotes.png": "emotes.png"
+      "emotes.png": "emotes.png",
+      "art": "art"
     }
   }
 }

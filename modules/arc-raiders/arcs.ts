@@ -22,6 +22,8 @@ export interface ArcUnit {
   rank: number;
   /** Metres from which it spots a Raider. */
   spot?: number;
+  /** The frame's health in the game's files (armor plates and parts have their own): see FRAME_HP. */
+  hp?: number;
   weakness?: Txt;
   destroyXp?: number;
   lootXp?: number;
@@ -48,7 +50,17 @@ export const TOUGH_RANK: Record<ArcTough, number> = { fragile: 0, light: 1, stur
 
 const MARKED: Txt = { en: "The game marks a weak point on it.", fr: "Le jeu indique un point faible sur elle." };
 
-export const ARCS: ArcUnit[] = [
+/**
+ * Frame health by ARC, from the game's balancing files (game 2.8.0) as Teralix42's ArcRaidersAssets lists them
+ * (Stats/ARC, https://github.com/Teralix42/ArcRaidersAssets). Set on ARCS below.
+ */
+const FRAME_HP: Record<string, number> = {
+  "arc-turbine": 4000, vaporizer: 1500, rocketeer: 1100, firefly: 200, hornet: 200, snitch: 158, wasp: 110, spotter: 80,
+  bully: 3000, bombardier: 2670, bastion: 2050, leaper: 1100, shredder: 385, "arc-surveyor": 257, skulker: 230, comet: 150,
+  fireball: 20, pop: 20, tick: 10, hydra: 1050, sentinel: 300, turret: 80, matriarch: 23100, queen: 23100,
+};
+
+export const ARCS: ArcUnit[] = ([
   // ---- flying ----
   {
     id: "arc-turbine", name: { en: "ARC Turbine", fr: "Turbine ARC" }, move: "flying", tough: "heavy", rank: 3, spot: 75,
@@ -303,7 +315,7 @@ export const ARCS: ArcUnit[] = [
     codes: ["Peppermint"],
     drops: ["queen_reactor", "complex_gun_parts", "magnetic_accelerator", "advanced_arc_powercell", "advanced_electrical_components", "advanced_mechanical_components", "arc_circuitry", "arc_coolant", "arc_flex_rubber", "arc_motion_core", "arc_performance_steel", "arc_synthetic_resin", "arc_thermo_lining", "arc_alloy", "arc_powercell"],
   },
-];
+] satisfies ArcUnit[]).map((a) => ({ ...a, hp: FRAME_HP[a.id] }));
 
 /** An ARC on a map now: where it spawns there, and the conditions on now that bring more of it (`boost`). */
 export interface ArcHere { arc: ArcUnit; spawn: ArcSpawn; boost: string[] }

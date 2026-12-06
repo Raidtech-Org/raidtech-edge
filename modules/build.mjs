@@ -6,7 +6,7 @@
 //                                          (RAIDTECH_EDGE_HOME if set); a running hub loads it by itself
 //
 // module.json is the manifest (see ModuleManifest in packages/protocol) plus a "build" section:
-//   "build": { "hub": "hub.ts", "view": "view.ts", "files": { "<name in the package>": "<source path>" } }
+//   "build": { "hub": "hub.ts", "view": "view.ts", "files": { "<name in the package>": "<source file or folder>" } }
 //
 // Shared files are never copied into a module: imports of the interface's hub.ts, hooks.ts, i18n.ts, icons.tsx,
 // shell/nav.ts, shell/Slider.tsx and Preact become window.RaidtechEdge.libs; imports of the hub's i18n.ts,
@@ -128,12 +128,15 @@ async function buildOne(id) {
   }
   for (const [name, from] of Object.entries(build.files ?? {})) {
     const target = path.join(out, name);
+    const source = path.resolve(src, from);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(path.resolve(src, from), target);
+    // A folder ("art": "art") comes whole, with its sub-folders.
+    if (fs.statSync(source).isDirectory()) fs.cpSync(source, target, { recursive: true });
+    else fs.copyFileSync(source, target);
   }
   fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-  const size = fs.readdirSync(out).reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0);
+  const size = fs.readdirSync(out, { recursive: true }).reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0);
   console.log(`✓ ${id} v${manifest.version} → ${path.relative(process.cwd(), out)} (${Math.round(size / 1024)} Ko)`);
 
   if (install) {

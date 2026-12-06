@@ -8,6 +8,7 @@ import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStar
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
 import { ARC_ID, type ArcRaid } from "./types.ts";
 import { pad3 } from "./ui.tsx";
+import { conditionArt } from "./art.ts";
 
 /** During a match, while another Edge is on screen: like the game's HUD, shield and health bars, the ammo card. */
 function RaidPill({ r, onOpen, calm }: { r: ArcRaid; onOpen(): void; calm: string }) {
@@ -74,8 +75,11 @@ export function ArcIsland({ onOpen }: { onOpen(): void }) {
       />
     );
   const left = e.start - now;
+  const art = conditionArt(e.name);
   return (
-    <div class={`arc-isl${calm}${left <= 0 ? " started" : ""}`} role="status">
+    <div class={`arc-isl${calm}${left <= 0 ? " started" : ""}${art ? " art" : ""}`} role="status">
+      {/* The game's illustration of the condition, faint behind the text. */}
+      {art && <img class="arc-isl-art" src={art} alt="" draggable={false} />}
       <button class="arc-isl-main" onClick={onOpen}>
         <span class="arc-isl-icon">{e.icon ? <img src={HUB_HTTP + e.icon} alt="" draggable={false} /> : null}</span>
         <span class="arc-isl-text">

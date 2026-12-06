@@ -1027,6 +1027,26 @@ button.fs-cream:active {
 .fs-quest.ready {
   box-shadow: inset 5px 0 0 var(--fs-green);
 }
+/* The trader's round portrait (the game's own): in each quest row, larger beside the picked quest's name. */
+.fs-trader {
+  flex: none;
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.fs-trader.big {
+  width: clamp(52px, 10cqmin, 76px);
+  height: clamp(52px, 10cqmin, 76px);
+}
+.fs-quest-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fs-quest-head > div {
+  min-width: 0;
+}
 .fs-quest-title {
   flex: 1;
   min-width: 0;

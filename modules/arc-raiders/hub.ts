@@ -64,7 +64,10 @@ interface Settings {
 }
 const isRaidKey = (v: unknown): v is RaidKey => typeof v === "string" && (RAID_KEYS as readonly string[]).includes(v);
 
-/** The game's French names, every condition seen up to December 2026 (seasonal ones included). */
+/**
+ * The game's French names (its ST_MapCondition string table, game 2.8.0, via Teralix42/ArcRaidersAssets), every
+ * condition seen up to December 2026 (seasonal ones included) and the ones the game has strings for.
+ */
 const BASE_LABELS: Labels = {
   maps: {
     "dam-battleground": { en: "Dam Battlegrounds", fr: "Champ de bataille du Barrage" },
@@ -77,22 +80,34 @@ const BASE_LABELS: Labels = {
   },
   events: {
     "Night Raid": { fr: "Raid nocturne", category: "major" },
-    "Close Scrutiny": { fr: "Examen minutieux", category: "major" },
+    "Close Scrutiny": { fr: "Observation accrue", category: "major" },
+    "ARC Operation: Close Scrutiny": { fr: "Opération de l'ARC : Observation accrue", category: "major" },
     Hurricane: { fr: "Ouragan", category: "major" },
     "ARC Frigate": { fr: "Frégate ARC", category: "major" },
+    Frigate: { fr: "Frégate", category: "major" },
     "Electromagnetic Storm": { fr: "Tempête électromagnétique", category: "major" },
     "Cold Snap": { fr: "Vague de froid", category: "major" },
     "Locked Gate": { fr: "Portail verrouillé", category: "major" },
-    "Hidden Bunker": { fr: "Bunker caché", category: "major" },
+    "Hidden Bunker": { fr: "Bunker secret", category: "major" },
     Matriarch: { fr: "Matriarche", category: "minor" },
+    "The Queens": { fr: "Les Reines" },
+    "Show of Force": { fr: "Démonstration de force" },
     Harvester: { fr: "Récolteur", category: "minor" },
     "Husk Graveyard": { fr: "Cimetière d'épaves", category: "minor" },
-    "Uncovered Caches": { fr: "Caches de raider", category: "minor" },
+    "Uncovered Caches": { fr: "Caches découvertes", category: "minor" },
     "Launch Tower Loot": { fr: "Butin de la tour de lancement", category: "minor" },
-    "Bird City": { fr: "Cité des Oiseaux", category: "minor" },
+    "Bird City": { fr: "Ville des oiseaux", category: "minor" },
     Redirection: { fr: "Redirection", category: "minor" },
-    Beachcombing: { fr: "Fouille de plage", category: "minor" },
-    "Lush Blooms": { fr: "Floraisons luxuriantes", category: "minor" },
+    Beachcombing: { fr: "Chasse aux trésors de plage", category: "minor" },
+    "Lush Blooms": { fr: "Saison des récoltes", category: "minor" },
+    "Acid Rain": { fr: "Pluie acide" },
+    "Heat Wave": { fr: "Vague de chaleur" },
+    "Toxic Swamp": { fr: "Marécage toxique" },
+    "Toxic Swamp - Clean Air": { fr: "Marécage toxique - Purification d'air" },
+    "Toxic Swamp - Rock Collector": { fr: "Marécage toxique - Collection de pierres" },
+    "Some Assembly Required": { fr: "Réparations requises" },
+    "Delayed Departure": { fr: "Départ retardé" },
+    "Tube Disruptions": { fr: "Perturbations des tubes" },
     "Prospecting Probes": { fr: "Sondes de prospection", category: "minor" },
     Sandcombing: { fr: "Chasse aux trésors dans le sable", category: "minor" },
     "Sifting for Trinkets": { fr: "À la recherche de petits trésors", category: "minor" },
@@ -358,7 +373,7 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "RaiderFlare", version: "1.10.0" },
+    info: { id: ARC_ID, name: "RaiderFlare", version: "1.11.0" },
 
     start(context) {
       ctx = context;
@@ -471,15 +486,17 @@ export default function createArcRaidersModule(): HubModule {
 
     async http(subPath: string, req: IncomingMessage, res: ServerResponse) {
       if (req.method !== "GET") return false;
-      // The emote icons, one sprite shipped with the Edge (emotes.ts says where each one is).
-      if (subPath === "/emotes.png") {
+      // Pictures shipped with the Edge: the emote icons (one sprite, emotes.ts says where each one is) and the game's
+      // art (art/, made by modules/tools/game-art.ps1).
+      const shipped = /^\/(emotes\.png|art\/(?:arc|ping|map|cond|full)\/[a-z0-9-]{1,40}\.(?:jpg|png))$/.exec(subPath);
+      if (shipped) {
         let body: Buffer;
         try {
-          body = fs.readFileSync(resourcePath("emotes.png"));
+          body = fs.readFileSync(resourcePath(shipped[1]!));
         } catch {
           return false;
         }
-        res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff" });
+        res.writeHead(200, { "Content-Type": shipped[1]!.endsWith(".png") ? "image/png" : "image/jpeg", "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff" });
         res.end(body);
         return true;
       }
