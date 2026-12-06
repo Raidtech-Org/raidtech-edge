@@ -4,9 +4,11 @@
 // Notepad (action open-keys), read again when saved. They never leave the hub: the Edge only gets FlareState.
 // Refresh: every 10 minutes, on `state` when the data is older than 2 minutes, on `refresh`, and after a match
 // (`match-ended`: the rounds alone at +1, +2, +3, +5 min until a new one shows, then everything). A full refresh is
-// 7 user requests (8 with a second stash page); our own budget is 50 per rolling hour, ArcTracker allows 500.
+// 8 user requests (9 with a second stash page), plus up to 3 pages of older raids until the whole history is read;
+// our own budget is 50 per rolling hour, ArcTracker allows 500.
 // Public data (items, quests, hideout, projects) is cached in public.json for 24 h, the last good state in
-// state.json, item pictures in img\ (only from cdn.arctracker.io, served as /m/flaresync/img/<itemId>).
+// state.json, the raid history in rounds.json, item pictures in img\ (only from cdn.arctracker.io, served as
+// /m/flaresync/img/<itemId>).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,9 +16,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
-import { neededItems, popupsBetween, verdicts, itemRef } from "./compute.ts";
-import { fromCache, imageUrl, syncedOf, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
-import { FLARE_ID, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type StationRow, type Text } from "./types.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState } from "./compute.ts";
+import { fromCache, imageUrl, roundsTotalOf, syncedOf, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
+import { FLARE_ID, OPTIONAL_SCOPES, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type RaidRow, type StationRow, type Text } from "./types.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -27,8 +29,12 @@ const PUBLIC_MS = 24 * HOUR;
 const MATCH_RETRIES = [1, 2, 3, 5].map((m) => m * MIN);
 /** Requests per rolling hour we allow ourselves (8 full refreshes' worth). */
 const HOURLY_BUDGET = 50;
-const FULL_REFRESH = 8;
+const FULL_REFRESH = 9;
+/** Raids listed with their loot; the history behind them keeps only the figures. */
 const MAX_RAIDS = 50;
+/** Older raids fetched per refresh until the whole history is here (ArcTracker gives at most 200 a request). */
+const HISTORY_PAGE = 200;
+const HISTORY_PAGES_PER_REFRESH = 3;
 const IMG_MAX = 2 * 1024 * 1024;
 const UA = "RaidtechEdge-FlareSync/1.0";
 
@@ -42,6 +48,7 @@ const USER_CALLS: [keyof UserRaw, string, string][] = [
   ["hideout", "/api/v2/user/hideout", "hideout:read"],
   ["projects", "/api/v2/user/projects", "projects:read"],
   ["rounds", `/api/v2/user/rounds?limit=${MAX_RAIDS}`, "rounds:read"],
+  ["blueprints", "/api/v2/user/blueprints", "blueprints:read"],
 ];
 
 const PUBLIC_CALLS = { items: "/api/items", quests: "/api/quests", hideout: "/api/hideout", projects: "/api/projects" } as const;
@@ -59,8 +66,15 @@ export interface FlareOptions {
 }
 
 const emptyState = (setup: FlareSetup): FlareState => ({
-  setup, needed: [], owned: [], verdicts: [], quests: [], completedQuests: 0, raids: [], stations: [], popups: [],
+  setup, needed: [], owned: [], quests: [], completedQuests: 0, raids: [], stations: [], popups: [],
 });
+
+/** The raid history: newest first, one row per id, loot kept on the newest MAX_RAIDS only. */
+export function mergeRounds(history: RaidRow[], fresh: RaidRow[]): RaidRow[] {
+  const byId = new Map(history.map((r) => [r.id, r]));
+  for (const r of fresh) byId.set(r.id, r);
+  return [...byId.values()].sort((a, b) => b.at - a.at).map((r, i) => (i < MAX_RAIDS || !r.loot.length ? r : { ...r, loot: [] }));
+}
 
 const defaultTimers: Timers = {
   set(fn, ms) {
@@ -133,19 +147,16 @@ function writeJson(file: string, value: unknown) {
 const newest = (s: FlareState) => s.raids.reduce<FlareState["raids"][number] | undefined>((b, r) => (!b || r.at > b.at ? r : b), undefined);
 
 /** The state the Edge gets, from public and user data. */
-function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string) => void): FlareState {
+function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string) => void, history?: RaidRow[]): FlareState {
   const { user, profile } = toUserData(raw, pub, warn);
   const live: PublicData = { ...pub, projects: pub.projects.filter((p) => (p.startsAt ?? -Infinity) <= now && now < (p.endsAt ?? Infinity)) };
   const { needed, owned } = neededItems(live, user);
-  const verdictList = verdicts(live, user, { needed, owned });
 
   const quests: QuestRow[] = [];
-  const known = new Set(pub.quests.map((q) => q.id));
   for (const q of pub.quests) {
     if (user.questsDone.has(q.id)) continue;
     const progress = user.questProgress.get(q.id);
-    const unlocked = (q.previous ?? []).every((p) => user.questsDone.has(p) || !known.has(p));
-    if (!unlocked && !progress) continue;
+    if (!questOpen(pub, user, q) && !progress) continue;
     const total = q.objectives.length;
     const done = Math.min(progress ?? 0, total);
     const row: QuestRow = {
@@ -154,36 +165,38 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
       rewards: q.rewards.map((r) => ({ ...itemRef(pub, r.itemId), qty: r.qty })),
     };
     if (q.map) row.map = q.map;
+    if (q.research) row.research = true;
     quests.push(row);
   }
-  quests.sort((a, b) => Number(b.ready) - Number(a.ready) || b.done / (b.total || 1) - a.done / (a.total || 1));
+  quests.sort((a, b) => Number(b.ready) - Number(a.ready) || Number(!!a.research) - Number(!!b.research) || b.done / (b.total || 1) - a.done / (a.total || 1));
 
   const stations: StationRow[] = pub.hideout.map((s) => ({
     id: s.id, name: s.name, level: user.stations.get(s.id) ?? 0, max: Math.max(...s.levels.map((l) => l.level)),
   }));
 
-  const raids = [...user.rounds].sort((a, b) => b.at - a.at).slice(0, MAX_RAIDS);
-  const withProfit = raids.filter((r) => r.profit !== undefined);
-  const profit = withProfit.reduce((n, r) => n + (r.profit ?? 0), 0);
-  const perMap: Record<string, number> = {};
-  for (const r of raids) perMap[r.map] = (perMap[r.map] ?? 0) + 1;
+  // Every raid known (the cached history plus this answer's), the newest MAX_RAIDS listed with their loot.
+  const all = mergeRounds(history ?? [], user.rounds);
+  const raids = all.slice(0, MAX_RAIDS);
 
-  // Stash slots and the overflow past them, priced like the Sell page (what Needed and verdicts count as owned,
-  // the loadout aside). ArcTracker's own stash `value` leaves the overflow out, so it is not used.
-  const stashValue = [...user.stash, ...(user.overflow ?? [])].reduce((n, e) => n + e.qty * (pub.items.get(e.itemId)?.value ?? 0), 0);
+  // ArcTracker's own stash figures (the game's slots and value), else ours: slots used and their sell value.
+  const stash = stashState(pub, user);
+  const quick = [...user.stash, ...(user.overflow ?? [])].reduce((n, e) => n + e.qty * (pub.items.get(e.itemId)?.value ?? 0), 0);
+  const counters: NonNullable<FlareState["counters"]> = {
+    ready: quests.filter((q) => q.ready).length,
+    quests: quests.filter((q) => !q.research).length,
+    tasks: quests.filter((q) => q.research).length,
+    toFind: needed.reduce((n, x) => n + Math.max(0, x.need - x.have), 0),
+    toFindItems: needed.length,
+    stash: stash.used ?? user.stash.length,
+    stashValue: stash.value ?? quick,
+  };
+  if (stash.max !== undefined) counters.stashMax = stash.max;
   const state: FlareState = {
-    setup: "ok", fetchedAt: now,
-    counters: {
-      ready: quests.filter((q) => q.ready).length,
-      quests: quests.length,
-      toFind: needed.reduce((n, x) => n + Math.max(0, x.need - x.have), 0),
-      toFindItems: needed.length,
-      stash: user.stash.length,
-      stashValue,
-    },
-    needed, owned, verdicts: verdictList, quests, completedQuests: user.questsDone.size,
-    raids, raidSummary: { profit, avgProfit: withProfit.length ? Math.round(profit / withProfit.length) : 0, perMap },
+    setup: "ok", fetchedAt: now, counters,
+    needed, owned, quests, completedQuests: user.questsDone.size,
+    raids, raidSummary: raidSummary(all, user.roundsTotal),
     stations, popups: [],
+    research: researchRows(pub, user), projects: projectRows(live, user), stash,
   };
   if (profile) state.profile = profile;
   if (user.syncedAt !== undefined) state.syncedAt = user.syncedAt;
@@ -203,6 +216,9 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   let pub: PublicData | undefined;
   let pubAt = 0;
   let state: FlareState = emptyState("keys-missing");
+  /** Every raid read so far (rounds.json), newest first; `cursor`: the offset of the next older page to read. */
+  let history: RaidRow[] = [];
+  let cursor = 0;
   /** The last state fetched with setup ok in this run: popups compare with it, and only with it. */
   let lastOk: FlareState | undefined;
   /** When we last tried a full refresh (ok or not). */
@@ -240,7 +256,13 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     const p = text === undefined ? { setup: "keys-missing" as const } : parseKeys(text);
     keys = p.keys;
     setup = { setup: p.setup, ...(p.detail ? { detail: p.detail } : {}) };
-    if (before?.appKey !== keys?.appKey || before?.userKey !== keys?.userKey) lastOk = undefined; // another account
+    if (before?.appKey !== keys?.appKey || before?.userKey !== keys?.userKey) lastOk = undefined;
+    if (before && keys && before.userKey !== keys.userKey) {
+      // another account: its raid history is not ours
+      history = [];
+      cursor = 0;
+      fs.rmSync(file("rounds.json"), { force: true });
+    }
     if (p.setup !== "ok") ctx.log.info(`keys.json: ${p.setup}${p.detail ? ` (${p.detail.en})` : ""}`);
     applySetup(setup.setup, setup.detail);
     return true;
@@ -305,6 +327,11 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
         }
       } catch (err) {
         if (err instanceof ApiError && err.kind === "scope-missing") {
+          // A key made before this scope existed: that page shows less, the rest works.
+          if (OPTIONAL_SCOPES.includes(scope)) {
+            warn(`${name}: the personal key lacks ${scope}`);
+            continue;
+          }
           missing.push(...(err.scopes.length ? err.scopes : [scope]));
           raw[name] = null;
           continue;
@@ -333,7 +360,14 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
       delete state.error;
       return;
     }
-    const next = buildState(pub!, raw, now(), warn);
+    history = mergeRounds(history, toRounds(raw.rounds, pub!));
+    await backfill(roundsTotalOf(raw.rounds));
+    try {
+      writeJson(file("rounds.json"), { rounds: history, cursor });
+    } catch (err) {
+      warn(`rounds.json not saved: ${errText(err)}`);
+    }
+    const next = buildState(pub!, raw, now(), warn, history);
     next.popups = popupsBetween(lastOk, next);
     lastOk = next;
     state = next;
@@ -341,6 +375,30 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
       writeJson(file("state.json"), { ...next, popups: [] });
     } catch (err) {
       warn(`state.json not saved: ${errText(err)}`);
+    }
+  }
+
+  /**
+   * Reads older raids, a few pages per refresh while our budget keeps room for the next refresh, until the history
+   * holds as many as ArcTracker (`total`). The cursor walks the pages from the newest; past the end with raids still
+   * missing (a gap after a long time away), it starts over.
+   */
+  async function backfill(total: number | undefined) {
+    if (total === undefined || !pub) return;
+    for (let i = 0; i < HISTORY_PAGES_PER_REFRESH && history.length < total; i++) {
+      if (api.retryAt() || api.budgetFreeAt(HOURLY_BUDGET, FULL_REFRESH + 1)) return;
+      if (cursor >= total) cursor = 0;
+      if (cursor === 0) cursor = Math.max(0, MAX_RAIDS - 10); // the newest come with every refresh
+      try {
+        const r = await api.getUser(`/api/v2/user/rounds?limit=${HISTORY_PAGE}&offset=${cursor}`);
+        const page = toRounds(r?.data ?? null, pub);
+        if (!page.length) { cursor = total; continue; }
+        history = mergeRounds(history, page);
+      } catch (err) {
+        warn(`older raids: ${errText(err)}`);
+        return;
+      }
+      cursor += HISTORY_PAGE - 10; // a little overlap: new raids push the older ones along
     }
   }
 
@@ -448,7 +506,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.1.0" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.2.0" },
 
     start(context) {
       ctx = context;
@@ -458,6 +516,12 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
       if (cached) {
         pub = cached.pub;
         pubAt = cached.fetchedAt;
+      }
+      const rounds = safeJson(readText(file("rounds.json")));
+      if (rounds && typeof rounds === "object" && Array.isArray((rounds as { rounds?: unknown }).rounds)) {
+        history = ((rounds as { rounds: RaidRow[] }).rounds).filter((r) => r && typeof r.id === "string" && typeof r.at === "number" && Array.isArray(r.loot));
+        const c = (rounds as { cursor?: unknown }).cursor;
+        cursor = typeof c === "number" && c >= 0 ? c : 0;
       }
       const saved = safeJson(readText(file("state.json")));
       if (isSavedState(saved)) state = { ...emptyState("ok"), ...saved, popups: [] };
@@ -564,7 +628,7 @@ function safeJson(text: string | undefined): unknown {
 function isSavedState(v: unknown): v is FlareState {
   if (!v || typeof v !== "object") return false;
   const s = v as Record<string, unknown>;
-  return ["needed", "owned", "verdicts", "quests", "raids", "stations"].every((k) => Array.isArray(s[k])) && typeof s.fetchedAt === "number";
+  return ["needed", "owned", "quests", "raids", "stations"].every((k) => Array.isArray(s[k])) && typeof s.fetchedAt === "number";
 }
 
 /** The stash's `meta` or `data.pagination` says there is a second page (several spellings tried), or the first one is full. */

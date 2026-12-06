@@ -193,6 +193,9 @@ const MAPS: Record<string, Text> = {
   "buried-city": { en: "Buried City", fr: "Ville enfouie" },
   "blue-gate": { en: "Blue Gate", fr: "Portail bleu" },
   "stella-montis": { en: "Stella Montis", fr: "Stella Montis" },
+  "pendola-pass": { en: "Pendola Pass", fr: "Col de Pendola" },
+  "riven-tides": { en: "Riven Tides", fr: "Riven Tides" },
+  unknown: { en: "Unknown map", fr: "Carte inconnue" },
 };
 const MAP_ALIASES: Record<string, string> = {
   dam: "dam-battleground",

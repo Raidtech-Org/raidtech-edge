@@ -10,20 +10,24 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { Home } from "./pages/Home.tsx";
 import { Needed } from "./pages/Needed.tsx";
 import { Quests } from "./pages/Quests.tsx";
+import { Projects } from "./pages/Projects.tsx";
 import { Raids } from "./pages/Raids.tsx";
-import { SellRecycle } from "./pages/SellRecycle.tsx";
+import { Research } from "./pages/Research.tsx";
+import { Stash } from "./pages/Stash.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { clock, fetchedLabel, flareProblem, flareRequest, loadFlare, retryFlare, syncedLabel, useFlare } from "./store.ts";
 import type { FlareState } from "./types.ts";
 import "./flaresync.css";
 
-export type FlarePage = "home" | "needed" | "sell" | "quests" | "raids";
+export type FlarePage = "home" | "needed" | "quests" | "projects" | "research" | "stash" | "raids";
 
 const PAGES: { id: FlarePage; label: () => string }[] = [
   { id: "home", label: () => tr("Home", "Accueil") },
   { id: "needed", label: () => tr("Needed items", "Objets requis") },
-  { id: "sell", label: () => tr("Sell or recycle", "Vendre ou recycler") },
   { id: "quests", label: () => tr("Quests", "Quêtes") },
+  { id: "projects", label: () => tr("Projects", "Projets") },
+  { id: "research", label: () => tr("Research", "Recherche") },
+  { id: "stash", label: () => tr("Stash", "Réserve") },
   { id: "raids", label: () => tr("Raids", "Raids") },
 ];
 
@@ -69,10 +73,14 @@ function PageBody({ page, s, go }: { page: FlarePage; s: FlareState; go(p: Flare
       return <Home s={s} go={go} />;
     case "needed":
       return <Needed s={s} />;
-    case "sell":
-      return <SellRecycle s={s} />;
     case "quests":
       return <Quests s={s} />;
+    case "projects":
+      return <Projects s={s} />;
+    case "research":
+      return <Research s={s} />;
+    case "stash":
+      return <Stash s={s} />;
     case "raids":
       return <Raids s={s} />;
   }
@@ -182,24 +190,30 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
       onPress: refresh,
     },
   ];
-  const right = <Freshness s={s} />;
+  // The account's name (and level, when ArcTracker knows it) beside the freshness: the menu keeps the height.
+  const right = (
+    <span class="fs-right">
+      {s.profile?.name && (
+        <span class="fs-who">
+          <strong>{s.profile.name}</strong>
+          {!!s.profile.level && <span class="ar-tag">{tr(`Level ${s.profile.level}`, `Niveau ${s.profile.level}`)}</span>}
+        </span>
+      )}
+      <Freshness s={s} />
+    </span>
+  );
 
   // A count beside a page's name when it has something waiting.
   const badge: Partial<Record<FlarePage, number>> = {
     needed: s.counters?.toFindItems ?? s.needed.length,
     quests: s.counters?.ready ?? s.quests.filter((q) => q.ready).length,
+    research: s.research?.filter((r) => r.state === "available" && r.kind === "perk").length,
   };
 
   return (
     <Frame hints={hints} right={right}>
       <div class={`fs fs-app${blocked ? " fs-blocked" : ""}`}>
         <aside class="fs-side">
-          {s.profile && (
-            <div class="fs-profile">
-              <strong>{s.profile.name}</strong>
-              <span class="ar-tag">{tr(`Level ${s.profile.level}`, `Niveau ${s.profile.level}`)}</span>
-            </div>
-          )}
           <nav class="ar-dests fs-nav" role="tablist">
             {PAGES.map((p) => (
               <button key={p.id} role="tab" aria-selected={p.id === page} class={`ar-dest${p.id === page ? " on" : ""}`} onClick={() => go(p.id)}>

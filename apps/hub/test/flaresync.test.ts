@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.ts";
-import { itemRef, neededItems, popupsBetween, rarityRank, sortNeeded, verdicts } from "../../../modules/flaresync/compute.ts";
-import createFlareSyncModule from "../../../modules/flaresync/hub.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, raidSummary, rarityRank, researchRows, sortNeeded, stashState } from "../../../modules/flaresync/compute.ts";
+import createFlareSyncModule, { mergeRounds } from "../../../modules/flaresync/hub.ts";
 import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
 import { createPopupQueue } from "../../../modules/flaresync/popupQueue.ts";
-import type { FlarePopup, FlareState, NeededItem, NeedReason, PublicData, PubItem, UserData } from "../../../modules/flaresync/types.ts";
+import type { FlarePopup, FlareState, NeededItem, NeedReason, PublicData, PubItem, RaidRow, UserData } from "../../../modules/flaresync/types.ts";
 import type { ModuleContext } from "../src/module.ts";
 import { silentLogger } from "../src/log.ts";
 
@@ -97,85 +97,112 @@ test("neededItems: project phases not done, unknown id keeps fallback name", () 
   assert.equal(m.reasons[0]!.kind, "project");
 });
 
-test("verdicts: sell when value beats materials", () => {
+test("neededItems: a weapon perk the Research Station can research adds its cost; one waiting for its task does not", () => {
   const p = pub();
-  const u = user({ stash: [{ itemId: "gem", qty: 2 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "gem")!;
-  assert.equal(v.kind, "sell");
-  assert.equal(v.materials, 2750);
-  assert.equal(v.sell, 5500);
-  assert.equal(v.stackValue, 11000);
+  p.items.set("perk_a", { ...item("perk_a", 0), type: "Research", research: { level: 1, points: 300, cost: [{ itemId: "gem", qty: 2 }], quest: "q2" } });
+  p.items.set("perk_b", { ...item("perk_b", 0), type: "Research", research: { level: 2, points: 600, cost: [{ itemId: "shard", qty: 5 }], quest: "q1" } });
+  p.items.set("perk_c", { ...item("perk_c", 0), type: "Research", research: { level: 1, points: 300, cost: [{ itemId: "scrap", qty: 1 }], quest: "q2" } });
+  const { needed } = neededItems(p, user({ overflow: [{ itemId: "perk_c", qty: 1 }] })); // perk_c researched
+  const gem = needed.find((n) => n.id === "gem")!;
+  assert.deepEqual(gem.reasons.map((r) => [r.kind, r.label.en, r.step]), [["research", "PERK_A", 1]]);
+  assert.ok(!needed.some((n) => n.id === "shard")); // q1 (its task) not done
+  assert.ok(!needed.some((n) => n.id === "scrap"));
 });
 
-test("verdicts: recycle when materials beat value", () => {
+test("neededItems: where to find: the ARC named after its parts, kinds of places, traders", () => {
   const p = pub();
-  const u = user({ stash: [{ itemId: "scrap", qty: 1 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "scrap")!;
-  assert.equal(v.kind, "recycle");
-  assert.equal(v.materials, 400);
+  p.items.set("queen_reactor", { ...item("queen_reactor", 0), name: { en: "Queen Reactor", fr: "Réacteur de Reine" }, dropEnemy: "Peppermint", foundIn: "ARC" });
+  p.items.set("rocketeer_driver", { ...item("rocketeer_driver", 0), name: { en: "Rocketeer Driver", fr: "Pilote d'Artificier" }, dropEnemy: "Rocketeer" });
+  p.items.set("damaged_rocketeer_driver", { ...item("damaged_rocketeer_driver", 0), name: { en: "Damaged Rocketeer Driver", fr: "Pilote d'Artificier endommagé" }, dropEnemy: "Rocketeer" });
+  p.items.get("fabric")!.foundIn = "Residential, Commercial";
+  p.items.get("fabric")!.vendors = [{ trader: "Celeste", cost: [{ itemId: "coins", qty: 300 }] }];
+  p.quests[0]!.requiredItemIds.push({ itemId: "queen_reactor", qty: 1 }, { itemId: "damaged_rocketeer_driver", qty: 1 });
+  const { needed } = neededItems(p, user());
+  assert.deepEqual(needed.find((n) => n.id === "queen_reactor")!.where, { enemy: { en: "Queen", fr: "Reine" } }); // "ARC" said by the enemy
+  assert.deepEqual(needed.find((n) => n.id === "damaged_rocketeer_driver")!.where!.enemy, { en: "Rocketeer", fr: "Artificier" });
+  const fabric = needed.find((n) => n.id === "fabric")!.where!;
+  assert.deepEqual(fabric.zones, ["Residential", "Commercial"]);
+  assert.equal(fabric.vendors![0]!.trader, "Celeste");
+  assert.deepEqual(fabric.vendors![0]!.cost.map((c) => [c.id, c.qty]), [["coins", 300]]);
+  assert.equal(needed.find((n) => n.id === "bolt")!.where, undefined);
 });
 
-test("verdicts: a recycle stack is worth what recycling yields, a sell or keep stack its sell price", () => {
+test("researchRows: perks by stash and task, blueprints by learned (unknown without the scope), designs unknown", () => {
   const p = pub();
-  const u = user({ stash: [{ itemId: "scrap", qty: 3 }, { itemId: "gem", qty: 2 }, { itemId: "fabric", qty: 4 }], loadout: [] });
-  const out = verdicts(p, u, neededItems(p, u));
-  const scrap = out.find((x) => x.id === "scrap")!;
-  assert.equal(scrap.kind, "recycle");
-  assert.equal(scrap.stackValue, 3 * 400); // 3 × materials, not 3 × 100
-  assert.equal(out.find((x) => x.id === "gem")!.stackValue, 2 * 5500);
-  assert.equal(out.find((x) => x.id === "fabric")!.stackValue, 4 * 50); // keep: its sell price
+  p.quests.push({ id: "task1", name: { en: "Burst Cycles" }, trader: "Research Station", xp: 0, objectives: [{ en: "Deal 500 damage" }], requiredItemIds: [], rewards: [], research: true });
+  p.items.set("perk_done", { ...item("perk_done", 0), type: "Research", research: { level: 1, points: 300, cost: [{ itemId: "gem", qty: 2 }], quest: "q2" } });
+  p.items.set("perk_task", { ...item("perk_task", 0), type: "Research", research: { level: 2, points: 600, cost: [], quest: "task1" } });
+  p.items.set("anvil_blueprint", { ...item("anvil_blueprint", 0), type: "Blueprint", research: { level: 3, points: 900, cost: [{ itemId: "fabric", qty: 4 }] } });
+  p.items.set("lamp_design", { ...item("lamp_design", 0), type: "Design", research: { level: 1, points: 100, cost: [] } });
+  const u = user({ overflow: [{ itemId: "perk_done", qty: 1 }], stash: [{ itemId: "gem", qty: 1 }] });
+  const rows = researchRows(p, u);
+  const by = new Map(rows.map((r) => [r.id, r]));
+  assert.deepEqual(rows.map((r) => r.id), ["perk_task", "lamp_design", "anvil_blueprint", "perk_done"]); // by state, then level
+  assert.equal(by.get("perk_done")!.state, "done");
+  assert.equal(by.get("perk_done")!.cost[0]!.have, 1);
+  assert.equal(by.get("perk_task")!.state, "task");
+  assert.deepEqual(by.get("perk_task")!.task, { en: "Burst Cycles" });
+  assert.deepEqual(by.get("perk_task")!.taskGoal, { en: "Deal 500 damage" });
+  assert.equal(by.get("anvil_blueprint")!.kind, "blueprint");
+  assert.equal(by.get("anvil_blueprint")!.state, "unknown");
+  assert.equal(by.get("lamp_design")!.kind, "design");
+  assert.equal(researchRows(p, { ...u, blueprintsLearned: new Set(["anvil_blueprint"]) }).find((r) => r.id === "anvil_blueprint")!.state, "done");
+  assert.equal(researchRows(p, { ...u, blueprintsLearned: new Set() }).find((r) => r.id === "anvil_blueprint")!.state, "available");
 });
 
-test("verdicts: a tie between value and materials is sell", () => {
+test("projectRows: done phases full, the current one with what is handed in, rewards", () => {
   const p = pub();
-  p.items.set("tie", item("tie", 400, { plate: 1 }));
-  const u = user({ stash: [{ itemId: "tie", qty: 1 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "tie")!;
-  assert.equal(v.materials, 400);
-  assert.equal(v.kind, "sell");
+  p.projects = [{ id: "pr", name: { en: "Expedition" }, phases: [
+    { phase: 1, name: { en: "Hull" }, requirements: [{ itemId: "bolt", qty: 5 }] },
+    { phase: 2, requirements: [{ itemId: "fabric", qty: 40 }], rewards: [{ itemId: "gem", qty: 1 }] },
+  ] }];
+  const u = user({ projectPhasesDone: new Map([["pr", 1]]), projectSubmitted: new Map([["pr", { phase: 2, items: new Map([["fabric", 10]]) }]]) });
+  const [pr] = projectRows(p, u);
+  assert.deepEqual(pr!.phases.map((ph) => [ph.phase, ph.done, ph.name?.en]), [[1, true, "Hull"], [2, false, undefined]]);
+  assert.deepEqual(pr!.phases[0]!.items.map((i) => [i.id, i.need, i.given]), [["bolt", 5, 5]]);
+  assert.deepEqual(pr!.phases[1]!.items.map((i) => [i.id, i.need, i.given, i.have]), [["fabric", 40, 10, 15]]);
+  assert.deepEqual(pr!.phases[1]!.rewards.map((r) => [r.id, r.qty]), [["gem", 1]]);
 });
 
-test("verdicts: a recycle material missing from the items is valued 0", () => {
+test("stashState: ArcTracker's figures and categories, items by value, the loadout by slot", () => {
   const p = pub();
-  p.items.set("odd", item("odd", 10, { plate: 1, unknown_mat: 50 }));
-  const u = user({ stash: [{ itemId: "odd", qty: 1 }], loadout: [] });
-  const v = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "odd")!;
-  assert.equal(v.materials, 400);
-  assert.equal(v.kind, "recycle");
+  const u = user({
+    stash: [{ itemId: "gem", qty: 1 }, { itemId: "fabric", qty: 3 }], overflow: [{ itemId: "gem", qty: 1 }],
+    stashInfo: { value: 12345, used: 2, max: 280, categories: [{ key: "misc", stacks: 2, value: 12345 }], catOf: { gem: "craftingMaterials" } },
+    loadoutSlots: [{ slot: "weapons", items: [{ itemId: "plate", qty: 1 }] }],
+  });
+  const s = stashState(p, u);
+  assert.equal(s.value, 12345);
+  assert.equal(s.max, 280);
+  assert.deepEqual(s.items.map((i) => [i.id, i.qty, i.cat, i.value]), [["gem", 2, "craftingMaterials", 11000], ["fabric", 3, "misc", 150]]);
+  assert.deepEqual(s.loadout.map((l) => [l.slot, l.items[0]!.id]), [["weapons", "plate"]]);
 });
 
-test("verdicts: still-needed item is keep, sorted by stack value, unknown ids absent", () => {
-  const p = pub();
-  const u = user({ stash: [{ itemId: "fabric", qty: 12 }, { itemId: "gem", qty: 1 }, { itemId: "nope", qty: 9 }], loadout: [] });
-  const out = verdicts(p, u, neededItems(p, u));
-  assert.equal(out.find((x) => x.id === "fabric")!.kind, "keep");
-  assert.ok(!out.some((x) => x.id === "nope"));
-  assert.deepEqual(out.map((x) => x.id), ["gem", "fabric"]);
+test("raidSummary: totals over every raid, averages over the raids that tell, the last raids for the chart", () => {
+  const r = (id: string, at: number, profit?: number, value?: number): RaidRow =>
+    ({ id, map: at % 2 ? "dam" : "spaceport", at, outcome: "extracted", loot: [], ...(profit !== undefined ? { profit } : {}), ...(value !== undefined ? { value } : {}), xp: at });
+  const s = raidSummary([r("a", 1, 100, 1000), r("b", 2, -50), r("c", 3, undefined, 3000)], 1640, 2);
+  assert.equal(s.count, 3);
+  assert.equal(s.total, 1640);
+  assert.equal(s.profit, 50);
+  assert.equal(s.avgProfit, 25);
+  assert.equal(s.value, 4000);
+  assert.equal(s.avgValue, 2000);
+  assert.deepEqual(s.perMap, { dam: 2, spaceport: 1 });
+  assert.deepEqual(s.series, { profit: [-50, 0], value: [0, 3000], xp: [2, 3] });
 });
 
-test("verdicts: an item the stash exactly covers is still kept (have == need)", () => {
-  const p = pub();
-  const u = user({ stash: [{ itemId: "fabric", qty: 30 }, { itemId: "plate", qty: 2 }], loadout: [] });
-  const needs = neededItems(p, u);
-  assert.ok(needs.owned.some((n) => n.id === "fabric")); // fully owned, no longer "needed"
-  const out = verdicts(p, u, needs);
-  const fabric = out.find((x) => x.id === "fabric")!;
-  assert.equal(fabric.kind, "keep");
-  assert.equal(fabric.spare, undefined);
-  // plate: Workbench 3 asks for 2, the stash has 2 → keep (its materials-vs-value would say sell).
-  assert.equal(out.find((x) => x.id === "plate")!.kind, "keep");
+test("mergeRounds: one row per id, newest first, loot kept on the newest 50 only", () => {
+  const raid = (i: number): RaidRow => ({ id: `r${i}`, map: "dam", at: i, outcome: "died", loot: [{ id: "gem", name: { en: "gem" }, qty: 1 }] });
+  const old = Array.from({ length: 60 }, (_, i) => raid(i));
+  const merged = mergeRounds(old.slice(0, 40), [...old.slice(30), { ...raid(5), outcome: "extracted" }]);
+  assert.equal(merged.length, 60);
+  assert.equal(merged[0]!.id, "r59");
+  assert.equal(merged.find((x) => x.id === "r5")!.outcome, "extracted");
+  assert.equal(merged.filter((x) => x.loot.length).length, 50);
 });
 
-test("verdicts: have > need → keep, with the surplus told as spare", () => {
-  const p = pub();
-  const u = user({ stash: [{ itemId: "fabric", qty: 34 }], loadout: [{ itemId: "fabric", qty: 2 }] });
-  const fabric = verdicts(p, u, neededItems(p, u)).find((x) => x.id === "fabric")!;
-  assert.equal(fabric.kind, "keep");
-  assert.equal(fabric.qty, 36);
-  assert.equal(fabric.spare, 6); // q1 needs 30
-});
-
-test("neededItems: step = how far the need is (next level 1, later levels 2+, locked quest 2)", () => {
+test("neededItems: step = how far the need is (next level 1, later levels 2+); a locked quest asks nothing yet", () => {
   const p = pub();
   p.quests.push({ id: "q3", name: { en: "Later" }, trader: "T", xp: 0, objectives: [], requiredItemIds: [{ itemId: "plate", qty: 1 }], rewards: [], previous: ["q1"] });
   p.projects = [{ id: "pr", name: { en: "Expedition" }, phases: [{ phase: 1, requirements: [] }, { phase: 2, requirements: [{ itemId: "gem", qty: 1 }] }, { phase: 3, requirements: [{ itemId: "gem", qty: 2 }] }] }];
@@ -183,8 +210,8 @@ test("neededItems: step = how far the need is (next level 1, later levels 2+, lo
   const bolt = needed.find((n) => n.id === "bolt")!; // station at 1: level 2 is next, level 3 after
   assert.deepEqual(bolt.reasons.map((r) => [r.label.en, r.step]), [["Workbench 2", 1], ["Workbench 3", 2]]);
   assert.equal(needed.find((n) => n.id === "fabric")!.reasons[0]!.step, 1); // q1 open
-  // plate: Workbench 3 (step 2, workshop) and q3 locked behind q1 (step 2, quest): quest first at the same step
-  assert.deepEqual(needed.find((n) => n.id === "plate")!.reasons.map((r) => [r.kind, r.step]), [["quest", 2], ["workshop", 2]]);
+  // plate: Workbench 3 (step 2); q3, locked behind q1, not counted
+  assert.deepEqual(needed.find((n) => n.id === "plate")!.reasons.map((r) => [r.kind, r.step]), [["workshop", 2]]);
   assert.deepEqual(needed.find((n) => n.id === "gem")!.reasons.map((r) => r.step), [1, 2]);
 });
 
@@ -219,7 +246,7 @@ test("sortNeeded most, name, rarity (unknown rarity last)", () => {
 
 function state(over: Partial<FlareState> = {}): FlareState {
   return {
-    setup: "ok", needed: [], owned: [], verdicts: [], completedQuests: 0, raids: [], popups: [],
+    setup: "ok", needed: [], owned: [], completedQuests: 0, raids: [], popups: [],
     quests: [{ id: "q1", name: { en: "Cloth" }, trader: "Shani", done: 0, total: 2, xp: 0, ready: false, steps: [], rewards: [] }],
     stations: [{ id: "st1", name: { en: "Workbench" }, level: 2, max: 3 }],
     ...over,
@@ -365,13 +392,13 @@ const REAL_USER = {
   profile: { userId: "u-000", username: "Tester", playerLevel: 3, memberSince: "2026-01-01T00:00:00.000Z", isSubscribed: false },
   stash: {
     items: [
-      { itemId: "fabric", name: "Fabric", quantity: 4, slotIndex: 0, category: "material", durabilityPercent: null, attachments: [] },
-      { itemId: "gem", name: "Gem", quantity: 1, slotIndex: 1, category: "valuable", durabilityPercent: null, attachments: [] },
+      { itemId: "fabric", name: "Fabric", quantity: 4, slotIndex: 0, category: 8, durabilityPercent: null, attachments: [] },
+      { itemId: "gem", name: "Gem", quantity: 1, slotIndex: 1, category: 9, durabilityPercent: null, attachments: [] },
     ],
     currencies: { credits: null, cred: null, raiderTokens: null, xp: null },
     slots: { used: 2, max: 10 },
     pagination: { page: 1, perPage: 500, total: 2, totalPages: 1 },
-    syncedAt: SYNCED, value: 5700, categories: ["material", "valuable"],
+    syncedAt: SYNCED, value: 5700, categories: [{ category: 8, key: "craftingMaterials", stacks: 1, value: 200 }, { category: 9, key: "misc", stacks: 1, value: 5500 }],
     overflow: [{ itemId: "fabric", name: "Fabric", quantity: 6 }],
     source: "app",
   },
@@ -420,6 +447,7 @@ const REAL_USER = {
     ],
     pagination: { total: 2, limit: 50, offset: 0 },
   },
+  blueprints: { blueprints: [{ id: "gem_blueprint", name: "Gem", learned: true }, { id: "bolt_blueprint", name: "Bolt", learned: false }], summary: {} },
 };
 
 test("toUserData: the real user shapes (synthetic values)", () => {
@@ -456,6 +484,13 @@ test("toUserData: the real user shapes (synthetic values)", () => {
   assert.equal(r1.profit, 8000);
   assert.equal(r1.value, 9000);
   assert.deepEqual(r1.loot, []);
+  assert.equal(r2.xp, 120); // ArcTracker's score
+  assert.equal(u.roundsTotal, 2);
+  assert.deepEqual(u.stashInfo, { value: 5700, used: 2, max: 10, categories: [{ key: "craftingMaterials", stacks: 1, value: 200 }, { key: "misc", stacks: 1, value: 5500 }], catOf: { fabric: "craftingMaterials", gem: "misc" } });
+  assert.deepEqual(u.loadoutSlots, [{ slot: "equipment", items: [{ itemId: "shard", qty: 1 }] }, { slot: "weapons", items: [{ itemId: "gem", qty: 1 }] }, { slot: "backpack", items: [{ itemId: "fabric", qty: 1 }] }]);
+  assert.deepEqual([...u.blueprintsLearned!], ["gem_blueprint"]);
+  // ArcTracker's level 1 means it does not know the level: none shown.
+  assert.deepEqual(toUserData({ profile: { username: "Tester", playerLevel: 1 } }, p).profile, { name: "Tester" });
 
   // What it means for the pages: q_a's 1 old book and 5 fabric are no longer needed; the project's phase 1 asks
   // for 1 more fabric (3 - 2 handed in); 4 + 6 overflow + 1 loadout fabric owned.
@@ -608,13 +643,55 @@ function setupHub(opts: { keys?: string | null; files?: Record<string, string>; 
 const userCalls = (arc: Fake) => arc.calls.filter((c) => c.path.startsWith("/api/v2/user/"));
 const st = async (h: ReturnType<typeof setupHub>) => (await h.mod.handle("state", null)) as FlareState;
 
-test("hub: a full refresh builds the state with at most 8 user requests", async () => {
+test("hub: the whole raid history, a few older pages per refresh, kept in rounds.json", async () => {
+  const arc = fakeArc();
+  const TOTAL = 450;
+  arc.routes.set("/api/v2/user/rounds", (u) => {
+    const limit = Number(u.searchParams.get("limit"));
+    const offset = Number(u.searchParams.get("offset") ?? 0);
+    const rounds = [];
+    for (let i = offset; i < Math.min(TOTAL, offset + limit); i++)
+      rounds.push({ id: `r${i}`, map: i % 2 ? "dam-battleground" : "the-spaceport", roundEndedAt: new Date(T0 - (i + 1) * 60_000).toISOString(), outcome: "extracted", netValue: 10, valueExtracted: 100, score: 5 });
+    return env({ rounds, pagination: { total: TOTAL, limit, offset } });
+  });
+  const h = setupHub({ arc });
+  await h.start();
+  const s = await st(h);
+  const offsets = userCalls(arc).filter((c) => c.path.endsWith("/rounds")).length;
+  assert.equal(offsets, 1 + 3); // the newest 50, then 3 pages of 200
+  assert.equal(s.raids.length, 50);
+  assert.equal(s.raidSummary!.count, TOTAL);
+  assert.equal(s.raidSummary!.total, TOTAL);
+  assert.equal(s.raidSummary!.profit, TOTAL * 10);
+  assert.equal(s.raidSummary!.value, TOTAL * 100);
+  assert.deepEqual(s.raidSummary!.perMap, { "the-spaceport": 225, "dam-battleground": 225 });
+  const saved = JSON.parse(fs.readFileSync(path.join(h.dir, "rounds.json"), "utf8"));
+  assert.equal(saved.rounds.length, TOTAL);
+  // A new run starts from rounds.json: nothing older is asked again.
+  const h2 = setupHub({ arc, files: { "rounds.json": JSON.stringify(saved) } });
+  const before = userCalls(arc).length;
+  await h2.start();
+  assert.equal(userCalls(arc).slice(before).filter((c) => c.path.endsWith("/rounds")).length, 1);
+  assert.equal((await st(h2)).raidSummary!.count, TOTAL);
+});
+
+test("hub: a key without blueprints:read still works (the Research page tells less)", async () => {
+  const arc = fakeArc();
+  arc.routes.set("/api/v2/user/blueprints", () => errBody(403, "INSUFFICIENT_SCOPE", "This key needs the blueprints:read scope"));
+  const h = setupHub({ arc });
+  await h.start();
+  const s = await st(h);
+  assert.equal(s.setup, "ok");
+  assert.equal(s.missingScopes, undefined);
+});
+
+test("hub: a full refresh builds the state with at most 9 user requests", async () => {
   const h = setupHub();
   await h.start();
   const s = await st(h);
   assert.equal(s.setup, "ok");
   assert.equal(s.error, undefined);
-  assert.ok(userCalls(h.arc).length <= 8 && userCalls(h.arc).length >= 7, `user requests: ${userCalls(h.arc).length}`);
+  assert.ok(userCalls(h.arc).length <= 9 && userCalls(h.arc).length >= 8, `user requests: ${userCalls(h.arc).length}`);
   for (const c of userCalls(h.arc)) {
     assert.equal(c.headers.get("x-app-key"), "arc_k1_app");
     assert.equal(c.headers.get("authorization"), "Bearer arc_u1_user");
@@ -755,13 +832,13 @@ test("hub: ArcTracker unreachable at start → the saved state with an error", a
   await h2.mod.stop?.();
 });
 
-test("hub: unknown item id in the stash is kept out of verdicts, no crash", async () => {
+test("hub: unknown item id in the stash is listed by its id, valued 0, no crash", async () => {
   const arc = fakeArc();
   arc.routes.set("/api/v2/user/stash", () => env({ items: [{ itemId: "who_knows", quantity: 4 }, { itemId: "gem", quantity: 1 }] }));
   const h = setupHub({ arc });
   await h.start();
   const s = await st(h);
-  assert.deepEqual(s.verdicts.map((v) => v.id), ["gem"]);
+  assert.deepEqual(s.stash!.items.map((v) => [v.id, v.name.en, v.value]), [["gem", "Gem", 5500], ["who_knows", "who_knows", 0]]);
   assert.equal(s.counters!.stash, 2);
   await h.mod.stop?.();
 });
@@ -819,7 +896,8 @@ test("hub: real user shapes → syncedAt, raids by roundEndedAt, a new round fou
   assert.equal(s.raidSummary!.profit, 5000);
   assert.deepEqual(s.raidSummary!.perMap, { "the-spaceport": 1, "pendola-pass": 1 });
   assert.equal(s.counters!.stash, 2, "the overflow is not a stash slot");
-  assert.equal(s.counters!.stashValue, (4 + 6) * 50 + 5500, "the overflow is in the stash's value");
+  assert.equal(s.counters!.stashValue, 5700, "ArcTracker's own stash value, as its overlay shows");
+  assert.equal(s.counters!.stashMax, 10);
   // After a match: the rounds alone until a new one shows, by the round's `id`.
   await h.mod.handle("match-ended", null);
   const retries = h.timers.filter((t) => !t.cleared && t.ms <= 5 * 60_000);

@@ -58,6 +58,17 @@ function reqs(v: unknown): Requirement[] {
   return out;
 }
 
+/** { itemId: qty } (research costs, trader prices) → requirements. */
+function dictReqs(v: unknown): Requirement[] {
+  if (!isObj(v)) return reqs(v);
+  const out: Requirement[] = [];
+  for (const [itemId, q] of Object.entries(v)) {
+    const qty = num(q);
+    if (qty !== undefined && qty > 0) out.push({ itemId, qty });
+  }
+  return out;
+}
+
 export const IMAGE_HOST = "cdn.arctracker.io";
 /** The picture URL if it is on ArcTracker's CDN over https, else nothing (we never fetch anything else). */
 export function imageUrl(v: unknown): string | undefined {
@@ -106,6 +117,30 @@ export function toPublicData(raw: PublicRaw): PublicData {
     }
     const image = imageUrl(pick(v, ["imageFilename", "image", "imageUrl"]));
     if (image) it.image = image;
+    const type = str(v.type, 40);
+    if (type) it.type = type;
+    // Research Station entry: { station, level, points, cost: { itemId: qty }, requires: [{ questId }] }.
+    const rs = values(v.research).find((r) => isObj(r) && (r.station === undefined || r.station === "research_station"));
+    if (isObj(rs)) {
+      const level = num(rs.level);
+      if (level !== undefined) {
+        const research: NonNullable<PubItem["research"]> = { level, points: Math.max(0, num(rs.points) ?? 0), cost: dictReqs(rs.cost) };
+        const quest = values(rs.requires).map((x) => (isObj(x) ? str(x.questId) : undefined)).find(Boolean);
+        if (quest) research.quest = quest;
+        it.research = research;
+      }
+    }
+    const foundIn = str(v.foundIn, 120);
+    if (foundIn) it.foundIn = foundIn;
+    const cls = isObj(v.mechanics) && isObj(v.mechanics.classification) ? v.mechanics.classification : undefined;
+    const enemy = cls && Array.isArray(cls.dropEnemy) ? str(cls.dropEnemy[0], 60) : undefined;
+    if (enemy) it.dropEnemy = enemy;
+    const vendors: NonNullable<PubItem["vendors"]> = [];
+    for (const s of values(v.vendors)) {
+      const trader = isObj(s) ? str(s.trader, 60) : undefined;
+      if (trader) vendors.push({ trader, cost: dictReqs((s as Obj).cost) });
+    }
+    if (vendors.length) it.vendors = vendors;
     items.set(id, it);
   }
 
@@ -125,6 +160,7 @@ export function toPublicData(raw: PublicRaw): PublicData {
       rewards: reqs(v.rewardItemIds ?? v.rewards),
     };
     if (map) q.map = map;
+    if (v.kind === "research" || /^research station$/i.test(q.trader)) q.research = true;
     const slug = str(v.slug);
     if (slug) q.slug = slug;
     if (Array.isArray(v.previousQuestIds)) q.previous = v.previousQuestIds.map((x) => str(x)).filter((x): x is string => !!x);
@@ -156,7 +192,13 @@ export function toPublicData(raw: PublicRaw): PublicData {
     for (const p of values(v.phases)) {
       if (!isObj(p)) continue;
       const phase = num(p.phase);
-      if (phase !== undefined && phase >= 1) phases.push({ phase, requirements: reqs(p.requirementItemIds ?? p.requirements) });
+      if (phase === undefined || phase < 1) continue;
+      const ph: PubProject["phases"][number] = { phase, requirements: reqs(p.requirementItemIds ?? p.requirements) };
+      const pname = text(p.name);
+      if (pname) ph.name = pname;
+      const rewards = reqs(p.rewards ?? p.rewardItemIds);
+      if (rewards.length) ph.rewards = rewards;
+      phases.push(ph);
     }
     const pr: PubProject = { id, name, phases: phases.sort((a, b) => a.phase - b.phase) };
     const s = time(v.startDate);
@@ -185,8 +227,8 @@ export function fromCache(c: unknown): { pub: PublicData; fetchedAt: number } | 
 // ---- user data ----
 
 /** Each user endpoint's `data` (null: 404, no data yet; undefined: not asked). */
-export interface UserRaw { profile?: unknown; stash?: unknown; loadout?: unknown; quests?: unknown; hideout?: unknown; projects?: unknown; rounds?: unknown }
-export interface Profile { name: string; level: number }
+export interface UserRaw { profile?: unknown; stash?: unknown; loadout?: unknown; quests?: unknown; hideout?: unknown; projects?: unknown; rounds?: unknown; blueprints?: unknown }
+export interface Profile { name: string; level?: number }
 
 /** Resolves an id the API gives (id, slug, other spelling) to ours; unknown ids stay as they are. */
 function resolver(ids: Iterable<[string, string | undefined]>) {
@@ -378,7 +420,7 @@ export function toRounds(v: unknown, pub: PublicData): RaidRow[] {
       // Profit: what the raid earned net of what was brought in; value: what was brought back out.
       ["profit", pick(e, ["netValue", "profit", "netProfit", "net_profit", "net"])],
       ["value", pick(e, ["valueExtracted", "value", "lootValue", "loot_value", "totalValue", "extractedValue"])],
-      ["xp", pick(e, ["xp", "xpGained", "xp_gained", "experience"])],
+      ["xp", pick(e, ["xp", "xpGained", "xp_gained", "experience", "score"])],
       ["kills", sumOf(pick(e, ["kills", "killCount", "kill_count"]))],
       ["arcKills", pick(e, ["arcKills", "arc_kills"])],
       ["playerKills", pick(e, ["playerKills", "player_kills"])],
@@ -402,13 +444,100 @@ export function toRounds(v: unknown, pub: PublicData): RaidRow[] {
   return out;
 }
 
+/** The data object of an endpoint's answer ({ data: {...} } or the object itself). */
+const dataOf = (v: unknown): Obj | undefined => (isObj(v) ? (isObj(v.data) ? v.data : v) : undefined);
+
+/** ArcTracker's stash figures: { value, slots: { used, max }, categories: [{ category: n, key, stacks, value }] }. */
+function stashInfoOf(v: unknown, itemOf: (s: string) => string): UserData["stashInfo"] {
+  const d = dataOf(v);
+  if (!d) return undefined;
+  const keyOf = new Map<number, string>();
+  const categories: NonNullable<UserData["stashInfo"]>["categories"] = [];
+  for (const c of values(d.categories)) {
+    if (!isObj(c)) continue;
+    const k = str(c.key, 40);
+    if (!k) continue;
+    const n = num(c.category);
+    if (n !== undefined) keyOf.set(n, k);
+    categories.push({ key: k, stacks: Math.max(0, num(c.stacks) ?? 0), value: Math.max(0, num(c.value) ?? 0) });
+  }
+  const catOf: Record<string, string> = {};
+  for (const e of values(d.items)) {
+    if (!isObj(e)) continue;
+    const id = str(pick(e, ITEM_ID_KEYS));
+    const c = num(e.category);
+    const k = c !== undefined ? keyOf.get(c) : str(e.category, 40);
+    if (id && k) catOf[itemOf(id)] = k;
+  }
+  const info: NonNullable<UserData["stashInfo"]> = { categories, catOf };
+  const value = num(d.value);
+  if (value !== undefined) info.value = value;
+  if (isObj(d.slots)) {
+    const used = num(d.slots.used);
+    const max = num(d.slots.max);
+    if (used !== undefined) info.used = used;
+    if (max !== undefined) info.max = max;
+  }
+  return value === undefined && !categories.length && info.used === undefined ? undefined : info;
+}
+
+const SLOT_KEYS: [NonNullable<UserData["loadoutSlots"]>[number]["slot"], string[]][] = [
+  ["equipment", ["augment", "shield"]],
+  ["weapons", ["weapon1", "weapon2"]],
+  ["backpack", ["backpack"]],
+  ["quick", ["quickItems", "quickUse"]],
+  ["safe", ["safePocket"]],
+];
+/** The loadout by slot ({ loadout: { augment, shield, weapon1, weapon2, backpack[], quickItems[], safePocket[] } }). */
+function loadoutSlotsOf(v: unknown, itemOf: (s: string) => string): UserData["loadoutSlots"] {
+  const d = dataOf(v);
+  const l = d && isObj(d.loadout) ? d.loadout : d;
+  if (!l) return undefined;
+  const out: NonNullable<UserData["loadoutSlots"]> = [];
+  for (const [slot, keys] of SLOT_KEYS) {
+    const items: { itemId: string; qty: number }[] = [];
+    for (const k of keys) {
+      const x = l[k];
+      for (const e of Array.isArray(x) ? x : [x]) {
+        if (!isObj(e)) continue;
+        const id = str(pick(e, ITEM_ID_KEYS)) ?? (isObj(e.item) ? str(pick(e.item, ["id", ...ITEM_ID_KEYS])) : undefined);
+        const qty = num(pick(e, QTY_KEYS)) ?? 1;
+        if (id && qty > 0) items.push({ itemId: itemOf(id), qty });
+      }
+    }
+    if (items.length) out.push({ slot, items });
+  }
+  return out.length ? out : undefined;
+}
+
+/** Learned blueprints ({ blueprints: [{ id, learned }] }); undefined when not read. */
+function blueprintsOf(v: unknown, itemOf: (s: string) => string): Set<string> | undefined {
+  const list = section(v, ["blueprints"]);
+  if (!Array.isArray(list)) return undefined;
+  const out = new Set<string>();
+  for (const b of list) {
+    if (!isObj(b) || b.learned !== true) continue;
+    const id = str(pick(b, ["id", "itemId", "targetItemId"]));
+    if (id) out.add(itemOf(id));
+  }
+  return out;
+}
+
+/** How many rounds ArcTracker holds (rounds' pagination total). */
+export function roundsTotalOf(v: unknown): number | undefined {
+  const d = dataOf(v);
+  const p = d && isObj(d.pagination) ? d.pagination : undefined;
+  return p ? num(p.total) : undefined;
+}
+
 function profileOf(v: unknown): Profile | undefined {
   if (!isObj(v)) return undefined;
   const p = isObj(v.user) ? v.user : isObj(v.profile) ? v.profile : v;
   const name = str(pick(p, ["username", "displayName", "display_name", "name", "embarkName", "embark_name"]), 60);
   const level = num(pick(p, ["level", "playerLevel", "player_level"]));
   if (!name && level === undefined) return undefined;
-  return { name: name ?? "", level: level ?? 0 };
+  // ArcTracker answers 1 for accounts whose level it does not know: no level rather than a wrong one.
+  return level !== undefined && level > 1 ? { name: name ?? "", level } : { name: name ?? "" };
 }
 
 export function toUserData(raw: UserRaw, pub: PublicData, warn: (msg: string) => void = () => {}): { user: UserData; profile?: Profile } {
@@ -442,7 +571,16 @@ export function toUserData(raw: UserRaw, pub: PublicData, warn: (msg: string) =>
   const profile = guard("profile", raw.profile, () => profileOf(raw.profile), (t) => t === undefined);
   const syncedAt = guard("syncedAt", undefined, () => syncedOf(raw), () => false);
 
+  const stashInfo = guard("stash info", undefined, () => stashInfoOf(raw.stash, itemOf), () => false);
+  const loadoutSlots = guard("loadout slots", undefined, () => loadoutSlotsOf(raw.loadout, itemOf), () => false);
+  const blueprintsLearned = raw.blueprints === undefined ? undefined : guard("blueprints", raw.blueprints, () => blueprintsOf(raw.blueprints, itemOf), (t) => t === undefined);
+  const roundsTotal = guard("rounds total", undefined, () => roundsTotalOf(raw.rounds), () => false);
+
   const user: UserData = { stash, loadout, questsDone: q.done, questProgress: q.progress, stations, projectPhasesDone, rounds };
+  if (stashInfo) user.stashInfo = stashInfo;
+  if (loadoutSlots) user.loadoutSlots = loadoutSlots;
+  if (blueprintsLearned) user.blueprintsLearned = blueprintsLearned;
+  if (roundsTotal !== undefined) user.roundsTotal = roundsTotal;
   if (overflow.length) user.overflow = overflow;
   if (projectSubmitted.size) user.projectSubmitted = projectSubmitted;
   if (syncedAt !== undefined) user.syncedAt = syncedAt;

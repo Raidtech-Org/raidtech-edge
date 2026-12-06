@@ -1,8 +1,9 @@
-// Raids: summary (profit, average, raids per map), the recent raids in pages, and the detail of the one touched as
-// a cream card (outcome, stats, loot), as far as ArcTracker's rounds give them.
+// Raids: summary over every raid ArcTracker holds (count, profit, value brought back, their averages, raids per
+// map), a chart of the last raids, the recent raids in pages, and the detail of the one touched as a cream card
+// (outcome, stats, loot), as far as ArcTracker's rounds give them.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { mapName, num } from "../store.ts";
-import type { FlareState, RaidRow } from "../types.ts";
+import type { FlareState, RaidRow, RaidSummary } from "../types.ts";
 import { duration, Empty, has, ItemImg, itemName, Line, Pager, signed, tone, useKept, usePager, when } from "./parts.tsx";
 
 /** "Extracted" / "Knocked out by …" / "Dead"; nothing when the API did not say. */
@@ -17,8 +18,8 @@ export function Outcome({ r }: { r: RaidRow }) {
   return t ? <span class={`ar-tag ${r.outcome === "extracted" ? "green" : "red"}`}>{t}</span> : null;
 }
 
-/** Lines under "Raids per map". */
-const MAX_MAPS = 5;
+/** Entries under "Raids per map" (two columns). */
+const MAX_MAPS = 6;
 
 type StatKey = "profit" | "value" | "xp" | "kills" | "arcKills" | "playerKills" | "damage" | "durationS";
 const LABEL: Record<StatKey, () => string> = {
@@ -85,6 +86,36 @@ function Detail({ r }: { r: RaidRow }) {
   );
 }
 
+/** The last raids' profit as bars (green above the line, red below), XP as a line; oldest on the left. */
+function Chart({ series }: { series: RaidSummary["series"] }) {
+  const p = series.profit;
+  if (p.length < 2) return null;
+  const W = 400;
+  const H = 100;
+  const top = Math.max(1, ...p);
+  const bottom = Math.min(0, ...p);
+  const y = (v: number) => ((top - v) / (top - bottom)) * H;
+  const bw = W / p.length;
+  const xpMax = Math.max(1, ...series.xp);
+  const line = series.xp.map((v, i) => `${(i + 0.5) * bw},${H - (v / xpMax) * H * 0.9}`).join(" ");
+  return (
+    <figure class="ar-panel fs-chart">
+      <figcaption>
+        <span>{tr(`Last ${p.length} raids`, `${p.length} derniers raids`)}</span>
+        <span class="pos">{tr("profit", "profit")}</span>
+        <span class="xp">XP</span>
+      </figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        {p.map((v, i) => (
+          <rect key={i} class={v >= 0 ? "up" : "down"} x={i * bw + bw * 0.15} width={bw * 0.7} y={Math.min(y(v), y(0))} height={Math.max(0.5, Math.abs(y(v) - y(0)))} />
+        ))}
+        <line x1="0" x2={W} y1={y(0)} y2={y(0)} />
+        {series.xp.some((v) => v > 0) && <polyline points={line} />}
+      </svg>
+    </figure>
+  );
+}
+
 export function Raids({ s }: { s: FlareState }) {
   const [picked, pick] = useKept<string | undefined>("raid", undefined);
   const list = usePager(s.raids, "raids");
@@ -97,8 +128,8 @@ export function Raids({ s }: { s: FlareState }) {
     );
 
   const sel = s.raids.find((r) => r.id === picked) ?? s.raids[0]!;
-  const withProfit = s.raids.filter((r) => has(r.profit));
   const sum = s.raidSummary;
+  const count = sum?.count ?? s.raids.length;
   // The panel never scrolls: past MAX_MAPS lines, the rest add up under "Other maps".
   const allMaps = Object.entries(sum?.perMap ?? {}).sort((a, b) => b[1] - a[1]);
   const perMap =
@@ -111,23 +142,30 @@ export function Raids({ s }: { s: FlareState }) {
     <div class="fs-raids">
       <section class="ar-panel fs-raid-sum">
         <h3 class="ar-h">{tr("Summary", "Résumé")}</h3>
-        <dl class="fs-stats">
-          <Line label={tr("Raids", "Raids")}>{num(s.raids.length)}</Line>
-          {withProfit.length > 0 && sum && has(sum.profit) && (
+        <dl class="fs-stats small">
+          <Line label={tr("Raids", "Raids")}>{num(count)}</Line>
+          {sum && has(sum.total) && sum.total > count && (
+            <Line label={tr("Older ones loading", "Anciens en chargement")} cls="fs-dim">
+              {`${num(count)} / ${num(sum.total)}`}
+            </Line>
+          )}
+          {!!sum?.withProfit && (
             <Line label={tr("Total profit", "Profit total")} cls={tone(sum.profit)}>
               {signed(sum.profit)}
             </Line>
           )}
-          {withProfit.length > 0 && sum && has(sum.avgProfit) && (
+          {!!sum?.withProfit && (
             <Line label={tr("Average profit", "Profit moyen")} cls={tone(sum.avgProfit)}>
               {signed(sum.avgProfit)}
             </Line>
           )}
+          {!!sum?.withValue && <Line label={tr("Value brought back", "Valeur ramenée")}>{num(sum.value)}</Line>}
+          {!!sum?.withValue && <Line label={tr("Average value", "Valeur moyenne")}>{num(sum.avgValue)}</Line>}
         </dl>
         {perMap.length > 0 && (
           <>
             <h3 class="ar-h">{tr("Raids per map", "Raids par carte")}</h3>
-            <dl class="fs-stats small">
+            <dl class="fs-stats small cols">
               {perMap.map(([m, n]) => (
                 <Line key={m} label={m ? mapName(m, labels.get(m)) : tr("Other maps", "Autres cartes")}>
                   {num(n)}
@@ -139,6 +177,7 @@ export function Raids({ s }: { s: FlareState }) {
       </section>
 
       <section class="fs-col fs-raid-list">
+        {sum?.series && <Chart series={sum.series} />}
         <header class="fs-col-head">
           <h3 class="ar-h">{tr("Recent raids", "Raids récents")}</h3>
           <Pager page={list.page} pages={list.pages} go={list.go} />

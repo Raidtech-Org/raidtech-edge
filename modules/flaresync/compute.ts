@@ -2,7 +2,8 @@
 
 import { FLARE_ID } from "./types.ts";
 import type {
-  FlarePopup, FlareState, ItemRef, NeedReason, NeededItem, PublicData, RaidRow, Requirement, Text, UserData, Verdict,
+  FlarePopup, FlareState, ItemRef, ItemWhere, NeedReason, NeededItem, ProjectPhase, ProjectRow, PubItem, PubQuest, PublicData,
+  RaidRow, RaidSummary, Requirement, ResearchRow, StashState, Text, UserData,
 } from "./types.ts";
 
 export type { PublicData, UserData } from "./types.ts";
@@ -38,12 +39,16 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
     n.reasons.push({ ...reason, qty: req.qty });
   };
 
-  const known = new Set(pub.quests.map((q) => q.id));
+  // Open quests only (every known earlier quest done), as the game lists them: locked ones ask for nothing yet.
   for (const q of pub.quests) {
-    if (user.questsDone.has(q.id)) continue;
-    // Open now (every known earlier quest done): next; else still locked behind others.
-    const open = (q.previous ?? []).every((p) => user.questsDone.has(p) || !known.has(p));
-    for (const r of q.requiredItemIds) add(r, { kind: "quest", label: q.name, step: open ? 1 : 2 });
+    if (user.questsDone.has(q.id) || !questOpen(pub, user, q)) continue;
+    for (const r of q.requiredItemIds) add(r, { kind: "quest", label: q.name, step: 1 });
+  }
+  // Weapon perks the Research Station can research now (their task done, not researched yet).
+  for (const it of pub.items.values()) {
+    if (researchKind(it) !== "perk" || have.has(it.id)) continue;
+    if (it.research!.quest && !user.questsDone.has(it.research!.quest)) continue;
+    for (const r of it.research!.cost) add(r, { kind: "research", label: it.name, step: 1 });
   }
   for (const st of pub.hideout) {
     const cur = user.stations.get(st.id) ?? 0;
@@ -65,7 +70,12 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
     }
   }
   // Nearest needs first on every item (the Edge shows the first few as chips).
-  for (const n of byId.values()) n.reasons.sort((a, b) => a.step - b.step || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
+  const enemies = enemyNames(pub);
+  for (const n of byId.values()) {
+    n.reasons.sort((a, b) => a.step - b.step || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
+    const where = whereOf(pub, n.id, enemies);
+    if (where) n.where = where;
+  }
 
   const needed: NeededItem[] = [];
   const owned: NeededItem[] = [];
@@ -73,29 +83,149 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
   return { needed, owned };
 }
 
-/**
- * Sell, recycle or keep each stash item. `needs` is neededItems()' result: an item any open quest, workshop level or
- * project phase still asks for is kept, whether the stash already covers it (owned) or not (needed). What the stash
- * holds beyond every remaining need is told as `spare`.
- */
-export function verdicts(pub: PublicData, user: UserData, needs: { needed: NeededItem[]; owned: NeededItem[] }): Verdict[] {
-  const required = new Map<string, number>();
-  for (const n of [...needs.needed, ...needs.owned]) if (n.need > 0) required.set(n.id, n.need);
-  const qty = haveMap(user);
-  const out: Verdict[] = [];
-  for (const [id, q] of qty) {
-    const it = pub.items.get(id);
-    if (!it || q <= 0) continue; // unknown item: nothing to price, skip
-    let materials = 0;
-    for (const [mat, n] of Object.entries(it.recyclesInto ?? {})) materials += n * (pub.items.get(mat)?.value ?? 0);
-    const need = required.get(id);
-    const kind: Verdict["kind"] = need !== undefined ? "keep" : it.value >= materials ? "sell" : "recycle";
-    // A stack is worth what its verdict gets for it: recycling yields its materials, the rest its sell price.
-    const v: Verdict = { ...ref(pub, id), kind, qty: q, sell: it.value, materials, stackValue: q * (kind === "recycle" ? materials : it.value) };
-    if (need !== undefined && q > need) v.spare = q - need;
-    out.push(v);
+/** Every known earlier quest done. */
+export function questOpen(pub: PublicData, user: UserData, q: PubQuest): boolean {
+  return (q.previous ?? []).every((p) => user.questsDone.has(p) || !pub.quests.some((x) => x.id === p));
+}
+
+/** What a Research Station entry unlocks: a weapon perk (it waits for a task), a blueprint, an outpost design. */
+export function researchKind(it: PubItem): ResearchRow["kind"] | undefined {
+  if (!it.research) return undefined;
+  if (it.research.quest || /^research$/i.test(it.type ?? "")) return "perk";
+  if (/blueprint/i.test(it.type ?? "") || it.id.endsWith("_blueprint")) return "blueprint";
+  return "design";
+}
+
+// ---- Where to find an item ----
+
+const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? s;
+/** "Réacteur de Reine" → "Reine", "Pilote d'Artificier" → "Artificier", "… endommagé" dropped. */
+function frEnemy(s: string): string {
+  const t = s.replace(/\s+endommagée?s?$/i, "").trim();
+  const m = /(?:\s(?:de|du|des)\s|\sd['’])([^]*)$/i.exec(t);
+  return (m ? m[1]! : t).trim();
+}
+/** ARC code name → its name, read on the parts it drops ("Queen Reactor" → Queen; "Réacteur de Reine" → Reine). */
+function enemyNames(pub: PublicData): Map<string, Text> {
+  const out = new Map<string, Text>();
+  for (const it of pub.items.values()) {
+    if (!it.dropEnemy || /^damaged\s/i.test(it.name.en)) continue;
+    if (out.has(it.dropEnemy)) continue;
+    const name: Text = { en: firstWord(it.name.en) };
+    if (it.name.fr) name.fr = frEnemy(it.name.fr);
+    out.set(it.dropEnemy, name);
   }
-  return out.sort((a, b) => b.stackValue - a.stackValue);
+  for (const it of pub.items.values()) // only damaged parts left: their names still say the ARC
+    if (it.dropEnemy && !out.has(it.dropEnemy)) out.set(it.dropEnemy, { en: it.name.en.replace(/^damaged\s+/i, "").split(/\s+/)[0]!, ...(it.name.fr ? { fr: frEnemy(it.name.fr) } : {}) });
+  return out;
+}
+
+export function whereOf(pub: PublicData, id: string, enemies = enemyNames(pub)): ItemWhere | undefined {
+  const it = pub.items.get(id);
+  if (!it) return undefined;
+  const w: ItemWhere = {};
+  if (it.dropEnemy) {
+    const e = enemies.get(it.dropEnemy);
+    if (e) w.enemy = e;
+  }
+  const zones = (it.foundIn ?? "").split(/\s*,\s*/).filter((z) => z && !(w.enemy && /^arc$/i.test(z)));
+  if (zones.length) w.zones = zones;
+  if (it.vendors?.length) w.vendors = it.vendors.map((v) => ({ trader: v.trader, cost: v.cost.map((c) => ({ ...ref(pub, c.itemId), qty: c.qty })) }));
+  return w.enemy || w.zones || w.vendors ? w : undefined;
+}
+
+// ---- Research, projects, stash ----
+
+/**
+ * Research Station entries. A perk is researched when its item is owned (ArcTracker lists it in the stash's overflow);
+ * a blueprint when the account learned it (blueprints:read); designs are not told by ArcTracker.
+ */
+export function researchRows(pub: PublicData, user: UserData): ResearchRow[] {
+  const have = haveMap(user);
+  const quests = new Map(pub.quests.map((q) => [q.id, q]));
+  const out: ResearchRow[] = [];
+  for (const it of pub.items.values()) {
+    const kind = researchKind(it);
+    if (!kind) continue;
+    const rs = it.research!;
+    let state: ResearchRow["state"];
+    if (kind === "perk") state = have.has(it.id) ? "done" : rs.quest && !user.questsDone.has(rs.quest) ? "task" : "available";
+    else if (kind === "blueprint") state = !user.blueprintsLearned ? "unknown" : user.blueprintsLearned.has(it.id) ? "done" : "available";
+    else state = "unknown";
+    const row: ResearchRow = {
+      ...ref(pub, it.id), kind, level: rs.level, points: rs.points, state,
+      cost: rs.cost.map((c) => ({ ...ref(pub, c.itemId), qty: c.qty, have: have.get(c.itemId) ?? 0 })),
+    };
+    const task = rs.quest ? quests.get(rs.quest) : undefined;
+    if (task) {
+      row.task = task.name;
+      if (task.objectives[0]) row.taskGoal = task.objectives[0];
+    }
+    out.push(row);
+  }
+  // What can be researched first, then what waits for its task, what ArcTracker does not tell, what is done.
+  return out.sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || a.level - b.level || a.name.en.localeCompare(b.name.en));
+}
+const STATE_RANK: Record<ResearchRow["state"], number> = { available: 0, task: 1, unknown: 2, done: 3 };
+
+/** Projects running now, phase by phase: what each asks, what is handed in, what the stash holds. */
+export function projectRows(pub: PublicData, user: UserData): ProjectRow[] {
+  const have = haveMap(user);
+  return pub.projects.map((pr) => {
+    const done = user.projectPhasesDone.get(pr.id) ?? 0;
+    const sub = user.projectSubmitted?.get(pr.id);
+    return {
+      id: pr.id, name: pr.name,
+      phases: pr.phases.map((ph) => {
+        const given = sub?.phase === ph.phase ? sub.items : undefined;
+        const p: ProjectPhase = {
+          phase: ph.phase, done: ph.phase <= done,
+          items: ph.requirements.map((r) => ({
+            ...ref(pub, r.itemId), need: r.qty,
+            given: ph.phase <= done ? r.qty : Math.min(r.qty, given?.get(r.itemId) ?? 0), have: have.get(r.itemId) ?? 0,
+          })),
+          rewards: (ph.rewards ?? []).map((r) => ({ ...ref(pub, r.itemId), qty: r.qty })),
+        };
+        if (ph.name) p.name = ph.name;
+        return p;
+      }),
+    };
+  });
+}
+
+/** The stash as ArcTracker counts it: categories, items (by value), the loadout by slot. */
+export function stashState(pub: PublicData, user: UserData): StashState {
+  const info = user.stashInfo;
+  const qty = new Map<string, number>();
+  for (const e of [...user.stash, ...(user.overflow ?? [])]) qty.set(e.itemId, (qty.get(e.itemId) ?? 0) + e.qty);
+  const items = [...qty].map(([id, q]) => ({ ...ref(pub, id), qty: q, cat: info?.catOf[id] ?? "misc", value: q * (pub.items.get(id)?.value ?? 0) }));
+  const s: StashState = {
+    categories: info?.categories ?? [],
+    items: items.sort((a, b) => b.value - a.value || a.name.en.localeCompare(b.name.en)),
+    loadout: (user.loadoutSlots ?? []).map((l) => ({ slot: l.slot, items: l.items.map((i) => ({ ...ref(pub, i.itemId), qty: i.qty })) })),
+  };
+  if (info?.used !== undefined) s.used = info.used;
+  if (info?.max !== undefined) s.max = info.max;
+  if (info?.value !== undefined) s.value = info.value;
+  return s;
+}
+
+/** Totals over every raid given, and the last `seriesLen` raids for the chart (oldest first). */
+export function raidSummary(rounds: RaidRow[], total?: number, seriesLen = 40): RaidSummary {
+  const withProfit = rounds.filter((r) => r.profit !== undefined);
+  const withValue = rounds.filter((r) => r.value !== undefined);
+  const profit = withProfit.reduce((n, r) => n + r.profit!, 0);
+  const value = withValue.reduce((n, r) => n + r.value!, 0);
+  const perMap: Record<string, number> = {};
+  for (const r of rounds) perMap[r.map] = (perMap[r.map] ?? 0) + 1;
+  const last = [...rounds].sort((a, b) => b.at - a.at).slice(0, seriesLen).reverse();
+  const s: RaidSummary = {
+    count: rounds.length, profit, avgProfit: withProfit.length ? Math.round(profit / withProfit.length) : 0, withProfit: withProfit.length,
+    value, avgValue: withValue.length ? Math.round(value / withValue.length) : 0, withValue: withValue.length, perMap,
+    series: { profit: last.map((r) => r.profit ?? 0), value: last.map((r) => r.value ?? 0), xp: last.map((r) => r.xp ?? 0) },
+  };
+  if (total !== undefined) s.total = total;
+  return s;
 }
 
 // ---- Needed items: the four sorts of the page ----
@@ -103,7 +233,7 @@ export function verdicts(pub: PublicData, user: UserData, needs: { needed: Neede
 export type NeedSort = "soonest" | "most" | "name" | "rarity";
 
 /** Quests before the workshop before projects, when two needs are as near. */
-const KIND_RANK: Record<NeedReason["kind"], number> = { quest: 0, workshop: 1, project: 2 };
+const KIND_RANK: Record<NeedReason["kind"], number> = { quest: 0, workshop: 1, project: 2, research: 3 };
 /** ArcTracker's rarities, lowest first. */
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
 

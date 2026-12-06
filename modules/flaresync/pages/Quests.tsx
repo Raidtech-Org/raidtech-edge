@@ -1,20 +1,28 @@
-// Quests: the quests in pages (ready to hand in first), filters All / Ready / In progress, and the one touched as a
+// Quests: the quests in pages (ready to hand in first), filters All / Ready / In progress / Research tasks (the
+// Research Station's conditions for weapon perks), and the one touched as a
 // cream card, as RaiderFlare's destination card: trader, map, steps, rewards, XP.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { mapName, num, txt } from "../store.ts";
 import type { FlareState, QuestRow } from "../types.ts";
 import { Bar, Chip, Empty, ItemImg, itemName, Pager, useKept, usePager } from "./parts.tsx";
 
-type Filter = "all" | "ready" | "doing";
+type Filter = "all" | "ready" | "doing" | "tasks";
 
 const trader = (t: string) => t.replace(/[_-]+/g, " ").replace(/\b\p{L}/gu, (c) => c.toUpperCase());
-const meta = (q: QuestRow) => [q.trader ? trader(q.trader) : "", mapName(q.map)].filter(Boolean).join(" · ");
+const meta = (q: QuestRow) =>
+  [q.research ? tr("Research Station", "Station de recherche") : q.trader ? trader(q.trader) : "", mapName(q.map)].filter(Boolean).join(" · ");
 
 function Detail({ q }: { q: QuestRow }) {
   return (
     <article class="ar-card fs-cream fs-quest-detail">
       <div class="ar-card-top">
-        {q.ready ? <span class="ar-tag green">{tr("Ready to hand in", "Prête à rendre")}</span> : <span class="ar-tag dark">{tr("In progress", "En cours")}</span>}
+        {q.ready ? (
+          <span class="ar-tag green">{tr("Ready to hand in", "Prête à rendre")}</span>
+        ) : q.research ? (
+          <span class="ar-tag dark">{tr("Research task", "Tâche de recherche")}</span>
+        ) : (
+          <span class="ar-tag dark">{tr("In progress", "En cours")}</span>
+        )}
         {q.xp > 0 && <span class="fs-cream-when">{`+${num(q.xp)} XP`}</span>}
       </div>
       <div class="fs-cream-body">
@@ -54,8 +62,9 @@ export function Quests({ s }: { s: FlareState }) {
   const [filter, setFilter] = useKept<Filter>("quest-filter", "all");
   const [picked, pick] = useKept<string | undefined>("quest-open", undefined);
   const ready = s.quests.filter((q) => q.ready);
-  const doing = s.quests.filter((q) => !q.ready);
-  const list = filter === "ready" ? ready : filter === "doing" ? doing : [...ready, ...doing];
+  const doing = s.quests.filter((q) => !q.ready && !q.research);
+  const tasks = s.quests.filter((q) => !q.ready && q.research);
+  const list = filter === "ready" ? ready : filter === "doing" ? doing : filter === "tasks" ? tasks : [...ready, ...doing, ...tasks];
   const pager = usePager(list, "quests", filter);
   const sel = list.find((q) => q.id === picked) ?? list[0];
 
@@ -73,6 +82,11 @@ export function Quests({ s }: { s: FlareState }) {
             <Chip on={filter === "doing"} count={doing.length} onPress={() => setFilter("doing")}>
               {tr("In progress", "En cours")}
             </Chip>
+            {tasks.length > 0 && (
+              <Chip on={filter === "tasks"} count={tasks.length} onPress={() => setFilter("tasks")}>
+                {tr("Research tasks", "Tâches de recherche")}
+              </Chip>
+            )}
           </div>
           <span class="fs-total">{tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)}</span>
           <Pager page={pager.page} pages={pager.pages} go={pager.go} />
@@ -81,7 +95,7 @@ export function Quests({ s }: { s: FlareState }) {
           <ul class="fs-grid quests" {...pager.list}>
             {pager.items.map((q) => (
               <li key={q.id}>
-                <button class={`ar-panel fs-quest${q.ready ? " ready" : ""}${q.id === sel?.id ? " on" : ""}`} onClick={() => pick(q.id)}>
+                <button class={`ar-panel fs-quest${q.ready ? " ready" : ""}${q.research ? " task" : ""}${q.id === sel?.id ? " on" : ""}`} onClick={() => pick(q.id)}>
                   <span class="fs-quest-title">
                     <strong class="fs-name">{txt(q.name) || q.id}</strong>
                     <small>{meta(q)}</small>

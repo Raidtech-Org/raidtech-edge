@@ -21,10 +21,12 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
   // The hub always sends counters with an ok state; if not, the lists give the same numbers.
   const c = s.counters ?? {
     ready: s.quests.filter((q) => q.ready).length,
-    quests: s.quests.length,
+    quests: s.quests.filter((q) => !q.research).length,
+    tasks: s.quests.filter((q) => q.research).length,
     toFind: s.needed.reduce((n, x) => n + Math.max(0, x.need - x.have), 0),
     toFindItems: s.needed.length,
     stash: undefined,
+    stashMax: undefined,
     stashValue: undefined,
   };
   const last = s.raids[0];
@@ -34,7 +36,13 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
     <div class="fs-home">
       <div class="fs-counters">
         <Counter accent label={tr("Ready to hand in", "Prêtes à rendre")} value={num(c.ready)} sub={tr("quests", "quêtes")} onPress={() => go("quests")} />
-        <Counter label={tr("Quests in progress", "Quêtes en cours")} value={num(c.quests)} sub={tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)} onPress={() => go("quests")} />
+        <Counter label={tr("Quests in progress", "Quêtes en cours")} value={num(c.quests)} sub={
+            c.tasks
+              ? tr(`+ ${num(c.tasks)} research tasks`, `+ ${num(c.tasks)} tâches de recherche`)
+              : tr(`${num(s.completedQuests)} completed`, `${num(s.completedQuests)} terminées`)
+          }
+          onPress={() => go("quests")}
+        />
         <Counter
           label={tr("Still to find", "Encore à trouver")}
           value={num(c.toFind)}
@@ -42,10 +50,10 @@ export function Home({ s, go }: { s: FlareState; go(p: FlarePage): void }) {
           onPress={() => go("needed")}
         />
         <Counter
-          label={tr("Stash", "Coffre")}
-          value={has(c.stash) ? num(c.stash) : "–"}
+          label={tr("Stash", "Réserve")}
+          value={has(c.stash) ? (has(c.stashMax) ? `${num(c.stash)}/${num(c.stashMax)}` : num(c.stash)) : "–"}
           sub={has(c.stashValue) ? tr(`worth ${num(c.stashValue)}`, `valeur ${num(c.stashValue)}`) : undefined}
-          onPress={() => go("sell")}
+          onPress={() => go("stash")}
         />
       </div>
 
