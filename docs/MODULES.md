@@ -179,8 +179,8 @@ useIsland: () => (inCall ? {
 ```
 
 - A tap on the pill opens the Edge (`onOpen` runs first, e.g. to remember which conversation to show).
-- A pop-up sets `notify: true` (kept in the recent list), `progress` (ms, a bar emptying) and `onDismiss` (swiped
-  away); without `onDismiss` a swipe hides that key until it changes.
+- A pop-up sets `notify: true` (kept in the recent list) and `progress` (ms, a bar emptying); the Edge removes it
+  itself. Islands cannot be swiped away (0.16.10+): `onDismiss` is no longer called.
 - `game: true` marks a game running: with "quiet while playing", only calls, alerts and game islands show.
 - `Custom` (a component) draws the inside of the pill when the building blocks are not enough; the pill, its place
   and its motion stay the interface's.

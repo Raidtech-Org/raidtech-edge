@@ -127,7 +127,7 @@ export interface IslandSpec {
   tone?: "ring" | "live" | "join" | "leave" | "danger";
   /** A thin bar emptying in this many ms (how long a pop-up stays; the Edge removes it itself). */
   progress?: number;
-  /** A notification: kept in the control panel's recent list, and a swipe calls onDismiss. */
+  /** A notification: kept in the control panel's recent list. */
   notify?: boolean;
   /** Blurs the text (streamer mode). */
   blur?: boolean;
@@ -135,7 +135,7 @@ export interface IslandSpec {
   game?: boolean;
   /** Tap on the pill: runs before the interface opens the Edge (e.g. remember which conversation to show). */
   onOpen?: () => void;
-  /** Swiped away: the Edge drops it (without it, the interface hides this key until it changes). */
+  /** No longer called: islands cannot be swiped away since Raidtech Edge Hub 0.16.10 (kept so Edges that give it still build). */
   onDismiss?: () => void;
   /** For a look the building blocks cannot give: drawn inside the pill instead of leading, text and actions. */
   Custom?: ComponentType<{ open(): void }>;

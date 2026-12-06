@@ -39,8 +39,6 @@ const MAX_RECENT = 20;
 const entries = new Map<string, IslandEntry>();
 let settings: IslandSettings = DEFAULT_ISLAND_SETTINGS;
 let recent: RecentIsland[] = [];
-/** "source:key" swiped away without onDismiss: hidden until the key changes. */
-const snoozed = new Set<string>();
 const listeners = new Set<() => void>();
 let queued = false;
 /** Several probes publish in one render pass: one notification for all of them. */
@@ -58,8 +56,6 @@ export function publishIsland(source: string, entry: IslandEntry | null) {
     entries.set(source, entry);
     if (entry.spec.notify) remember(entry);
   } else if (!entries.delete(source)) return;
-  // A snoozed key that is gone can show again later.
-  for (const k of snoozed) if (k.startsWith(`${source}:`) && entries.get(source)?.spec.key !== k.slice(source.length + 1)) snoozed.delete(k);
   notify();
 }
 
@@ -72,14 +68,6 @@ function remember(e: IslandEntry) {
 export const islandEntries = () => [...entries.values()];
 export const islandSettings = () => settings;
 export const recentIslands = () => recent;
-export const isSnoozed = (e: IslandEntry) => snoozed.has(`${e.source}:${e.spec.key}`);
-
-/** Swiped away: the Edge drops it, or it hides until its key changes. */
-export function dismissIsland(e: IslandEntry) {
-  if (e.spec.onDismiss) e.spec.onDismiss();
-  else snoozed.add(`${e.source}:${e.spec.key}`);
-  notify();
-}
 
 export function clearRecentIslands() {
   recent = [];
@@ -147,7 +135,6 @@ export function islandsFor(list: IslandEntry[], s: IslandSettings, active: strin
     (e) =>
       e.module !== active &&
       !s.muted.includes(e.source) &&
-      !isSnoozed(e) &&
       !(s.quietInGame && playing && !e.spec.game && RANK[e.spec.priority] > RANK.alert),
   );
   const told = new Set(kept.filter((e) => e.spec.notify).map((e) => e.module));

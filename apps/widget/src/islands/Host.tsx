@@ -14,7 +14,7 @@ import type { AddonRegistration, IslandAction, IslandLeading, IslandPerson, Isla
 import { useNav } from "../shell/nav.ts";
 import { useIslandDodge } from "./dodge.ts";
 import { fitIslands, type FitResult } from "./fit.ts";
-import { dismissIsland, islandRank, islandsFor, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
+import { islandRank, islandsFor, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
 import "./islands.css";
 
 /** An Edge's island code failing never takes the screen down: it just shows nothing. */
@@ -254,61 +254,16 @@ function ActionButton({ a }: { a: IslandAction }) {
 
 // ---------- the pill ----------
 
-/** Swiping a pill away (up at the top, down at the bottom, or sideways): it follows the finger, then goes. */
-function useSwipe(onAway: () => void, bottom: boolean) {
-  const start = useRef<{ x: number; y: number; id: number } | null>(null);
-  const moved = useRef(false);
-  const [d, setD] = useState<{ x: number; y: number } | null>(null);
-  const away = (x: number, y: number) => Math.abs(x) > 70 || (bottom ? y > 40 : y < -40);
-  return {
-    moved,
-    style: d ? { translate: `${d.x}px ${d.y}px`, opacity: Math.max(0.2, 1 - (Math.abs(d.x) + Math.abs(d.y)) / 160), transition: "none" } : undefined,
-    handlers: {
-      onPointerDown: (e: PointerEvent) => {
-        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-        moved.current = false;
-      },
-      onPointerMove: (e: PointerEvent) => {
-        const s = start.current;
-        if (!s || s.id !== e.pointerId) return;
-        const x = e.clientX - s.x;
-        const y = e.clientY - s.y;
-        if (!moved.current && Math.hypot(x, y) < 12) return;
-        moved.current = true;
-        // Only away from the screen's middle; a pull the other way barely moves.
-        setD({ x, y: bottom ? Math.max(y, -6) : Math.min(y, 6) });
-      },
-      onPointerUp: (e: PointerEvent) => {
-        const s = start.current;
-        start.current = null;
-        setD(null);
-        if (s && moved.current && away(e.clientX - s.x, e.clientY - s.y)) onAway();
-      },
-      onPointerCancel: () => {
-        start.current = null;
-        setD(null);
-      },
-      // A swipe is not a tap.
-      onClickCapture: (e: MouseEvent) => {
-        if (moved.current) {
-          e.stopPropagation();
-          e.preventDefault();
-          moved.current = false;
-        }
-      },
-    },
-  };
-}
-
 const MORPH_MS = 480;
+/** The bar's width slide, as long as its glide sideways (--isl-glide in islands.css). */
+const BAR_MS = 620;
 
 /** The view drawn: the island's own, or its slim one while it shares the row. */
 function viewOf(spec: IslandSpec, slim: boolean): IslandSpec {
   return slim && spec.slim ? { ...spec, ...spec.slim, key: `${spec.key}:slim` } : spec;
 }
 
-function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSpec; morph: boolean; from: number; calm: boolean; bottom: boolean }) {
-  const swipe = useSwipe(() => dismissIsland(e), bottom);
+function Pill({ e, s, morph, from, calm }: { e: IslandEntry; s: IslandSpec; morph: boolean; from: number; calm: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   // A new view: the width slides from the old view's to this one's.
   useLayoutEffect(() => {
@@ -341,8 +296,7 @@ function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSp
       ref={el}
       class={cls}
       role={s.priority === "call" || s.priority === "alert" ? "alert" : "status"}
-      style={{ ...(e.color ? { "--isl-tint": e.color } : null), ...swipe.style }}
-      {...swipe.handlers}
+      style={e.color ? { "--isl-tint": e.color } : undefined}
     >
       {s.tone === "ring" && <span class="hisl-glow" aria-hidden="true" />}
       {s.backdrop && <span class="hisl-backdrop" style={{ backgroundImage: `url(${JSON.stringify(s.backdrop)})` }} aria-hidden="true" />}
@@ -390,7 +344,7 @@ function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSp
 }
 
 /** One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes. */
-function Slot({ e, slot, bottom, calm, slim }: { e: IslandEntry; slot: string; bottom: boolean; calm: boolean; slim: boolean }) {
+function Slot({ e, slot, calm, slim }: { e: IslandEntry; slot: string; calm: boolean; slim: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const morph = useRef(false);
@@ -410,7 +364,7 @@ function Slot({ e, slot, bottom, calm, slim }: { e: IslandEntry; slot: string; b
   });
   return (
     <div ref={box} class="hisl-slot" data-isl={slot}>
-      <Pill key={view} e={e} s={s} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
+      <Pill key={view} e={e} s={s} morph={morph.current} from={from.current} calm={calm} />
     </div>
   );
 }
@@ -441,11 +395,11 @@ function Measure({ items, onSizes }: { items: IslandEntry[]; onSizes(sizes: Reco
     <div ref={box} class="hisl-measure" data-isl-measure aria-hidden="true" inert>
       {items.flatMap((e) => [
         <div key={`${e.source}:full`} data-m={e.source} data-v="full">
-          <Pill e={e} s={e.spec} morph={false} from={0} calm bottom={false} />
+          <Pill e={e} s={e.spec} morph={false} from={0} calm />
         </div>,
         e.spec.slim ? (
           <div key={`${e.source}:slim`} data-m={e.source} data-v="slim">
-            <Pill e={e} s={viewOf(e.spec, true)} morph={false} from={0} calm bottom={false} />
+            <Pill e={e} s={viewOf(e.spec, true)} morph={false} from={0} calm />
           </div>
         ) : null,
       ])}
@@ -584,9 +538,9 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
     barSlide.current = null;
     if (calm || !from || typeof el.animate !== "function") return;
     barSlide.current = el.animate([{ width: `${from}px`, overflow: "hidden" }, { width: `${to}px`, overflow: "hidden" }], {
-      duration: MORPH_MS,
-      // No overshoot: the bar's edge glides, the islands inside give the bounce.
-      easing: sliding ? "cubic-bezier(0.25, 0.8, 0.35, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)",
+      // The same glide as the bar's move sideways (islands.css): no overshoot, the islands inside give the bounce.
+      duration: BAR_MS,
+      easing: "cubic-bezier(0.25, 1, 0.5, 1)",
     });
   });
   // The widest gap between the view's buttons and text: the bar compacts to fit in it rather than hiding.
@@ -608,7 +562,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
       {any && (
         <div ref={bar} class="hisl-bar">
           {shown.map((x) => (
-            <Slot key={x.slot} e={x.e} slot={x.slot} bottom={bottom} calm={calm} slim={x.slim} />
+            <Slot key={x.slot} e={x.e} slot={x.slot} calm={calm} slim={x.slim} />
           ))}
           {!calm &&
             ghosts.map((g) => (

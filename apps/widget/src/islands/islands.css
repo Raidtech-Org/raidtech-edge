@@ -11,11 +11,13 @@
   align-items: flex-start;
   gap: 10px;
   pointer-events: none;
-  /* Placement (dodge.ts): slides sideways with a little spring, shrinks away when there is no room. */
+  /* Placement (dodge.ts): glides sideways (no spring: a long, soft ease-out on the GPU), shrinks away when there is
+     no room. The bar's width slides on the same curve and time (Host.tsx, BAR_MS) so both moves read as one. */
   translate: var(--isl-dx, 0) 0;
   transform-origin: 50% 0;
+  will-change: translate;
   transition:
-    translate 0.55s cubic-bezier(0.22, 1.25, 0.36, 1),
+    translate var(--isl-glide, 0.62s) cubic-bezier(0.25, 1, 0.5, 1),
     opacity 0.3s ease-out,
     scale 0.5s cubic-bezier(0.22, 1.3, 0.36, 1),
     filter 0.3s ease-out,
@@ -38,7 +40,7 @@
   scale: 0.4 0.7;
   filter: blur(8px);
   transition:
-    translate 0.55s cubic-bezier(0.22, 1.25, 0.36, 1),
+    translate var(--isl-glide, 0.62s) cubic-bezier(0.25, 1, 0.5, 1),
     opacity 0.3s ease-in,
     scale 0.35s cubic-bezier(0.55, 0, 0.75, 0.2),
     filter 0.3s ease-in,
@@ -94,9 +96,8 @@
   color: #fff;
   box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
   pointer-events: auto;
-  touch-action: none;
   transform-origin: 50% 0;
-  transition: box-shadow 0.4s, translate 0.25s, opacity 0.25s;
+  transition: box-shadow 0.4s, opacity 0.25s;
   animation: hisl-drop 0.6s cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }
 .bottom .hisl {
