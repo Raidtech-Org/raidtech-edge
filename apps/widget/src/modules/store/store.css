@@ -20,12 +20,12 @@
 .store-head h1 {
   margin: 0;
   font-size: clamp(22px, 6cqmin, 40px);
-  font-weight: 700;
+  font-weight: 600;
 }
 .store-tabs {
   display: flex;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--surface);
 }
 .store-tabs button {
@@ -34,7 +34,7 @@
   gap: 8px;
   min-height: var(--store-btn);
   padding: 0 clamp(14px, 3cqmin, 26px);
-  border-radius: 999px;
+  border-radius: 10px;
   color: var(--muted);
   font-size: clamp(15px, 3cqmin, 20px);
   white-space: nowrap;
@@ -42,13 +42,13 @@
 .store-tabs button.on {
   background: var(--surface-2);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .store-tabs em {
   font-style: normal;
   min-width: 26px;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 6px;
   background: var(--accent);
   color: #fff;
   font-size: 0.85em;
@@ -68,7 +68,7 @@
   place-items: center;
   width: var(--store-btn);
   height: var(--store-btn);
-  border-radius: 50%;
+  border-radius: 14px;
   background: var(--surface);
 }
 .store-refresh svg {
@@ -115,6 +115,7 @@
 }
 .store-card-title strong {
   display: block;
+  font-weight: 600;
   font-size: clamp(17px, 3.4cqmin, 24px);
 }
 .store-card p {
@@ -123,7 +124,7 @@
   color: var(--muted);
   font-size: clamp(14px, 2.8cqmin, 18px);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -168,7 +169,7 @@
   align-items: center;
   gap: 5px;
   font-size: clamp(12px, 2.4cqmin, 15px);
-  font-weight: 600;
+  font-weight: 500;
 }
 .store-verified {
   color: #22d3ee;
@@ -190,10 +191,10 @@
   min-height: var(--store-btn);
   min-width: var(--store-btn);
   padding: 0 clamp(14px, 3cqmin, 24px);
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--surface-2);
   font-size: clamp(15px, 2.9cqmin, 19px);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -269,6 +270,7 @@
 }
 .store-row-text strong {
   display: block;
+  font-weight: 600;
   font-size: clamp(16px, 3.2cqmin, 21px);
 }
 .store-row-text small {
@@ -306,6 +308,7 @@
 }
 .store-addons h3 {
   margin: 0;
+  font-weight: 500;
   font-size: clamp(15px, 2.9cqmin, 19px);
   color: var(--muted);
 }
@@ -343,6 +346,7 @@
 }
 .store-changes-version strong {
   font-size: 0.95em;
+  font-weight: 600;
   color: var(--accent);
 }
 .store-changes ul {
@@ -404,7 +408,7 @@
   place-items: center;
   width: var(--store-btn);
   height: var(--store-btn);
-  border-radius: 50%;
+  border-radius: 14px;
   background: var(--surface-2);
 }
 .store-sheet-close svg {
@@ -423,6 +427,7 @@
 }
 .store-sheet h2 {
   margin: 0 0 6px;
+  font-weight: 600;
   font-size: clamp(22px, 5cqmin, 34px);
 }
 .store-meta {

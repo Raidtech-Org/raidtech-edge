@@ -16,8 +16,14 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   min-height: 52px;
+}
+/* The app's name on the left, like the Store's. */
+.edges-title {
+  margin: 0 auto 0 0;
+  font-size: clamp(22px, 6cqmin, 40px);
+  font-weight: 600;
 }
 .edges-hint {
   margin-right: auto;
@@ -116,7 +122,7 @@
   right: 4%;
   width: calc(var(--s) * 0.09);
   max-width: none;
-  box-shadow: 0 0 0 calc(var(--s) * 0.02) var(--bg), 0 0 12px #ef4444;
+  box-shadow: 0 0 0 calc(var(--s) * 0.02) var(--bg);
   z-index: 1;
 }
 .edge-art > .alert-dot.with-icon {
@@ -234,26 +240,6 @@
   font-size: calc(var(--h) * 0.36);
 }
 
-/* Edges of the Store not installed yet: quieter, a tap installs them. */
-.edge.store .edge-icon {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
-}
-.edge.store .edge-icon > img,
-.edge.store .edge-icon > svg,
-.edge.store .edge-name {
-  opacity: 0.6;
-}
-.edge.store:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.edge.store.busy .edge-icon > img,
-.edge.store.busy .edge-name {
-  opacity: 1;
-}
-
 .edge.broken .edge-line {
   color: #fca5a5;
 }
@@ -275,9 +261,6 @@
   to {
     rotate: 1.2deg;
   }
-}
-.edges.editing .edge.store {
-  opacity: 0.35;
 }
 /* The keys float over the icon's corners: they pop in, then bob gently, out of step with each other. */
 .edge-key {
@@ -354,11 +337,12 @@
 .edge-sheet {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: min(92%, 520px);
   max-height: 100%;
   overflow: auto;
   padding: clamp(12px, 2.6cqmin, 20px);
+  padding: round(clamp(12px, 2.6cqmin, 20px), 4px);
   border-radius: var(--radius);
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -367,8 +351,8 @@
   --tile: var(--accent);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-bottom: 6px;
+  gap: 16px;
+  padding-bottom: 8px;
 }
 .edge-sheet-icon {
   flex: none;
@@ -376,7 +360,7 @@
   place-items: center;
   width: clamp(36px, 10cqh, 52px);
   height: clamp(36px, 10cqh, 52px);
-  padding: 9px;
+  padding: 8px;
   border-radius: 26%;
   background: var(--tile);
   color: #fff;
@@ -409,10 +393,10 @@
 .edge-sheet-btn {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: var(--edges-btn);
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: 12px;
   font-size: clamp(15px, 3.2cqmin, 20px);
   text-align: left;
 }

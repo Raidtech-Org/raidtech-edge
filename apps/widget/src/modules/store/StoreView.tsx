@@ -85,7 +85,7 @@ function WhatsNew({ item, from, onClose, open }: { item: CatalogItem; from: stri
             <ChangeNotes entries={entries} />
           </div>
         ) : (
-          <p class="store-note">{tr("No notes for this version.", "Pas de notes pour cette version.")}</p>
+          <p class="store-note">{tr("No notes for this version", "Pas de notes pour cette version")}</p>
         )}
         <div class="store-sheet-actions">
           <button class="store-btn primary" onClick={() => open(item.id)}>
@@ -143,8 +143,12 @@ function ItemIcon({ src, Fallback }: { src?: string; Fallback?: () => preact.JSX
   );
 }
 
-/** The main button of a catalogue module: install, update, open, or the progress of what is running. */
-function PrimaryButton({ item, job, onInstall, onOpen }: { item: CatalogItem; job?: StoreJob; onInstall(): void; onOpen(): void }) {
+/**
+ * The main button of a catalogue module: install, update, open, or the progress of what is running.
+ * quiet: in a grid or a list of several, Install and Update stay neutral (violet only for one action per screen).
+ */
+function PrimaryButton({ item, job, quiet, onInstall, onOpen }: { item: CatalogItem; job?: StoreJob; quiet?: boolean; onInstall(): void; onOpen(): void }) {
+  const main = quiet ? "store-btn" : "store-btn primary";
   if (job?.phase === "downloading") {
     const pct = Math.round((job.progress ?? 0) * 100);
     return (
@@ -158,7 +162,7 @@ function PrimaryButton({ item, job, onInstall, onOpen }: { item: CatalogItem; jo
   if (!item.compatible) return <span class="store-btn off">{tr("Not compatible", "Incompatible")}</span>;
   if (item.installed && item.update)
     return (
-      <button class="store-btn primary" onClick={(e) => (e.stopPropagation(), onInstall())}>
+      <button class={main} onClick={(e) => (e.stopPropagation(), onInstall())}>
         <DownloadIcon />
         {tr("Update", "Mettre à jour")}
       </button>
@@ -170,7 +174,7 @@ function PrimaryButton({ item, job, onInstall, onOpen }: { item: CatalogItem; jo
       </button>
     );
   return (
-    <button class="store-btn primary" onClick={(e) => (e.stopPropagation(), onInstall())}>
+    <button class={main} onClick={(e) => (e.stopPropagation(), onInstall())}>
       <DownloadIcon />
       {tr("Install", "Installer")}
     </button>
@@ -201,7 +205,7 @@ function AddonRow({ item, job, run, open }: { item: CatalogItem; job?: StoreJob;
         <small>{job?.phase === "error" ? job.message : detail}</small>
       </div>
       <div class="store-row-actions">
-        <PrimaryButton item={item} job={job} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+        <PrimaryButton item={item} job={job} quiet onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
         {item.installed && !busy && (
           <button class={`store-btn${confirm.armed === "uninstall" ? " danger" : ""}`} onClick={() => confirm.tap("uninstall", () => run("uninstall", item.id))} aria-label={tr("Uninstall", "Désinstaller")}>
             <TrashIcon />
@@ -270,11 +274,11 @@ function Sheet({
           <p class="store-note">
             {item.update
               ? tr(`Version ${item.installed} installed. Your settings are kept by the update.`, `Version ${item.installed} installée. Tes réglages sont gardés par la mise à jour.`)
-              : tr(`Installed (version ${item.installed}).`, `Installé (version ${item.installed}).`)}
+              : tr(`Installed (version ${item.installed})`, `Installé (version ${item.installed})`)}
           </p>
         )}
         {!item.installed && dataKept && (
-          <p class="store-note">{tr("Your settings from the last install are still on the PC: they come back if you install it.", "Tes réglages de la dernière installation sont encore sur le PC : tu les retrouves en l'installant.")}</p>
+          <p class="store-note">{tr("Your settings from the last install are still on the PC: they come back if you install it", "Tes réglages de la dernière installation sont encore sur le PC : tu les retrouves en l'installant")}</p>
         )}
         {!item.compatible && item.reason && <p class="store-note warn">{item.reason}</p>}
         {job?.phase === "error" && <p class="store-note error">{job.message}</p>}
@@ -293,10 +297,10 @@ function Sheet({
             </button>
           )}
         </div>
-        {item.installed && !busy && <p class="store-fine">{tr("Uninstalling keeps its settings on the PC.", "Désinstaller garde ses réglages sur le PC.")}</p>}
+        {item.installed && !busy && <p class="store-fine">{tr("Uninstalling keeps its settings on the PC", "Désinstaller garde ses réglages sur le PC")}</p>}
         {addons.length > 0 && (
           <div class="store-addons">
-            <h3>{tr("Add-ons", "Modules complémentaires")}</h3>
+            <h3>{tr("Add-ons", "Add-ons")}</h3>
             {addons.map((a) => (
               <AddonRow key={a.id} item={a} job={jobs.get(a.id)} run={run} open={open} />
             ))}
@@ -336,7 +340,7 @@ function Card({
       <p>{parentName && !item.compatible && item.reason ? <span class="store-card-reason">{item.reason}</span> : localText(item.description)}</p>
       <div class="store-card-bottom">
         {job?.phase === "error" ? <span class="store-card-error">{tr("Failed: tap for details", "Échec : touche pour le détail")}</span> : <span />}
-        <PrimaryButton item={item} job={job} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+        <PrimaryButton item={item} job={job} quiet onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
       </div>
     </div>
   );
@@ -451,8 +455,8 @@ export function StoreView() {
   else if (catalog?.error) status = catalog.error;
   else if (catalog?.checkedAt)
     status = tr(
-      `Updated at ${new Date(catalog.checkedAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`,
-      `Mis à jour à ${new Date(catalog.checkedAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`,
+      `Catalog read at ${new Date(catalog.checkedAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`,
+      `Catalogue lu à ${new Date(catalog.checkedAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`,
     );
   else status = tr("Not read yet", "Pas encore lu");
 
@@ -478,7 +482,7 @@ export function StoreView() {
             {tr("Discover", "Découvrir")}
           </button>
           <button role="tab" aria-selected={tab === "addons"} class={tab === "addons" ? "on" : ""} onClick={() => setTab("addons")}>
-            {tr("Add-Ons", "Add-Ons")}
+            {tr("Add-ons", "Add-ons")}
           </button>
           <button role="tab" aria-selected={tab === "installed"} class={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
             {tr("Installed", "Installés")}
@@ -505,7 +509,7 @@ export function StoreView() {
                 ? tr("Reading the store…", "Lecture du store…")
                 : catalog?.error
                   ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
-                  : tr("No Edge in the Store yet.", "Aucun Edge dans le Store pour l'instant.")}
+                  : tr("No Edge in the Store yet", "Aucun Edge dans le Store pour l'instant")}
             </p>
           )}
         </div>
@@ -522,7 +526,7 @@ export function StoreView() {
                 ? tr("Reading the store…", "Lecture du store…")
                 : catalog?.error
                   ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
-                  : tr("No add-on in the Store yet.", "Aucun add-on dans le Store pour l'instant.")}
+                  : tr("No add-on in the Store yet", "Aucun add-on dans le Store pour l'instant")}
             </p>
           )}
         </div>
@@ -553,7 +557,7 @@ export function StoreView() {
                 error={job?.phase === "error" ? job.message : p.error}
               >
                 {item?.update && !job && (
-                  <button class="store-btn primary" onClick={() => run("install", p.id)}>
+                  <button class="store-btn" onClick={() => run("install", p.id)}>
                     {tr("Update", "Mettre à jour")}
                   </button>
                 )}
@@ -596,7 +600,7 @@ export function StoreView() {
               </Row>
             );
           })}
-          <p class="store-fine">{tr("Your Edges are in the Edges app: long press one to pin it to the dock. Order the dock: control panel (the time) → Dock.", "Tes Edges sont dans l'app Edges : appui long sur l'un d'eux pour l'épingler au dock. Ranger le dock : panneau de contrôle (l'heure) → Dock.")}</p>
+          <p class="store-fine">{tr("Your Edges are in the Edges app: long press one to pin it to the dock. Order the dock: control panel (the time) → Dock", "Tes Edges sont dans l'app Edges : appui long sur l'un d'eux pour l'épingler au dock. Ranger le dock : panneau de contrôle (l'heure) → Dock")}</p>
         </div>
       )}
 
@@ -612,7 +616,7 @@ export function StoreView() {
             // Nested under its parent when the parent's row is just above; always labelled with its parent.
             const nested = !!m.addonOf && updates.some((x) => x.id === m.addonOf);
             const parts = [
-              m.addonOf && items.some((x) => x.id === m.addonOf) ? tr(`Add-on of ${nameOf(m.addonOf)}`, `Module complémentaire de ${nameOf(m.addonOf)}`) : "",
+              m.addonOf && items.some((x) => x.id === m.addonOf) ? tr(`Add-on of ${nameOf(m.addonOf)}`, `Add-on de ${nameOf(m.addonOf)}`) : "",
               `${m.installed} → ${m.version}`,
               !m.compatible && m.reason ? m.reason : "",
             ];
@@ -620,7 +624,7 @@ export function StoreView() {
             return (
               <div key={m.id} class={`store-update${nested ? " addon" : ""}`}>
                 <Row addon={nested} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={parts.filter(Boolean).join(" · ")} error={jobs.get(m.id)?.message}>
-                  <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
+                  <PrimaryButton item={m} job={jobs.get(m.id)} quiet={updateAll.length > 1} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
                 </Row>
                 {changes.length > 0 && <ChangeNotes entries={changes} />}
               </div>
@@ -629,7 +633,7 @@ export function StoreView() {
           {!updates.length && (
             <p class="store-empty">
               <CheckIcon />
-              {tr("Every installed Edge is up to date.", "Tous les Edges installés sont à jour.")}
+              {tr("Every installed Edge is up to date", "Tous les Edges installés sont à jour")}
             </p>
           )}
         </div>

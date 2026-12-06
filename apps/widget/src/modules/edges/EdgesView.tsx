@@ -1,13 +1,13 @@
 /**
  * The Edges app: every Edge in one place, as big app icons that fill the screen (one Edge alone is shown very
- * large). The installed ones and the built-in Edges (Media, System) come first, in the user's order, then those
- * the Store offers: a tap installs them. Under each icon, its line of live state (Discord: the server's icon and
+ * large). Only the installed ones and the built-in Edges (Media, System), in the user's order: those the Store
+ * offers stay in the Store. Under each icon, its line of live state (Discord: the server's icon and
  * who is in voice). Long press: rearrange mode, like the Applications page (drag to sort, ⋯ actions: pin to the
  * dock, update, see in the Store, uninstall; a built-in Edge only opens and pins).
  */
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { DOCK_SLOTS, STORE_ID, type CatalogItem, type StoreJob, type StoreState } from "@raidtech/protocol";
-import { HUB_HTTP, hub } from "../../hub.ts";
+import { hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { ArrangeIcon, CheckIcon, CloseIcon, DownloadIcon, GridIcon, MoreIcon, PinIcon, StoreIcon, TrashIcon } from "../../icons.tsx";
 import { localText, useStoreState } from "../../packages.ts";
@@ -250,34 +250,6 @@ function EdgeTile(p: TileProps) {
   );
 }
 
-function CatalogIcon({ src }: { src?: string }) {
-  const [broken, setBroken] = useState(false);
-  return src && !broken ? <img class="pkg-icon" src={`${HUB_HTTP}${src}`} alt="" draggable={false} onError={() => setBroken(true)} /> : <GridIcon />;
-}
-
-/** An Edge of the Store that is not installed: a tap installs it. */
-function StoreTile({ c, fit, job }: { c: CatalogItem; fit: Fit; job?: StoreJob }) {
-  const { toast } = useNav();
-  const busy = job && job.phase !== "error";
-  const pct = Math.round((job?.progress ?? 0) * 100);
-  const line = busy ? tr("Installing…", "Installation…") : c.compatible ? tr("Tap to install", "Touche pour installer") : c.reason;
-  return (
-    <button
-      class={`edge store${busy ? " busy" : ""}`}
-      style={{ width: `${fit.cell}px` }}
-      disabled={!c.compatible || !!busy}
-      onClick={() => void storeAct("install", c.id, toast)}
-    >
-      <span class="edge-icon">
-        <CatalogIcon src={c.icon} />
-        {busy && <span class="edge-ring" style={{ "--p": job.phase === "downloading" ? pct : 100 }} />}
-      </span>
-      <span class="edge-name">{localText(c.name) || c.id}</span>
-      <span class="edge-line">{line}</span>
-    </button>
-  );
-}
-
 /* ---------- actions sheet ---------- */
 
 function ActionSheet({ m, pinned, update, onClose }: { m: WidgetModule; pinned: boolean; update?: CatalogItem; onClose(): void }) {
@@ -404,7 +376,6 @@ export function EdgesView() {
   const jobs = new Map((store.jobs ?? []).map((j) => [j.id, j]));
   const installedIds = new Set(edges.map((m) => m.id));
   const updates = new Map(catalog.filter((c) => c.update && installedIds.has(c.id)).map((c) => [c.id, c]));
-  const available = catalog.filter((c) => !c.installed && !installedIds.has(c.id));
   const broken = store.packages.filter((p) => p.error);
   const pendingUpdates = [...updates.keys()].filter((id) => !jobs.has(id) || jobs.get(id)?.phase === "error");
   const byId = new Map(edges.map((m) => [m.id, m]));
@@ -419,7 +390,7 @@ export function EdgesView() {
   const editingRef = useRef(editing);
   editingRef.current = editing;
 
-  const shownCount = order.length + broken.length + available.length;
+  const shownCount = order.length + broken.length;
   const fit = fitIcons(shownCount, box.w, box.h);
 
   const updateAll = async () => {
@@ -600,7 +571,7 @@ export function EdgesView() {
   return (
     <div class={`edges${editing ? " editing" : ""}`} ref={rootRef} style={{ "--s": `${fit.size}px` }}>
       <div class="edges-bar">
-        {editing && <span class="edges-hint">{tr("Drag to rearrange · ⋯ more", "Glisse pour réorganiser · ⋯ plus")}</span>}
+        {editing ? <span class="edges-hint">{tr("Drag to rearrange · ⋯ more", "Glisse pour réorganiser · ⋯ plus")}</span> : <h1 class="edges-title">Edges</h1>}
         {!editing && pendingUpdates.length > 0 && (
           <button class="launcher-btn primary" onClick={() => void updateAll()}>
             <DownloadIcon />
@@ -623,7 +594,7 @@ export function EdgesView() {
         )}
       </div>
 
-      <div class="edges-grid" ref={gridRef} data-empty={tr("No Edge to show yet: the Store's catalogue is loading", "Aucun Edge à afficher : le catalogue du Store se charge")}>
+      <div class="edges-grid" ref={gridRef} data-empty={tr("No Edge installed: find them in the Store", "Aucun Edge installé : ils sont dans le Store")}>
         {fit.size > 0 &&
           order.map((s) => {
             const m = byId.get(s.id);
@@ -651,7 +622,6 @@ export function EdgesView() {
               <span class="edge-line">{p.error}</span>
             </div>
           ))}
-        {fit.size > 0 && available.map((c) => <StoreTile key={`store:${c.id}`} c={c} fit={fit} job={jobs.get(c.id)} />)}
       </div>
 
       {ghost && ghostModule && (
