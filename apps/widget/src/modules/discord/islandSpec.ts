@@ -85,6 +85,7 @@ export function useDiscordIsland(): IslandSpec | null {
     priority: "live",
     tone: ch.users.some(isSpeaking) ? "live" : undefined,
     leading: { faces: ch.users.map(person) },
+    timer: ch.since || undefined,
     actions: [
       state.deaf
         ? // Deafened: the button undeafens, so sound (and mic) come back from the island.

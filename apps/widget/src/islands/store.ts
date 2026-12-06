@@ -17,6 +17,8 @@ export interface IslandEntry {
   module: string;
   /** Position of the source in the user's order (ties between equal priorities). */
   order: number;
+  /** The Edge's brand color (the parent's for an add-on): its time bar and its dot's glow. */
+  color?: string;
   spec: IslandSpec;
   open(): void;
 }

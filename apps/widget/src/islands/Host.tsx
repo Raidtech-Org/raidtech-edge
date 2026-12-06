@@ -29,11 +29,12 @@ class Guard extends Component<{ id: string; children: ComponentChildren }, { fai
 }
 
 /** Runs one Edge's useIsland and publishes what it describes. Renders nothing. */
-function Probe({ source, name, module, order, use, before, go }: {
+function Probe({ source, name, module, order, color, use, before, go }: {
   source: string;
   name: string;
   module: string;
   order: number;
+  color?: string;
   use: () => IslandSpec | null | undefined;
   before?: () => void;
   go(id: string): void;
@@ -48,6 +49,7 @@ function Probe({ source, name, module, order, use, before, go }: {
             name,
             module,
             order,
+            color,
             spec,
             open: () => {
               spec.onOpen?.();
@@ -72,7 +74,7 @@ export function IslandProbes({ modules, addons, go }: { modules: WidgetModule[];
       {modules.map((m, i) =>
         m.useIsland ? (
           <Guard key={m.id} id={m.id}>
-            <Probe source={m.id} name={m.name} module={m.id} order={i} use={m.useIsland} go={go} />
+            <Probe source={m.id} name={m.name} module={m.id} order={i} color={m.color} use={m.useIsland} go={go} />
           </Guard>
         ) : null,
       )}
@@ -80,7 +82,7 @@ export function IslandProbes({ modules, addons, go }: { modules: WidgetModule[];
         const i = modules.findIndex((m) => m.id === a.parent);
         return a.useIsland && i >= 0 ? (
           <Guard key={a.id} id={a.id}>
-            <Probe source={a.id} name={a.tab.label()} module={a.parent} order={i + 0.5} use={a.useIsland} before={() => requestAddonTab(a.parent, a.id)} go={go} />
+            <Probe source={a.id} name={a.tab.label()} module={a.parent} order={i + 0.5} color={modules[i]?.color} use={a.useIsland} before={() => requestAddonTab(a.parent, a.id)} go={go} />
           </Guard>
         ) : null;
       })}
@@ -291,9 +293,23 @@ function useSwipe(onAway: () => void, bottom: boolean) {
   };
 }
 
-function Pill({ e, morph, bottom }: { e: IslandEntry; morph: boolean; bottom: boolean }) {
+const MORPH_MS = 480;
+
+function Pill({ e, morph, from, calm, bottom }: { e: IslandEntry; morph: boolean; from: number; calm: boolean; bottom: boolean }) {
   const s = e.spec;
   const swipe = useSwipe(() => dismissIsland(e), bottom);
+  const el = useRef<HTMLDivElement>(null);
+  // A new view: the width slides from the old view's to this one's.
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!node || calm || !from || typeof node.animate !== "function") return;
+    const to = node.offsetWidth;
+    if (Math.abs(to - from) < 3) return;
+    node.animate([{ width: `${from}px`, overflow: "hidden" }, { width: `${to}px`, overflow: "hidden" }], {
+      duration: MORPH_MS,
+      easing: "cubic-bezier(0.22, 1.2, 0.36, 1)",
+    });
+  }, []);
   const text = s.title || s.subtitle;
   const cls = [
     "hisl",
@@ -306,7 +322,13 @@ function Pill({ e, morph, bottom }: { e: IslandEntry; morph: boolean; bottom: bo
     .filter(Boolean)
     .join(" ");
   return (
-    <div class={cls} role={s.priority === "call" || s.priority === "alert" ? "alert" : "status"} style={swipe.style} {...swipe.handlers}>
+    <div
+      ref={el}
+      class={cls}
+      role={s.priority === "call" || s.priority === "alert" ? "alert" : "status"}
+      style={{ ...(e.color ? { "--isl-tint": e.color } : null), ...swipe.style }}
+      {...swipe.handlers}
+    >
       {s.tone === "ring" && <span class="hisl-glow" aria-hidden="true" />}
       {s.Custom ? (
         <Guard id={e.source}>
@@ -335,20 +357,50 @@ function Pill({ e, morph, bottom }: { e: IslandEntry; morph: boolean; bottom: bo
           ))}
         </>
       )}
-      {!!s.progress && <span key={s.key} class="hisl-progress" style={{ animationDuration: `${s.progress}ms` }} aria-hidden="true" />}
+      {!!s.progress && (
+        <span class="hisl-rail" aria-hidden="true">
+          <span key={s.key} class="hisl-progress" style={{ animationDuration: `${s.progress}ms` }} />
+        </span>
+      )}
     </div>
   );
 }
 
-/** One Edge's place in the host: its pill, morphing when its key changes. */
-function Slot({ e, bottom }: { e: IslandEntry; bottom: boolean }) {
+/** One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes. */
+function Slot({ e, bottom, calm }: { e: IslandEntry; bottom: boolean; calm: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const morph = useRef(false);
+  const from = useRef(0);
+  /** The pill's width on screen after the last render. */
+  const shown = useRef(0);
   if (e.spec.key !== last.current) {
     morph.current = last.current !== null;
+    from.current = morph.current ? shown.current : 0;
     last.current = e.spec.key;
   }
-  return <Pill key={e.spec.key} e={e} morph={morph.current} bottom={bottom} />;
+  useLayoutEffect(() => {
+    shown.current = (box.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+  });
+  return (
+    <div ref={box} class="hisl-slot" data-isl={e.source}>
+      <Pill key={e.spec.key} e={e} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
+    </div>
+  );
+}
+
+/** Dots whose island changed since they became a dot: they glow until shown whole again. */
+function useFreshDots(dots: IslandEntry[]) {
+  const seen = useRef(new Map<string, string>());
+  const map = seen.current;
+  for (const id of [...map.keys()]) if (!dots.some((d) => d.source === id)) map.delete(id);
+  const fresh = new Set<string>();
+  for (const d of dots) {
+    const k = map.get(d.source);
+    if (k === undefined) map.set(d.source, d.spec.key);
+    else if (k !== d.spec.key) fresh.add(d.source);
+  }
+  return fresh;
 }
 
 const EXIT_MS = 380;
@@ -387,6 +439,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   const { whole, dots } = arrange(entries, settings, active, front);
   const bottom = settings.position === "bottom";
   const calm = lite || !settings.animations;
+  const fresh = useFreshDots(dots);
   const ghosts = useGhosts(
     whole.map((e) => e.source),
     host,
@@ -400,9 +453,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   return (
     <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`}>
       {whole.map((e) => (
-        <div key={e.source} class="hisl-slot" data-isl={e.source}>
-          <Slot e={e} bottom={bottom} />
-        </div>
+        <Slot key={e.source} e={e} bottom={bottom} calm={calm} />
       ))}
       {!calm &&
         ghosts.map((g) => (
@@ -413,7 +464,13 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
       {dots.length > 0 && (
         <div class="hisl-dots">
           {dots.map((e) => (
-            <button key={e.source} class="hisl-dot" onClick={() => setFront(e.source)} aria-label={e.spec.title ?? e.name}>
+            <button
+              key={e.source}
+              class={`hisl-dot${fresh.has(e.source) ? " fresh" : ""}`}
+              style={e.color ? { "--isl-tint": e.color } : undefined}
+              onClick={() => setFront(e.source)}
+              aria-label={e.spec.title ?? e.name}
+            >
               <LeadingDot l={e.spec.leading} />
             </button>
           ))}

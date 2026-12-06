@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,15 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.3.1",
+      "notes": [
+        {
+          "en": "The Edge Island shows how long you have been in the call.",
+          "fr": "L'Edge Island montre depuis combien de temps tu es dans l'appel."
+        }
+      ]
+    },
     {
       "version": "1.3.0",
       "notes": [

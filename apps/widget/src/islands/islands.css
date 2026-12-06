@@ -60,6 +60,18 @@
 
 /* ---------- the pill ---------- */
 
+.hisl,
+.hisl-dots {
+  /* The black has some depth: a thin light on the top edge, a shadow in two layers. */
+  --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --isl-drop: 0 12px 32px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.5);
+  --isl-black: linear-gradient(#0c0c0f, #000 55%);
+}
+.hisl,
+.hisl-dot {
+  /* The Edge's color (its `color`, set as --isl-tint), lightened to show on black: time bar, fresh dot. */
+  --isl-bar: color-mix(in srgb, var(--isl-tint, #5865f2) 55%, #fff);
+}
 .hisl {
   --isl-h: clamp(52px, 9cqmin, 68px);
   --isl-face: calc(var(--isl-h) - 16px);
@@ -73,9 +85,9 @@
   height: var(--isl-h);
   padding: 6px;
   border-radius: 999px;
-  background: #000;
+  background: var(--isl-black);
   color: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55);
+  box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
   pointer-events: auto;
   touch-action: none;
   transform-origin: 50% 0;
@@ -143,24 +155,28 @@
   border-radius: 50%;
   object-fit: cover;
 }
+/* Who speaks: the green ring breathes. */
 .hisl-face.speaking {
   z-index: 1;
   box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #23a55a;
   transform: scale(1.06);
+  animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both, hisl-talk 1.3s ease-in-out 0.45s infinite;
 }
-.hisl-face.speaking::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  animation: hisl-wave 1.1s ease-out infinite;
-  pointer-events: none;
-}
+/* The others ("+2"): a round chip in line with the faces. */
 .hisl-more {
-  margin-left: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  margin-left: calc(var(--isl-face) * -0.22);
+  border-radius: 50%;
+  background: #26282e;
+  box-shadow: 0 0 0 2px #000;
   font-weight: 650;
-  font-size: calc(var(--isl-h) * 0.3);
-  color: rgb(255 255 255 / 0.7);
+  font-size: calc(var(--isl-face) * 0.34);
+  color: rgb(255 255 255 / 0.85);
+  animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
 }
 
 .hisl-pic {
@@ -285,14 +301,18 @@
   height: 76%;
   fill: currentColor;
 }
+/* Holding to hang up: the button fills like a clock hand. */
 .hisl-btn.leave.holding {
+  background: conic-gradient(#da373c var(--hold-fill), rgb(218 55 60 / 0.22) 0);
+  color: #fff;
   animation: hisl-hold var(--hold, 0.7s) linear forwards;
 }
 .hisl-btn.accept {
   background: #23a55a;
 }
+/* Answer: rings go out from it. */
 .hisl-btn.pulse {
-  animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.2s ease-in-out 0.6s infinite;
+  animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.4s ease-out 0.6s infinite;
 }
 .tone-ring .hisl-btn.leave {
   background: #da373c;
@@ -302,10 +322,10 @@
 /* ---------- tones ---------- */
 
 .hisl.tone-live {
-  box-shadow: 0 0 0 1px rgb(35 165 90 / 0.45), 0 0 22px rgb(35 165 90 / 0.28), 0 10px 30px rgb(0 0 0 / 0.55);
+  box-shadow: var(--isl-lift), 0 0 0 1px rgb(35 165 90 / 0.45), 0 0 22px rgb(35 165 90 / 0.28), var(--isl-drop);
 }
 .hisl.tone-join {
-  box-shadow: 0 0 0 1.5px rgb(35 165 90 / 0.8), 0 10px 30px rgb(0 0 0 / 0.55);
+  box-shadow: var(--isl-lift), 0 0 0 1.5px rgb(35 165 90 / 0.8), var(--isl-drop);
 }
 .hisl.tone-join .hisl-text small {
   color: #3ddc84;
@@ -317,11 +337,11 @@
   animation: hisl-fade-out 1.4s ease-in 0.3s both;
 }
 .hisl.tone-danger {
-  box-shadow: 0 0 0 1.5px rgb(218 55 60 / 0.85), 0 10px 30px rgb(0 0 0 / 0.55);
+  box-shadow: var(--isl-lift), 0 0 0 1.5px rgb(218 55 60 / 0.85), var(--isl-drop);
 }
 .hisl.tone-ring {
   background: transparent;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 22px rgb(61 220 132 / 0.24), var(--isl-drop);
 }
 .hisl-glow {
   position: absolute;
@@ -346,7 +366,8 @@
   position: absolute;
   inset: 2px;
   border-radius: inherit;
-  background: #000;
+  background: var(--isl-black);
+  box-shadow: var(--isl-lift);
 }
 .hisl-burst {
   position: absolute;
@@ -360,14 +381,23 @@
   animation: hisl-burst 0.9s ease-out 0.15s both;
 }
 
-.hisl-progress {
+/* Time left (a pop-up): a bar in the Edge's color on a faint rail across the whole pill. */
+.hisl-rail {
   position: absolute;
-  left: 22px;
-  right: 22px;
+  left: 24px;
+  right: 24px;
   bottom: 3px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #5865f2, #b5bdff);
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
+  pointer-events: none;
+}
+.hisl-progress {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--isl-bar);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--isl-bar) 70%, transparent);
   transform-origin: left;
   animation: hisl-time linear forwards;
 }
@@ -384,13 +414,14 @@
   height: clamp(52px, 9cqmin, 68px);
   padding: 0 10px;
   border-radius: 999px;
-  background: #000;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55);
+  background: var(--isl-black);
+  box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
   pointer-events: auto;
   animation: hisl-drop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }
 .hisl-dot {
   --isl-face: 34px;
+  position: relative;
   display: grid;
   place-items: center;
   width: 38px;
@@ -415,6 +446,22 @@
   height: 14px;
   border-radius: 50%;
   background: rgb(255 255 255 / 0.6);
+}
+/* A waiting Edge whose island changed since it became a dot: it glows in its color, with a red mark. */
+.hisl-dot.fresh {
+  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both, hisl-glow 1.8s ease-in-out 0.4s infinite;
+}
+.hisl-dot.fresh::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #da373c;
+  box-shadow: 0 0 0 2px #000;
+  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 
 /* ---------- motion ---------- */
@@ -457,13 +504,14 @@
     transform: none;
   }
 }
+/* The width itself slides from the old view's to the new one's (Host.tsx); the pill just gives a little squish. */
 @keyframes hisl-morph {
   0% {
-    transform: scale(0.72, 0.86);
-    filter: blur(4px);
+    transform: scale(0.97, 0.9);
+    filter: blur(2px);
   }
   45% {
-    transform: scale(1.04, 0.97);
+    transform: scale(1.01, 1.02);
     filter: blur(0);
   }
   100% {
@@ -511,23 +559,32 @@
     transform: scale(0);
   }
 }
-@keyframes hisl-wave {
-  from {
-    box-shadow: 0 0 0 0 rgb(35 165 90 / 0.75);
+@keyframes hisl-talk {
+  50% {
+    box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #2fc46d, 0 0 0 8px rgb(35 165 90 / 0.3);
   }
-  to {
-    box-shadow: 0 0 0 9px rgb(35 165 90 / 0);
-  }
+}
+@property --hold-fill {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
 }
 @keyframes hisl-hold {
   to {
-    background: #da373c;
-    color: #fff;
+    --hold-fill: 100%;
   }
 }
 @keyframes hisl-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgb(61 220 132 / 0);
+  }
+}
+@keyframes hisl-glow {
   50% {
-    box-shadow: 0 0 0 7px rgb(35 165 90 / 0.25);
+    box-shadow: 0 0 14px 2px color-mix(in srgb, var(--isl-bar) 80%, transparent);
   }
 }
 @keyframes hisl-spin {
@@ -636,6 +693,6 @@
   background: #da373c;
   color: #fff;
 }
-.hisl-host.calm .hisl-progress {
+.hisl-host.calm .hisl-rail {
   display: none;
 }
