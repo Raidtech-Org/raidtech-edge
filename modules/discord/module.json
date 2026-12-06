@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.2.4",
+  "version": "1.3.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,15 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.3.0",
+      "notes": [
+        {
+          "en": "With Raidtech Edge Hub 0.16, the Edge Island is drawn by the hub: it follows your island settings (position, animations, how many at once, on or off), shares the screen with the other Edges' islands, can be swiped away, and your recent messages stay in the control panel. Older hubs keep the island as before.",
+          "fr": "Avec Raidtech Edge Hub 0.16, l'Edge Island est dessinée par le hub : elle suit tes réglages d'Islands (position, animations, combien à la fois, affichée ou non), partage l'écran avec les Islands des autres Edges, se balaie pour la fermer, et tes messages récents restent dans le panneau de contrôle. Les hubs plus anciens gardent l'Island comme avant."
+        }
+      ]
+    },
     {
       "version": "1.2.4",
       "notes": [

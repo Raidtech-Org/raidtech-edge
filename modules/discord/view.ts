@@ -3,11 +3,15 @@
 import { EdgeCordIcon } from "../../apps/widget/src/modules/discord/EdgeCordIcon.tsx";
 import { DiscordView } from "../../apps/widget/src/modules/discord/DiscordView.tsx";
 import { DiscordIsland } from "../../apps/widget/src/modules/discord/island.tsx";
+import { useDiscordIsland } from "../../apps/widget/src/modules/discord/islandSpec.ts";
 import { useDiscordAlert, useDiscordGlance } from "../../apps/widget/src/modules/discord/store.ts";
 
 window.RaidtechEdge!.register({
   id: "discord",
   View: DiscordView,
+  // Hub 0.16+ draws the island from this description (placement, animations, settings for every Edge);
+  // older hubs use the pill EdgeCord draws itself.
+  useIsland: useDiscordIsland,
   Island: DiscordIsland,
   useAlert: useDiscordAlert,
   useGlance: useDiscordGlance,

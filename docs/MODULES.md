@@ -138,7 +138,7 @@ To publish a module, open a pull request on the catalogue repository: the CI che
 
 ```js
 const { preact, "preact/hooks": hooks, "preact/jsx-runtime": jsx, hub, hooks: edgeHooks, i18n, icons, nav, slider } = RaidtechEdge.libs;
-RaidtechEdge.register({ id: "hello", View, Island, useAlert, useGlance, icon, color: "#5865f2" }); // name and icon default to the manifest's
+RaidtechEdge.register({ id: "hello", View, useIsland, Island, useAlert, useGlance, icon, color: "#5865f2" }); // name and icon default to the manifest's
 ```
 
 On screen an installed module is called an **Edge** ("un Edge", "des Edges" in French); the device itself is "the
@@ -155,6 +155,42 @@ Hub 0.12.4+: add `people` (`[{ name, avatar?, speaking? }]`, absolute avatar URL
 the text, in a pill like the Edge Island: `image` (absolute URL, e.g. a server's icon), `label` (e.g. the voice
 channel's name, 0.12.5+) and at most 4 faces, "+N" for the others; `speaking` draws a green ring (0.12.5+).
 `useAlert` still drives the red dot: an Edge outside the dock lights up the Edges button instead.
+
+#### The Edge Island (`useIsland`, hub 0.16+)
+
+While another view is on screen, an Edge can show a pill at the top (or bottom) of the Xeneon: a call, a game
+running, a pop-up. Since hub 0.16 the **interface** draws it: the Edge only describes it with a hook, and the hub
+places it where it covers no button or text, animates it (drop in, morph, slide, shrink away), arbitrates between
+Edges and applies the user's island settings (control panel → **Edge Islands**: move / hide / stay over the view,
+top or bottom, 1 to 3 at once, animations, quiet while playing, one switch per Edge, recent pop-ups).
+
+```js
+useIsland: () => (inCall ? {
+  key: "call",                       // a new key morphs the pill and plays its entry again
+  priority: "live",                  // "call" > "alert" > "live" > "info": the order between Edges
+  leading: { faces: [{ id, name, avatar, speaking }] },   // or { image }, { icon }, { meters: [{ value, color }] }
+  title: "Squad night", subtitle: "4 in voice", timer: since,
+  tone: speaking ? "live" : undefined,                    // "ring" | "live" | "join" | "leave" | "danger"
+  actions: [
+    { id: "mute", icon: MicIcon, label: "Mute", pressed: muted, onTap: toggleMute },
+    { id: "leave", icon: HangUpIcon, label: "Hang up", tone: "leave", onHold: leave, holdHint: "Hold to hang up" },
+  ],
+} : null)
+```
+
+- A tap on the pill opens the Edge (`onOpen` runs first, e.g. to remember which conversation to show).
+- A pop-up sets `notify: true` (kept in the recent list), `progress` (ms, a bar emptying) and `onDismiss` (swiped
+  away); without `onDismiss` a swipe hides that key until it changes.
+- `game: true` marks a game running: with "quiet while playing", only calls, alerts and game islands show.
+- `Custom` (a component) draws the inside of the pill when the building blocks are not enough; the pill, its place
+  and its motion stay the interface's.
+- A view can keep a zone clear of islands with the `data-island-avoid` attribute.
+- An add-on gives `useIsland` too (`registerAddon`): its island is arbitrated with the others and opens its parent on
+  its tab.
+
+Give `Island` as well for hubs older than 0.16 (a component that draws its own pill; `onOpen` opens the Edge): newer
+hubs use `useIsland` when both are there, and still show an `Island` alone (placed and hidden with the others, not
+arbitrated).
 
 `hub` is the interface's own hub connection (`hub.request`, `hub.on`, `HUB_HTTP`), `i18n` its `tr()` and language.
 Use these instead of bundling your own Preact or WebSocket.

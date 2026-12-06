@@ -5,6 +5,7 @@ import { useHubStatus, useNow } from "../hooks.ts";
 import { hub, type HubStatus as Status } from "../hub.ts";
 import { locale, tr, useLang } from "../i18n.ts";
 import { CloseIcon, FolderIcon, ReloadIcon } from "../icons.tsx";
+import { IslandSettingsCard } from "../islands/Settings.tsx";
 import { inHubWindow } from "../screen.ts";
 import { useNav } from "./nav.ts";
 import { ReleaseNotes } from "./ReleaseNotes.tsx";
@@ -247,6 +248,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
               )}
             </section>
           )}
+          {status === "online" && settings?.islands && <IslandSettingsCard onClose={onClose} />}
         </div>
       </div>
     </div>

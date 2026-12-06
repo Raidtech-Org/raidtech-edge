@@ -86,6 +86,7 @@ export function createUiModule(uiDir: string, pollMs = 500, settings?: UiSetting
           if (typeof p.autostart === "boolean") patch.autostart = p.autostart;
           if (typeof p.lite === "boolean") patch.lite = p.lite;
           if (p.dock && typeof p.dock === "object") patch.dock = p.dock; // cleaned by the settings owner
+          if (p.islands && typeof p.islands === "object") patch.islands = p.islands; // merged and cleaned by the owner
           await settings.set(patch);
         }
         return settings.get();

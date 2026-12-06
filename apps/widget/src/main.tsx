@@ -4,6 +4,7 @@ import "./styles.css";
 import "./lite.css";
 import { hub } from "./hub.ts";
 import { applySettings } from "./icue.ts";
+import { syncIslandSettings } from "./islands/store.ts";
 import { syncDockLayout, syncLite } from "./modules/registry.ts";
 import { startPackages } from "./packages.ts";
 import { connectScreenWindow } from "./screen.ts";
@@ -15,6 +16,7 @@ applySettings();
 installSdk();
 syncDockLayout();
 syncLite();
+syncIslandSettings();
 startPackages();
 connectScreenWindow();
 

@@ -29,7 +29,9 @@ export function registerAddon(def: AddonRegistration): void {
     parent: def.parent,
     tab: { label: def.tab.label },
     View: def.View,
-    Island: typeof def.Island === "function" ? def.Island : undefined,
+    // With useIsland, the interface draws its island itself: its parent must not draw the old one too.
+    Island: typeof def.Island === "function" && typeof def.useIsland !== "function" ? def.Island : undefined,
+    useIsland: typeof def.useIsland === "function" ? def.useIsland : undefined,
   });
   notify();
 }
@@ -47,6 +49,16 @@ export function useAddons(parent: string): AddonRegistration[] {
     return () => void listeners.delete(bump as () => void);
   }, []);
   return addonsOf(parent);
+}
+
+/** Every add-on, whatever its parent; re-renders when one registers. */
+export function useAllAddons(): AddonRegistration[] {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    listeners.add(bump as () => void);
+    return () => void listeners.delete(bump as () => void);
+  }, []);
+  return [...addons.values()];
 }
 
 /** Asks the parent to show this add-on's tab the next time it mounts or re-renders (e.g. "Open" in the Store). */

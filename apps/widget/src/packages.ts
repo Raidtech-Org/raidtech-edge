@@ -48,6 +48,7 @@ export function registerFromPackage(def: ModuleRegistration) {
     useAlert: def.useAlert,
     useGlance: def.useGlance,
     Island: def.Island,
+    useIsland: typeof def.useIsland === "function" ? def.useIsland : undefined,
     color: typeof def.color === "string" ? def.color : undefined,
   });
 }

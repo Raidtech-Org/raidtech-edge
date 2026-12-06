@@ -1,6 +1,4 @@
-import { useRef } from "preact/hooks";
 import { useNow } from "../../hooks.ts";
-import { useIslandDodge } from "../discord/dodge.ts";
 import { locale } from "../../i18n.ts";
 import { AlertDot } from "../../shell/AlertDot.tsx";
 import { useNav } from "../../shell/nav.ts";
@@ -9,9 +7,6 @@ import { useSystemStats } from "../system/SystemView.tsx";
 import { useModules } from "../registry.ts";
 
 export function HomeView() {
-  const root = useRef<HTMLDivElement>(null);
-  // Another Edge's island never covers a tile or the clock: it slides to a free spot, or hides.
-  useIslandDodge(root);
   const now = useNow();
   const { go } = useNav();
   const stats = useSystemStats();
@@ -19,7 +14,7 @@ export function HomeView() {
   const shortcuts = useModules().all.filter((m) => m.id !== "home");
 
   return (
-    <div class="home" ref={root}>
+    <div class="home">
       <div class="home-clock">
         <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
         <div class="date">{now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>

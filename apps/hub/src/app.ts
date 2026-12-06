@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { DOCK_SLOTS, HUB_PORT, type DockLayout, type UiSettings } from "@raidtech/protocol";
+import { DOCK_SLOTS, HUB_PORT, cleanIslandSettings, type DockLayout, type UiSettings } from "@raidtech/protocol";
 import { isAutostartEnabled, setAutostart } from "./autostart.ts";
 import { consoleSink, createLogger, fileSink } from "./log.ts";
 import type { HubModule } from "./module.ts";
@@ -84,10 +84,11 @@ export async function runHub(opts: RunOptions = {}) {
   let blockMouse = getSetting<unknown>("blockMouse", false) === true;
   let dock = readDock(getSetting<unknown>("dock", undefined));
   let lite = getSetting<unknown>("lite", false) === true;
+  let islands = cleanIslandSettings(getSetting<unknown>("islands", undefined));
 
   // Settings changed from the control panel on the Edge (or the tray): every widget is told.
   const settingsListeners = new Set<(s: UiSettings) => void>();
-  const uiSettings = (): UiSettings => ({ blockMouse, dock, lite, ...(autostart === undefined ? {} : { autostart }) });
+  const uiSettings = (): UiSettings => ({ blockMouse, dock, lite, islands, ...(autostart === undefined ? {} : { autostart }) });
   const settingsChanged = () => {
     const s = uiSettings();
     for (const fn of settingsListeners) fn(s);
@@ -117,6 +118,12 @@ export async function runHub(opts: RunOptions = {}) {
         lite = patch.lite;
         saveSetting("lite", lite);
         log.info(`lite mode: ${lite ? "on" : "off"}`);
+        settingsChanged();
+      }
+      if (patch.islands !== undefined) {
+        islands = cleanIslandSettings({ ...islands, ...patch.islands });
+        saveSetting("islands", islands);
+        log.info(`islands: ${JSON.stringify(islands)}`);
         settingsChanged();
       }
       if (patch.dock !== undefined) {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { loadPref, savePref, useHubStatus } from "../hooks.ts";
+import { useAllAddons } from "../addons.ts";
 import { hub } from "../hub.ts";
+import { IslandHost, IslandProbes } from "../islands/Host.tsx";
 import { tr, useLang } from "../i18n.ts";
 import { PlugIcon } from "../icons.tsx";
 import { EdgeAlertProbe } from "../modules/edges/EdgesView.tsx";
@@ -62,6 +64,9 @@ export function App() {
   // An app that is not in the dock: an Edge (or the Store) lights the Edges button, the others the Home one.
   const dockActive = modules.some((m) => m.id === active.id) ? active.id : isEdge(active) || active.id === "store" ? EDGES_ID : "home";
   const available = !active.hubModule || (status === "online" && hub.hasModule(active.hubModule));
+  // The Edges whose island can show: the hub is there, and so is their hub side.
+  const live = status === "online" ? openable.filter((m) => !m.hubModule || hub.hasModule(m.hubModule)) : [];
+  const addons = useAllAddons();
 
   useEffect(() => hub.connect(), []);
 
@@ -72,13 +77,8 @@ export function App() {
         <main class="stage" key={`${active.id}:${lang}`}>
           {available ? <active.View /> : <HubMissing name={active.name} />}
         </main>
-        <div class="islands">
-          {openable.map((m) =>
-            m.Island && m.id !== active.id && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
-              <m.Island key={m.id} onOpen={() => go(m.id)} />
-            ) : null,
-          )}
-        </div>
+        <IslandProbes modules={live} addons={addons} go={go} />
+        <IslandHost active={active.id} legacy={live} go={go} />
         {edges.map((m) =>
           m.useAlert && !pinned.includes(m.id) && status === "online" && (!m.hubModule || hub.hasModule(m.hubModule)) ? (
             <EdgeAlertProbe key={m.id} id={m.id} use={m.useAlert} />

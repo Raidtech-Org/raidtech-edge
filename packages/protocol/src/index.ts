@@ -105,6 +105,40 @@ export interface UiSettings {
   dock?: DockLayout;
   /** Lite mode: no blur and no looping animations, lighter on the graphics card (absent on hubs older than 0.13 = off). */
   lite?: boolean;
+  /** How the Edge Islands behave, shared by every screen (absent on hubs older than 0.16: the defaults). */
+  islands?: IslandSettings;
+}
+
+/** The Edge Islands, drawn by the interface from what each Edge describes (hub 0.16+). */
+export interface IslandSettings {
+  /** Over a button or text of the view: slide to a free spot ("move"), only hide ("hide"), or stay over it ("off"). */
+  avoid: "move" | "hide" | "off";
+  /** At the top or the bottom of the screen. */
+  position: "top" | "bottom";
+  /** Islands spring in, morph, slide and shrink away (off: they just appear; Lite mode turns this off too). */
+  animations: boolean;
+  /** Islands shown whole at once (1 to 3); the others wait as small dots. */
+  max: number;
+  /** Edges (or add-ons) whose islands are never shown. */
+  muted: string[];
+  /** While a game runs (an island marked `game`): only calls and alerts besides the game's own islands. */
+  quietInGame: boolean;
+}
+
+export const DEFAULT_ISLAND_SETTINGS: IslandSettings = { avoid: "move", position: "top", animations: true, max: 2, muted: [], quietInGame: false };
+
+/** Settings from anywhere (a file, a request) made valid: unknown values fall back to the defaults. */
+export function cleanIslandSettings(v: unknown): IslandSettings {
+  const d = DEFAULT_ISLAND_SETTINGS;
+  const o = v && typeof v === "object" ? (v as Partial<Record<keyof IslandSettings, unknown>>) : {};
+  return {
+    avoid: o.avoid === "move" || o.avoid === "hide" || o.avoid === "off" ? o.avoid : d.avoid,
+    position: o.position === "bottom" ? "bottom" : "top",
+    animations: typeof o.animations === "boolean" ? o.animations : d.animations,
+    max: typeof o.max === "number" && Number.isFinite(o.max) ? Math.min(3, Math.max(1, Math.round(o.max))) : d.max,
+    muted: Array.isArray(o.muted) ? [...new Set(o.muted.filter((x): x is string => typeof x === "string"))].slice(0, 100) : [],
+    quietInGame: typeof o.quietInGame === "boolean" ? o.quietInGame : d.quietInGame,
+  };
 }
 
 export interface DockLayout {

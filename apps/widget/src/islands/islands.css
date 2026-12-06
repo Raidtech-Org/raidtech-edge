@@ -1,0 +1,641 @@
+/* The Edge Islands drawn by the interface (Host.tsx): black pills over the view, at the top or the bottom. */
+
+.hisl-host {
+  position: absolute;
+  top: 10px;
+  left: var(--dock);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  /* Placement (dodge.ts): slides sideways with a little spring, shrinks away when there is no room. */
+  translate: var(--isl-dx, 0) 0;
+  transform-origin: 50% 0;
+  transition:
+    translate 0.55s cubic-bezier(0.22, 1.25, 0.36, 1),
+    opacity 0.3s ease-out,
+    scale 0.5s cubic-bezier(0.22, 1.3, 0.36, 1),
+    filter 0.3s ease-out,
+    visibility 0s;
+}
+.hisl-host.bottom {
+  top: auto;
+  bottom: 10px;
+  align-items: flex-end;
+  transform-origin: 50% 100%;
+}
+@container (aspect-ratio < 1) {
+  .hisl-host {
+    left: 0;
+  }
+}
+.hisl-host[data-dodge="hide"] {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.4 0.7;
+  filter: blur(8px);
+  transition:
+    translate 0.55s cubic-bezier(0.22, 1.25, 0.36, 1),
+    opacity 0.3s ease-in,
+    scale 0.35s cubic-bezier(0.55, 0, 0.75, 0.2),
+    filter 0.3s ease-in,
+    visibility 0s 0.35s;
+}
+.hisl-host[data-dodge="hide"] * {
+  pointer-events: none;
+}
+.hisl-slot {
+  display: flex;
+}
+/* Old-style islands drawn by their Edge sit in the host too. */
+.hisl-host > :not(.hisl-slot, .hisl-dots) {
+  pointer-events: none;
+}
+.hisl-host > :not(.hisl-slot, .hisl-dots) > * {
+  pointer-events: auto;
+}
+
+/* ---------- the pill ---------- */
+
+.hisl {
+  --isl-h: clamp(52px, 9cqmin, 68px);
+  --isl-face: calc(var(--isl-h) - 16px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(640px, 70cqw);
+  height: var(--isl-h);
+  padding: 6px;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  touch-action: none;
+  transform-origin: 50% 0;
+  transition: box-shadow 0.4s, translate 0.25s, opacity 0.25s;
+  animation: hisl-drop 0.6s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+.bottom .hisl {
+  transform-origin: 50% 100%;
+  animation-name: hisl-rise;
+}
+.hisl.wide {
+  --isl-h: clamp(60px, 11cqmin, 80px);
+  padding: 8px;
+}
+.hisl button {
+  color: inherit;
+  font: inherit;
+}
+
+.hisl-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px 0 4px;
+  border-radius: 999px;
+  text-align: left;
+}
+.hisl-main:active {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.hisl-faces {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.hisl-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  border-radius: 50%;
+  background: #5865f2;
+  font-weight: 700;
+  font-size: calc(var(--isl-face) * 0.42);
+  color: #fff;
+  box-shadow: 0 0 0 2px #000;
+  transition: box-shadow 0.15s, transform 0.15s;
+  animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.hisl-face + .hisl-face {
+  margin-left: calc(var(--isl-face) * -0.22);
+}
+.hisl-face:nth-child(2) { animation-delay: 0.05s; }
+.hisl-face:nth-child(3) { animation-delay: 0.1s; }
+.hisl-face:nth-child(4) { animation-delay: 0.15s; }
+.hisl-face:nth-child(5) { animation-delay: 0.2s; }
+.hisl-face img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.hisl-face.speaking {
+  z-index: 1;
+  box-shadow: 0 0 0 2px #000, 0 0 0 4.5px #23a55a;
+  transform: scale(1.06);
+}
+.hisl-face.speaking::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  animation: hisl-wave 1.1s ease-out infinite;
+  pointer-events: none;
+}
+.hisl-more {
+  margin-left: 8px;
+  font-weight: 650;
+  font-size: calc(var(--isl-h) * 0.3);
+  color: rgb(255 255 255 / 0.7);
+}
+
+.hisl-pic {
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.hisl-pic.round {
+  border-radius: 50%;
+}
+.hisl-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hisl-icon {
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+}
+.hisl-icon svg {
+  width: 56%;
+  height: 56%;
+}
+.hisl-meters {
+  display: grid;
+  gap: 5px;
+  width: clamp(90px, 14cqmin, 140px);
+  padding-left: 8px;
+}
+.hisl-meter {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.14);
+}
+.hisl-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+
+.hisl-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+  animation: hisl-slide 0.45s ease-out 0.12s both;
+}
+.hisl-text strong,
+.hisl-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hisl-text strong {
+  font-weight: 700;
+  font-size: calc(var(--isl-h) * 0.26);
+}
+.hisl-text small {
+  font-weight: 500;
+  font-size: calc(var(--isl-h) * 0.22);
+  color: rgb(255 255 255 / 0.72);
+}
+.hisl.blurred .hisl-text {
+  filter: blur(7px);
+}
+.hisl-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4em;
+  margin-left: 8px;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: #da373c;
+  font-size: 0.75em;
+  vertical-align: middle;
+}
+.hisl-clock {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: calc(var(--isl-h) * 0.26);
+  color: rgb(255 255 255 / 0.8);
+}
+
+.hisl-btn {
+  display: grid;
+  place-items: center;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  transition: background 0.15s, transform 0.1s;
+  animation: hisl-content 0.4s ease-out 0.14s both;
+}
+.hisl-btn:active {
+  transform: scale(0.92);
+}
+.hisl-btn svg {
+  width: 66%;
+  height: 66%;
+  stroke-width: 2.2;
+}
+.hisl-btn.pressed,
+.hisl-btn.danger {
+  background: #da373c;
+}
+.hisl-btn.leave {
+  background: rgb(218 55 60 / 0.22);
+  color: #ff6b6f;
+}
+.hisl-btn.leave svg {
+  width: 76%;
+  height: 76%;
+  fill: currentColor;
+}
+.hisl-btn.leave.holding {
+  animation: hisl-hold var(--hold, 0.7s) linear forwards;
+}
+.hisl-btn.accept {
+  background: #23a55a;
+}
+.hisl-btn.pulse {
+  animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.2s ease-in-out 0.6s infinite;
+}
+.tone-ring .hisl-btn.leave {
+  background: #da373c;
+  color: #fff;
+}
+
+/* ---------- tones ---------- */
+
+.hisl.tone-live {
+  box-shadow: 0 0 0 1px rgb(35 165 90 / 0.45), 0 0 22px rgb(35 165 90 / 0.28), 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.hisl.tone-join {
+  box-shadow: 0 0 0 1.5px rgb(35 165 90 / 0.8), 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.hisl.tone-join .hisl-text small {
+  color: #3ddc84;
+}
+.hisl.tone-leave .hisl-text {
+  opacity: 0.7;
+}
+.hisl.tone-leave .hisl-face {
+  animation: hisl-fade-out 1.4s ease-in 0.3s both;
+}
+.hisl.tone-danger {
+  box-shadow: 0 0 0 1.5px rgb(218 55 60 / 0.85), 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.hisl.tone-ring {
+  background: transparent;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.hisl-glow {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.hisl-glow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, transparent 0 55%, rgb(35 165 90 / 0.25) 70%, #3ddc84 88%, #b9ffd6 92%, transparent 100%);
+  transform: translate(-50%, -50%);
+  animation: hisl-spin 1.6s linear infinite;
+}
+.hisl-glow::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: #000;
+}
+.hisl-burst {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: var(--isl-face);
+  height: var(--isl-face);
+  margin-top: calc(var(--isl-face) / -2);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: hisl-burst 0.9s ease-out 0.15s both;
+}
+
+.hisl-progress {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #5865f2, #b5bdff);
+  transform-origin: left;
+  animation: hisl-time linear forwards;
+}
+.hisl:has(.hisl-progress) {
+  overflow: hidden;
+}
+
+/* ---------- dots: the islands waiting their turn ---------- */
+
+.hisl-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: clamp(52px, 9cqmin, 68px);
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #000;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  animation: hisl-drop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+.hisl-dot {
+  --isl-face: 34px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  animation: hisl-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.hisl-dot:active {
+  transform: scale(0.9);
+}
+.hisl-dot > * {
+  --isl-face: 34px;
+  pointer-events: none;
+}
+.hisl-dot .hisl-icon,
+.hisl-dot .hisl-pic {
+  width: 34px;
+  height: 34px;
+}
+.hisl-dot-fill {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+}
+
+/* ---------- motion ---------- */
+
+.hisl.morph {
+  animation: hisl-morph 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+.hisl.ghost {
+  padding: 0;
+  animation: hisl-away 0.38s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+.bottom .hisl.ghost {
+  animation-name: hisl-away-down;
+}
+@keyframes hisl-drop {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(-120%) scale(0.35, 0.7);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hisl-rise {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(120%) scale(0.35, 0.7);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hisl-morph {
+  0% {
+    transform: scale(0.72, 0.86);
+    filter: blur(4px);
+  }
+  45% {
+    transform: scale(1.04, 0.97);
+    filter: blur(0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hisl-away {
+  40% {
+    transform: scale(0.5, 0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-110%) scale(0.12, 0.4);
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes hisl-away-down {
+  40% {
+    transform: scale(0.5, 0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110%) scale(0.12, 0.4);
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes hisl-content {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(4px);
+  }
+}
+@keyframes hisl-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+    filter: blur(3px);
+  }
+}
+@keyframes hisl-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes hisl-wave {
+  from {
+    box-shadow: 0 0 0 0 rgb(35 165 90 / 0.75);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgb(35 165 90 / 0);
+  }
+}
+@keyframes hisl-hold {
+  to {
+    background: #da373c;
+    color: #fff;
+  }
+}
+@keyframes hisl-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgb(35 165 90 / 0.25);
+  }
+}
+@keyframes hisl-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+@keyframes hisl-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes hisl-burst {
+  from {
+    box-shadow: 0 0 0 0 rgb(61 220 132 / 0.9);
+  }
+  to {
+    box-shadow: 0 0 0 calc(var(--isl-face) * 0.6) rgb(61 220 132 / 0);
+  }
+}
+@keyframes hisl-fade-out {
+  to {
+    filter: grayscale(1);
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+/* ---------- the control panel's island card ---------- */
+
+@container (width >= 1000px) {
+  .cp-body:has(> .cp-islands) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  }
+}
+.cp-islands-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.cp-islands-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.cp-islands-recent {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-islands-recent button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 14px;
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--surface-2);
+  text-align: left;
+}
+.cp-islands-pic {
+  --isl-face: 40px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.cp-islands-pic .hisl-face {
+  animation: none;
+  box-shadow: none;
+}
+.cp-islands-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cp-islands-text strong,
+.cp-islands-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cp-islands-text small,
+.cp-islands-recent time {
+  color: var(--muted);
+}
+
+/* Animations off in the island settings, or Lite mode: everything just appears where it goes. */
+.hisl-host.calm,
+.hisl-host.calm *,
+.hisl-host.calm *::before,
+.hisl-host.calm *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.hisl-host.calm {
+  filter: none !important;
+}
+/* Holding still shows its fill, without motion: at once when the hold starts. */
+.hisl-host.calm .hisl-btn.leave.holding {
+  background: #da373c;
+  color: #fff;
+}
+.hisl-host.calm .hisl-progress {
+  display: none;
+}

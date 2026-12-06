@@ -34,7 +34,7 @@ function Face({ src, name, speaking }: { src?: string; name: string; speaking?: 
 type VoiceEvent = { key: number; kind: "join" | "leave"; user: DiscordVoiceUser };
 
 /** Someone else joined or left our voice channel (not when we switch channel). */
-function useVoiceEvent(ch: DiscordChannel | null | undefined) {
+export function useVoiceEvent(ch: DiscordChannel | null | undefined) {
   const prev = useRef<{ id?: string; users: Map<string, DiscordVoiceUser> }>({ users: new Map() });
   const [evt, setEvt] = useState<VoiceEvent | null>(null);
   useEffect(() => {
@@ -58,7 +58,7 @@ function useVoiceEvent(ch: DiscordChannel | null | undefined) {
   return evt;
 }
 
-const isSpeaking = (u: DiscordVoiceUser) => u.speaking && !u.mute && !u.deaf;
+export const isSpeaking = (u: DiscordVoiceUser) => u.speaking && !u.mute && !u.deaf;
 
 /**
  * The faces the island shows. Someone speaking who would be hidden behind "+N" takes the first

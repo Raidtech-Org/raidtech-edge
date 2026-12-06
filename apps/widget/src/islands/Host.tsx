@@ -1,0 +1,431 @@
+/**
+ * The Edge Islands, drawn by the interface (Raidtech Edge Hub 0.16+). Each Edge only describes its island with a
+ * `useIsland` hook (see IslandSpec in ../modules/types.ts): a probe per Edge publishes that description, and the host
+ * draws the pills from shared building blocks, arbitrates between Edges, places them where they cover no button or
+ * text (dodge.ts), animates them and applies the user's island settings. Edges that still give their own `Island`
+ * component are shown inside the host too (placed and hidden with the others, not arbitrated).
+ */
+import { Component, type ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { requestAddonTab } from "../addons.ts";
+import { useLite } from "../hooks.ts";
+import { tr } from "../i18n.ts";
+import type { AddonRegistration, IslandAction, IslandLeading, IslandPerson, IslandSpec, WidgetModule } from "../modules/types.ts";
+import { useNav } from "../shell/nav.ts";
+import { useIslandDodge } from "./dodge.ts";
+import { arrange, dismissIsland, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
+import "./islands.css";
+
+/** An Edge's island code failing never takes the screen down: it just shows nothing. */
+class Guard extends Component<{ id: string; children: ComponentChildren }, { failed: boolean }> {
+  state = { failed: false };
+  componentDidCatch(err: unknown) {
+    console.warn(`island of ${this.props.id}:`, err);
+    this.setState({ failed: true });
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** Runs one Edge's useIsland and publishes what it describes. Renders nothing. */
+function Probe({ source, module, order, use, before, go }: {
+  source: string;
+  module: string;
+  order: number;
+  use: () => IslandSpec | null | undefined;
+  before?: () => void;
+  go(id: string): void;
+}) {
+  const spec = use() ?? null;
+  useLayoutEffect(() => {
+    publishIsland(
+      source,
+      spec && typeof spec.key === "string"
+        ? {
+            source,
+            module,
+            order,
+            spec,
+            open: () => {
+              spec.onOpen?.();
+              before?.();
+              go(module);
+            },
+          }
+        : null,
+    );
+  });
+  useEffect(() => () => publishIsland(source, null), [source]);
+  return null;
+}
+
+/**
+ * The probes of every Edge and add-on that describes its island. Kept apart from the host so a host re-render
+ * never runs them again (they only re-render on their own state).
+ */
+export function IslandProbes({ modules, addons, go }: { modules: WidgetModule[]; addons: AddonRegistration[]; go(id: string): void }) {
+  return (
+    <>
+      {modules.map((m, i) =>
+        m.useIsland ? (
+          <Guard key={m.id} id={m.id}>
+            <Probe source={m.id} module={m.id} order={i} use={m.useIsland} go={go} />
+          </Guard>
+        ) : null,
+      )}
+      {addons.map((a) => {
+        const i = modules.findIndex((m) => m.id === a.parent);
+        return a.useIsland && i >= 0 ? (
+          <Guard key={a.id} id={a.id}>
+            <Probe source={a.id} module={a.parent} order={i + 0.5} use={a.useIsland} before={() => requestAddonTab(a.parent, a.id)} go={go} />
+          </Guard>
+        ) : null;
+      })}
+    </>
+  );
+}
+
+// ---------- building blocks ----------
+
+const MAX_FACES = 5;
+const SPEAKER_HOLD_MS = 2500;
+
+/** A hidden speaker takes the first place, and keeps it a moment after their last word. */
+function useShownFaces(people: IslandPerson[]) {
+  const pinned = useRef(new Map<string, { at: number; live: boolean }>());
+  const [, tick] = useState(0);
+  const now = Date.now();
+  const map = pinned.current;
+  const hidden = people.slice(MAX_FACES);
+  for (const u of hidden) {
+    const p = map.get(u.id);
+    if (u.speaking) {
+      if (!p?.live) map.set(u.id, { at: now, live: true });
+    } else if (p?.live) map.set(u.id, { at: now, live: false });
+  }
+  for (const [id, p] of map) if (!hidden.some((u) => u.id === id) || (!p.live && now - p.at > SPEAKER_HOLD_MS)) map.delete(id);
+  const held = [...map.values()].some((p) => !p.live);
+  useEffect(() => {
+    if (!held) return;
+    const t = setTimeout(() => tick((n) => n + 1), SPEAKER_HOLD_MS + 50);
+    return () => clearTimeout(t);
+  });
+  const rank = (p: { at: number; live: boolean }) => (p.live ? 2e13 : 0) + p.at;
+  const first = [...map.entries()].sort((a, b) => rank(b[1]) - rank(a[1])).flatMap(([id]) => people.find((u) => u.id === id) ?? []);
+  return [...first, ...people.filter((u) => !first.includes(u))].slice(0, MAX_FACES);
+}
+
+function Face({ p }: { p: IslandPerson }) {
+  return (
+    <span class={`hisl-face${p.speaking ? " speaking" : ""}`}>
+      {p.avatar ? <img src={p.avatar} alt="" draggable={false} /> : <span>{p.name.slice(0, 1).toUpperCase()}</span>}
+    </span>
+  );
+}
+
+function Faces({ people }: { people: IslandPerson[] }) {
+  const shown = useShownFaces(people);
+  const more = people.length - shown.length;
+  return (
+    <span class="hisl-faces">
+      {shown.map((p) => (
+        <Face key={p.id} p={p} />
+      ))}
+      {more > 0 && <span class="hisl-more">+{more}</span>}
+    </span>
+  );
+}
+
+function Leading({ l }: { l: IslandLeading }) {
+  if ("faces" in l) return <Faces people={l.faces} />;
+  if ("image" in l)
+    return (
+      <span class={`hisl-pic${l.round === false ? "" : " round"}`}>
+        <img src={l.image} alt="" draggable={false} />
+      </span>
+    );
+  if ("icon" in l)
+    return (
+      <span class="hisl-icon" style={l.color ? { color: l.color } : undefined}>
+        <l.icon />
+      </span>
+    );
+  return (
+    <span class="hisl-meters">
+      {l.meters.map((m, i) => (
+        <span key={i} class="hisl-meter" title={m.label}>
+          <span style={{ width: `${Math.max(0, Math.min(100, m.value))}%`, background: m.color }} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The first picture of an island, small, for its dot and the recent list. */
+export function LeadingDot({ l }: { l?: IslandLeading }) {
+  if (!l) return <span class="hisl-dot-fill" />;
+  if ("faces" in l) {
+    const p = l.faces.find((f) => f.speaking) ?? l.faces[0];
+    return p ? <Face p={p} /> : <span class="hisl-dot-fill" />;
+  }
+  if ("meters" in l) return <span class="hisl-dot-fill" style={{ background: l.meters[0]?.color }} />;
+  return <Leading l={l} />;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+function Clock({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  const h = Math.floor(s / 3600);
+  return <span class="hisl-clock">{h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`}</span>;
+}
+
+function ActionButton({ a }: { a: IslandAction }) {
+  const { toast } = useNav();
+  const timer = useRef<number>();
+  const held = useRef(false);
+  const [holding, setHolding] = useState(false);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const cls = `hisl-btn${a.tone && a.tone !== "default" ? ` ${a.tone}` : ""}${a.pressed ? " pressed" : ""}${a.pulse ? " pulse" : ""}${holding ? " holding" : ""}`;
+  if (!a.onHold)
+    return (
+      <button class={cls} aria-label={a.label} aria-pressed={a.pressed} onClick={(e) => (e.stopPropagation(), a.onTap?.())}>
+        <a.icon />
+      </button>
+    );
+  const ms = a.holdMs ?? 700;
+  const end = (cancel: boolean) => {
+    clearTimeout(timer.current);
+    const was = timer.current !== undefined;
+    timer.current = undefined;
+    setHolding(false);
+    if (held.current) held.current = false;
+    else if (was && !cancel) {
+      if (a.onTap) a.onTap();
+      else if (a.holdHint) toast(a.holdHint);
+    }
+  };
+  return (
+    <button
+      class={cls}
+      aria-label={a.label}
+      style={{ "--hold": `${ms}ms` }}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        try {
+          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        } catch {
+          /* a pointer the browser does not know (synthetic): the hold still works */
+        }
+        held.current = false;
+        setHolding(true);
+        timer.current = window.setTimeout(() => {
+          held.current = true;
+          timer.current = undefined;
+          a.onHold?.();
+        }, ms);
+      }}
+      onPointerUp={() => end(false)}
+      onPointerCancel={() => end(true)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && a.onHold?.()}
+    >
+      <a.icon />
+    </button>
+  );
+}
+
+// ---------- the pill ----------
+
+/** Swiping a pill away (up at the top, down at the bottom, or sideways): it follows the finger, then goes. */
+function useSwipe(onAway: () => void, bottom: boolean) {
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const moved = useRef(false);
+  const [d, setD] = useState<{ x: number; y: number } | null>(null);
+  const away = (x: number, y: number) => Math.abs(x) > 70 || (bottom ? y > 40 : y < -40);
+  return {
+    moved,
+    style: d ? { translate: `${d.x}px ${d.y}px`, opacity: Math.max(0.2, 1 - (Math.abs(d.x) + Math.abs(d.y)) / 160), transition: "none" } : undefined,
+    handlers: {
+      onPointerDown: (e: PointerEvent) => {
+        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        moved.current = false;
+      },
+      onPointerMove: (e: PointerEvent) => {
+        const s = start.current;
+        if (!s || s.id !== e.pointerId) return;
+        const x = e.clientX - s.x;
+        const y = e.clientY - s.y;
+        if (!moved.current && Math.hypot(x, y) < 12) return;
+        moved.current = true;
+        // Only away from the screen's middle; a pull the other way barely moves.
+        setD({ x, y: bottom ? Math.max(y, -6) : Math.min(y, 6) });
+      },
+      onPointerUp: (e: PointerEvent) => {
+        const s = start.current;
+        start.current = null;
+        setD(null);
+        if (s && moved.current && away(e.clientX - s.x, e.clientY - s.y)) onAway();
+      },
+      onPointerCancel: () => {
+        start.current = null;
+        setD(null);
+      },
+      // A swipe is not a tap.
+      onClickCapture: (e: MouseEvent) => {
+        if (moved.current) {
+          e.stopPropagation();
+          e.preventDefault();
+          moved.current = false;
+        }
+      },
+    },
+  };
+}
+
+function Pill({ e, morph, bottom }: { e: IslandEntry; morph: boolean; bottom: boolean }) {
+  const s = e.spec;
+  const swipe = useSwipe(() => dismissIsland(e), bottom);
+  const text = s.title || s.subtitle;
+  const cls = [
+    "hisl",
+    s.size === "wide" ? "wide" : "",
+    s.tone ? `tone-${s.tone}` : "",
+    s.blur ? "blurred" : "",
+    morph ? "morph" : "",
+    s.Custom ? "custom" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div class={cls} role={s.priority === "call" || s.priority === "alert" ? "alert" : "status"} style={swipe.style} {...swipe.handlers}>
+      {s.tone === "ring" && <span class="hisl-glow" aria-hidden="true" />}
+      {s.Custom ? (
+        <Guard id={e.source}>
+          <s.Custom open={e.open} />
+        </Guard>
+      ) : (
+        <>
+          <button class="hisl-main" onClick={e.open} aria-label={s.title ?? tr("Open", "Ouvrir")}>
+            {s.leading && <Leading l={s.leading} />}
+            {s.tone === "join" && <span class="hisl-burst" aria-hidden="true" />}
+            {text && (
+              <span class="hisl-text">
+                {s.title && (
+                  <strong>
+                    {s.title}
+                    {!!s.badge && s.badge > 1 && <span class="hisl-badge">{s.badge}</span>}
+                  </strong>
+                )}
+                {s.subtitle && <small>{s.subtitle}</small>}
+              </span>
+            )}
+            {s.timer !== undefined && <Clock since={s.timer} />}
+          </button>
+          {s.actions?.map((a) => (
+            <ActionButton key={a.id} a={a} />
+          ))}
+        </>
+      )}
+      {!!s.progress && <span key={s.key} class="hisl-progress" style={{ animationDuration: `${s.progress}ms` }} aria-hidden="true" />}
+    </div>
+  );
+}
+
+/** One Edge's place in the host: its pill, morphing when its key changes. */
+function Slot({ e, bottom }: { e: IslandEntry; bottom: boolean }) {
+  const last = useRef<string | null>(null);
+  const morph = useRef(false);
+  if (e.spec.key !== last.current) {
+    morph.current = last.current !== null;
+    last.current = e.spec.key;
+  }
+  return <Pill key={e.spec.key} e={e} morph={morph.current} bottom={bottom} />;
+}
+
+const EXIT_MS = 380;
+
+/** Pills that just left, kept as shrinking ghosts of their size for EXIT_MS. */
+function useGhosts(ids: string[], host: { current: HTMLElement | null }) {
+  const sizes = useRef(new Map<string, { w: number; h: number }>());
+  const [ghosts, setGhosts] = useState<{ id: string; w: number; h: number }[]>([]);
+  useLayoutEffect(() => {
+    const gone = [...sizes.current.keys()].filter((id) => !ids.includes(id));
+    if (gone.length) setGhosts((g) => [...g.filter((x) => !ids.includes(x.id)), ...gone.map((id) => ({ id, ...sizes.current.get(id)! }))]);
+    else if (ghosts.some((g) => ids.includes(g.id))) setGhosts((g) => g.filter((x) => !ids.includes(x.id)));
+    sizes.current = new Map();
+    for (const id of ids) {
+      const el = host.current?.querySelector<HTMLElement>(`[data-isl="${CSS.escape(id)}"] > .hisl`);
+      if (el) sizes.current.set(id, { w: el.offsetWidth, h: el.offsetHeight });
+    }
+  });
+  useEffect(() => {
+    if (!ghosts.length) return;
+    const t = setTimeout(() => setGhosts([]), EXIT_MS);
+    return () => clearTimeout(t);
+  }, [ghosts]);
+  return ghosts;
+}
+
+/**
+ * The islands at the top (or bottom) of the screen. `legacy`: the Edges available now; those that still draw their
+ * own pill (an `Island` component, no `useIsland`) are shown after the others.
+ */
+export function IslandHost({ active, legacy, go }: { active: string; legacy: WidgetModule[]; go(id: string): void }) {
+  const { entries, settings } = useIslandStore();
+  const lite = useLite();
+  const host = useRef<HTMLDivElement>(null);
+  const [front, setFront] = useState<string>();
+  const { whole, dots } = arrange(entries, settings, active, front);
+  const bottom = settings.position === "bottom";
+  const calm = lite || !settings.animations;
+  const ghosts = useGhosts(
+    whole.map((e) => e.source),
+    host,
+  );
+  // The dot tapped goes back in line once it is gone.
+  useEffect(() => {
+    if (front && !entries.some((e) => e.source === front)) setFront(undefined);
+  });
+  useIslandDodge(host, settings.avoid, active);
+
+  return (
+    <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`}>
+      {whole.map((e) => (
+        <div key={e.source} class="hisl-slot" data-isl={e.source}>
+          <Slot e={e} bottom={bottom} />
+        </div>
+      ))}
+      {!calm &&
+        ghosts.map((g) => (
+          <div key={`ghost-${g.id}`} class="hisl-slot">
+            <div class="hisl ghost" style={{ width: `${g.w}px`, height: `${g.h}px` }} aria-hidden="true" />
+          </div>
+        ))}
+      {dots.length > 0 && (
+        <div class="hisl-dots">
+          {dots.map((e) => (
+            <button key={e.source} class="hisl-dot" onClick={() => setFront(e.source)} aria-label={e.spec.title ?? e.source}>
+              <LeadingDot l={e.spec.leading} />
+            </button>
+          ))}
+        </div>
+      )}
+      {legacy.map((m) =>
+        m.Island && !m.useIsland && m.id !== active && !settings.muted.includes(m.id) ? (
+          <div key={`legacy-${m.id}`} class="hisl-legacy">
+            <Guard id={m.id}>
+              <m.Island onOpen={() => go(m.id)} />
+            </Guard>
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+}

@@ -27,6 +27,11 @@ export interface WidgetModule {
    * renders null when there is nothing live. `onOpen` shows this module.
    */
   Island?: ComponentType<{ onOpen(): void }>;
+  /**
+   * Hook: what the module's Edge Island shows while another view is on screen, or null (Raidtech Edge Hub 0.16+).
+   * The interface draws it, places it, animates it and arbitrates between Edges. Preferred over `Island`.
+   */
+  useIsland?: () => IslandSpec | null | undefined;
   /** Brand color (CSS color): tints its tile in the Edges app (default: the accent). */
   color?: string;
   /** Where it comes from: part of the interface, or installed in the hub's modules folder. */
@@ -69,9 +74,96 @@ export interface ModuleRegistration {
   useAlert?: () => ModuleAlert;
   /** Line of live state on its tile in the Edges app (SDK 1, Raidtech Edge Hub 0.11+; ignored before). */
   useGlance?: () => ModuleGlance;
+  /** Its own pill, drawn by the Edge (any hub; on 0.16+ only used when `useIsland` is not given). */
   Island?: ComponentType<{ onOpen(): void }>;
+  /** What its Edge Island shows; the interface draws it (Raidtech Edge Hub 0.16+; ignored before). */
+  useIsland?: () => IslandSpec | null | undefined;
   /** Brand color (CSS color) of its tile in the Edges app (Raidtech Edge Hub 0.12.4+; ignored before). */
   color?: string;
+}
+
+/**
+ * An Edge Island, described by its Edge and drawn by the interface (Raidtech Edge Hub 0.16+): a pill at the top (or
+ * bottom) of the screen while another view is shown. The interface places it where it covers no button or text,
+ * springs it in, morphs it when `key` changes, arbitrates between Edges by `priority`, and applies the user's island
+ * settings. Pictures are absolute URLs (HUB_HTTP + path for the hub's files).
+ */
+export interface IslandSpec {
+  /** Which view this is ("call", "msg-42", "join-7"…): a new key morphs the pill and plays its entry again. */
+  key: string;
+  /** "call" (incoming call), "alert" (needs you now), "live" (something going on), "info" (a pop-up, a reminder). */
+  priority: IslandPriority;
+  /** "wide": bigger for a moment (a message, someone joining). */
+  size?: "compact" | "wide";
+  /** Left of the text: faces (who is there, a green ring on who speaks), a picture, an icon or a few bars. */
+  leading?: IslandLeading;
+  title?: string;
+  /** Second line, smaller. */
+  subtitle?: string;
+  /** A count after the title (e.g. 3 messages waiting). */
+  badge?: number;
+  /** A running clock (since this time, ms) after the text: a call, a game session. */
+  timer?: number;
+  /** Round buttons on the right. */
+  actions?: IslandAction[];
+  /**
+   * The pill's look: "ring" (a light runs around it: an incoming call), "live" (green glow: someone speaks),
+   * "join" (green edge, the face lands with a wave), "leave" (greyed), "danger" (red edge).
+   */
+  tone?: "ring" | "live" | "join" | "leave" | "danger";
+  /** A thin bar emptying in this many ms (how long a pop-up stays; the Edge removes it itself). */
+  progress?: number;
+  /** A notification: kept in the control panel's recent list, and a swipe calls onDismiss. */
+  notify?: boolean;
+  /** Blurs the text (streamer mode). */
+  blur?: boolean;
+  /** Part of a game running (a game, a raid): kept, and quiets the others, with "quiet while playing" on. */
+  game?: boolean;
+  /** Tap on the pill: runs before the interface opens the Edge (e.g. remember which conversation to show). */
+  onOpen?: () => void;
+  /** Swiped away: the Edge drops it (without it, the interface hides this key until it changes). */
+  onDismiss?: () => void;
+  /** For a look the building blocks cannot give: drawn inside the pill instead of leading, text and actions. */
+  Custom?: ComponentType<{ open(): void }>;
+}
+
+export type IslandPriority = "call" | "alert" | "live" | "info";
+
+export type IslandLeading =
+  | { faces: IslandPerson[] }
+  | { image: string; round?: boolean }
+  | { icon: () => JSX.Element; color?: string }
+  | { meters: IslandMeter[] };
+
+/** Someone in the faces: a green ring while speaking; a hidden speaker moves to the front. */
+export interface IslandPerson {
+  id: string;
+  name: string;
+  avatar?: string;
+  speaking?: boolean;
+}
+
+/** A bar from 0 to 100 (e.g. shield, health). */
+export interface IslandMeter {
+  value: number;
+  color: string;
+  label?: string;
+}
+
+/** A round button: a tap, or a hold (the interface shows the fill and toasts `holdHint` on a short tap). */
+export interface IslandAction {
+  id: string;
+  icon: () => JSX.Element;
+  label: string;
+  tone?: "default" | "danger" | "accept" | "leave";
+  /** Pressed state (e.g. muted). */
+  pressed?: boolean;
+  onTap?: () => void;
+  onHold?: () => void;
+  holdMs?: number;
+  holdHint?: string;
+  /** Pulses (e.g. Answer). */
+  pulse?: boolean;
 }
 
 /** The frame a parent Edge draws around its add-on's page: hint buttons and something on the right of its bar. */
@@ -106,4 +198,6 @@ export interface AddonRegistration {
   View: ComponentType<AddonViewProps>;
   /** Pill shown by the parent's island when the parent has nothing live; onOpen opens the parent on this tab. */
   Island?: ComponentType<{ onOpen(): void }>;
+  /** Its own Edge Island, arbitrated with the others; a tap opens the parent on this tab (Raidtech Edge Hub 0.16+). */
+  useIsland?: () => IslandSpec | null | undefined;
 }
