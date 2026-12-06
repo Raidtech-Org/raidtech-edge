@@ -6,11 +6,12 @@ import { Switch } from "./GameSheet.tsx";
 import { ViewArt } from "./illustrations.tsx";
 import { useAct, useEdgePlay, useLite } from "./store.ts";
 import { VIEW_IDS, type ViewId } from "./types.ts";
-import { VIEWS } from "./views/index.ts";
+import { shownView, VIEWS } from "./views/index.ts";
 
+// Special sits under Classic. Unfinished views (`incomplete`) are not offered.
 const GROUPS = [
   { id: "classic", label: () => tr("Classic", "Classiques") },
-  { id: "creative", label: () => tr("Creative", "Créatives") },
+  { id: "special", label: () => tr("Special", "Spéciales") },
 ] as const;
 
 function Card({ id, on, onPick }: { id: ViewId; on: boolean; onPick(): void }) {
@@ -35,7 +36,8 @@ export function Settings({ calm, onBack }: { calm: string; onBack(): void }) {
   const s = useEdgePlay();
   const act = useAct();
   const lite = useLite();
-  const view = s?.view;
+  // What the library really shows (an unfinished view saved earlier shows Featured, so Featured is the one ticked).
+  const view = s ? shownView(s.view) : undefined;
   const animations = s?.animations ?? true;
 
   return (
@@ -55,7 +57,7 @@ export function Settings({ calm, onBack }: { calm: string; onBack(): void }) {
               <div key={g.id} class="ep-set-group">
                 <h3>{g.label()}</h3>
                 <div class="ep-cards">
-                  {VIEW_IDS.filter((id) => VIEWS[id].group === g.id).map((id) => (
+                  {VIEW_IDS.filter((id) => VIEWS[id].group === g.id && !VIEWS[id].incomplete).map((id) => (
                     <Card key={id} id={id} on={id === view} onPick={() => s && id !== view && void act("options", { view: id })} />
                   ))}
                 </div>

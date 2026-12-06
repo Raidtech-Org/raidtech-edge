@@ -582,9 +582,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Classic, then Special under it; lying, each a row of cards on one grid of five columns so a lone special card is
+   as wide as a classic one (narrow screens: the rows scroll sideways). */
 .ep-set-groups {
   display: flex;
-  gap: clamp(16px, 3cqmin, 36px);
+  flex-direction: column;
+  gap: clamp(12px, 2.4cqmin, 26px);
   /* room for the active card's ring */
   padding: 4px;
   margin: -4px;
@@ -597,24 +600,17 @@
   flex-direction: column;
   gap: clamp(6px, 1.2cqmin, 12px);
 }
-/* five classic cards, three creative: the width shared 5:3, never below the cards' minimum (then the row scrolls) */
-.ep-set-group:first-child {
-  flex: 5 0 0;
-}
-.ep-set-group:last-child {
-  flex: 3 0 0;
-}
 .ep-set-group h3 {
   margin: 0;
   font-size: clamp(15px, 2.8cqmin, 22px);
   font-weight: 750;
 }
 .ep-cards {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(clamp(170px, 10.5cqw, 300px), 1fr));
   gap: var(--ep-gap);
 }
 .ep-card {
-  flex: 1 0 clamp(170px, 10.5cqw, 300px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -688,20 +684,12 @@
 
 @container (aspect-ratio < 1) {
   .ep-set-groups {
-    flex-direction: column;
     padding: 0;
     margin: 0;
     overflow-x: visible;
   }
-  .ep-set-group:first-child,
-  .ep-set-group:last-child {
-    flex: none;
-  }
   .ep-cards {
-    flex-direction: column;
-  }
-  .ep-card {
-    flex: none;
+    grid-template-columns: 1fr;
   }
 }
 

@@ -1,5 +1,9 @@
 // The eight views, in VIEW_IDS order: their component, their group on the Settings page, whether the shell puts the
 // lead game first for them, their name and one line on what they are.
+//
+// INCOMPLETE views (Sunrise, Moons) stay in the code but are not offered: Settings leaves them out and a library saved
+// on one of them shows Featured instead (shownView). The hub still accepts their ids, so a saved choice survives and
+// comes back once a view is finished and its `incomplete` flag removed.
 import type { ComponentType } from "preact";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import type { ViewId } from "../types.ts";
@@ -15,12 +19,18 @@ import type { ViewProps } from "./types.ts";
 
 export interface ViewEntry {
   View: ComponentType<ViewProps>;
-  group: "classic" | "creative";
+  /** "special": shown under Classic as « Spéciales ». */
+  group: "classic" | "special";
   /** The shell passes `leadFirst(list, runningId, hiddenTab)` (running, else last played, first). */
   lead: boolean;
+  /** Not finished: hidden from Settings, never shown (see the note at the top). */
+  incomplete?: true;
   name(): string;
   line(): string;
 }
+
+/** The view to show for a saved choice: Featured when it is unknown or not finished. */
+export const shownView = (v: ViewId | undefined): ViewId => (v && VIEWS[v] && !VIEWS[v].incomplete ? v : "featured");
 
 export const VIEWS: Record<ViewId, ViewEntry> = {
   featured: {
@@ -60,22 +70,24 @@ export const VIEWS: Record<ViewId, ViewEntry> = {
   },
   cartridges: {
     View: Cartridges,
-    group: "creative",
+    group: "special",
     lead: false,
     name: () => tr("Cartridges", "Cartouches"),
     line: () => tr("Slide a cartridge into the console", "Glisse une cartouche dans la console"),
   },
   horizon: {
     View: Horizon,
-    group: "creative",
+    group: "special",
     lead: true,
+    incomplete: true,
     name: () => tr("Sunrise", "Lever de soleil"),
     line: () => tr("Your game rises over the horizon", "Ton jeu se lève sur l'horizon"),
   },
   moons: {
     View: Moons,
-    group: "creative",
+    group: "special",
     lead: true,
+    incomplete: true,
     name: () => tr("Moons", "Lunes"),
     line: () => tr("Turn the orbit around your game", "Fais tourner l'orbite autour de ton jeu"),
   },
