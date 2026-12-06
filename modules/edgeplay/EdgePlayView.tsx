@@ -11,7 +11,7 @@ import { Settings } from "./Settings.tsx";
 import { useAct, useCalm, useEdgePlay } from "./store.ts";
 import type { EdgePlayState, GameView, SortBy, ViewId } from "./types.ts";
 import { leadFirst, memoryFor } from "./viewlogic.ts";
-import { VIEWS } from "./views/index.ts";
+import { shownView, VIEWS } from "./views/index.ts";
 import "./edgeplay.css";
 import "./views/views.css";
 
@@ -56,7 +56,7 @@ export function EdgePlayView() {
   const shown = useRef<ViewId | undefined>(undefined);
 
   const open = openId ? s?.games.find((g) => g.id === openId) : undefined;
-  const view: ViewId = s && VIEWS[s.view] ? s.view : "featured";
+  const view: ViewId = shownView(s?.view);
   const list = s ? shelfGames(s, hiddenShelf) : [];
   const showing = !!s && !openId && !settings && list.length > 0;
   useEffect(() => {
