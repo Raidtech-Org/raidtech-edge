@@ -1,8 +1,9 @@
-// PC side of EdgePlay: lists the installed Steam and Epic games, launches them (or brings an open one to the
-// front), follows which game runs and for how long, and serves the cover art it found itself.
+// PC side of EdgePlay: lists the installed games (Steam, Epic, Battle.net, Riot, Ubisoft, GOG, Rockstar), launches
+// them (or brings an open one to the front), follows which game runs and for how long, and serves the cover art it
+// found itself.
 //
-// Our data stays in ctx.dir: state.json (favorites, hidden, sort, playtime of our own sessions) and art\ (Epic
-// covers). Nothing is ever written to Steam's or Epic's files. The Edge only sends game ids: the hub looks the id up
+// Our data stays in ctx.dir: state.json (favorites, hidden, sort, playtime of our own sessions) and art\ (downloaded
+// covers). Nothing is ever written to the launchers' files. The Edge only sends game ids: the hub looks the id up
 // in its own scan and never runs anything else.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,9 +14,12 @@ import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { readEpic } from "./epic.ts";
 import { FrontHelper } from "./front.ts";
+import { readLaunchers } from "./launchers.ts";
+import { readRegistry } from "./registry.ts";
+import { addStoreArt } from "./storeart.ts";
 import { isHidden, parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
 import { readSteam, steamPaths, steamRunningAppId } from "./steam.ts";
-import { EDGEPLAY_ID, VIEW_IDS, type EdgePlayState, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
+import { EDGEPLAY_ID, VIEW_IDS, type EdgePlayState, type Exec, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
 
 const POLL_MS = 5000;
 const RESCAN_DEBOUNCE_MS = 2000;
@@ -25,7 +29,7 @@ const ART_ROUTE = /^\/art\/([a-f0-9]{40})\.(jpg|png)$/;
 const SORTS: SortBy[] = ["recent", "playtime", "name"];
 
 export interface Deps {
-  /** Every installed game (Steam + Epic). Epic art is cached in `artDir`. */
+  /** Every installed game, of every launcher. Downloaded art is cached in `artDir`. */
   scan(artDir: string): Promise<Game[]>;
   /** The appid Steam says is running, or null. Rejects when it could not tell. */
   steamRunning(): Promise<string | null>;
@@ -37,6 +41,8 @@ export interface Deps {
   raiser: Pick<FrontHelper, "snap" | "raise" | "warm" | "close">;
   /** Opens a launcher URI the way the shell does. */
   open(uri: string): void;
+  /** Starts a program on its own (detached). */
+  run(exec: Exec): void;
   now(): number;
   /** Folders whose changes mean the library changed (missing ones are skipped). Asked after each scan. */
   watchDirs(games: Game[]): string[];
@@ -75,6 +81,12 @@ function defaultOpen(uri: string) {
   child.unref();
 }
 
+function defaultRun(exec: Exec) {
+  const child = spawn(exec.file, exec.args, { cwd: exec.cwd, detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+}
+
 const invalid = () => new ModuleError(tr("Invalid request", "Requête invalide"));
 const gone = () => new ModuleError(tr("This game is no longer installed", "Ce jeu n'est plus installé"));
 
@@ -87,21 +99,31 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     async scan(artDir) {
       const paths = await steamPaths().catch(() => null);
       steamRoot = paths?.steamPath;
-      const [steam, epic] = await Promise.all([
+      const [steam, epic, reg] = await Promise.all([
         readSteam(paths).catch((err) => (ctx.log.warn("Steam scan failed:", String(err)), [] as Game[])),
         readEpic(artDir).catch((err) => (ctx.log.warn("Epic scan failed:", String(err)), [] as Game[])),
+        readRegistry().catch((err) => (ctx.log.warn("launchers scan failed:", String(err)), [])),
       ]);
-      return [...steam, ...epic];
+      const others = readLaunchers(reg, [...steam, ...epic]);
+      await addStoreArt(others, artDir).catch((err) => ctx.log.warn("store art failed:", String(err)));
+      return [...steam, ...epic, ...others];
     },
     steamRunning: steamRunningAppId,
     open: defaultOpen,
+    run: defaultRun,
     now: Date.now,
     watchDirs(games) {
       const out = new Set<string>();
       if (steamRoot) out.add(path.join(steamRoot, "steamapps"));
       for (const g of games) if (g.source === "steam") out.add(path.dirname(path.dirname(g.installDir)));
       const programData = process.env.ProgramData;
-      if (programData) out.add(path.join(programData, "Epic", "EpicGamesLauncher", "Data", "Manifests"));
+      if (programData) {
+        out.add(path.join(programData, "Epic", "EpicGamesLauncher", "Data", "Manifests"));
+        out.add(path.join(programData, "Riot Games", "Metadata"));
+        out.add(path.join(programData, "Battle.net", "Agent"));
+      }
+      // The other launchers write the registry, which cannot be watched: their game folders' parents can.
+      for (const g of games) if (g.source !== "steam" && g.source !== "epic") out.add(path.dirname(g.installDir));
       return [...out];
     },
   };
@@ -331,7 +353,9 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     }
     await deps.raiser.snap().catch((err) => ctx.log.warn("window snapshot failed:", String(err)));
     try {
-      deps.open(game.launch);
+      if (game.exec) deps.run(game.exec);
+      else if (game.launch) deps.open(game.launch);
+      else throw new Error("no way to start it");
     } catch (err) {
       ctx.log.warn(`cannot start ${game.id}:`, String(err));
       throw new ModuleError(tr("Could not start the game", "Impossible de lancer le jeu"));

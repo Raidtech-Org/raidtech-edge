@@ -1,4 +1,4 @@
-// Edge side of EdgePlay (view.js): the installed Steam and Epic games, their sheets, Play, and the session clock.
+// Edge side of EdgePlay (view.js): the installed games of every launcher, their sheets, Play, and the session clock.
 import { EdgePlayIcon } from "./EdgePlayIcon.tsx";
 import { EdgePlayView } from "./EdgePlayView.tsx";
 import { EdgePlayIsland } from "./island.tsx";

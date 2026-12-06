@@ -1,6 +1,24 @@
 export const EDGEPLAY_ID = "edgeplay";
 
-export type Source = "steam" | "epic";
+export type Source = "steam" | "epic" | "battlenet" | "riot" | "ubisoft" | "gog" | "rockstar";
+
+/** The launcher's own name, shown on a game's sheet. */
+export const SOURCE_NAMES: Record<Source, string> = {
+  steam: "Steam",
+  epic: "Epic Games",
+  battlenet: "Battle.net",
+  riot: "Riot Client",
+  ubisoft: "Ubisoft Connect",
+  gog: "GOG",
+  rockstar: "Rockstar Games",
+};
+
+/** A program the hub starts itself (launchers that have no URI for one game). */
+export interface Exec {
+  file: string; // absolute
+  args: string[];
+  cwd?: string;
+}
 export type SortBy = "recent" | "playtime" | "name";
 
 export type ViewId = "featured" | "grid" | "shelf" | "carousel" | "list" | "cartridges" | "horizon" | "moons";
@@ -8,7 +26,7 @@ export const VIEW_IDS: readonly ViewId[] = ["featured", "grid", "shelf", "carous
 
 /** A game as the PC side finds it. Art values are absolute file paths. */
 export interface Game {
-  id: string; // "steam:<appid>" | "epic:<AppName>"
+  id: string; // "<source>:<the launcher's own id>", e.g. "steam:<appid>", "epic:<AppName>", "riot:valorant.live"
   source: Source;
   name: string;
   sizeOnDisk: number; // bytes
@@ -16,7 +34,9 @@ export interface Game {
   playtimeMin?: number;
   updatePending: boolean;
   installDir: string; // absolute
-  launch: string; // launcher URI
+  /** How to start it: a launcher URI opened like the shell does, or a program the hub runs. One of them is set. */
+  launch?: string;
+  exec?: Exec;
   art: { cover?: string; hero?: string; logo?: string; header?: string };
   steamFavorite?: boolean;
   steamHidden?: boolean;

@@ -8,7 +8,7 @@ import { BackIcon, DownloadIcon, EyeOffIcon, PlayIcon, ScreenIcon, StarIcon } fr
 import { formatAgo, formatClock, formatDuration, formatSize } from "./format.ts";
 import { usePlay } from "./play.ts";
 import { useAct } from "./store.ts";
-import type { GameView, Running } from "./types.ts";
+import { SOURCE_NAMES, type GameView, type Running } from "./types.ts";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -84,6 +84,7 @@ export function GameSheet({ game, running, calm, onBack }: { game: GameView; run
           <Fact label={tr("Playtime", "Temps de jeu")} value={game.playtimeMin === undefined ? "—" : formatDuration(game.playtimeMin)} />
           <Fact label={tr("Last played", "Dernière partie")} value={game.lastPlayed ? formatAgo(game.lastPlayed, now, lang) : tr("Never", "Jamais")} />
           <Fact label={tr("Size", "Taille")} value={game.sizeOnDisk > 0 ? formatSize(game.sizeOnDisk, lang) : "—"} />
+          <Fact label={tr("Launcher", "Launcher")} value={SOURCE_NAMES[game.source] ?? game.source} />
         </div>
 
         <div class="ep-switches">

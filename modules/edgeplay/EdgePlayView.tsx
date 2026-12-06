@@ -119,7 +119,10 @@ export function EdgePlayView() {
       ) : empty ? (
         <div class="ep-empty">
           <strong>{tr("No games found", "Aucun jeu trouvé")}</strong>
-          <span>{tr("EdgePlay shows the games installed with Steam and Epic Games.", "EdgePlay montre les jeux installés avec Steam et Epic Games.")}</span>
+          <span>{tr(
+            "EdgePlay shows the games installed with Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG and Rockstar Games.",
+            "EdgePlay montre les jeux installés avec Steam, Epic Games, Battle.net, Riot, Ubisoft Connect, GOG et Rockstar Games.",
+          )}</span>
           <button class="ep-refresh" onClick={refresh} disabled={busy}>
             <ReloadIcon />
             {tr("Refresh", "Actualiser")}

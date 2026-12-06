@@ -455,6 +455,18 @@ function queue() {
 
 const noop = { warm: () => {}, close: () => {} };
 
+test("a game started by a program (Battle.net, Riot, GOG...) is run, not opened as a URI", async () => {
+  const ran: unknown[] = [];
+  const ow = game("battlenet:prometheus", "Overwatch", { source: "battlenet", launch: undefined, exec: { file: "C:\\OW\\Overwatch Launcher.exe", args: ["--productcode=pro"] } });
+  const r = rig({ scan: async () => [...GAMES, ow], run: (e) => void ran.push(e) });
+  await r.mod.start!(r.ctx);
+  await r.mod.handle("launch", { id: "battlenet:prometheus" });
+  assert.deepEqual(ran, [ow.exec]);
+  assert.deepEqual(r.opened, []);
+  assert.deepEqual(r.calls, ["focus", "snap", "raise"]);
+  await r.mod.stop!();
+});
+
 test("launch of a game uninstalled since the list was sent is refused and starts a rescan", async () => {
   const removed = game("steam:9", "Removed");
   fs.rmSync(removed.installDir, { recursive: true });

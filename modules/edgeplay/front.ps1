@@ -89,12 +89,16 @@ public static class RtFront {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Never "the app": the Edge's host and input helpers.
-$script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper")
+# Launchers too: their window shows first, the game's comes after.
+$script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper",
+  "Battle.net", "Agent", "RiotClientServices", "Riot Client", "RiotClientUx", "RiotClientUxRender", "UbisoftConnect", "upc", "UplayWebCore",
+  "GalaxyClient", "GalaxyClient Helper", "Launcher", "LauncherPatcher", "RockstarService", "SocialClubHelper")
 $script:before = @{}
 
 function Test-Skip([IntPtr]$h) {
   $name = [RtFront]::ProcessName($h)
-  return (-not $name) -or ($script:skipApps -contains $name)
+  # "<Game> Launcher" (Battle.net's per-game starter) is a launcher as well.
+  return (-not $name) -or ($script:skipApps -contains $name) -or $name.EndsWith(" Launcher")
 }
 
 function Set-Front([IntPtr]$h) {
