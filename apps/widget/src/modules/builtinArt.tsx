@@ -29,6 +29,33 @@ export const HomeArt = () => (
   </Tile>
 );
 
+/** Edges: the Raidtech Edge mark (the E and its dot, as in the dock's icon), the dot lit. */
+export const EdgesArt = () => (
+  <Tile
+    bg="#6E56E8"
+    shade="#4A37A8"
+    body={<path d="M78 27H29v66h49M29 60h24" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />}
+  >
+    <circle cx="84" cy="60" r="13" fill="#CFC4FF" />
+  </Tile>
+);
+
+/** Store: a shopping bag with the download arrow on it. */
+export const StoreArt = () => (
+  <Tile
+    bg="#45A866"
+    shade="#2D7445"
+    body={
+      <>
+        <path d="M45 44v-6a15 15 0 0 1 30 0v6" fill="none" stroke-width="7" stroke-linecap="round" />
+        <rect x="24" y="42" width="72" height="56" rx="12" stroke="none" />
+      </>
+    }
+  >
+    <path d="M60 56v22M50 69l10 10 10-10" fill="none" stroke="#BDF2CC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </Tile>
+);
+
 /** Apps: four app tiles, one of them lit. */
 export const AppsArt = () => (
   <Tile

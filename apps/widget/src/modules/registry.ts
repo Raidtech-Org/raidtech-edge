@@ -4,7 +4,7 @@ import { hub } from "../hub.ts";
 import { tr } from "../i18n.ts";
 import { EdgesIcon, GridIcon, HomeIcon, MediaIcon, PulseIcon, StoreIcon } from "../icons.tsx";
 import { useStoreAlert } from "../packages.ts";
-import { AppsArt, HomeArt, MediaArt, SystemArt } from "./builtinArt.tsx";
+import { AppsArt, EdgesArt, HomeArt, MediaArt, StoreArt, SystemArt } from "./builtinArt.tsx";
 // EdgesView imports this file too: only its function declarations are used at load time (hoisted in the cycle).
 import { EdgesView, useEdgesAlert } from "./edges/EdgesView.tsx";
 import { HomeView } from "./home/HomeView.tsx";
@@ -27,9 +27,9 @@ export const EDGES_ID = "edges";
  */
 const builtins: WidgetModule[] = [
   { id: "home", get name() { return tr("Home", "Accueil"); }, icon: HomeIcon, art: HomeArt, View: HomeView, required: true },
-  { id: EDGES_ID, name: "Edges", icon: EdgesIcon, View: EdgesView, useAlert: useEdgesAlert, required: true },
+  { id: EDGES_ID, name: "Edges", icon: EdgesIcon, art: EdgesArt, View: EdgesView, useAlert: useEdgesAlert, required: true },
   { id: "launcher", get name() { return tr("Apps", "Applications"); }, icon: GridIcon, art: AppsArt, hubModule: LAUNCHER_ID, View: LauncherView, required: true },
-  { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert },
+  { id: "store", get name() { return tr("Store", "Store"); }, icon: StoreIcon, art: StoreArt, hubModule: STORE_ID, View: StoreView, useAlert: useStoreAlert },
   { id: "media", get name() { return tr("Media", "Média"); }, icon: MediaIcon, art: MediaArt, hubModule: MEDIA_ID, View: MediaView, edge: true },
   { id: "system", get name() { return tr("System", "Système"); }, icon: PulseIcon, art: SystemArt, hubModule: SYSTEM_ID, View: SystemView, edge: true },
 ].map((m) => Object.assign(withName(m), { source: "builtin" as const }));
