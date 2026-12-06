@@ -1242,6 +1242,101 @@ button.ep-ckey::before {
   text-align: center;
 }
 
+/* Easter egg: a cartridge held down opens big, like a card out of a booster; dragging tilts it (transform only). */
+.ep-inspect {
+  position: absolute;
+  inset: -6px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgb(5 6 9 / 0.82);
+  touch-action: none;
+  user-select: none;
+  animation: ep-fade-in 0.2s ease-out backwards;
+}
+@keyframes ep-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.ep-inspect-pop {
+  perspective: 1100px;
+  animation: ep-pop-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+@keyframes ep-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8%) scale(0.6);
+  }
+}
+.ep-inspect-card {
+  position: relative;
+  /* leaves room under it for the hint */
+  height: min(100cqh - 64px, 80cqw * 14 / 9);
+  aspect-ratio: 9 / 14;
+  border-radius: 18px;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+}
+.ep-inspect-card .ep-cartridge {
+  border-radius: 18px;
+}
+/* Letting go: it settles back flat (one short transition). */
+.ep-inspect-card.settle,
+.ep-holo > span.settle,
+.ep-sheen > span.settle {
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ep-calm .ep-inspect-card.settle,
+.ep-calm .ep-holo > span.settle,
+.ep-calm .ep-sheen > span.settle {
+  transition: none;
+}
+/* Light on the plastic: a soft spot that slides with the tilt. */
+.ep-sheen,
+.ep-holo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ep-sheen > span,
+.ep-holo > span {
+  position: absolute;
+  inset: -50%;
+}
+.ep-sheen > span {
+  background: radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 32%);
+}
+/* Favourites are shiny: a rainbow foil with fine holo lines, sliding across as the card tilts. */
+.ep-holo {
+  opacity: 0.55;
+}
+.ep-holo > span {
+  background:
+    repeating-linear-gradient(115deg, rgb(255 255 255 / 0.1) 0 2px, transparent 2px 6px),
+    linear-gradient(
+      115deg,
+      transparent 22%,
+      rgb(255 70 160 / 0.55) 30%,
+      rgb(255 220 70 / 0.55) 37%,
+      rgb(80 255 170 / 0.55) 44%,
+      rgb(70 170 255 / 0.55) 51%,
+      rgb(190 90 255 / 0.55) 58%,
+      transparent 66%
+    );
+}
+.ep-inspect-hint {
+  margin: 0;
+  color: var(--ep-muted);
+  font-size: clamp(13px, 2.4cqh, 17px);
+}
+
 /* Standing: the rack above (a grid that scrolls up and down), the console along the bottom. */
 @container (aspect-ratio < 1) {
   .ep-cart {

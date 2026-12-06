@@ -7,6 +7,7 @@ import { tr } from "../../../apps/widget/src/i18n.ts";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
 import { Banner } from "./banner.tsx";
+import { Inspect, useHold } from "./inspect.tsx";
 import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
@@ -112,6 +113,9 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
   const [ejecting, setEjecting] = useState<{ game: GameView; from: Box } | null>(null);
   const ghost = useRef<HTMLSpanElement>(null);
   const [, redraw] = useState(0);
+  // Easter egg: a cartridge held down in the rack opens big (see inspect.tsx).
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const hold = useHold(setInspecting);
 
   // Back from a sheet: the rack where it was (one axis scrolls, the other clamps to 0).
   useLayoutEffect(() => {
@@ -217,7 +221,9 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
               style={{ "--i": i }}
               aria-label={g.name}
               aria-pressed={g.id === inSlot?.id}
-              onClick={(e) => insert(g, e)}
+              {...hold.bind(g.id)}
+              // The click that ends a long press opened the card: it does not insert the cartridge.
+              onClick={(e) => !hold.fired() && insert(g, e)}
             >
               <Cartridge game={g} running={running?.id === g.id} since={running?.since ?? 0} />
             </button>
@@ -309,6 +315,17 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
           </span>
         </div>
       </div>
+
+      {(() => {
+        const g = inspecting ? games.find((x) => x.id === inspecting) : undefined;
+        return (
+          g && (
+            <Inspect game={g} onClose={() => setInspecting(null)}>
+              <Cartridge game={g} running={running?.id === g.id} since={running?.since ?? 0} />
+            </Inspect>
+          )
+        );
+      })()}
 
       {ejecting && (
         <span
