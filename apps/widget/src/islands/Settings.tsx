@@ -8,18 +8,6 @@ import { useNav } from "../shell/nav.ts";
 import { LeadingDot } from "./Host.tsx";
 import { clearRecentIslands, saveIslandSettings, useIslandStore } from "./store.ts";
 
-function Seg<T extends string | number>({ value, options, label, onPick }: { value: T; options: [T, string][]; label: string; onPick(v: T): void }) {
-  return (
-    <div class="hub-seg" role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={String(v)} role="radio" aria-checked={value === v} class={value === v ? "on" : ""} onClick={() => value !== v && onPick(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange(on: boolean): void }) {
   return (
     <button class={`cp-switch${on ? " on" : ""}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
@@ -56,45 +44,13 @@ export function IslandSettingsCard({ onClose }: { onClose(): void }) {
     <section class="cp-card cp-settings cp-islands">
       <h3>Edge Islands</h3>
       <Row
-        title={tr("Over a button or text", "Sur un bouton ou du texte")}
-        desc={tr("What an island does when it would cover the screen's buttons or text.", "Ce que fait une Island quand elle couvrirait des boutons ou du texte.")}
+        title={tr("Turn on Edge Island", "Activer Edge Island")}
+        desc={tr(
+          "Islands sit at the top and slide away from buttons and text. As many as fit show side by side, compact; the others wait as small dots.",
+          "Les Islands se placent en haut et s'écartent des boutons et du texte. Autant que possible s'affichent côte à côte, compactes ; les autres attendent en petites pastilles.",
+        )}
       >
-        <Seg
-          value={s.avoid}
-          label={tr("Over a button or text", "Sur un bouton ou du texte")}
-          options={[
-            ["move", tr("Move", "Déplacer")],
-            ["hide", tr("Hide", "Masquer")],
-            ["off", tr("Stay", "Rester")],
-          ]}
-          onPick={(avoid) => set({ avoid })}
-        />
-      </Row>
-      <Row title={tr("Position", "Position")}>
-        <Seg
-          value={s.position}
-          label={tr("Position", "Position")}
-          options={[
-            ["top", tr("Top", "Haut")],
-            ["bottom", tr("Bottom", "Bas")],
-          ]}
-          onPick={(position) => set({ position })}
-        />
-      </Row>
-      <Row
-        title={tr("Islands at once", "Islands à la fois")}
-        desc={tr("The others wait as small dots: tap one to bring it forward.", "Les autres attendent en petites pastilles : touche-en une pour la faire passer devant.")}
-      >
-        <Seg
-          value={s.max}
-          label={tr("Islands at once", "Islands à la fois")}
-          options={[
-            [1, "1"],
-            [2, "2"],
-            [3, "3"],
-          ]}
-          onPick={(max) => set({ max })}
-        />
+        <Toggle on={s.enabled} label={tr("Turn on Edge Island", "Activer Edge Island")} onChange={(enabled) => set({ enabled })} />
       </Row>
       <Row title={tr("Animations", "Animations")} desc={tr("Lite mode turns them off too.", "Le mode léger les coupe aussi.")}>
         <Toggle on={s.animations} label={tr("Animations", "Animations")} onChange={(animations) => set({ animations })} />

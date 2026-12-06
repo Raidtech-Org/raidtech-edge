@@ -126,6 +126,7 @@ const RANK: Record<IslandPriority, number> = { call: 0, alert: 1, live: 2, info:
  * first after calls. The first `max` show whole, the others as dots.
  */
 export function arrange(list: IslandEntry[], s: IslandSettings, active: string, front?: string) {
+  if (!s.enabled) return { whole: [], dots: [] };
   const playing = list.some((e) => e.spec.game);
   const kept = list.filter(
     (e) =>

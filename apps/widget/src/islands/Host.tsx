@@ -497,7 +497,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
         </div>
       )}
       {legacy.map((m) =>
-        m.Island && !m.useIsland && m.id !== active && !settings.muted.includes(m.id) ? (
+        settings.enabled && m.Island && !m.useIsland && m.id !== active && !settings.muted.includes(m.id) ? (
           <div key={`legacy-${m.id}`} class="hisl-legacy">
             <Guard id={m.id}>
               <m.Island onOpen={() => go(m.id)} />
@@ -508,7 +508,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
       {/* Old-style add-on islands whose parent describes its own island (so no longer draws its add-ons'). */}
       {addons.map((a) => {
         const parent = legacy.find((m) => m.id === a.parent);
-        return a.Island && !a.useIsland && parent?.useIsland && parent.id !== active && !settings.muted.includes(a.id) ? (
+        return settings.enabled && a.Island && !a.useIsland && parent?.useIsland && parent.id !== active && !settings.muted.includes(a.id) ? (
           <div key={`legacy-${a.id}`} class="hisl-legacy">
             <Guard id={a.id}>
               <a.Island

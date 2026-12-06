@@ -135,7 +135,7 @@ test("settings: islands are passed to the owner, a string is ignored", async () 
     for (let i = 0; i < 100 && !frames.some((f) => f.id === id); i++) await new Promise((r) => setTimeout(r, 10));
     return frames.find((f) => f.id === id);
   };
-  const islands = cleanIslandSettings({ position: "bottom" });
+  const islands = cleanIslandSettings({ enabled: false });
   ws.send(JSON.stringify({ t: "req", id: 1, module: "ui", action: "set-settings", payload: { islands } }));
   assert.deepEqual(((await res(1))?.data as UiSettings).islands, islands);
   ws.send(JSON.stringify({ t: "req", id: 2, module: "ui", action: "set-settings", payload: { islands: "top" } }));
@@ -143,13 +143,15 @@ test("settings: islands are passed to the owner, a string is ignored", async () 
   ws.close();
 });
 
-test("island settings: bad values fall back to the defaults, max is kept in 1..3", () => {
+test("island settings: bad values fall back to the defaults; move, top and 3 at once are fixed", () => {
   assert.deepEqual(cleanIslandSettings(undefined), DEFAULT_ISLAND_SETTINGS);
   assert.deepEqual(cleanIslandSettings("x"), DEFAULT_ISLAND_SETTINGS);
-  const s = cleanIslandSettings({ avoid: "fly", position: "left", animations: "yes", max: 9, muted: ["a", 3, "a", "b"], quietInGame: true });
-  assert.deepEqual(s, { ...DEFAULT_ISLAND_SETTINGS, max: 3, muted: ["a", "b"], quietInGame: true });
-  assert.equal(cleanIslandSettings({ max: 0 }).max, 1);
-  assert.equal(cleanIslandSettings({ avoid: "hide" }).avoid, "hide");
+  const s = cleanIslandSettings({ enabled: "no", avoid: "fly", position: "left", animations: "yes", max: 9, muted: ["a", 3, "a", "b"], quietInGame: true });
+  assert.deepEqual(s, { ...DEFAULT_ISLAND_SETTINGS, muted: ["a", "b"], quietInGame: true });
+  // What an older hub saved no longer counts.
+  const old = cleanIslandSettings({ avoid: "hide", position: "bottom", max: 1 });
+  assert.deepEqual([old.enabled, old.avoid, old.position, old.max], [true, "move", "top", 3]);
+  assert.equal(cleanIslandSettings({ enabled: false }).enabled, false);
 });
 
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {
