@@ -19,7 +19,7 @@ export const EdgeCordIcon = () => {
   const friends = `ec-f-${id}`;
   const you = `ec-y-${id}`;
   return (
-    <svg viewBox="10 16 100 100" fill="currentColor" aria-hidden="true">
+    <svg viewBox="4 10 112 112" fill="currentColor" aria-hidden="true">
       <defs>
         <mask id={friends}>
           <rect width="120" height="120" fill="#fff" />

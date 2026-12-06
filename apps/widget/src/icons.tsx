@@ -261,7 +261,7 @@ export const PlusIcon = () => (
 
 /** The Raidtech Edge favicon mark (X:\Art\Logos\SVG\Edge favicon.svg), one colour and no tile: the Edges app, where the installed Edges live. */
 export const EdgesIcon = () => (
-  <svg viewBox="0 0 512 512" aria-hidden="true">
+  <svg viewBox="45 43 426 426" aria-hidden="true">
     <path d="M336 112 H120 V400 H336 M120 256 H224" fill="none" stroke="currentColor" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" />
     <circle cx="360" cy="256" r="56" fill="currentColor" />
   </svg>

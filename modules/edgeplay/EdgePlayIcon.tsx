@@ -4,7 +4,7 @@
  * The full-color icon (icon.svg in the manifest) is the one the Edges app and the Store show.
  */
 export const EdgePlayIcon = () => (
-  <svg viewBox="13 15.5 94 94" fill="currentColor" aria-hidden="true">
+  <svg viewBox="1.5 4 117 117" fill="currentColor" aria-hidden="true">
     <path
       fill-opacity=".35"
       transform="translate(0 5)"

@@ -11,6 +11,13 @@
   --dock: clamp(64px, 15cqmin, 120px);
   color-scheme: dark;
 }
+/* Whole pixels: the dock's buttons and icons land on the pixel grid instead of y = 21.6, so thin strokes stay sharp. */
+@supports (width: round(1.5px, 1px)) {
+  :root {
+    --pad: round(down, clamp(12px, 3cqmin, 28px), 1px);
+    --dock: round(down, clamp(64px, 15cqmin, 120px), 2px);
+  }
+}
 
 * {
   box-sizing: border-box;
@@ -71,7 +78,8 @@ code {
   gap: 8px;
   padding: var(--pad) 0;
   background: var(--surface);
-  border-right: 1px solid var(--line);
+  /* Drawn inside, not a border: the buttons center on the whole dock width and stay on whole pixels. */
+  box-shadow: inset -1px 0 var(--line);
 }
 
 .dock-btn {
@@ -189,9 +197,9 @@ code {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: calc(var(--dock) - 12px);
+  width: calc(var(--dock) - 16px);
   min-height: 64px;
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--accent);
   color: #fff;
   font-weight: 600;
@@ -393,10 +401,10 @@ code {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: calc(var(--dock) - 12px);
+  width: calc(var(--dock) - 16px);
   min-height: 64px;
   padding: 8px 4px;
-  border-radius: 14px;
+  border-radius: 18px;
   transition: background 0.15s, transform 0.1s;
 }
 .dock-foot.open,
@@ -816,8 +824,7 @@ code {
     flex-direction: row;
     justify-content: center;
     padding: 0 var(--pad);
-    border-right: 0;
-    border-top: 1px solid var(--line);
+    box-shadow: inset 0 1px var(--line);
   }
   .dock-foot,
   .dock-done {
