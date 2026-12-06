@@ -92,7 +92,8 @@ public static class RtFront {
 # Launchers too: their window shows first, the game's comes after.
 $script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdgeHub", "powershell", "node", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper",
   "Battle.net", "Agent", "RiotClientServices", "Riot Client", "RiotClientUx", "RiotClientUxRender", "UbisoftConnect", "upc", "UplayWebCore",
-  "GalaxyClient", "GalaxyClient Helper", "Launcher", "LauncherPatcher", "RockstarService", "SocialClubHelper")
+  "GalaxyClient", "GalaxyClient Helper", "Launcher", "LauncherPatcher", "RockstarService", "SocialClubHelper",
+  "EADesktop", "EALauncher", "EABackgroundService", "EALocalHostSvc", "XboxPcApp", "XboxPcAppFT", "gamingservices", "explorer")
 $script:before = @{}
 
 function Test-Skip([IntPtr]$h) {

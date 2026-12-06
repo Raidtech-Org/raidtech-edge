@@ -1,6 +1,6 @@
 export const EDGEPLAY_ID = "edgeplay";
 
-export type Source = "steam" | "epic" | "battlenet" | "riot" | "ubisoft" | "gog" | "rockstar";
+export type Source = "steam" | "epic" | "battlenet" | "riot" | "ubisoft" | "gog" | "rockstar" | "ea" | "xbox";
 
 /** The launcher's own name, shown on a game's sheet. */
 export const SOURCE_NAMES: Record<Source, string> = {
@@ -11,6 +11,8 @@ export const SOURCE_NAMES: Record<Source, string> = {
   ubisoft: "Ubisoft Connect",
   gog: "GOG",
   rockstar: "Rockstar Games",
+  ea: "EA app",
+  xbox: "Xbox",
 };
 
 /** A program the hub starts itself (launchers that have no URI for one game). */

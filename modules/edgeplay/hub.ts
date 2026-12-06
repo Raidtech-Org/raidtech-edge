@@ -1,4 +1,4 @@
-// PC side of EdgePlay: lists the installed games (Steam, Epic, Battle.net, Riot, Ubisoft, GOG, Rockstar), launches
+// PC side of EdgePlay: lists the installed games (Steam, Epic, Battle.net, Riot, Ubisoft, GOG, Rockstar, EA, Xbox), launches
 // them (or brings an open one to the front), follows which game runs and for how long, and serves the cover art it
 // found itself.
 //
@@ -17,6 +17,7 @@ import { FrontHelper } from "./front.ts";
 import { readLaunchers } from "./launchers.ts";
 import { readRegistry } from "./registry.ts";
 import { addStoreArt } from "./storeart.ts";
+import { readAppx } from "./xbox.ts";
 import { isHidden, parseSaved, pickSurprise, sortGames, toViews, trackRunning, type Saved } from "./library.ts";
 import { readSteam, steamPaths, steamRunningAppId } from "./steam.ts";
 import { EDGEPLAY_ID, VIEW_IDS, type EdgePlayState, type Exec, type Game, type Running, type SortBy, type ViewId } from "./types.ts";
@@ -99,12 +100,13 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     async scan(artDir) {
       const paths = await steamPaths().catch(() => null);
       steamRoot = paths?.steamPath;
-      const [steam, epic, reg] = await Promise.all([
+      const [steam, epic, reg, appx] = await Promise.all([
         readSteam(paths).catch((err) => (ctx.log.warn("Steam scan failed:", String(err)), [] as Game[])),
         readEpic(artDir).catch((err) => (ctx.log.warn("Epic scan failed:", String(err)), [] as Game[])),
         readRegistry().catch((err) => (ctx.log.warn("launchers scan failed:", String(err)), [])),
+        readAppx().catch((err) => (ctx.log.warn("Xbox scan failed:", String(err)), [])),
       ]);
-      const others = readLaunchers(reg, [...steam, ...epic]);
+      const others = readLaunchers(reg, [...steam, ...epic], appx);
       await addStoreArt(others, artDir).catch((err) => ctx.log.warn("store art failed:", String(err)));
       return [...steam, ...epic, ...others];
     },
@@ -123,7 +125,12 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
         out.add(path.join(programData, "Battle.net", "Agent"));
       }
       // The other launchers write the registry, which cannot be watched: their game folders' parents can.
-      for (const g of games) if (g.source !== "steam" && g.source !== "epic") out.add(path.dirname(g.installDir));
+      for (const g of games) {
+        if (g.source === "steam" || g.source === "epic") continue;
+        out.add(path.dirname(g.installDir));
+        // C:\XboxGames\<Game>\Content: the XboxGames folder sees the next install too.
+        if (g.source === "xbox" && /\\content$/i.test(g.installDir)) out.add(path.dirname(path.dirname(g.installDir)));
+      }
       return [...out];
     },
   };

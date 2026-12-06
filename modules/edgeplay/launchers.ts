@@ -1,5 +1,6 @@
-// The launchers other than Steam and Epic: Battle.net, Riot Client, Ubisoft Connect, GOG and Rockstar Games.
-// Each one leaves its installs in the registry (its own key or Windows' uninstall list); a game counts only when
+// The launchers other than Steam and Epic: Battle.net, Riot Client, Ubisoft Connect, GOG, Rockstar Games, EA app and
+// Xbox. Each one leaves its installs in the registry (its own key or Windows' uninstall list), Xbox in its Store
+// packages (xbox.ts); a game counts only when
 // its folder is still there (uninstalling often leaves the key behind). Read only: nothing is ever written.
 import fs from "node:fs";
 import path from "node:path";
@@ -182,8 +183,82 @@ export function readRockstar(reg: RegKey[]): Game[] {
   return out;
 }
 
+const unxml = (s: string) =>
+  s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+/**
+ * An EA game's __Installer\installerdata.xml: its content ids and the programs its launchers run (trial ones left
+ * out), relative to the install folder. A path starts with the registry value it is under, "[HKEY_...\Install Dir]".
+ */
+export function parseInstallerData(xml: string): { contentIds: string[]; exes: string[] } {
+  const contentIds = [...xml.matchAll(/<contentID>\s*([^<\s]+)\s*<\/contentID>/gi)].map((m) => unxml(m[1]!));
+  const exes: string[] = [];
+  for (const m of xml.matchAll(/<launcher\b[^>]*>([\s\S]*?)<\/launcher>/gi)) {
+    const block = m[1]!;
+    if (/<trial>\s*(1|true)\s*<\/trial>/i.test(block)) continue;
+    const file = /<filePath>\s*([^<]+?)\s*<\/filePath>/i.exec(block)?.[1];
+    if (!file) continue;
+    const rel = unxml(file).replace(/^\[[^\]]*\]/, "").replace(/^[\\/]+/, "");
+    if (/\.exe$/i.test(rel) && !path.win32.isAbsolute(rel) && !rel.split(/[\\/]/).includes("..")) exes.push(rel);
+  }
+  return { contentIds, exes };
+}
+
+/**
+ * EA app (and Origin): its games' uninstall entries run EAInstaller's Cleanup.exe. Started by the game's own
+ * program, which hands over to the EA app (it signs in first); else through the EA app's origin2:// link.
+ */
+export function readEa(reg: RegKey[]): Game[] {
+  const out: Game[] = [];
+  for (const k of uninstall(reg)) {
+    if (!/EAInstaller\\.*Cleanup\.exe/i.test(k.values.UninstallString ?? "")) continue;
+    const dir = k.values.InstallLocation ? winPath(k.values.InstallLocation) : "";
+    if (!dir || !isDir(dir)) continue;
+    let data = { contentIds: [] as string[], exes: [] as string[] };
+    try {
+      data = parseInstallerData(fs.readFileSync(path.join(dir, "__Installer", "installerdata.xml"), "utf8"));
+    } catch {
+      // No installer data: no way to start it, skipped below.
+    }
+    const exe = data.exes.map((e) => path.win32.join(dir, e)).find(isFile);
+    let how: { launch?: string; exec?: Exec };
+    if (exe) how = { exec: { file: exe, args: [], cwd: path.win32.dirname(exe) } };
+    else if (data.contentIds.length) how = { launch: `origin2://game/launch?offerIds=${data.contentIds.map(encodeURIComponent).join(",")}&autoDownload=1` };
+    else continue;
+    const id = data.contentIds[0] ?? k.key.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    out.push(game("ea", id, k.values.DisplayName || path.win32.basename(dir), dir, how, sizeOf(k.values)));
+  }
+  return out;
+}
+
+/** What xbox.ts's PowerShell gives for each Store package that is a game (it has a MicrosoftGame.config). */
+export interface AppxGame {
+  pfn: string; // package family name
+  dir: string; // install folder, e.g. C:\XboxGames\Forza Horizon 5\Content
+  app?: string | null; // the application id of its manifest
+  name?: string | null; // MicrosoftGame.config's DefaultDisplayName (may be an ms-resource: reference)
+  pkg?: string | null; // package name
+}
+
+/** Xbox app / Microsoft Store games, started through their app id like the Start menu does. */
+export function readXbox(list: AppxGame[], windir = process.env.SystemRoot || "C:\\Windows"): Game[] {
+  const out: Game[] = [];
+  const explorer = path.win32.join(windir, "explorer.exe");
+  for (const a of list) {
+    if (!a.pfn || !/^[\w.-]+_[a-z0-9]+$/i.test(a.pfn) || !a.dir) continue;
+    const dir = winPath(a.dir);
+    if (!isDir(dir)) continue;
+    const app = a.app && /^[\w.-]+$/.test(a.app) ? a.app : "Game";
+    // "C:\XboxGames\Forza Horizon 5\Content" is named after its parent folder when the config gives no plain name.
+    const folder = /\\content$/i.test(dir) ? path.win32.basename(path.win32.dirname(dir)) : "";
+    const name = a.name && !/^ms-resource:/i.test(a.name) ? a.name : folder || a.pkg || a.pfn;
+    out.push(game("xbox", a.pfn, name, dir, { exec: { file: explorer, args: [`shell:AppsFolder\\${a.pfn}!${app}`] } }));
+  }
+  return out;
+}
+
 /** Every game of the other launchers. A game Steam or Epic already lists (same folder) is left to them. */
-export function readLaunchers(reg: RegKey[], known: Game[] = []): Game[] {
+export function readLaunchers(reg: RegKey[], known: Game[] = [], appx: AppxGame[] = []): Game[] {
   const taken = known.map((g) => winPath(g.installDir).toLowerCase() + "\\");
   const inKnown = (dir: string) => {
     const d = dir.toLowerCase() + "\\";
@@ -191,10 +266,12 @@ export function readLaunchers(reg: RegKey[], known: Game[] = []): Game[] {
   };
   const seen = new Set<string>();
   const out: Game[] = [];
-  for (const read of [readBattleNet, readRiot, readUbisoft, readGog, readRockstar]) {
+  const readers: (() => Game[])[] = [readBattleNet, readRiot, readUbisoft, readGog, readRockstar, readEa].map((r) => () => r(reg));
+  readers.push(() => readXbox(appx));
+  for (const read of readers) {
     let found: Game[];
     try {
-      found = read(reg);
+      found = read();
     } catch {
       continue; // one launcher's odd data never hides the others
     }
