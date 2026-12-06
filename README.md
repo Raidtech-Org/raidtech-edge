@@ -149,7 +149,7 @@ Tap the faces to open Discord; hold hang up to leave the call. Streamer mode blu
   It only listens on `localhost:47821`.
 - **The protocol** (`packages/protocol`) defines the JSON messages they exchange.
 
-More: [architecture](docs/ARCHITECTURE.md) · [writing a module](docs/MODULES.md)
+More: [architecture](docs/ARCHITECTURE.md) · [writing a module](docs/MODULES.md) · [design](docs/DESIGN.md)
 
 ## Installation
 
