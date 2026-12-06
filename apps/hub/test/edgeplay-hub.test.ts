@@ -302,7 +302,7 @@ test("an Epic game is found through the window helper when Steam runs nothing", 
       focus: async () => "closed",
       running: async (d) => {
         seen.push(d);
-        return 0;
+        return d.indexOf("Q:\\nowhere\\Epic\\Fortnite");
       },
       warm: () => {},
       close: () => {},
@@ -312,30 +312,44 @@ test("an Epic game is found through the window helper when Steam runs nothing", 
   mock.timers.tick(5000);
   await flush();
   await flush();
-  assert.deepEqual(seen, [["Q:\\nowhere\\Epic\\Fortnite"]]);
+  assert.deepEqual(seen[0], [GAMES[0]!.installDir, GAMES[1]!.installDir, "Q:\\nowhere\\Epic\\Fortnite"]);
   assert.deepEqual(r.events.find((e) => e.event === "running")!.payload, { id: "epic:Fortnite", since: 1_000_000 });
   await r.mod.stop!();
 });
 
-test("the window helper is not asked when there are no Epic games", async () => {
+test("a Steam game Steam does not report (started from its exe) is found by its folder", async () => {
   mock.timers.enable({ apis: ["setInterval"] });
-  let asked = 0;
   const r = rig({
     front: {
       focus: async () => "closed",
-      running: async () => {
-        asked++;
-        return -1;
-      },
-      warm: () => {},
-      close: () => {},
+      running: async (d) => d.indexOf(GAMES[0]!.installDir),
+      ...noop,
     },
   });
   await r.mod.start!(r.ctx);
-  mock.timers.tick(5000);
-  await flush();
-  await flush();
-  assert.equal(asked, 0);
+  for (let i = 0; i < 5; i++) await flush();
+  // Right after the start's scan, without waiting for a poll tick.
+  assert.deepEqual(r.events.find((e) => e.event === "running")?.payload, { id: "steam:1808500", since: 1_000_000 });
+  await r.mod.stop!();
+});
+
+test("Play on a game already running brings it to the front and shows it as running at once", async () => {
+  let up = false;
+  const r = rig({
+    focus: "focused",
+    front: {
+      focus: async () => ((up = true), "focused"),
+      running: async (d) => (up ? d.indexOf(GAMES[1]!.installDir) : -1),
+      ...noop,
+    },
+  });
+  await r.mod.start!(r.ctx);
+  for (let i = 0; i < 5; i++) await flush();
+  assert.equal(r.events.filter((e) => e.event === "running").length, 0);
+  await r.mod.handle("launch", { id: "steam:2" });
+  for (let i = 0; i < 5; i++) await flush();
+  assert.deepEqual(r.opened, []);
+  assert.deepEqual(r.events.find((e) => e.event === "running")?.payload, { id: "steam:2", since: 1_000_000 });
   await r.mod.stop!();
 });
 
@@ -472,7 +486,7 @@ test("a launch's raise that never ends does not hold up the next focus or the ru
     scan: async () => [...GAMES, epic],
     front: {
       focus: () => frontQ(async () => (++focusCalls === 1 ? "closed" : "focused")),
-      running: () => frontQ(async () => 0),
+      running: (d) => frontQ(async () => d.indexOf(epic.installDir)),
       ...noop,
     },
     raiser: {
@@ -512,10 +526,10 @@ test("a failed running check skips the tick: the session and its start stay", as
       },
       front: {
         focus: async () => "closed",
-        running: async () => {
+        running: async (d) => {
           if (failing === "steam") return -1;
           if (fail) throw new Error("front helper timeout");
-          return 0;
+          return d.indexOf(epic.installDir);
         },
         ...noop,
       },

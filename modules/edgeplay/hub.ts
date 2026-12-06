@@ -253,8 +253,9 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
   const ignored = (g: Game) => g.tool === true || isHidden(g, saved);
 
   /**
-   * Steam's id first (the poll is the truth, a game started from Steam counts), else a game by its install folder:
-   * Epic ones when Steam runs nothing, every visible one when Steam's id is a hidden game or a tool.
+   * Steam's id first (the poll is the truth, a game started from Steam counts), else any visible game by its install
+   * folder: Epic games, and Steam games Steam does not report (started from their exe, a shortcut, another launcher,
+   * or while Steam is closed).
    * Undefined when a check failed or timed out: we cannot tell, and the session must not end for that.
    */
   async function detectRunning(): Promise<string | null | undefined> {
@@ -266,7 +267,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     }
     const steamGame = appid ? games.find((g) => g.id === `steam:${appid}`) : undefined;
     if (appid && !(steamGame && ignored(steamGame))) return `steam:${appid}`;
-    const candidates = games.filter((g) => g.installDir && !ignored(g) && (appid !== null || g.source === "epic"));
+    const candidates = games.filter((g) => g.installDir && !ignored(g));
     if (candidates.length === 0) return null;
     let i: number;
     try {
@@ -323,7 +324,11 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
     }
     const match = { dirs: [game.installDir] };
     const found = await deps.front.focus(match);
-    if (found !== "closed") return; // its window is in front now (or Windows refused: never start it twice)
+    if (found !== "closed") {
+      // Already running (its window is in front now, or Windows refused: never start it twice): tell the Edge now.
+      if (saved.current?.id !== game.id) void poll();
+      return;
+    }
     await deps.raiser.snap().catch((err) => ctx.log.warn("window snapshot failed:", String(err)));
     try {
       deps.open(game.launch);
@@ -365,6 +370,8 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
       deps.front.warm();
       deps.raiser.warm();
       ready = rescan();
+      // A game already running when the hub starts shows at once, not on the first tick.
+      void ready.then(() => poll());
       pollTimer = setInterval(() => void poll(), POLL_MS);
       pollTimer.unref?.();
     },
