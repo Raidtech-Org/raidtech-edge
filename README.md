@@ -21,7 +21,8 @@
 **Raidtech Edge** puts a touch interface on the **CORSAIR XENEON EDGE**, the 14.5" touchscreen: what is playing on
 your PC, your apps, system stats, and the modules you add from the Store. Those modules are called Edges.
 [EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
-[RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid, and you can
+[RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid,
+[EdgePlay](https://github.com/raidoudou/edgeplay) launches your Steam and Epic games, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -86,7 +87,7 @@ Each Edge has its own page:
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 | **FlareSync** (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
-| **EdgePlay** | Steam and Epic games | Pick an installed Steam or Epic game on your Xeneon and launch it, in one of 8 views (Featured, Full grid, Shelf, Carousel, List, Cartridges, Horizon, Moons) |
+| [**EdgePlay**](https://github.com/raidoudou/edgeplay) | Steam and Epic games | Your installed games with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 
 They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker, Valve or Epic Games.
 
