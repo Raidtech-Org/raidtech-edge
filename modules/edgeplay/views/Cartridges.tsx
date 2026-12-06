@@ -1,10 +1,13 @@
-// Cartouches: a rack of cartridges (the cover is the label) and a console with a slot. A tap slides a cartridge into the
-// slot, it never launches anything; the console then shows its name, playtime, Play and Sheet.
+// Cartouches: a rack of cartridges (the cover is the label) and a console. A tap sends the cartridge in an arc over to
+// the console, where it drops into the slot on top and stays plugged in, sticking out; the console's face has Sheet and
+// Play on the left and a preview screen (the game's art, name and playtime) on the right. A cartridge already in the
+// slot pops out and flies back to its place in the rack. A cartridge never launches anything on its own.
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { FileIcon, PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
+import { Banner } from "./banner.tsx";
 import { Badges, Cover, inClass, SessionClock } from "./parts.tsx";
 import type { ViewProps } from "./types.ts";
 
@@ -13,30 +16,84 @@ function Cartridge({ game, running, since }: { game: GameView; running: boolean;
   return (
     <span class="ep-cartridge">
       <span class="ep-cart-body">
-      <span class="ep-cart-grip" />
-      <span class="ep-cart-label">
-        <span class="ep-cover">
-          <Cover game={game} small />
-          <Badges game={game} />
-          {running && (
-            <span class="ep-playing">
-              <i class="ep-dot" />
-              {tr("Playing", "En jeu")} · <SessionClock since={since} />
-            </span>
-          )}
+        <span class="ep-cart-grip" />
+        <span class="ep-cart-label">
+          <span class="ep-cover">
+            <Cover game={game} small />
+            <Badges game={game} />
+            {running && (
+              <span class="ep-playing">
+                <i class="ep-dot" />
+                {tr("Playing", "En jeu")} · <SessionClock since={since} />
+              </span>
+            )}
+          </span>
         </span>
-      </span>
-      <span class="ep-cart-name">{game.name}</span>
-      <span class="ep-cart-pins" />
+        <span class="ep-cart-name">{game.name}</span>
+        <span class="ep-cart-pins" />
       </span>
     </span>
   );
 }
 
-export function Cartridges({ games, running, memory, open, play, busy }: ViewProps) {
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** An element's box in the stage's coordinates. */
+const boxIn = (el: Element, stage: Element): Box => {
+  const r = el.getBoundingClientRect();
+  const s = stage.getBoundingClientRect();
+  return { left: r.left - s.left, top: r.top - s.top, width: r.width, height: r.height };
+};
+
+/**
+ * Keyframes (translate + scale from the element's own box, origin top left) for a flight from `from` to `to` along an
+ * arc that rises `lift` px above the higher of the two, the last part straight down by `drop` px (into the slot) or,
+ * reversed for an eject, straight up first.
+ */
+function arc(from: Box, to: Box, lift: number, drop: number, reverse: boolean): Keyframe[] {
+  const dx = from.left - to.left;
+  const dy = from.top - to.top;
+  const s = from.width / Math.max(1, to.width);
+  // Never above the stage's top edge (it clips).
+  drop = Math.max(0, Math.min(drop, to.top));
+  const peak = Math.max(-to.top, Math.min(dy, -drop) - lift);
+  const frames: Keyframe[] = [];
+  const N = 7;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    // Quadratic curve from the start to just above the slot.
+    const x = (1 - t) ** 2 * dx + 2 * (1 - t) * t * (dx * 0.4);
+    const y = (1 - t) ** 2 * dy + 2 * (1 - t) * t * peak + t * t * -drop;
+    const k = 1 + (s - 1) * (1 - t);
+    // Lifted toward the viewer mid-flight (reads as a jump even when there is no room to rise), around its centre.
+    const kk = k * (1 + 0.16 * Math.sin(Math.PI * t));
+    const cx = x - ((kk - k) * to.width) / 2;
+    const cy = y - ((kk - k) * to.height) / 2;
+    frames.push({ offset: 0.78 * t, transform: `translate(${cx}px, ${cy}px) scale(${kk})` });
+  }
+  frames.push({ offset: 1, transform: "translate(0px, 0px) scale(1)" });
+  if (!reverse) return frames;
+  // Ejecting: the same path backwards (up out of the slot, then the arc to the rack).
+  return frames.reverse().map((f) => ({ ...f, offset: 1 - (f.offset as number) }));
+}
+
+const FLIGHT_MS = 400;
+
+export function Cartridges({ games, running, calm, memory, open, play, busy }: ViewProps) {
+  const stage = useRef<HTMLDivElement>(null);
   const rack = useRef<HTMLDivElement>(null);
-  // The id of the cartridge that was just inserted by a tap: only that one slides (not when coming back from a sheet).
-  const [slid, setSlid] = useState<string | null>(null);
+  const seat = useRef<HTMLSpanElement>(null);
+  // The cartridge just tapped (it flies in), and the one it pushed out (a copy flies back to the rack).
+  const [flying, setFlying] = useState<{ id: string; from: Box } | null>(null);
+  const [ejecting, setEjecting] = useState<{ game: GameView; from: Box } | null>(null);
+  const ghost = useRef<HTMLSpanElement>(null);
+  const [, redraw] = useState(0);
+
   // Back from a sheet: the rack where it was (one axis scrolls, the other clamps to 0).
   useLayoutEffect(() => {
     const el = rack.current;
@@ -49,16 +106,54 @@ export function Cartridges({ games, running, memory, open, play, busy }: ViewPro
   // The slot holds a game id; if that game is gone the slot is empty.
   const inSlot = games.find((g) => g.id === memory.slot);
   const isRun = !!inSlot && running?.id === inSlot.id;
-  const insert = (g: GameView) => {
-    if (g.id === memory.slot) return;
+
+  const itemOf = (id: string) => rack.current?.querySelector(`[data-id="${CSS.escape(id)}"]`) ?? null;
+
+  const insert = (g: GameView, e: MouseEvent) => {
+    if (g.id === memory.slot || !stage.current) return;
+    const from = boxIn(e.currentTarget as Element, stage.current);
+    if (inSlot && seat.current && !calm) setEjecting({ game: inSlot, from: boxIn(seat.current, stage.current) });
     memory.slot = g.id;
-    setSlid(g.id);
+    setFlying(calm ? null : { id: g.id, from });
+    redraw((k) => k + 1);
   };
+
+  // Fly the new cartridge in: from its place in the rack, over in an arc, then down into the slot.
+  useLayoutEffect(() => {
+    const el = seat.current;
+    if (!flying || !el || !stage.current || el.dataset.id !== flying.id) return;
+    const to = boxIn(el, stage.current);
+    const a = el.animate(arc(flying.from, to, Math.max(60, to.height * 0.25), to.height * 0.45, false), {
+      duration: FLIGHT_MS,
+      easing: "cubic-bezier(0.35, 0.1, 0.25, 1)",
+      delay: ejecting ? 120 : 0,
+      fill: "backwards",
+    });
+    a.onfinish = a.oncancel = () => setFlying(null);
+    return () => a.cancel();
+  }, [flying]);
+
+  // Fly the old one back to its place in the rack, then let the rack show it again.
+  useLayoutEffect(() => {
+    const el = ghost.current;
+    if (!ejecting || !el || !stage.current) return;
+    const item = itemOf(ejecting.game.id);
+    if (!item) return setEjecting(null);
+    const to = boxIn(item, stage.current);
+    const a = el.animate(arc(to, ejecting.from, Math.max(60, ejecting.from.height * 0.25), ejecting.from.height * 0.45, true), {
+      duration: FLIGHT_MS,
+      easing: "cubic-bezier(0.35, 0.1, 0.25, 1)",
+      fill: "forwards",
+    });
+    a.onfinish = a.oncancel = () => setEjecting(null);
+    return () => a.cancel();
+  }, [ejecting]);
+
   const played = inSlot?.playtimeMin === undefined ? "—" : formatDuration(inSlot.playtimeMin);
   const playLabel = isRun ? tr("Bring to front", "Mettre devant") : tr("Play", "Jouer");
 
   return (
-    <div class="ep-cart">
+    <div class="ep-cart" ref={stage}>
       <div
         class="ep-rack"
         ref={rack}
@@ -68,59 +163,80 @@ export function Cartridges({ games, running, memory, open, play, busy }: ViewPro
           if (el.isConnected) memory.scroll = Math.max(el.scrollLeft, el.scrollTop);
         }}
       >
-        {games.map((g, i) => (
-          <button
-            key={g.id}
-            class={`ep-rack-item${inClass(i)} ep-press${running?.id === g.id ? " running" : ""}${g.id === inSlot?.id ? " seated" : ""}`}
-            style={{ "--i": i }}
-            aria-label={g.name}
-            aria-pressed={g.id === inSlot?.id}
-            onClick={() => insert(g)}
-          >
-            <Cartridge game={g} running={running?.id === g.id} since={running?.since ?? 0} />
-          </button>
-        ))}
+        {games.map((g, i) => {
+          // Its place stays empty while it is in the console or flying back.
+          const away = g.id === inSlot?.id || g.id === ejecting?.game.id;
+          return (
+            <button
+              key={g.id}
+              data-id={g.id}
+              class={`ep-rack-item${inClass(i)} ep-press${running?.id === g.id ? " running" : ""}${away ? " away" : ""}`}
+              style={{ "--i": i }}
+              aria-label={g.name}
+              aria-pressed={g.id === inSlot?.id}
+              onClick={(e) => insert(g, e)}
+            >
+              <Cartridge game={g} running={running?.id === g.id} since={running?.since ?? 0} />
+            </button>
+          );
+        })}
       </div>
+
       <div class="ep-console">
-        <div class="ep-slot-well">
-          <span class="ep-slot-mouth" />
-          {inSlot ? (
-            <span key={inSlot.id} class={`ep-slot-cart${slid === inSlot.id ? " slide" : ""}${isRun ? " running" : ""}`}>
+        <div class="ep-seat-zone">
+          {inSlot && (
+            <span key={inSlot.id} ref={seat} data-id={inSlot.id} class={`ep-seat${isRun ? " running" : ""}`}>
               <Cartridge game={inSlot} running={isRun} since={running?.since ?? 0} />
             </span>
-          ) : (
-            <span class="ep-slot-hint">{tr("Pick a cartridge", "Choisis une cartouche")}</span>
           )}
         </div>
-        <div class="ep-cinfo">
-          {inSlot ? (
-            <>
-              <strong class="ep-cinfo-name">{inSlot.name}</strong>
-              <span class="ep-cinfo-facts">
-                {isRun ? (
-                  <>
-                    <i class="ep-dot" /> {tr("Playing", "En jeu")} · <SessionClock since={running?.since ?? 0} />
-                  </>
-                ) : (
-                  `${tr("Playtime", "Temps de jeu")} · ${played}`
-                )}
-              </span>
-              <span class="ep-cinfo-btns">
-                <button class={`ep-play ep-cinfo-play${isRun ? " front" : ""}`} onClick={() => play(inSlot)} disabled={busy} aria-label={playLabel}>
-                  {isRun ? <ScreenIcon /> : <PlayIcon />}
-                  <span>{playLabel}</span>
-                </button>
-                <button class="ep-cinfo-sheet ep-press" onClick={() => open(inSlot.id)} aria-label={tr("Sheet", "Fiche")}>
-                  <FileIcon />
-                  <span>{tr("Sheet", "Fiche")}</span>
-                </button>
-              </span>
-            </>
-          ) : (
-            <span class="ep-cinfo-empty">{tr("Slide a cartridge into the console", "Glisse une cartouche dans la console")}</span>
-          )}
+        <div class="ep-cbody">
+          <span class="ep-cslot" aria-hidden="true" />
+          <div class="ep-cface">
+            <button class="ep-cbtn sheet ep-press" onClick={() => inSlot && open(inSlot.id)} disabled={!inSlot} aria-label={tr("Sheet", "Fiche")}>
+              <FileIcon />
+              <span>{tr("Sheet", "Fiche")}</span>
+            </button>
+            <button class={`ep-cbtn play ep-press${isRun ? " front" : ""}`} onClick={() => inSlot && play(inSlot)} disabled={!inSlot || busy} aria-label={playLabel}>
+              {isRun ? <ScreenIcon /> : <PlayIcon />}
+              <span>{playLabel}</span>
+            </button>
+            <div class={`ep-screen${inSlot ? " on" : ""}`}>
+              {inSlot ? (
+                <>
+                  <span key={inSlot.id} class="ep-screen-art">
+                    <Banner game={inSlot} src={[inSlot.hero, inSlot.header]} />
+                  </span>
+                  <span class="ep-screen-text">
+                    <strong>{inSlot.name}</strong>
+                    <small>
+                      {isRun ? (
+                        <>
+                          <i class="ep-dot" /> {tr("Playing", "En jeu")} · <SessionClock since={running?.since ?? 0} />
+                        </>
+                      ) : (
+                        `${tr("Playtime", "Temps de jeu")} · ${played}`
+                      )}
+                    </small>
+                  </span>
+                </>
+              ) : (
+                <span class="ep-screen-empty">{tr("Insert a cartridge", "Insère une cartouche")}</span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
+
+      {ejecting && (
+        <span
+          ref={ghost}
+          class="ep-cart-ghost"
+          style={{ left: `${ejecting.from.left}px`, top: `${ejecting.from.top}px`, width: `${ejecting.from.width}px`, height: `${ejecting.from.height}px` }}
+        >
+          <Cartridge game={ejecting.game} running={false} since={0} />
+        </span>
+      )}
     </div>
   );
 }
