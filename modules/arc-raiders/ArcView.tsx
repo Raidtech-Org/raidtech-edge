@@ -1,6 +1,9 @@
 // RaiderFlare, the ARC Raiders Edge, drawn after the game's menus: a Raid page (live from the game) and a Conditions page
 // (map conditions for the next hours), each with its settings.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { createContext } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { takeAddonTab, useAddons } from "../../apps/widget/src/addons.ts";
+import type { AddonFrameProps } from "../../apps/widget/src/modules/types.ts";
 import { useNow } from "../../apps/widget/src/hooks.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
@@ -9,14 +12,47 @@ import { Icon, MapsView, Relief, Ring, Star } from "./MapsView.tsx";
 import { ArcBackdrop } from "./RadarBackdrop.tsx";
 import { DisplaySection, RaidSettings, RaidView } from "./RaidView.tsx";
 import { REGION_NAMES, arcRequest, calmClass, clock, inCamera, inRaid, span, takeMatchStart, useArc, useLite, useRaid } from "./store.ts";
-import { ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
+import { AddonIslands } from "./island.tsx";
+import { ARC_ID, ARC_REGIONS, favEvent, favMap, isFavorite, type ArcEvent, type ArcState } from "./types.ts";
 import { BackIcon, BellIcon, Hints, ListIcon, MapIcon, RefreshIcon, Row, Section, SettingsPage, SlidersIcon, StarIcon, Tag, Toggle, Top, type Tab } from "./ui.tsx";
 import "./arc.css";
 
 /** Hours shown ahead (the hour in progress included). */
 const HOURS = 12;
 
-type Page = "raid" | "conditions";
+type Page = "raid" | "conditions" | `addon:${string}`;
+
+/** The add-on tab asked for (Store "Open", an add-on's island), if any: read once. */
+const requestedPage = (): Page | undefined => {
+  const id = takeAddonTab(ARC_ID);
+  return id ? `addon:${id}` : undefined;
+};
+
+const raiderFlareCredit = () =>
+  tr("RaiderFlare, an unofficial Edge for ARC Raiders, not affiliated with Embark Studios", "RaiderFlare, Edge non officiel pour ARC Raiders, sans lien avec Embark Studios");
+
+/** What the frame of an add-on tab needs from ArcView (a context so that Frame keeps one identity across renders). */
+interface FrameState {
+  root: string;
+  tabs: Tab[];
+  current: string;
+  go(id: string): void;
+}
+const FrameContext = createContext<FrameState | null>(null);
+
+/** RaiderFlare's frame around an add-on's page: the backdrop, the top bar with the tabs, the hints bar. */
+function AddonFrame({ hints, right, children }: AddonFrameProps) {
+  const f = useContext(FrameContext);
+  if (!f) return null;
+  return (
+    <div class={f.root}>
+      <ArcBackdrop />
+      <Top tabs={f.tabs} current={f.current} onTab={f.go} right={right} />
+      {children}
+      <Hints hints={hints ?? []} right={right ? undefined : raiderFlareCredit()} />
+    </div>
+  );
+}
 
 function Timeline({ s, onlyFavs, now }: { s: ArcState; onlyFavs: boolean; now: number }) {
   const { toast } = useNav();
@@ -136,7 +172,8 @@ export function ArcView() {
   const { toast } = useNav();
   const live = inRaid(r);
   const active = live || inCamera(r);
-  const [page, setPage] = useState<Page>(active ? "raid" : "conditions");
+  const addons = useAddons(ARC_ID);
+  const [page, setPage] = useState<Page>(() => requestedPage() ?? (active ? "raid" : "conditions"));
   const [settings, setSettings] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [byHour, setByHour] = useState(false);
@@ -155,15 +192,41 @@ export function ArcView() {
     was.current = active;
   }, [active]);
 
+  // An add-on tab asked for while this Edge is on screen (useAddons re-renders on the request).
+  useEffect(() => {
+    const asked = requestedPage();
+    if (asked) {
+      setPage(asked);
+      setSettings(false);
+    }
+  });
+
   const tabs: Tab[] = [
     { id: "raid", label: tr("Raid", "Raid"), dot: live },
     { id: "conditions", label: tr("Map conditions", "Conditions des cartes") },
+    ...addons.map((a) => ({ id: `addon:${a.id}`, label: a.tab.label() })),
   ];
   const go = (id: string) => {
     setPage(id as Page);
     setSettings(false);
   };
-  const link = !r || r.link === "closed" ? ["off", tr("Game not running", "Jeu fermé")] : r.link === "busy" ? ["busy", tr("Link busy", "Liaison occupée")] : ["on", tr("Connected to the game", "Connecté au jeu")];
+  // While RaiderFlare is on screen the shell hides its island: its add-ons' islands sit in the top bar instead.
+  const islands = <AddonIslands addons={addons} onOpen={(id) => go(`addon:${id}`)} />;
+
+  const addon = page.startsWith("addon:") ? addons.find((a) => `addon:${a.id}` === page) : undefined;
+  if (addon)
+    return (
+      <FrameContext.Provider value={{ root, tabs, current: page, go }}>
+        <addon.View Frame={AddonFrame} inRaid={live} />
+      </FrameContext.Provider>
+    );
+
+  const link =
+    !r || r.link === "closed"
+      ? ["off", tr("Game not running", "Jeu fermé")]
+      : r.link === "busy"
+        ? ["busy", tr("Link busy", "Liaison occupée")]
+        : ["on", tr("Connected to the game", "Connecté au jeu")];
   const linkBadge = (
     <span class={`ar-link ${link[0]}`}>
       <i />
@@ -186,8 +249,8 @@ export function ArcView() {
       <RaidView
         hidden={options.hidden}
         calm={calm}
-        top={<Top tabs={tabs} current="raid" onTab={go} right={linkBadge} />}
-        hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={tr("RaiderFlare, an unofficial Edge for ARC Raiders, not affiliated with Embark Studios", "RaiderFlare, Edge non officiel pour ARC Raiders, sans lien avec Embark Studios")} />}
+        top={<Top tabs={tabs} current="raid" onTab={go} right={<>{islands}{linkBadge}</>} />}
+        hints={<Hints hints={[{ icon: <SlidersIcon />, label: tr("Settings", "Réglages"), onPress: () => setSettings(true) }]} right={raiderFlareCredit()} />}
       />
     );
   }
@@ -219,7 +282,7 @@ export function ArcView() {
   return (
     <div class={root}>
         <ArcBackdrop />
-      <Top tabs={tabs} current="conditions" onTab={go} right={right} />
+      <Top tabs={tabs} current="conditions" onTab={go} right={<>{islands}{right}</>} />
       {!s ? (
         <div class="ar-empty">{tr("Loading…", "Chargement…")}</div>
       ) : s.events.length ? (

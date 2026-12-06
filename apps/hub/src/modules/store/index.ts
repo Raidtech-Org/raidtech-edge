@@ -17,7 +17,7 @@ import {
   type StoreState,
 } from "@raidtech/protocol";
 import { CATALOG_URL, downloadFile, downloadModule, parseCatalog, totalSize, type Catalog, type CatalogEntry } from "./catalog.ts";
-import { tr } from "../../i18n.ts";
+import { getLang, tr } from "../../i18n.ts";
 import type { Logger } from "../../log.ts";
 import type { HubModule, ModuleContext } from "../../module.ts";
 import { ModuleError } from "../../module.ts";
@@ -125,6 +125,9 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
   if (m.view !== undefined && !String(m.view).endsWith(".js")) throw bad("view");
   if (m.icon !== undefined && !/\.(svg|png|webp)$/i.test(String(m.icon))) throw bad("icon");
   if (m.hub === undefined && m.view === undefined) throw new Error(tr("manifest.json names neither hub nor view", "manifest.json n'indique ni hub ni view"));
+  if (m.addonOf !== undefined && (typeof m.addonOf !== "string" || !ID_RE.test(m.addonOf) || m.addonOf === m.id)) throw bad("addonOf");
+  if (m.addonOfMin !== undefined && (m.addonOf === undefined || typeof m.addonOfMin !== "string" || !/^\d+(\.\d+)*/.test(m.addonOfMin)))
+    throw bad("addonOfMin");
   return {
     id: m.id,
     name: m.name,
@@ -137,6 +140,8 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     view: m.view as string | undefined,
     style: m.style as string | undefined,
     icon: m.icon as string | undefined,
+    addonOf: m.addonOf as string | undefined,
+    addonOfMin: m.addonOfMin as string | undefined,
   };
 }
 
@@ -218,10 +223,39 @@ export function createStoreModule(options: StoreOptions): StoreModule {
     }
   };
 
+  /** Why an add-on cannot be installed now: its parent is missing or too old. */
+  const parentReason = (addonOf: string | undefined, addonOfMin: string | undefined): string | undefined => {
+    if (!addonOf) return undefined;
+    const p = loaded.get(addonOf);
+    const name = p?.info.name ?? catalog?.modules.find((x) => x.id === addonOf)?.manifest.name;
+    const label = (typeof name === "string" ? name : name?.[getLang()] ?? name?.en) || addonOf;
+    const version = p?.manifest?.version ?? p?.info.version;
+    // Being uninstalled counts as gone: an add-on started now would land alone.
+    if (!p || !version || jobs.get(addonOf)?.phase === "removing") return tr(`Requires ${label}`, `Demande ${label}`);
+    if (addonOfMin && isNewer(addonOfMin, version)) return tr(`Update ${label} to ${addonOfMin}`, `Mets à jour ${label} en ${addonOfMin}`);
+    return undefined;
+  };
+
+  /** A label for a module: its installed name, else its catalogue name, else its id. */
+  const nameOf = (id: string): string => {
+    const name = loaded.get(id)?.info.name ?? catalog?.modules.find((x) => x.id === id)?.manifest.name;
+    return (typeof name === "string" ? name : name?.[getLang()] ?? name?.en) || id;
+  };
+
+  /** An add-on of `parent` with an install or update running (not failed), if any. */
+  const addonJobOf = (parent: string): string | undefined => {
+    for (const [id, job] of jobs) {
+      if (job.phase === "error" || job.phase === "removing") continue;
+      const addonOf = loaded.get(id)?.manifest?.addonOf ?? catalog?.modules.find((x) => x.id === id)?.manifest.addonOf;
+      if (addonOf === parent) return id;
+    }
+    return undefined;
+  };
+
   const catalogItem = (e: CatalogEntry): CatalogItem => {
     const l = loaded.get(e.id);
     const installed = l?.manifest?.version ?? l?.info.version;
-    const reason = compat(e);
+    const reason = compat(e) ?? parentReason(e.manifest.addonOf, e.manifest.addonOfMin);
     return {
       id: e.id,
       name: e.manifest.name,
@@ -236,6 +270,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       update: !!installed && isNewer(e.version, installed),
       compatible: !reason,
       reason,
+      addonOf: e.manifest.addonOf,
     };
   };
 
@@ -316,6 +351,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
           view: url(manifest.id, manifest.view),
           style: url(manifest.id, manifest.style),
           icon: url(manifest.id, manifest.icon),
+          addonOf: manifest.addonOf,
         }
       : fallbackInfo(folder);
 
@@ -495,7 +531,7 @@ export function createStoreModule(options: StoreOptions): StoreModule {
     quiet++;
     try {
       if (!e) throw new Error(tr("this Edge is not in the Store", "cet Edge n'est pas dans le Store"));
-      const reason = compat(e);
+      const reason = compat(e) ?? parentReason(e.manifest.addonOf, e.manifest.addonOfMin);
       if (reason) throw new Error(reason);
       setJob({ id, phase: "downloading", progress: 0 }, id);
       rmDir(staging);
@@ -528,8 +564,9 @@ export function createStoreModule(options: StoreOptions): StoreModule {
         rmDir(staging);
       }
       log.info(`installed from the store: ${id} v${e.version}`);
-      jobs.delete(id);
+      // The job stays until the module is loaded: while it runs, its parent cannot be uninstalled (see uninstall()).
       await rescan();
+      jobs.delete(id);
       const l = loaded.get(id);
       if (l?.info.error) throw new Error(l.info.error);
       changed();
@@ -549,9 +586,21 @@ export function createStoreModule(options: StoreOptions): StoreModule {
   async function uninstall(id: string): Promise<StoreState> {
     const l = loaded.get(id);
     if (!l) throw new ModuleError(tr("this Edge is not installed", "cet Edge n'est pas installé"));
+    // One of its add-ons is being installed or updated: removing the parent now would leave it alone.
+    const busy = addonJobOf(id);
+    if (busy) {
+      const label = nameOf(busy);
+      throw new ModuleError(tr(`Wait for ${label} to finish installing`, `Attends que ${label} ait fini de s'installer`));
+    }
     quiet++;
     try {
       setJob({ id, phase: "removing" }, id);
+      // Its add-ons leave with it (their data stays too).
+      for (const a of [...loaded.values()].filter((x) => x.manifest?.addonOf === id)) {
+        await unload(a.info.id);
+        rmDir(a.dir);
+        log.info(`uninstalled: ${a.info.id} (add-on of ${id}; its data stays in modules-data)`);
+      }
       await unload(id);
       rmDir(l.dir);
       log.info(`uninstalled: ${id} (its data stays in modules-data)`);
@@ -682,7 +731,11 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       if (action === "list") return state();
       if (action === "check") return check();
       if (action === "install") {
-        void install(needId()); // long: progress and errors arrive in "changed"
+        const want = needId();
+        const e = catalog?.modules.find((x) => x.id === want);
+        const reason = e && parentReason(e.manifest.addonOf, e.manifest.addonOfMin);
+        if (reason) throw new ModuleError(reason);
+        void install(want); // long: progress and errors arrive in "changed"
         return null;
       }
       if (action === "uninstall") return uninstall(needId());

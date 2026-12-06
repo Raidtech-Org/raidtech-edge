@@ -1,10 +1,12 @@
+import { requestAddonTab, useAddons } from "../../apps/widget/src/addons.ts";
 import { HUB_HTTP } from "../../apps/widget/src/hub.ts";
+import type { AddonRegistration } from "../../apps/widget/src/modules/types.ts";
 import { tr } from "../../apps/widget/src/i18n.ts";
 import { CloseIcon } from "../../apps/widget/src/icons.tsx";
 import { useEffect } from "preact/hooks";
 import { ammoLevel, calmClass, countdown, dismiss, inRaid, isDown, takeMatchStart, useArc, useLite, useRaid, useReminder } from "./store.ts";
 import { PartyIcon, ProximityIcon } from "./raidIcons.tsx";
-import type { ArcRaid } from "./types.ts";
+import { ARC_ID, type ArcRaid } from "./types.ts";
 import { pad3 } from "./ui.tsx";
 
 /** During a match, while another Edge is on screen: like the game's HUD, shield and health bars, the ammo card. */
@@ -39,11 +41,21 @@ function RaidPill({ r, onOpen, calm }: { r: ArcRaid; onOpen(): void; calm: strin
   );
 }
 
-/** While another Edge is on screen: the raid in progress, else a favorite condition starting in a few minutes. */
+/** The islands of RaiderFlare's add-ons (each draws nothing when it has nothing to say); onOpen gets the add-on's id. */
+export function AddonIslands({ addons, onOpen }: { addons: AddonRegistration[]; onOpen(id: string): void }) {
+  return (
+    <>
+      {addons.map((a) => (a.Island ? <a.Island key={a.id} onOpen={() => onOpen(a.id)} /> : null))}
+    </>
+  );
+}
+
+/** While another Edge is on screen: the raid in progress, else a favorite condition starting in a few minutes, else its add-ons' islands. */
 export function ArcIsland({ onOpen }: { onOpen(): void }) {
   const r = useRaid();
   const s = useArc();
   const { reminder: e, now } = useReminder();
+  const addons = useAddons(ARC_ID);
   const calm = calmClass(s, useLite());
   const live = inRaid(r);
   // A match starts while another Edge is shown: show this one, if the player wants it.
@@ -51,7 +63,16 @@ export function ArcIsland({ onOpen }: { onOpen(): void }) {
     if (live && takeMatchStart() && s?.raid.autoOpen !== false) onOpen();
   }, [live]);
   if (r && inRaid(r)) return <RaidPill r={r} onOpen={onOpen} calm={calm} />;
-  if (!e) return null;
+  if (!e)
+    return (
+      <AddonIslands
+        addons={addons}
+        onOpen={(id) => {
+          requestAddonTab(ARC_ID, id);
+          onOpen();
+        }}
+      />
+    );
   const left = e.start - now;
   return (
     <div class={`arc-isl${calm}${left <= 0 ? " started" : ""}`} role="status">

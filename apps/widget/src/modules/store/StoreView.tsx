@@ -4,7 +4,9 @@ import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
 import { CheckIcon, CloseIcon, DownloadIcon, GridIcon, ReloadIcon, TrashIcon, VerifiedIcon } from "../../icons.tsx";
 import { localText, useStoreState } from "../../packages.ts";
+import { storeUpdates, updatableNow } from "../../storeUpdates.ts";
 import { useNav } from "../../shell/nav.ts";
+import { requestAddonTab } from "../../addons.ts";
 import { useModules } from "../registry.ts";
 import type { WidgetModule } from "../types.ts";
 import "./store.css";
@@ -103,10 +105,37 @@ function Badge({ item }: { item: CatalogItem }) {
   );
 }
 
-/** Full card of a module: what it does, its version, size, and the actions. */
+/** One add-on in its parent's card: greyed with its reason while it cannot be installed (parent missing or too old). */
+function AddonRow({ item, job, run, open }: { item: CatalogItem; job?: StoreJob; run(a: Action, id: string): void; open(id: string): void }) {
+  const confirm = useConfirm();
+  const busy = !!job && job.phase !== "error";
+  const detail = !item.compatible && item.reason ? item.reason : localText(item.description) || `v${item.version}`;
+  return (
+    <div class={`store-row${item.compatible ? "" : " off"}${job?.phase === "error" ? " error" : ""}`}>
+      <ItemIcon src={item.icon} />
+      <div class="store-row-text">
+        <strong>{localText(item.name)}</strong>
+        <small>{job?.phase === "error" ? job.message : detail}</small>
+      </div>
+      <div class="store-row-actions">
+        <PrimaryButton item={item} job={job} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+        {item.installed && !busy && (
+          <button class={`store-btn${confirm.armed === "uninstall" ? " danger" : ""}`} onClick={() => confirm.tap("uninstall", () => run("uninstall", item.id))} aria-label={tr("Uninstall", "Désinstaller")}>
+            <TrashIcon />
+            {confirm.armed === "uninstall" ? tr("Tap again", "Touche encore") : ""}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Full card of a module: what it does, its version, size, the actions, and its add-ons. */
 function Sheet({
   item,
   job,
+  jobs,
+  addons,
   dataKept,
   onClose,
   run,
@@ -114,6 +143,8 @@ function Sheet({
 }: {
   item: CatalogItem;
   job?: StoreJob;
+  jobs: Map<string, StoreJob>;
+  addons: CatalogItem[];
   dataKept: boolean;
   onClose(): void;
   run(a: Action, id: string): void;
@@ -168,6 +199,14 @@ function Sheet({
           )}
         </div>
         {item.installed && !busy && <p class="store-fine">{tr("Uninstalling keeps its settings on the PC.", "Désinstaller garde ses réglages sur le PC.")}</p>}
+        {addons.length > 0 && (
+          <div class="store-addons">
+            <h3>{tr("Add-ons", "Modules complémentaires")}</h3>
+            {addons.map((a) => (
+              <AddonRow key={a.id} item={a} job={jobs.get(a.id)} run={run} open={open} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -198,16 +237,19 @@ function Row({
   name,
   detail,
   error,
+  addon,
   children,
 }: {
   icon: preact.ComponentChildren;
   name: string;
   detail: string;
   error?: string;
+  /** An add-on, shown under its parent. */
+  addon?: boolean;
   children?: preact.ComponentChildren;
 }) {
   return (
-    <div class={`store-row${error ? " error" : ""}`}>
+    <div class={`store-row${addon ? " addon" : ""}${error ? " error" : ""}`}>
       {icon}
       <div class="store-row-text">
         <strong>{name}</strong>
@@ -228,12 +270,28 @@ export function StoreView() {
 
   const catalog = s.catalog;
   const items = catalog?.modules ?? [];
+  // Add-ons are shown on their parent's card (and under it in Installed), not on their own.
+  const topItems = items.filter((m) => !m.addonOf);
   const jobs = new Map((s.jobs ?? []).map((j) => [j.id, j]));
-  const updates = items.filter((m) => m.update);
+  // Add-on updates are listed too, each right after its parent: the Store's red dot counts the same list.
+  const updates = storeUpdates(items);
+  const updateAll = updatableNow(updates, (id) => jobs.has(id));
+  const nameOf = (id: string) => {
+    const m = items.find((x) => x.id === id);
+    return m ? localText(m.name) : id;
+  };
   const packages = s.packages;
+  const addonsOf = (id: string) => packages.filter((p) => p.addonOf === id);
+  // An add-on whose parent is not installed (should not happen: it leaves with it) stays visible at the top level.
+  const topPackages = packages.filter((p) => !p.addonOf || !packages.some((x) => x.id === p.addonOf));
   const builtins = ordered.filter((m) => m.source === "builtin");
   const run = (a: Action, id: string) => void act(a, id, toast);
-  const open = (id: string) => go(id);
+  /** Opens a module; an add-on opens its parent on the add-on's tab. */
+  const open = (id: string) => {
+    const parent = items.find((m) => m.id === id)?.addonOf ?? packages.find((p) => p.id === id)?.addonOf;
+    if (parent) requestAddonTab(parent, id);
+    go(parent ?? id);
+  };
 
   // Opening the Store reads the catalogue again when it is old.
   useEffect(() => {
@@ -285,10 +343,10 @@ export function StoreView() {
 
       {tab === "discover" && (
         <div class="store-grid">
-          {items.map((m) => (
+          {topItems.map((m) => (
             <Card key={m.id} item={m} job={jobs.get(m.id)} onOpen={() => setSheet(m.id)} run={run} open={open} />
           ))}
-          {!items.length && (
+          {!topItems.length && (
             <p class="store-empty">
               {catalog?.checking
                 ? tr("Reading the store…", "Lecture du store…")
@@ -311,13 +369,14 @@ export function StoreView() {
               )}
             </Row>
           ))}
-          {packages.map((p) => {
+          {topPackages.flatMap((top) => [top, ...addonsOf(top.id)]).map((p) => {
             const item = items.find((m) => m.id === p.id);
             const job = jobs.get(p.id);
             const key = `uninstall:${p.id}`;
             return (
               <Row
                 key={p.id}
+                addon={!topPackages.includes(p)}
                 icon={pkgIcon(p)}
                 name={localText(p.name) || p.id}
                 detail={`v${p.version} · ${p.source === "store" ? tr("from the store", "depuis le store") : tr("local folder", "dossier local")}`}
@@ -329,7 +388,7 @@ export function StoreView() {
                   </button>
                 )}
                 {!p.error && !job && (
-                  <button class="store-btn" onClick={() => go(p.id)}>
+                  <button class="store-btn" onClick={() => open(p.id)}>
                     {tr("Open", "Ouvrir")}
                   </button>
                 )}
@@ -373,17 +432,26 @@ export function StoreView() {
 
       {tab === "updates" && (
         <div class="store-list">
-          {updates.length > 1 && (
-            <button class="store-btn primary store-update-all" onClick={() => updates.forEach((m) => !jobs.get(m.id) && run("install", m.id))}>
+          {updateAll.length > 1 && (
+            <button class="store-btn primary store-update-all" onClick={() => updateAll.forEach((m) => run("install", m.id))}>
               <DownloadIcon />
-              {tr(`Update all (${updates.length})`, `Tout mettre à jour (${updates.length})`)}
+              {tr(`Update all (${updateAll.length})`, `Tout mettre à jour (${updateAll.length})`)}
             </button>
           )}
-          {updates.map((m) => (
-            <Row key={m.id} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={`${m.installed} → ${m.version}`} error={jobs.get(m.id)?.message}>
-              <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
-            </Row>
-          ))}
+          {updates.map((m) => {
+            // Nested under its parent when the parent's row is just above; always labelled with its parent.
+            const nested = !!m.addonOf && updates.some((x) => x.id === m.addonOf);
+            const parts = [
+              m.addonOf && items.some((x) => x.id === m.addonOf) ? tr(`Add-on of ${nameOf(m.addonOf)}`, `Module complémentaire de ${nameOf(m.addonOf)}`) : "",
+              `${m.installed} → ${m.version}`,
+              !m.compatible && m.reason ? m.reason : "",
+            ];
+            return (
+              <Row key={m.id} addon={nested} icon={<ItemIcon src={m.icon} />} name={localText(m.name)} detail={parts.filter(Boolean).join(" · ")} error={jobs.get(m.id)?.message}>
+                <PrimaryButton item={m} job={jobs.get(m.id)} onInstall={() => run("install", m.id)} onOpen={() => open(m.id)} />
+              </Row>
+            );
+          })}
           {!updates.length && (
             <p class="store-empty">
               <CheckIcon />
@@ -397,6 +465,8 @@ export function StoreView() {
         <Sheet
           item={sheetItem}
           job={jobs.get(sheetItem.id)}
+          jobs={jobs}
+          addons={items.filter((m) => m.addonOf === sheetItem.id)}
           dataKept={(s.data ?? []).includes(sheetItem.id)}
           onClose={() => setSheet(undefined)}
           run={run}

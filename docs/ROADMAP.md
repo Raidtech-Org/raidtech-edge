@@ -82,6 +82,9 @@
 - [x] hub.log moves to hub.old.log past 1 MB (checked while running); a crash's reason and the worker's stderr go to hub.log
 - [ ] Validate on the device: does Lite mode stop the AMD driver freezes?
 - [x] 0.13.1: Media and System are in the Edges app too (built in: open and pin only); the Edges app loses its favorites
+- [x] 0.14.0: add-on modules (an Edge can carry add-ons from the Store, shown on its sheet and nested under it); RaiderFlare 1.7.0 hosts add-on tabs; FlareSync 1.0.0, a RaiderFlare add-on showing the user's ArcTracker account
+- [x] 0.14.1: the Store no longer leaves an add-on installed alone when its parent is uninstalled during its download; FlareSync 1.0.1: a clear error with Try again when its hub side is not running, recycle stacks valued by their materials, stash value with the overflow, sync time moved by the after-match rounds check, pop-ups wait for an island to show them, a slimmer pop-up in RaiderFlare's top bar
+- [ ] Validate on the device: FlareSync pages on the Xeneon, side by side with the ArcTracker app (room per page, text size, image scrolling in iCUE)
 
 ## v0.14 — EdgePlay
 - [x] Installed Steam and Epic games as covers
