@@ -124,19 +124,19 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
   const pct = Math.round((update?.progress ?? 0) * 100);
 
   let line: string;
-  if (status !== "online") line = tr("Start Raidtech Edge Hub on your PC.", "Lance Raidtech Edge Hub sur ton PC.");
-  else if (!update) line = tr("This hub cannot be updated from the Xeneon yet.", "Ce hub ne gère pas encore les mises à jour depuis le Xeneon.");
+  if (status !== "online") line = tr("Start Raidtech Edge Hub on your PC", "Lance Raidtech Edge Hub sur ton PC");
+  else if (!update) line = tr("This hub cannot be updated from the Xeneon yet", "Ce hub ne gère pas encore les mises à jour depuis le Xeneon");
   else if (update.phase === "checking") line = tr("Checking for updates…", "Recherche d'une mise à jour…");
   else if (update.phase === "downloading") line = tr(`Downloading version ${update.latest}… ${pct} %`, `Téléchargement de la version ${update.latest}… ${pct} %`);
   else if (update.phase === "installing")
-    line = tr("Installing… the hub restarts, the screen will reload.", "Installation… le hub redémarre, l'écran va se recharger.");
+    line = tr("Installing… the hub restarts, the screen will reload", "Installation… le hub redémarre, l'écran va se recharger");
   else if (update.phase === "error") line = update.message ?? tr("Error", "Erreur");
-  else if (update.available) line = tr(`Version ${update.latest} is available.`, `Version ${update.latest} disponible.`);
+  else if (update.available) line = tr(`Version ${update.latest} is available`, `Version ${update.latest} disponible`);
   else if (update.checkedAt)
     line = update.latest
-      ? tr("Raidtech Edge Hub is up to date.", "Raidtech Edge Hub est à jour.")
-      : tr("No version published yet.", "Aucune version publiée pour l'instant.");
-  else line = tr("Not checked yet.", "Pas encore vérifié.");
+      ? tr("Raidtech Edge Hub is up to date", "Raidtech Edge Hub est à jour")
+      : tr("No version published yet", "Aucune version publiée pour l'instant");
+  else line = tr("Not checked yet", "Pas encore vérifié");
 
   return (
     <div class="hub-panel-backdrop" onClick={onClose}>
@@ -165,7 +165,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
             {update?.available && update.notes && <ReleaseNotes notes={update.notes} lang={lang} />}
             {update?.phase === "downloading" && (
               <div class="hub-progress">
-                <span style={{ width: `${pct}%` }} />
+                <span style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
             )}
 
@@ -225,7 +225,7 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
               {hub.hasModule(STORE_ID) && (
                 <SettingRow
                   title={tr("Edges folder", "Dossier des Edges")}
-                  desc={tr("Modules installed by hand on the PC.", "Modules installés à la main sur le PC.")}
+                  desc={tr("Modules installed by hand on the PC", "Modules installés à la main sur le PC")}
                 >
                   <div class="cp-tools">
                     <button class="cp-icon-btn" onClick={() => storeAction("rescan")} aria-label={tr("Read the modules folder again", "Relire le dossier des modules")}>

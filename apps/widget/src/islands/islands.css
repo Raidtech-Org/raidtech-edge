@@ -868,7 +868,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 6px;
+  margin: 16px 0 8px;
 }
 .cp-islands-empty {
   margin: 0;
@@ -887,10 +887,13 @@
   gap: 12px;
   width: 100%;
   min-height: 64px;
-  padding: 8px 14px;
-  border-radius: calc(var(--radius) - 6px);
+  padding: 8px 16px;
+  border-radius: 10px;
   background: var(--surface-2);
   text-align: left;
+}
+.cp-islands-text strong {
+  font-weight: 500;
 }
 .cp-islands-pic {
   --isl-face: 40px;
