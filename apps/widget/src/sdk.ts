@@ -27,6 +27,11 @@ export interface EdgeSdk {
   register(def: ModuleRegistration): void;
   /** For an add-on module: a tab in its parent Edge instead of a module of its own (no dock button). */
   registerAddon(def: AddonRegistration): void;
+  /**
+   * Raidtech Edge Hub 0.16.14+: an add-on's notification islands (useIsland with `notify`) show while its parent Edge
+   * is on screen too, so the parent no longer draws them itself.
+   */
+  addonIslandsInParent?: boolean;
 }
 
 declare global {
@@ -49,5 +54,5 @@ export const SDK_LIBS = {
 };
 
 export function installSdk() {
-  window.RaidtechEdge = { sdk: MODULE_SDK, libs: SDK_LIBS, register: registerFromPackage, registerAddon: addons.registerAddon };
+  window.RaidtechEdge = { sdk: MODULE_SDK, libs: SDK_LIBS, register: registerFromPackage, registerAddon: addons.registerAddon, addonIslandsInParent: true };
 }

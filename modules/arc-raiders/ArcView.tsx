@@ -210,8 +210,10 @@ export function ArcView() {
     setPage(id as Page);
     setSettings(false);
   };
-  // While RaiderFlare is on screen the shell hides its island: its add-ons' islands sit in the top bar instead.
-  const islands = <AddonIslands addons={addons} onOpen={(id) => go(`addon:${id}`)} />;
+  // While RaiderFlare is on screen the shell hides its island: its add-ons' islands sit in the top bar instead, unless
+  // the hub draws them over this Edge too (0.16.14+: the add-ons that describe theirs).
+  const inHub = !!window.RaidtechEdge?.addonIslandsInParent;
+  const islands = <AddonIslands addons={inHub ? addons.filter((a) => !a.useIsland) : addons} onOpen={(id) => go(`addon:${id}`)} />;
 
   const addon = page.startsWith("addon:") ? addons.find((a) => `addon:${a.id}` === page) : undefined;
   if (addon)
