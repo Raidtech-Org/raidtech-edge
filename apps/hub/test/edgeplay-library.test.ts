@@ -30,7 +30,7 @@ function view(id: string, extra: Partial<GameView> = {}): GameView {
   return { id, source: "steam", name: id, sizeOnDisk: 1, updatePending: false, favorite: false, hidden: false, ...extra };
 }
 
-const empty = (): Saved => ({ favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, sessions: {} });
+const empty = (): Saved => ({ favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, consoleKeys: false, sessions: {} });
 const art = (f: string) => `/art/${f}`;
 
 test("parseSaved defaults view and animations", () => {
@@ -42,6 +42,12 @@ test("parseSaved defaults view and animations", () => {
   const bad = parseSaved({ view: "nope", animations: "yes" });
   assert.equal(bad.view, "featured");
   assert.equal(bad.animations, true);
+});
+
+test("parseSaved: console keys off by default, kept when saved, garbage ignored", () => {
+  assert.equal(parseSaved({}).consoleKeys, false);
+  assert.equal(parseSaved({ consoleKeys: true }).consoleKeys, true);
+  assert.equal(parseSaved({ consoleKeys: "yes" }).consoleKeys, false);
 });
 
 test("toViews maps header", () => {

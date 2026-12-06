@@ -396,9 +396,9 @@
   height: 64px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: var(--ep-btn-r);
   background: rgb(8 10 14 / 0.72);
-  box-shadow: inset 0 0 0 1px var(--ep-line);
+  box-shadow: inset 0 0 0 1.5px var(--ep-ring);
 }
 .ep-arrow svg {
   width: 30px;
@@ -692,9 +692,9 @@
   min-width: 80px;
   min-height: 80px;
   padding: 0 clamp(20px, 3.4cqw, 36px);
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--ep-brass), var(--ep-brass-2));
-  color: #151a2c !important;
+  border-radius: var(--ep-btn-r);
+  background: var(--ep-brass);
+  color: var(--ep-ink) !important;
   font-size: 0.9em;
   font-weight: 800;
   white-space: nowrap;

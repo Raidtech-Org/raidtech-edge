@@ -158,6 +158,7 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
       sort: saved.sort,
       view: saved.view,
       animations: saved.animations,
+      consoleKeys: saved.consoleKeys,
       running: saved.current ?? null,
       scannedAt,
     };
@@ -410,13 +411,16 @@ export function createEdgePlay(overrides: Partial<Deps> = {}): HubModule {
           const p = request(payload);
           const hasView = p.view !== undefined;
           const hasAnim = p.animations !== undefined;
-          if (!hasView && !hasAnim) throw invalid();
+          const hasKeys = p.consoleKeys !== undefined;
+          if (!hasView && !hasAnim && !hasKeys) throw invalid();
           if (hasView && !VIEW_IDS.includes(p.view as ViewId)) throw invalid();
           if (hasAnim && typeof p.animations !== "boolean") throw invalid();
+          if (hasKeys && typeof p.consoleKeys !== "boolean") throw invalid();
           saved = {
             ...saved,
             ...(hasView ? { view: p.view as ViewId } : {}),
             ...(hasAnim ? { animations: p.animations as boolean } : {}),
+            ...(hasKeys ? { consoleKeys: p.consoleKeys as boolean } : {}),
           };
           return commit();
         }

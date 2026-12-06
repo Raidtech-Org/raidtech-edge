@@ -6,6 +6,7 @@ export interface Saved {
   sort: SortBy; // default "recent"
   view: ViewId; // default "featured"
   animations: boolean; // default true
+  consoleKeys: boolean; // buttons drawn as console keys; default false (clean outline)
   sessions: Record<string, { lastPlayed: number; playtimeMin: number }>;
   current?: Running; // session in progress (survives a hub restart)
 }
@@ -25,13 +26,14 @@ function parseFlags(raw: unknown): Record<string, boolean> {
 
 /** Anything invalid falls back to defaults. */
 export function parseSaved(raw: unknown): Saved {
-  const saved: Saved = { favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, sessions: {} };
+  const saved: Saved = { favorites: {}, hidden: {}, sort: "recent", view: "featured", animations: true, consoleKeys: false, sessions: {} };
   if (!isObj(raw)) return saved;
   saved.favorites = parseFlags(raw.favorites);
   saved.hidden = parseFlags(raw.hidden);
   if (SORTS.includes(raw.sort as SortBy)) saved.sort = raw.sort as SortBy;
   if (VIEW_IDS.includes(raw.view as ViewId)) saved.view = raw.view as ViewId;
   if (typeof raw.animations === "boolean") saved.animations = raw.animations;
+  if (typeof raw.consoleKeys === "boolean") saved.consoleKeys = raw.consoleKeys;
   if (isObj(raw.sessions)) {
     for (const [id, s] of Object.entries(raw.sessions)) {
       if (isObj(s) && isNum(s.lastPlayed) && isNum(s.playtimeMin)) {
