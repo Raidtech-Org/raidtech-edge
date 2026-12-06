@@ -102,7 +102,7 @@ const FLIGHT_MS = 400;
 export function Cartridges({ games, running, calm, memory, open, play, busy }: ViewProps) {
   const stage = useRef<HTMLDivElement>(null);
   const rack = useRef<HTMLDivElement>(null);
-  const seat = useRef<HTMLSpanElement>(null);
+  const seat = useRef<HTMLButtonElement>(null);
   // The cartridge just tapped (it flies in), and the one it pushed out (a copy flies back to the rack).
   const [flying, setFlying] = useState<{ id: string; from: Box } | null>(null);
   const [ejecting, setEjecting] = useState<{ game: GameView; from: Box } | null>(null);
@@ -208,9 +208,17 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
       <div class="ep-console">
         <div class="ep-seat-zone">
           {inSlot && (
-            <span key={inSlot.id} ref={seat} data-id={inSlot.id} class={`ep-seat${isRun ? " running" : ""}`}>
+            // A tap on the cartridge sticking out pulls it out, like EJECT.
+            <button
+              key={inSlot.id}
+              ref={seat}
+              data-id={inSlot.id}
+              class={`ep-seat${isRun ? " running" : ""}`}
+              aria-label={`${tr("Eject", "Éjecter")} ${inSlot.name}`}
+              onClick={eject}
+            >
               <Cartridge game={inSlot} running={isRun} since={running?.since ?? 0} />
-            </span>
+            </button>
           )}
         </div>
         <div class={`ep-cbody${inSlot ? " loaded" : ""}`}>
