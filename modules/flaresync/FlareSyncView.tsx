@@ -64,7 +64,9 @@ function Freshness({ s }: { s: FlareState }) {
       : s.fetchedAt
         ? fetchedLabel(s.fetchedAt, Date.now())
         : tr("Fetching your account…", "Récupération de ton compte…");
-  return <span class={`ar-updated${s.error ? " error" : ""}`}>{status}</span>;
+  // Level, quests in progress, research, tracked items and raid totals also come from ARC Tracker's app on this PC.
+  const local = s.localAt && !s.error ? tr(" · + ARC Tracker app", " · + appli ARC Tracker") : "";
+  return <span class={`ar-updated${s.error ? " error" : ""}`}>{status}{local}</span>;
 }
 
 function PageBody({ page, s, go }: { page: FlarePage; s: FlareState; go(p: FlarePage): void }) {

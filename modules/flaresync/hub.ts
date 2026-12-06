@@ -16,7 +16,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import { ApiError, createApi, parseKeys, type Keys } from "./api.ts";
-import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState } from "./compute.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, questOpen, raidSummary, researchRows, stashState, withLocal, withLocalRaids } from "./compute.ts";
+import { defaultLocalDb, localStamp, readLocal, type LocalData } from "./local.ts";
 import { fromCache, imageUrl, roundsTotalOf, syncedOf, toCache, toPublicData, toRounds, toUserData, type UserRaw } from "./normalize.ts";
 import { FLARE_ID, OPTIONAL_SCOPES, SCOPES, type FlareSetup, type FlareState, type PublicData, type QuestRow, type RaidRow, type StationRow, type Text } from "./types.ts";
 
@@ -63,7 +64,12 @@ export interface FlareOptions {
   timers?: Timers;
   /** Watch keys.json for changes (default true). */
   watch?: boolean;
+  /** ARC Tracker's PC app database (local.ts); null: not used. Default: %APPDATA%\ARC Tracker\arctracker-local.sqlite. */
+  localDb?: string | null;
 }
+
+/** How often ARC Tracker's PC app database is checked for changes (a cheap stat; read only when it changed). */
+const LOCAL_CHECK_MS = 30_000;
 
 const emptyState = (setup: FlareSetup): FlareState => ({
   setup, needed: [], owned: [], quests: [], completedQuests: 0, raids: [], stations: [], popups: [],
@@ -147,8 +153,10 @@ function writeJson(file: string, value: unknown) {
 const newest = (s: FlareState) => s.raids.reduce<FlareState["raids"][number] | undefined>((b, r) => (!b || r.at > b.at ? r : b), undefined);
 
 /** The state the Edge gets, from public and user data. */
-function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string) => void, history?: RaidRow[]): FlareState {
-  const { user, profile } = toUserData(raw, pub, warn);
+function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string) => void, history?: RaidRow[], local?: LocalData): FlareState {
+  const read = toUserData(raw, pub, warn);
+  const user = withLocal(read.user, local);
+  const profile = read.profile && local?.level ? { ...read.profile, level: local.level } : read.profile;
   const live: PublicData = { ...pub, projects: pub.projects.filter((p) => (p.startsAt ?? -Infinity) <= now && now < (p.endsAt ?? Infinity)) };
   const { needed, owned } = neededItems(live, user);
 
@@ -156,7 +164,8 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
   for (const q of pub.quests) {
     if (user.questsDone.has(q.id)) continue;
     const progress = user.questProgress.get(q.id);
-    if (!questOpen(pub, user, q) && !progress) continue;
+    // With ARC Tracker's PC app data, only the quests the game has in progress; else open ones and started ones.
+    if (!questOpen(pub, user, q) && (user.questsOpen || !progress)) continue;
     const total = q.objectives.length;
     const done = Math.min(progress ?? 0, total);
     const row: QuestRow = {
@@ -194,12 +203,13 @@ function buildState(pub: PublicData, raw: UserRaw, now: number, warn: (m: string
   const state: FlareState = {
     setup: "ok", fetchedAt: now, counters,
     needed, owned, quests, completedQuests: user.questsDone.size,
-    raids, raidSummary: raidSummary(all, user.roundsTotal),
+    raids, raidSummary: withLocalRaids(raidSummary(all, user.roundsTotal), local?.raids),
     stations, popups: [],
     research: researchRows(pub, user), projects: projectRows(live, user), stash,
   };
   if (profile) state.profile = profile;
   if (user.syncedAt !== undefined) state.syncedAt = user.syncedAt;
+  if (local) state.localAt = local.at;
   return state;
 }
 
@@ -230,6 +240,11 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   let watcher: fs.FSWatcher | undefined;
   let reloadTimer: unknown;
   let stopped = false;
+  /** ARC Tracker's PC app database; the last API answer (to rebuild the state when only that file changed). */
+  const localFile = opts.localDb === undefined ? defaultLocalDb() : opts.localDb ?? undefined;
+  let localSeen: number | undefined;
+  let lastRaw: UserRaw | undefined;
+  let localTimer: unknown;
   /** Pictures that failed: not asked again for an hour. */
   const imgFailed = new Map<string, number>();
   let imgWrites = 0;
@@ -367,7 +382,13 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     } catch (err) {
       warn(`rounds.json not saved: ${errText(err)}`);
     }
-    const next = buildState(pub!, raw, now(), warn, history);
+    lastRaw = raw;
+    localSeen = localFile ? localStamp(localFile) : undefined;
+    publish(buildState(pub!, raw, now(), warn, history, readLocal(localFile, warn)));
+  }
+
+  /** A new state from setup ok: its pop-ups against the last one, kept on disk without them. */
+  function publish(next: FlareState) {
     next.popups = popupsBetween(lastOk, next);
     lastOk = next;
     state = next;
@@ -376,6 +397,28 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
     } catch (err) {
       warn(`state.json not saved: ${errText(err)}`);
     }
+  }
+
+  /**
+   * ARC Tracker's PC app data changed (a quest step, a tracked item, a raid): the state is built again from the last
+   * API answer, without asking ArcTracker anything.
+   */
+  function checkLocal() {
+    localTimer = undefined;
+    if (stopped || !localFile) return;
+    try {
+      const stamp = localStamp(localFile);
+      if (stamp !== localSeen && lastRaw && pub && !inflight && state.setup === "ok") {
+        localSeen = stamp;
+        const next = buildState(pub, lastRaw, now(), warn, history, readLocal(localFile, warn));
+        if (state.fetchedAt !== undefined) next.fetchedAt = state.fetchedAt;
+        publish(next);
+        push();
+      }
+    } catch (err) {
+      warn(`ARC Tracker's local data: ${errText(err)}`);
+    }
+    localTimer = timers.set(checkLocal, LOCAL_CHECK_MS);
   }
 
   /**
@@ -506,7 +549,7 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
   }
 
   return {
-    info: { id: FLARE_ID, name: "FlareSync", version: "1.2.0" },
+    info: { id: FLARE_ID, name: "FlareSync", version: "1.3.0" },
 
     start(context) {
       ctx = context;
@@ -547,12 +590,14 @@ export default function createFlareSyncModule(opts: FlareOptions = {}): HubModul
       }
       if (keys && (!state.fetchedAt || now() - state.fetchedAt > STALE_MS)) void refresh();
       else schedule();
+      if (localFile) localTimer = timers.set(checkLocal, LOCAL_CHECK_MS);
     },
 
     stop() {
       stopped = true;
       watcher?.close();
       if (timer !== undefined) timers.clear(timer);
+      if (localTimer !== undefined) timers.clear(localTimer);
       if (reloadTimer !== undefined) timers.clear(reloadTimer);
       cancelMatch();
     },

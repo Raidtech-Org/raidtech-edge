@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createApi, parseKeys, ApiError } from "../../../modules/flaresync/api.ts";
-import { itemRef, neededItems, popupsBetween, projectRows, raidSummary, rarityRank, researchRows, sortNeeded, stashState } from "../../../modules/flaresync/compute.ts";
+import { itemRef, neededItems, popupsBetween, projectRows, raidSummary, rarityRank, researchRows, sortNeeded, stashState, withLocal, withLocalRaids } from "../../../modules/flaresync/compute.ts";
+import { readLocal } from "../../../modules/flaresync/local.ts";
 import createFlareSyncModule, { mergeRounds } from "../../../modules/flaresync/hub.ts";
 import { toPublicData, toUserData } from "../../../modules/flaresync/normalize.ts";
 import { createPopupQueue } from "../../../modules/flaresync/popupQueue.ts";
@@ -617,7 +618,7 @@ function fakeArc(): Fake {
   return { fetch: f, calls, routes };
 }
 
-function setupHub(opts: { keys?: string | null; files?: Record<string, string>; arc?: Fake } = {}) {
+function setupHub(opts: { keys?: string | null; files?: Record<string, string>; arc?: Fake; localDb?: string } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-flaresync-"));
   if (opts.keys !== null) fs.writeFileSync(path.join(dir, "keys.json"), opts.keys ?? JSON.stringify(KEYS));
   for (const [n, c] of Object.entries(opts.files ?? {})) fs.writeFileSync(path.join(dir, n), c);
@@ -635,6 +636,7 @@ function setupHub(opts: { keys?: string | null; files?: Record<string, string>; 
       clear: (h) => { if (h) (h as { cleared: boolean }).cleared = true; },
     },
     watch: false,
+    localDb: opts.localDb ?? null,
   });
   const ctx: ModuleContext = { log: silentLogger, dir, broadcast: (event, payload) => events.push({ event, payload: structuredClone(payload) as FlareState }), clientCount: () => 1 };
   return { mod, dir, arc, clock, timers, opened, events, ctx, start: async () => { await mod.start?.(ctx); await mod.idle(); } };
@@ -1126,4 +1128,129 @@ test("popup queue: pop-ups no island showed within 2 minutes are dropped unseen;
   advance(90_000);
   q.watch();
   assert.equal(q.current()?.key, "soon");
+});
+
+// ---- ARC Tracker's PC app database (synthetic, same tables as its arctracker-local.sqlite) ----
+
+type Sql = { DatabaseSync: new (f: string) => { exec(s: string): void; prepare(s: string): { run(...a: unknown[]): unknown }; close(): void } };
+const sqlite = (process as unknown as { getBuiltinModule(id: string): unknown }).getBuiltinModule("node:sqlite") as Sql;
+
+function makeLocalDb(o: { level?: number; quests?: Record<string, { state: string; done?: number; total?: number }>; research?: Record<string, number>; tracked?: object[]; raids?: object; file?: string } = {}) {
+  const file = o.file ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-atl-")), "arctracker-local.sqlite");
+  fs.rmSync(file, { force: true });
+  const db = new sqlite.DatabaseSync(file);
+  db.exec(`create table account_records (kind text, key text, source text, rev integer, record text);
+    create table player (id integer primary key, level integer);
+    create table tracking_items (target text, json text, removed_at integer);
+    create table companion_cache (key text primary key, json text);`);
+  const rec = db.prepare("insert into account_records values (?, ?, 'game', 1, ?)");
+  if (o.level !== undefined) rec.run("player", "me", JSON.stringify({ value: { level: o.level, xpCurrent: 10 } }));
+  for (const [k, v] of Object.entries(o.quests ?? {})) rec.run("quest", k, JSON.stringify({ value: v }));
+  for (const [k, v] of Object.entries(o.research ?? {})) rec.run("research", k, JSON.stringify({ value: v }));
+  const tr = db.prepare("insert into tracking_items values (?, ?, ?)");
+  for (const t of o.tracked ?? []) tr.run("x", JSON.stringify(t), (t as { removedAt?: number }).removedAt ?? null);
+  if (o.raids) db.prepare("insert into companion_cache values ('raids_stats', ?)").run(JSON.stringify(o.raids));
+  db.prepare("insert into companion_cache values ('auth', ?)").run(JSON.stringify({ token: "never-read" }));
+  db.close();
+  return file;
+}
+
+const RAIDS_STATS = { totals: { raids: 120, profit: 60000, profitRaids: 100, valueOut: 240000, valueRaids: 120, xp: 9000 }, maps: [{ mapId: "dam-battleground", raids: 70 }, { mapId: "the-spaceport", raids: 50 }] };
+
+test("readLocal: level, quests, research, tracked items (removed and paused left out), raid totals", () => {
+  const file = makeLocalDb({
+    level: 42,
+    quests: { q1: { state: "in_progress", done: 1, total: 2 }, q2: { state: "completed" } },
+    research: { perk_a: 2, perk_b: 0 },
+    tracked: [
+      { target: { kind: "item", id: "gem" }, amount: 3 },
+      { target: { kind: "item", id: "plate" } },
+      { target: { kind: "item", id: "scrap" }, removedAt: 5 },
+      { target: { kind: "item", id: "bolt" }, pausedAt: 5 },
+      { target: { kind: "quest", id: "q1" } },
+    ],
+    raids: RAIDS_STATS,
+  });
+  const l = readLocal(file)!;
+  assert.equal(l.level, 42);
+  assert.deepEqual(l.tracked, [{ itemId: "gem", amount: 3 }, { itemId: "plate" }]);
+  assert.deepEqual(l.quests.get("q1"), { state: "in_progress", done: 1, total: 2 });
+  assert.deepEqual([...l.research], [["perk_a", 2], ["perk_b", 0]]);
+  assert.deepEqual(l.raids, { count: 120, profit: 60000, profitRaids: 100, value: 240000, valueRaids: 120, xp: 9000, perMap: { "dam-battleground": 70, "the-spaceport": 50 } });
+  assert.ok(l.at > 0);
+});
+
+test("readLocal: no file, or a file that is not ARC Tracker's, leaves FlareSync on the API alone", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-atl-"));
+  assert.equal(readLocal(path.join(dir, "none.sqlite")), undefined);
+  assert.equal(readLocal(undefined), undefined);
+  const junk = path.join(dir, "junk.sqlite");
+  fs.writeFileSync(junk, "not a database");
+  const warns: string[] = [];
+  assert.equal(readLocal(junk, (m) => warns.push(m)), undefined);
+  assert.ok(warns.length > 0);
+  const empty = new sqlite.DatabaseSync(path.join(dir, "empty.sqlite"));
+  empty.exec("create table other (x)");
+  empty.close();
+  assert.equal(readLocal(path.join(dir, "empty.sqlite"), () => {}), undefined);
+});
+
+test("withLocal: quest states, the quests in progress only, tracked items counted to find", () => {
+  const local = readLocal(makeLocalDb({ quests: { q1: { state: "completed" }, q2: { state: "in_progress", done: 0 } }, tracked: [{ target: { kind: "item", id: "gem" }, amount: 2 }, { target: { kind: "item", id: "fabric" } }] }))!;
+  const u = withLocal(user(), local);
+  assert.ok(u.questsDone.has("q1"));
+  assert.ok(!u.questsDone.has("q2")); // the API said done, the game says in progress
+  assert.deepEqual([...u.questsOpen!], ["q2"]);
+  const { needed } = neededItems(pub(), u);
+  assert.ok(!needed.some((n) => n.reasons.some((r) => r.label.en === "Cloth"))); // q1 done
+  const gem = needed.find((n) => n.id === "gem")!;
+  assert.deepEqual(gem.reasons.map((r) => [r.kind, r.qty, r.label.fr]), [["tracked", 2, "dans ARC Tracker"]]);
+  assert.equal(gem.need, 2);
+  assert.equal(withLocal(user(), undefined).questsOpen, undefined);
+});
+
+test("withLocal: research states from the app, not from what the stash holds", () => {
+  const p = pub();
+  p.items.set("perk", { ...item("perk", 0), type: "Research", research: { level: 1, points: 1, cost: [{ itemId: "gem", qty: 1 }] } });
+  const plain = researchRows(p, user({ stash: [{ itemId: "perk", qty: 1 }] }));
+  assert.equal(plain.find((r) => r.id === "perk")!.state, "done");
+  const local = readLocal(makeLocalDb({ research: { perk: 0 } }))!;
+  const rows = researchRows(p, withLocal(user({ stash: [{ itemId: "perk", qty: 1 }] }), local));
+  assert.notEqual(rows.find((r) => r.id === "perk")!.state, "done");
+});
+
+test("withLocalRaids: the app's totals, the API's chart", () => {
+  const s = raidSummary([], 3);
+  const l = readLocal(makeLocalDb({ raids: RAIDS_STATS }))!.raids;
+  const out = withLocalRaids(s, l);
+  assert.equal(out.count, 120);
+  assert.equal(out.avgProfit, 600);
+  assert.equal(out.avgValue, 2000);
+  assert.deepEqual(out.perMap, { "dam-battleground": 70, "the-spaceport": 50 });
+  assert.equal(out.series, s.series);
+  assert.equal(withLocalRaids(s, undefined), s);
+});
+
+test("hub: ARC Tracker's PC app data on top of the API, rebuilt when the file changes (no API call)", async () => {
+  const file = makeLocalDb({ level: 61, quests: { q_a: { state: "completed" }, q_b: { state: "in_progress", done: 0 } }, raids: RAIDS_STATS, tracked: [{ target: { kind: "item", id: "shard" }, amount: 4 }] });
+  const h = setupHub({ localDb: file });
+  await h.start();
+  let s = await st(h);
+  assert.equal(s.profile!.level, 61);
+  assert.deepEqual(s.quests.map((q) => q.id), ["q_b"]);
+  assert.equal(s.raidSummary!.count, 120);
+  assert.ok(s.needed.some((n) => n.id === "shard" && n.reasons.some((r) => r.kind === "tracked")));
+  assert.ok(s.localAt);
+  const calls = h.arc.calls.length;
+  makeLocalDb({ file, level: 62, quests: { q_a: { state: "completed" }, q_b: { state: "completed" } } });
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(file, later, later);
+  const tick = h.timers.filter((t) => !t.cleared && t.ms === 30_000).at(-1)!;
+  tick.fn();
+  s = await st(h);
+  assert.equal(s.profile!.level, 62);
+  assert.deepEqual(s.quests, []);
+  assert.equal(h.arc.calls.length, calls);
+  assert.equal(h.events.at(-1)!.payload.profile!.level, 62);
+  h.mod.stop?.();
 });

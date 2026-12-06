@@ -1,5 +1,5 @@
 // Needed items: what open quests, workshop upgrades, projects and the research one can start still ask for, minus the
-// stash and loadout, in pages. Filters All / Quests / Workshop / Projects / Research / Fully owned, one sort button that
+// stash and loadout, in pages (plus the items tracked in ARC Tracker's overlay). Filters All / Tracked / Quests / Workshop / Projects / Research / Fully owned, one sort button that
 // cycles its four orders, and "Where to find": the ARC that drops each item, the kinds of places it lies in, traders.
 import { tr } from "../../../apps/widget/src/i18n.ts";
 import { sortNeeded, type NeedSort as Sort } from "../compute.ts";
@@ -11,6 +11,7 @@ type Filter = "all" | NeedReason["kind"] | "owned";
 
 const FILTERS: { id: Exclude<Filter, "owned">; label: () => string }[] = [
   { id: "all", label: () => tr("All", "Tout") },
+  { id: "tracked", label: () => tr("Tracked", "Suivis") },
   { id: "quest", label: () => tr("Quests", "Quêtes") },
   { id: "workshop", label: () => tr("Workshop", "Atelier") },
   { id: "project", label: () => tr("Projects", "Projets") },
@@ -23,6 +24,7 @@ const SORTS: { id: Sort; label: () => string }[] = [
   { id: "rarity", label: () => tr("Rarity", "Rareté") },
 ];
 const KIND: Record<NeedReason["kind"], () => string> = {
+  tracked: () => tr("Tracked", "Suivi"),
   quest: () => tr("Quest", "Quête"),
   workshop: () => tr("Workshop", "Atelier"),
   project: () => tr("Project", "Projet"),
@@ -120,12 +122,14 @@ export function Needed({ s }: { s: FlareState }) {
   const list = filter === "owned" ? sortNeeded(s.owned, "name", itemName) : sortNeeded(s.needed.filter(match(filter)), sort, itemName);
   const pager = usePager(list, "needed", `${filter}:${sort}`);
   const sortAt = SORTS.findIndex((o) => o.id === sort);
+  // Items tracked in ARC Tracker add a filter: the row gets tighter to keep every filter on screen.
+  const tracked = filter === "tracked" || s.needed.some(match("tracked"));
 
   return (
     <div class="fs-page">
-      <div class="fs-tools">
-        <div class="fs-chips">
-          {FILTERS.map((f) => (
+      <div class={`fs-tools${tracked ? " many" : ""}`}>
+        <div class={`fs-chips${tracked ? " many" : ""}`}>
+          {FILTERS.filter((f) => f.id !== "tracked" || tracked).map((f) => (
             <Chip key={f.id} on={filter === f.id} count={s.needed.filter(match(f.id)).length} onPress={() => setFilter(f.id)}>
               {f.label()}
             </Chip>

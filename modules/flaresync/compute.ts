@@ -1,5 +1,6 @@
 // FlareSync: pure computations on normalized public + user data.
 
+import type { LocalData, LocalRaids } from "./types.ts";
 import { FLARE_ID } from "./types.ts";
 import type {
   FlarePopup, FlareState, ItemRef, ItemWhere, NeedReason, NeededItem, ProjectPhase, ProjectRow, PubItem, PubQuest, PublicData,
@@ -46,10 +47,13 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
   }
   // Weapon perks the Research Station can research now (their task done, not researched yet).
   for (const it of pub.items.values()) {
-    if (researchKind(it) !== "perk" || have.has(it.id)) continue;
+    if (researchKind(it) !== "perk" || isResearched(user, have, it.id)) continue;
     if (it.research!.quest && !user.questsDone.has(it.research!.quest)) continue;
     for (const r of it.research!.cost) add(r, { kind: "research", label: it.name, step: 1 });
   }
+  // Items tracked in ARC Tracker's overlay: as many as it aims for (one when it sets no amount).
+  const trackedLabel: Text = { en: "in ARC Tracker", fr: "dans ARC Tracker" };
+  for (const t of user.tracked ?? []) add({ itemId: t.itemId, qty: t.amount ?? 1 }, { kind: "tracked", label: trackedLabel, step: 1 });
   for (const st of pub.hideout) {
     const cur = user.stations.get(st.id) ?? 0;
     for (const lv of st.levels) {
@@ -83,9 +87,37 @@ export function neededItems(pub: PublicData, user: UserData): { needed: NeededIt
   return { needed, owned };
 }
 
-/** Every known earlier quest done. */
+/** In progress in the game when ARC Tracker's PC app says; else every known earlier quest done. */
 export function questOpen(pub: PublicData, user: UserData, q: PubQuest): boolean {
+  if (user.questsOpen) return user.questsOpen.has(q.id) || (!!q.slug && user.questsOpen.has(q.slug));
   return (q.previous ?? []).every((p) => user.questsDone.has(p) || !pub.quests.some((x) => x.id === p));
+}
+
+/** A Research Station entry researched: as ARC Tracker's PC app says, else a perk is researched once owned. */
+const isResearched = (user: UserData, have: Map<string, number>, id: string) => user.researched?.has(id) ?? have.has(id);
+
+/**
+ * Folds ARC Tracker's PC app data (the game's own, through ARC Tracker Link) into the API's: quest states and steps,
+ * the quests open now, research done, blueprints learned when the key may not read them, tracked items.
+ */
+export function withLocal(user: UserData, local: LocalData | undefined): UserData {
+  if (!local) return user;
+  const u: UserData = { ...user, questsDone: new Set(user.questsDone), questProgress: new Map(user.questProgress) };
+  if (local.quests.size) {
+    u.questsOpen = new Set();
+    for (const [id, q] of local.quests) {
+      if (q.state === "completed") u.questsDone.add(id);
+      else u.questsDone.delete(id);
+      if (q.state === "in_progress") {
+        u.questsOpen.add(id);
+        if (q.done !== undefined) u.questProgress.set(id, q.done);
+      }
+    }
+  }
+  if (local.research.size) u.researched = new Set([...local.research].filter(([, v]) => v > 0).map(([k]) => k));
+  if (!u.blueprintsLearned && local.blueprints.size) u.blueprintsLearned = new Set([...local.blueprints].filter(([, v]) => v).map(([k]) => k));
+  u.tracked = local.tracked;
+  return u;
 }
 
 /** What a Research Station entry unlocks: a weapon perk (it waits for a task), a blueprint, an outpost design. */
@@ -149,9 +181,9 @@ export function researchRows(pub: PublicData, user: UserData): ResearchRow[] {
     if (!kind) continue;
     const rs = it.research!;
     let state: ResearchRow["state"];
-    if (kind === "perk") state = have.has(it.id) ? "done" : rs.quest && !user.questsDone.has(rs.quest) ? "task" : "available";
+    if (kind === "perk") state = isResearched(user, have, it.id) ? "done" : rs.quest && !user.questsDone.has(rs.quest) ? "task" : "available";
     else if (kind === "blueprint") state = !user.blueprintsLearned ? "unknown" : user.blueprintsLearned.has(it.id) ? "done" : "available";
-    else state = "unknown";
+    else state = !user.researched ? "unknown" : user.researched.has(it.id) ? "done" : "available";
     const row: ResearchRow = {
       ...ref(pub, it.id), kind, level: rs.level, points: rs.points, state,
       cost: rs.cost.map((c) => ({ ...ref(pub, c.itemId), qty: c.qty, have: have.get(c.itemId) ?? 0 })),
@@ -228,12 +260,29 @@ export function raidSummary(rounds: RaidRow[], total?: number, seriesLen = 40): 
   return s;
 }
 
+/** The totals ARC Tracker's overlay shows (every raid it knows, its own logs too) over ours; the chart stays ours. */
+export function withLocalRaids(s: RaidSummary, l: LocalRaids | undefined): RaidSummary {
+  if (!l || l.count <= 0) return s;
+  const out: RaidSummary = { ...s, count: l.count, total: l.count, perMap: Object.keys(l.perMap).length ? l.perMap : s.perMap };
+  if (l.profit !== undefined && l.profitRaids) {
+    out.profit = l.profit;
+    out.withProfit = l.profitRaids;
+    out.avgProfit = Math.round(l.profit / l.profitRaids);
+  }
+  if (l.value !== undefined && l.valueRaids) {
+    out.value = l.value;
+    out.withValue = l.valueRaids;
+    out.avgValue = Math.round(l.value / l.valueRaids);
+  }
+  return out;
+}
+
 // ---- Needed items: the four sorts of the page ----
 
 export type NeedSort = "soonest" | "most" | "name" | "rarity";
 
 /** Quests before the workshop before projects, when two needs are as near. */
-const KIND_RANK: Record<NeedReason["kind"], number> = { quest: 0, workshop: 1, project: 2, research: 3 };
+const KIND_RANK: Record<NeedReason["kind"], number> = { tracked: 0, quest: 1, workshop: 2, project: 3, research: 4 };
 /** ArcTracker's rarities, lowest first. */
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
 

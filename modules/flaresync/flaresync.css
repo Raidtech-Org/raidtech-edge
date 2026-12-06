@@ -361,6 +361,16 @@
   font-style: normal;
   text-align: center;
 }
+.fs-chips.many {
+  gap: 6px;
+}
+.fs-chips.many .fs-chip {
+  gap: 6px;
+  padding: 0 clamp(9px, 1.6cqmin, 14px);
+}
+.fs-tools.many .fs-sort .fs-label {
+  display: none;
+}
 .fs-chip.on {
   border-color: transparent;
   background: var(--fs-amber);
@@ -1171,6 +1181,9 @@ button.fs-cream:active {
 
 .fs-reason.research > i {
   background: #7ee0a8;
+}
+.fs-reason.tracked > i {
+  background: #ff8a5c;
 }
 
 /* ---------- Header: the account beside the freshness ---------- */

@@ -15,7 +15,7 @@ export type ItemQty = ItemRef & { qty: number };
  * `step`: how far away the need is. 1 = next (an open quest, the next workshop level, the next project phase, a
  * research one can start); 2 = the level/phase after it, a quest still locked, a research waiting for its task.
  */
-export interface NeedReason { kind: "quest" | "workshop" | "project" | "research"; label: Text; qty: number; step: number }
+export interface NeedReason { kind: "quest" | "workshop" | "project" | "research" | "tracked"; label: Text; qty: number; step: number }
 /**
  * Where an item comes from, as far as ArcTracker's item list says: the ARC that drops it (`enemy`, named after its
  * parts), the kinds of places it lies in (`zones`: "Industrial", "Residential"…), traders that sell it.
@@ -58,6 +58,8 @@ export interface RaidSummary {
 }
 export interface FlareState {
   setup: FlareSetup; setupDetail?: Text; missingScopes?: string[];
+  /** When ARC Tracker's PC app data on this PC was read (ms); absent when it is not used. */
+  localAt?: number;
   /** `syncedAt`: when ArcTracker last synced the account from the game (ms), when the API says. */
   fetchedAt?: number; syncedAt?: number; error?: string; retryAt?: number;
   /** `level`: only when ArcTracker gives a real one (its API says 1 for accounts whose level it does not know). */
@@ -161,4 +163,32 @@ export interface UserData {
   blueprintsLearned?: Set<string>;
   /** How many rounds ArcTracker holds in all (its pagination total). */
   roundsTotal?: number;
+  // From ARC Tracker's PC app on this PC (local.ts), when there:
+  /** The quests the game has in progress: only these are open. */
+  questsOpen?: Set<string>;
+  /** Research Station entries researched. */
+  researched?: Set<string>;
+  /** Items tracked in its overlay; `amount`: how many it aims for. */
+  tracked?: { itemId: string; amount?: number }[];
+}
+
+// ---- ARC Tracker's PC app data on this PC (read by local.ts) ----
+
+export interface LocalQuest { state: string; done?: number; total?: number }
+/** ARC Tracker's raid totals (its overlay's own figures). */
+export interface LocalRaids {
+  count: number; profit?: number; profitRaids?: number; value?: number; valueRaids?: number; xp?: number;
+  perMap: Record<string, number>;
+}
+export interface LocalData {
+  /** When the file last changed (ms). */
+  at: number;
+  level?: number;
+  /** Items tracked in the overlay (removed ones left out); `amount`: how many it aims for, when set. */
+  tracked: { itemId: string; amount?: number }[];
+  quests: Map<string, LocalQuest>;
+  /** Research Station entry -> ARC Tracker's value (0: not researched). */
+  research: Map<string, number>;
+  blueprints: Map<string, boolean>;
+  raids?: LocalRaids;
 }
