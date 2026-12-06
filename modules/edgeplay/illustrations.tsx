@@ -7,7 +7,7 @@ const PANEL = "#1c2430";
 const DEEP = "#0d1117";
 const LINE = "#eef2f6";
 const MUTED = "#5d6878";
-const GREEN = "#2fd27a";
+const BRASS = "#f4b63f";
 /** Cover tints (like the letter tiles). */
 const TINTS = ["#2b6e8f", "#8f4b2b", "#5b3f8f", "#2f7d5b", "#8f2b4f", "#6b7b2b", "#2b4f8f"];
 const tintAt = (i: number) => TINTS[i % TINTS.length];
@@ -15,7 +15,7 @@ const tintAt = (i: number) => TINTS[i % TINTS.length];
 const Cover = ({ x, y, w, h, i }: { x: number; y: number; w: number; h: number; i: number }) => (
   <rect x={x} y={y} width={w} height={h} rx={Math.min(w, h) * 0.12} fill={tintAt(i)} />
 );
-const Pill = ({ x, y, w, h = 10, fill = GREEN }: { x: number; y: number; w: number; h?: number; fill?: string }) => (
+const Pill = ({ x, y, w, h = 10, fill = BRASS }: { x: number; y: number; w: number; h?: number; fill?: string }) => (
   <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={fill} />
 );
 const Bar = ({ x, y, w, h = 4, fill = LINE }: { x: number; y: number; w: number; h?: number; fill?: string }) => (
@@ -124,14 +124,14 @@ const orbitAt = (t: number) => ({
 /** Horizon: a planet's curve, satellites on the orbit above it, the top one raised and bigger, Play under it. */
 const Horizon = () => (
   <>
-    <path d="M0 92Q160 44 320 92Z" fill="#173a2a" />
-    <path d="M0 92Q160 44 320 92" fill="none" stroke={GREEN} stroke-opacity={0.5} stroke-width={1.5} />
+    <path d="M0 92Q160 44 320 92Z" fill="#3a2c12" />
+    <path d="M0 92Q160 44 320 92" fill="none" stroke={BRASS} stroke-opacity={0.5} stroke-width={1.5} />
     <path d="M10 70Q160 -10 310 70" fill="none" stroke={MUTED} stroke-width={1} stroke-dasharray="3 4" />
     {[0.1, 0.27, 0.73, 0.9].map((t, i) => {
       const p = orbitAt(t);
       return <circle key={t} cx={p.x} cy={p.y} r={8} fill={tintAt(i + 1)} />;
     })}
-    <circle cx={160} cy={22} r={14} fill={tintAt(0)} stroke={GREEN} stroke-width={2} />
+    <circle cx={160} cy={22} r={14} fill={tintAt(0)} stroke={BRASS} stroke-width={2} />
     <Bar x={140} y={42} w={40} />
     <Pill x={136} y={74} w={48} h={11} />
   </>
@@ -146,7 +146,7 @@ const Moons = () => (
       return <circle key={i} cx={160 + 124 * Math.cos(a)} cy={45 + 34 * Math.sin(a)} r={7} fill={tintAt(i + 1)} />;
     })}
     <circle cx={160} cy={45} r={24} fill="none" stroke={PANEL} stroke-width={3} />
-    <path d="M160 21A24 24 0 0 1 182.8 52.4" fill="none" stroke={GREEN} stroke-width={3} stroke-linecap="round" />
+    <path d="M160 21A24 24 0 0 1 182.8 52.4" fill="none" stroke={BRASS} stroke-width={3} stroke-linecap="round" />
     <circle cx={160} cy={45} r={19} fill={tintAt(0)} />
   </>
 );

@@ -72,7 +72,7 @@
   scroll-snap-align: start;
 }
 .ep-tile.running .ep-cover {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 26px rgb(244 182 63 / 0.45);
 }
 
 @container (aspect-ratio < 1) {
@@ -169,7 +169,7 @@
   white-space: nowrap;
 }
 .ep-gname small {
-  color: #c9ffe0;
+  color: #ffe6ad;
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
 }
@@ -181,7 +181,7 @@
 .ep-gtile.running .ep-cover,
 .ep-ftile.running .ep-cover,
 .ep-feat-hero.running .ep-cover {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 26px rgb(244 182 63 / 0.45);
 }
 
 /* ---------- À la une: the lead game big, the others beside (lying) or below (standing) ---------- */
@@ -384,7 +384,7 @@
   border-radius: var(--ep-r);
 }
 .ep-slot.running .ep-cover {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 26px rgb(244 182 63 / 0.45);
 }
 .ep-arrow {
   position: absolute;
@@ -524,7 +524,7 @@
   transform: scale(0.985);
 }
 .ep-line.running {
-  outline: 3px solid var(--ep-green);
+  outline: 3px solid var(--ep-brass);
   outline-offset: -3px;
 }
 .ep-line-main {
@@ -590,7 +590,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
-  color: #c9ffe0;
+  color: #ffe6ad;
   font-weight: 700;
 }
 .ep-line-play {
@@ -603,8 +603,8 @@
   min-height: 64px;
   padding: 0 clamp(18px, 3cqw, 30px);
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--ep-green), var(--ep-green-2));
-  color: #04170c !important;
+  background: linear-gradient(180deg, var(--ep-brass), var(--ep-brass-2));
+  color: #151a2c !important;
   font-size: clamp(15px, 2.8cqmin, 22px);
   font-weight: 800;
   white-space: nowrap;
@@ -677,7 +677,7 @@
   scroll-snap-align: start;
 }
 .ep-rack-item.running {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 26px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 26px rgb(244 182 63 / 0.45);
 }
 /* The one sitting in the console leaves a dimmed place in the rack (still shown as running when it is). */
 .ep-rack-item.seated:not(.running) .ep-cartridge {
@@ -789,7 +789,7 @@
   border-radius: 12px;
 }
 .ep-slot-cart.running {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 22px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 22px rgb(244 182 63 / 0.45);
 }
 /* Inserting: one slide down into the slot, transform and opacity only (off when calm). */
 .ep-slot-cart.slide {
@@ -993,7 +993,7 @@
   pointer-events: none;
 }
 .ep-moon.running .ep-moon-disc {
-  box-shadow: 0 0 0 3px var(--ep-green), 0 0 22px rgb(47 210 122 / 0.45);
+  box-shadow: 0 0 0 3px var(--ep-brass), 0 0 22px rgb(244 182 63 / 0.45);
 }
 .ep-moon-name {
   display: block;

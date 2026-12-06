@@ -6,9 +6,9 @@
   --ep-line: rgb(255 255 255 / 0.12);
   --ep-text: #eef2f6;
   --ep-muted: #9aa5b4;
-  --ep-green: #2fd27a;
-  --ep-green-2: #18a058;
-  --ep-amber: #ffb547;
+  --ep-brass: #f4b63f;
+  --ep-brass-2: #c98f1f;
+  --ep-coral: #ff8a5c;
   --ep-gap: clamp(10px, 2.2cqmin, 22px);
   --ep-r: clamp(10px, 1.8cqmin, 16px);
   --ep-touch: max(64px, 9cqmin);
@@ -20,7 +20,7 @@
   padding: clamp(10px, 2cqmin, 18px) clamp(12px, 2.6cqmin, 26px);
   border-radius: calc(var(--radius) - 6px);
   background:
-    radial-gradient(ellipse 60% 80% at 15% 0%, rgb(24 160 88 / 0.16), transparent 70%),
+    radial-gradient(ellipse 60% 80% at 15% 0%, rgb(201 143 31 / 0.16), transparent 70%),
     radial-gradient(ellipse 70% 90% at 90% 110%, rgb(60 90 160 / 0.14), transparent 70%),
     var(--ep-bg);
   color: var(--ep-text);
@@ -96,12 +96,12 @@
   padding: 0 clamp(18px, 3.2cqmin, 32px);
   margin-left: auto;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--ep-green), var(--ep-green-2));
-  color: #04170c;
+  background: linear-gradient(180deg, var(--ep-brass), var(--ep-brass-2));
+  color: #151a2c;
   font-size: clamp(15px, 2.9cqmin, 22px);
   font-weight: 750;
   white-space: nowrap;
-  box-shadow: 0 6px 22px rgb(24 160 88 / 0.3);
+  box-shadow: 0 6px 22px rgb(201 143 31 / 0.3);
 }
 .ep-refresh {
   margin: 0;
@@ -198,7 +198,7 @@
 }
 .ep-badge.update {
   right: 5cqw;
-  color: var(--ep-amber);
+  color: var(--ep-coral);
 }
 
 .ep-playing {
@@ -209,8 +209,8 @@
   justify-content: center;
   gap: 0.5em;
   padding: 22cqw 4cqw 5cqw;
-  background: linear-gradient(180deg, transparent, rgb(4 14 8 / 0.92) 55%);
-  color: #c9ffe0;
+  background: linear-gradient(180deg, transparent, rgb(8 10 18 / 0.92) 55%);
+  color: #ffe6ad;
   font-size: clamp(12px, 8cqw, 20px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -220,8 +220,8 @@
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
-  background: var(--ep-green);
-  box-shadow: 0 0 0.5em rgb(47 210 122 / 0.6);
+  background: var(--ep-brass);
+  box-shadow: 0 0 0.5em rgb(244 182 63 / 0.6);
   flex: none;
 }
 
@@ -376,9 +376,9 @@
   gap: 0.45em;
   padding: 0.35em 0.8em;
   border-radius: 999px;
-  background: rgb(255 181 71 / 0.16);
-  box-shadow: inset 0 0 0 1px rgb(255 181 71 / 0.5);
-  color: var(--ep-amber);
+  background: rgb(255 138 92 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 138 92 / 0.5);
+  color: var(--ep-coral);
   font-size: clamp(13px, 2.4cqmin, 18px);
   font-weight: 650;
 }
@@ -398,7 +398,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55em;
-  color: #c9ffe0;
+  color: #ffe6ad;
   font-size: clamp(15px, 3cqmin, 24px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -412,11 +412,11 @@
   min-width: clamp(200px, 26cqmin, 340px);
   padding: 0 clamp(28px, 5cqmin, 56px);
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--ep-green), var(--ep-green-2));
-  color: #04170c;
+  background: linear-gradient(180deg, var(--ep-brass), var(--ep-brass-2));
+  color: #151a2c;
   font-size: clamp(22px, 5cqmin, 40px);
   font-weight: 800;
-  box-shadow: 0 10px 34px rgb(24 160 88 / 0.42);
+  box-shadow: 0 10px 34px rgb(201 143 31 / 0.42);
   transition: transform 0.15s;
 }
 .ep-play:active {
@@ -510,7 +510,7 @@
   transition: transform 0.18s;
 }
 .ep-switch.on .ep-knob {
-  background: var(--ep-green-2);
+  background: var(--ep-brass-2);
 }
 .ep-switch.on .ep-knob::after {
   transform: translateX(1em);
@@ -627,8 +627,8 @@
   text-align: left;
 }
 .ep-card.on {
-  box-shadow: inset 0 0 0 1px transparent, 0 0 0 3px var(--ep-green);
-  background: rgb(47 210 122 / 0.1);
+  box-shadow: inset 0 0 0 1px transparent, 0 0 0 3px var(--ep-brass);
+  background: rgb(244 182 63 / 0.1);
 }
 /* the drawing fills a 32:9 box (absolute, so its SVG default size never widens the card) */
 .ep-card-art {
@@ -654,8 +654,8 @@
   width: clamp(22px, 4cqmin, 32px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--ep-green);
-  color: #04170c;
+  background: var(--ep-brass);
+  color: #151a2c;
 }
 .ep-card-check svg {
   width: 62%;
@@ -678,7 +678,7 @@
   gap: var(--ep-gap);
 }
 .ep-switch.anim.on svg {
-  color: var(--ep-green);
+  color: var(--ep-brass);
 }
 .ep-set-note {
   margin: 0;
@@ -708,7 +708,7 @@
 /* ---------- island: the game being played and its clock ---------- */
 
 .ep-isl {
-  --ep-green: #2fd27a;
+  --ep-brass: #f4b63f;
   --isl-h: clamp(52px, 9cqmin, 68px);
   display: flex;
   align-items: center;
@@ -717,7 +717,7 @@
   border-radius: 999px;
   background: #080b10;
   color: #eef2f6;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 2px rgb(47 210 122 / 0.65);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 10px 30px rgb(0 0 0 / 0.55), 0 0 0 2px rgb(244 182 63 / 0.65);
   pointer-events: auto;
   animation: ep-isl-drop 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }
@@ -769,7 +769,7 @@
   display: flex;
   align-items: center;
   gap: 0.45em;
-  color: var(--ep-green);
+  color: var(--ep-brass);
   font-size: clamp(12px, 2.4cqmin, 15px);
   font-variant-numeric: tabular-nums;
 }
