@@ -36,7 +36,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-content: center;
+  /* safe: taller than the view, the rows start at the top and scroll, instead of losing the first one above it. */
+  align-content: safe center;
   row-gap: calc(var(--s) * 0.1);
   /* Room for the rearrange keys, which stick out above the icons of the first row (and the same
      below, so the Edges stay centered). */
@@ -87,7 +88,7 @@
   padding: calc(var(--s) * 0.2);
   border-radius: 26%;
   background: linear-gradient(160deg, color-mix(in srgb, var(--tile), #fff 12%), color-mix(in srgb, var(--tile) 78%, #000));
-  box-shadow: 0 calc(var(--s) * 0.05) calc(var(--s) * 0.16) color-mix(in srgb, var(--tile) 32%, transparent);
+  box-shadow: 0 calc(var(--s) * 0.04) calc(var(--s) * 0.1) rgb(0 0 0 / 0.35);
   color: #fff;
   font-weight: 700;
   font-size: calc(var(--s) * 0.4);
@@ -100,8 +101,8 @@
   object-fit: contain;
   pointer-events: none;
 }
-/* An Edge from the Store brings its own square icon: it fills the tile, like in the Store. */
-.edge-icon:has(> img.pkg-icon) {
+/* A full-color icon (an Edge's own, or a built-in module's art) fills the tile, like in the Store. */
+.edge-icon:has(> .pkg-icon) {
   padding: 0;
   overflow: hidden;
   background: none;
@@ -385,7 +386,7 @@
   width: 100%;
   height: 100%;
 }
-.edge-sheet-icon:has(> img.pkg-icon) {
+.edge-sheet-icon:has(> .pkg-icon) {
   padding: 0;
   overflow: hidden;
   background: none;
