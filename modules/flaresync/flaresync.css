@@ -120,16 +120,27 @@
   padding: 0;
   overflow: hidden;
 }
-/* Eight pages and the credit under them fit the Xeneon's height. */
+/* Eight pages share the Xeneon's height (the credit sits in the page's bottom right corner). */
 .fs-nav .ar-dest {
+  flex: 1 1 0;
   width: 100%;
   min-height: clamp(36px, 6.6cqh, 58px);
+  max-height: 84px;
   padding: 4px 14px 4px 7px;
 }
 .fs-nav .ar-dest-name {
   flex: 1;
   min-width: 0;
-  font-size: clamp(18px, 3.9cqmin, 27px);
+  font-size: clamp(19px, 4.4cqmin, 31px);
+}
+/* Picked: RaiderFlare's pop without growing past the menu's width. */
+.fs-nav .ar-dest.on {
+  animation-name: fs-pick;
+}
+@keyframes fs-pick {
+  from {
+    transform: scale(0.94);
+  }
 }
 .fs-badge {
   position: relative;
@@ -159,8 +170,14 @@
   font-size: clamp(12px, 2.1cqmin, 15px);
   line-height: 1.3;
 }
+/* Under the page, bottom right, as small as it can be. */
+.fs-body > .fs-credit-corner {
+  flex: none;
+  padding-top: 2px;
+}
 .fs-center .fs-credit,
-.fs > .fs-credit {
+.fs > .fs-credit,
+.fs-credit-corner {
   text-align: right;
   align-self: stretch;
 }
@@ -1620,6 +1637,7 @@ button.fs-cream:active {
     flex-wrap: wrap;
   }
   .fs-nav .ar-dest {
+    flex: none;
     width: auto;
   }
   .fs-setup {

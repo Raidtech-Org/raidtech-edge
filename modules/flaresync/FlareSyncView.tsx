@@ -230,10 +230,10 @@ export function FlareSyncView({ Frame }: AddonViewProps) {
               </button>
             ))}
           </nav>
-          <p class="fs-credit">{credit()}</p>
         </aside>
         <div class="fs-body">
           <PageBody page={page} s={s} go={go} />
+          <p class="fs-credit fs-credit-corner">{credit()}</p>
         </div>
       </div>
     </Frame>
