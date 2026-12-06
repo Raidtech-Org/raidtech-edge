@@ -22,7 +22,7 @@
 your PC, your apps, system stats, and the modules you add from the Store. Those modules are called Edges.
 [EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
 [RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid,
-[EdgePlay](https://github.com/raidoudou/edgeplay) launches your Steam and Epic games, and you can
+[EdgePlay](https://github.com/raidoudou/edgeplay) launches your PC games, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -87,9 +87,30 @@ Each Edge has its own page:
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 | **FlareSync** (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
-| [**EdgePlay**](https://github.com/raidoudou/edgeplay) | Steam and Epic games | Your installed games with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
+| [**EdgePlay**](https://github.com/raidoudou/edgeplay) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 
-They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker, Valve or Epic Games.
+They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker or the game stores.
+
+### Edge Islands
+
+While another screen is shown, each Edge can keep what is going on in an **Edge Island**, a small black pill at the
+top of the Xeneon (like a phone's dynamic island). The hub draws all of them the same way and never lets one cover a
+button or text: it slides to a free spot, or shrinks away while there is none.
+
+| Edge | Its island |
+|---|---|
+| EdgeCord | The voice call, an incoming call, DMs and mentions, someone joining or leaving |
+| RaiderFlare | In a raid, shield, health, voice and ammo (an alert when you are downed); a reminder before a favorite map condition |
+| FlareSync | A pop-up when a sync brings progress (quest, workshop, new raid) |
+| EdgePlay | The game you are playing and its timer |
+
+When several Edges have something to show, the most important goes first: an incoming call, then alerts, then what is
+going on, then pop-ups. The others wait as small dots; tap one to bring it forward. Swipe an island away to hide it,
+tap it to open its Edge.
+
+The **Edge Islands** card of the control panel sets them for every Edge: what to do over a button or text (move, hide
+or stay), top or bottom of the screen, 1 to 3 islands at once, animations, **Quiet while playing** (while a game runs,
+only calls, alerts and the game's own islands show), one switch per Edge, and the recent pop-ups.
 
 ### EdgeCord, for Discord
 
@@ -103,8 +124,8 @@ They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker,
 EdgeCord talks to Discord through its official local RPC, with a Discord application you create yourself
 ([setup](docs/DISCORD.md)). It never reads your token and never runs as a self-bot.
 
-While another module is on screen, EdgeCord keeps Discord in the **Edge Island**, a small black pill at the top of the
-Edge that drops in when there is something to show and slips back after:
+While another screen is shown, EdgeCord keeps Discord in its [Edge Island](#edge-islands), which drops in when there
+is something to show and slips back after:
 
 | When | The island shows |
 |---|---|
@@ -113,7 +134,7 @@ Edge that drops in when there is something to show and slips back after:
 | A DM or a mention arrives | The sender and the start of the message for a few seconds; tap it to read the conversation |
 | Someone joins or leaves | Their face for a moment: "joined" with a green shock wave, "left" fading to grey |
 
-Tap the faces to open Discord. The Animations switch in EdgeCord's settings stills the island, and streamer mode blurs it.
+Tap the faces to open Discord; hold hang up to leave the call. Streamer mode blurs the island.
 
 ## How it works
 
@@ -169,7 +190,7 @@ menu, starts with Windows and runs in the background.
   screen. A text field (chat, app search) takes the keyboard while you type, then gives the focus back.
 - The control panel opens when you tap the time at the bottom of the dock. It shows the hub status and updates, and
   holds the settings: language, **Keep the mouse off the Edge** (the cursor stops at the border of the Edge while touch
-  still works; hub window only) and **Start with Windows**.
+  still works; hub window only), **Start with Windows** and the [Edge Islands](#edge-islands).
 - In the notification area, right-click the hub icon for apps, Discord settings, the settings folder, logs,
   **Show on the XENEON EDGE**, **Start with Windows**, **Language** and Quit. The dot turns green once the Edge is connected.
 

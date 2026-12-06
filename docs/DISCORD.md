@@ -68,8 +68,9 @@ While you are in a voice channel and another module is on screen, a small black 
 people in the call (green ring: speaking), a mic key and hang up (hold). Tap the faces to open Discord. An incoming call
 shows there too, with Answer / Decline. It grows for a moment when someone joins or leaves the channel (their face,
 "joined" / "left"), and shows DMs and mentions for a few seconds (tap: the conversation opens in the Discord module;
-streamer mode blurs the text). Its motion (drop in, morph, ripples, ringing light) follows the **Animations** switch of the
-module's settings, not Windows' "Animation effects".
+streamer mode blurs the text). With Raidtech Edge Hub 0.16 or later the hub draws it with the other Edges' islands: its
+place, its motion and whether it shows at all follow the **Edge Islands** card of the control panel (tap the time at the
+bottom of the dock).
 
 ## How it works
 
