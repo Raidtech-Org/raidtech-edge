@@ -104,6 +104,8 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
 const FLIGHT_MS = 400;
+/** Standing, the narrowest a cartridge in the rack gets (as many columns as fit at this width). */
+const STANDING_MIN = 120;
 
 
 export function Cartridges({ games, running, calm, memory, open, play, busy }: ViewProps) {
@@ -119,24 +121,26 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
   const [inspecting, setInspecting] = useState<string | null>(null);
   const hold = useHold(setInspecting);
 
-  // The cartridges' size in the rack, from the number of games and the room the console leaves (lying only: standing,
-  // the rack is a grid). The one in the console keeps its own size.
-  const [fit, setFit] = useState<Fit | null>(null);
+  // The cartridges' size in the rack, from the number of games and the room the console leaves: lying, rows that
+  // scroll sideways (at least --max-rows rows' size); standing, columns that scroll down (at least the size of as many
+  // 120 px columns as fit). The one in the console keeps its own size.
+  const [fit, setFit] = useState<(Fit & { standing: boolean }) | null>(null);
   useLayoutEffect(() => {
     const st = stage.current;
     const el = rack.current;
     if (!st || !el) return;
     const measure = () => {
-      let next: Fit | null = null;
-      if (st.clientWidth >= st.clientHeight) {
-        const cs = getComputedStyle(el);
-        const pad = (a: string, b: string) => parseFloat(cs.getPropertyValue(a)) + parseFloat(cs.getPropertyValue(b));
-        const w = el.clientWidth - pad("padding-left", "padding-right");
-        const h = el.clientHeight - pad("padding-top", "padding-bottom");
-        const max = Number(cs.getPropertyValue("--max-rows")) || 2;
-        next = fitRack(games.length, w, h, parseFloat(cs.columnGap) || 0, max);
-      }
-      setFit((f) => (f?.rows === next?.rows && f?.h === next?.h ? f : next));
+      const cs = getComputedStyle(el);
+      const pad = (a: string, b: string) => parseFloat(cs.getPropertyValue(a)) + parseFloat(cs.getPropertyValue(b));
+      const w = el.clientWidth - pad("padding-left", "padding-right");
+      const h = el.clientHeight - pad("padding-top", "padding-bottom");
+      const gap = parseFloat(cs.columnGap) || 0;
+      const standing = st.clientWidth < st.clientHeight;
+      const f = standing
+        ? fitRack(games.length, h, w, gap, Math.max(1, Math.floor((w + gap) / (STANDING_MIN + gap))), 14 / 9)
+        : fitRack(games.length, w, h, gap, Number(cs.getPropertyValue("--max-rows")) || 2);
+      const next = { ...f, standing };
+      setFit((o) => (o?.rows === next.rows && o.h === next.h && o.standing === standing ? o : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -231,7 +235,13 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
       <div
         class="ep-rack"
         ref={rack}
-        style={fit ? { "--rows": fit.rows, "--cart-h": `${fit.h}px` } : undefined}
+        style={
+          !fit
+            ? undefined
+            : fit.standing
+              ? { gridTemplateColumns: `repeat(${fit.rows}, ${fit.h}px)` }
+              : { "--rows": fit.rows, "--cart-h": `${fit.h}px` }
+        }
         onScroll={(e) => {
           const el = e.currentTarget;
           // A late event from a rack already gone (a sheet opened) would read 0.

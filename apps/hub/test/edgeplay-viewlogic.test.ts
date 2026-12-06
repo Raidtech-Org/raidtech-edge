@@ -74,3 +74,16 @@ test("fitRack grows a few cartridges and keeps the smallest size for many", () =
   // A short widget: one row only.
   assert.deepEqual(fitRack(30, 1505, 300, 12, 1), { rows: 1, h: 300 });
 });
+
+test("fitRack standing: columns that grow when there are few games", () => {
+  // A 640 wide x 1700 tall rack, 12 px gaps: 4 columns of 120 px at least (151 px wide).
+  const fit = (n: number) => fitRack(n, 1700, 640, 12, 4, 14 / 9);
+  // One game: as wide as the rack, its height (995) fits in 1700.
+  assert.deepEqual(fit(1), { rows: 1, h: 640 });
+  // Two: one column, as wide as two of them stacked allow (542 wide, 843 tall each), beats two columns of 314.
+  assert.deepEqual(fit(2), { rows: 1, h: 542 });
+  // Five: two columns of 314 (3 rows of 488 fit in 1700).
+  assert.deepEqual(fit(5), { rows: 2, h: 314 });
+  assert.deepEqual(fit(40), { rows: 4, h: 151 });
+  for (let n = 1; n <= 60; n++) assert.ok(fit(n).h >= 151 && fit(n).h <= 640, `n=${n}`);
+});

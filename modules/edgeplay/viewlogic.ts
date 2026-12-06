@@ -47,22 +47,26 @@ export const pickSelected = (list: GameView[], mem: ViewMemory): GameView | unde
 export const calmClass = (lite: boolean, animations: boolean | undefined): "" | " ep-calm" =>
   lite || animations === false ? " ep-calm" : "";
 
-/** How the Cartridges rack lays out its cartridges: rows, and each cartridge's height in px. */
+/**
+ * How the Cartridges rack lays out its cartridges: the number of lines (rows lying, columns standing), and each
+ * cartridge's size across them in px (its height lying, its width standing).
+ */
 export interface Fit {
   rows: number;
   h: number;
 }
 
 /**
- * The biggest cartridges (9:14) that show all `n` games in a `w` x `h` rack, in 1 to `maxRows` rows; never smaller
- * than `maxRows` rows filling the height (more games than fit at that size scroll sideways).
+ * The biggest cartridges that show all `n` games in a rack `w` long (the way it scrolls) and `h` across, in 1 to
+ * `maxRows` lines; never smaller than `maxRows` lines filling `h` (more games than fit at that size scroll).
+ * `ratio` is a cartridge's length along the rack over its size across: 9/14 lying (rows), 14/9 standing (columns).
  */
-export function fitRack(n: number, w: number, h: number, gap: number, maxRows: number): Fit {
+export function fitRack(n: number, w: number, h: number, gap: number, maxRows: number, ratio = 9 / 14): Fit {
   const fill = (rows: number) => (h - (rows - 1) * gap) / rows;
   let best: Fit = { rows: maxRows, h: fill(maxRows) };
   for (let rows = 1; rows <= maxRows; rows++) {
     const cols = Math.ceil(Math.max(1, n) / rows);
-    const size = Math.min(fill(rows), ((w - (cols - 1) * gap) / cols) * (14 / 9));
+    const size = Math.min(fill(rows), (w - (cols - 1) * gap) / cols / ratio);
     if (size > best.h) best = { rows, h: size };
   }
   return { rows: best.rows, h: Math.floor(best.h) };
