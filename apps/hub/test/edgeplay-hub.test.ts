@@ -221,7 +221,13 @@ test("options sets view and animations", async () => {
   assert.equal(a.animations, false);
   assert.equal(file().animations, false);
 
-  for (const bad of [{ view: "nope" }, { animations: 1 }, {}, null, { view: "grid", animations: "no" }]) {
+  assert.equal(a.consoleKeys, false);
+  const k = (await r.mod.handle("options", { consoleKeys: true })) as EdgePlayState;
+  assert.equal(k.consoleKeys, true);
+  assert.equal(k.animations, false);
+  assert.equal(file().consoleKeys, true);
+
+  for (const bad of [{ view: "nope" }, { animations: 1 }, {}, null, { view: "grid", animations: "no" }, { consoleKeys: "on" }]) {
     await assert.rejects(async () => r.mod.handle("options", bad), /Invalid request|Requête invalide/);
   }
   assert.equal(((await r.mod.handle("state", undefined)) as EdgePlayState).view, "list"); // refused: nothing changed
@@ -232,6 +238,7 @@ test("options sets view and animations", async () => {
   const s2 = (await again.mod.handle("state", undefined)) as EdgePlayState;
   assert.equal(s2.view, "list");
   assert.equal(s2.animations, false);
+  assert.equal(s2.consoleKeys, true);
   await again.mod.stop!();
 });
 

@@ -50,6 +50,8 @@ export interface EdgePlayState {
   sort: SortBy;
   view: ViewId;
   animations: boolean;
+  /** Buttons drawn as console keys instead of the clean outline. */
+  consoleKeys: boolean;
   running: Running | null;
   scannedAt: number;
 }
