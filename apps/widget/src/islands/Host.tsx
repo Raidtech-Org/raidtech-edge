@@ -13,7 +13,8 @@ import { tr } from "../i18n.ts";
 import type { AddonRegistration, IslandAction, IslandLeading, IslandPerson, IslandSpec, WidgetModule } from "../modules/types.ts";
 import { useNav } from "../shell/nav.ts";
 import { useIslandDodge } from "./dodge.ts";
-import { arrange, dismissIsland, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
+import { fitIslands } from "./fit.ts";
+import { dismissIsland, islandRank, islandsFor, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
 import "./islands.css";
 
 /** An Edge's island code failing never takes the screen down: it just shows nothing. */
@@ -389,7 +390,7 @@ function Pill({ e, s, morph, from, calm, bottom }: { e: IslandEntry; s: IslandSp
 }
 
 /** One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes. */
-function Slot({ e, bottom, calm, slim }: { e: IslandEntry; bottom: boolean; calm: boolean; slim: boolean }) {
+function Slot({ e, slot, bottom, calm, slim }: { e: IslandEntry; slot: string; bottom: boolean; calm: boolean; slim: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const morph = useRef(false);
@@ -397,17 +398,57 @@ function Slot({ e, bottom, calm, slim }: { e: IslandEntry; bottom: boolean; calm
   /** The pill's width on screen after the last render. */
   const shown = useRef(0);
   const s = viewOf(e.spec, slim);
-  if (s.key !== last.current) {
+  // A notification taking its Edge's place comes from another source (an add-on): a new view all the same.
+  const view = `${e.source}:${s.key}`;
+  if (view !== last.current) {
     morph.current = last.current !== null;
     from.current = morph.current ? shown.current : 0;
-    last.current = s.key;
+    last.current = view;
   }
   useLayoutEffect(() => {
     shown.current = (box.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
   });
   return (
-    <div ref={box} class="hisl-slot" data-isl={e.source}>
-      <Pill key={s.key} e={e} s={s} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
+    <div ref={box} class="hisl-slot" data-isl={slot}>
+      <Pill key={view} e={e} s={s} morph={morph.current} from={from.current} calm={calm} bottom={bottom} />
+    </div>
+  );
+}
+
+/**
+ * Every island's whole and slim views, drawn out of sight to know their widths (fit.ts decides from them). Not
+ * touchable, hidden from screen readers, skipped by the placement.
+ */
+function Measure({ items, onSizes }: { items: IslandEntry[]; onSizes(sizes: Record<string, { full: number; slim: number }>, h: number): void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const out: Record<string, { full: number; slim: number }> = {};
+    let h = 0;
+    for (const d of box.current?.children ?? []) {
+      const el = d as HTMLElement;
+      const pill = el.firstElementChild as HTMLElement | null;
+      const w = pill?.offsetWidth ?? 0;
+      h ||= pill?.offsetHeight ?? 0;
+      const id = el.dataset.m!;
+      const o = (out[id] ??= { full: 0, slim: 0 });
+      if (el.dataset.v === "slim") o.slim = w;
+      else o.full = w;
+    }
+    for (const o of Object.values(out)) if (!o.slim) o.slim = o.full;
+    onSizes(out, h);
+  });
+  return (
+    <div ref={box} class="hisl-measure" data-isl-measure aria-hidden="true" inert>
+      {items.flatMap((e) => [
+        <div key={`${e.source}:full`} data-m={e.source} data-v="full">
+          <Pill e={e} s={e.spec} morph={false} from={0} calm bottom={false} />
+        </div>,
+        e.spec.slim ? (
+          <div key={`${e.source}:slim`} data-m={e.source} data-v="slim">
+            <Pill e={e} s={viewOf(e.spec, true)} morph={false} from={0} calm bottom={false} />
+          </div>
+        ) : null,
+      ])}
     </div>
   );
 }
@@ -450,53 +491,108 @@ function useGhosts(ids: string[], host: { current: HTMLElement | null }) {
   return ghosts;
 }
 
+/** Room kept on each side of the bar, in pixels. */
+const SIDE = 12;
+
 /**
- * The islands at the top (or bottom) of the screen. `legacy`: the Edges available now; those that still draw their
- * own pill (an `Island` component, no `useIsland`) are shown after the others.
+ * The islands at the top (or bottom) of the screen, all in one bar that grows and shrinks as they come and go
+ * (Raidtech Edge Hub 0.16.8+): as many as fit whole, the least important going compact, then "+N" (fit.ts), from the
+ * widest to the narrowest. `legacy`: the Edges available now; those that still draw their own pill (an `Island`
+ * component, no `useIsland`) are shown after the bar.
  */
 export function IslandHost({ active, legacy, addons, go }: { active: string; legacy: WidgetModule[]; addons: AddonRegistration[]; go(id: string): void }) {
   const { entries, settings } = useIslandStore();
   const lite = useLite();
   const host = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [front, setFront] = useState<string>();
-  const { whole, dots } = arrange(entries, settings, active, front);
+  const [sizes, setSizes] = useState<{ w: Record<string, { full: number; slim: number }>; h: number }>({ w: {}, h: 52 });
+  const [room, setRoom] = useState(0);
+  const items = islandsFor(entries, settings, active);
+  const fit = fitIslands(
+    items.map(({ e }) => ({ id: e.source, rank: islandRank(e, front), full: sizes.w[e.source]?.full ?? 0, slim: sizes.w[e.source]?.slim ?? 0 })),
+    room || Infinity,
+    // The "+N" chip: as tall as a pill, 38 px dots 6 px apart.
+    (n) => (n ? sizes.h + 44 * (n - 1) : 0),
+  );
+  const byId = new Map(items.map((i) => [i.e.source, i]));
+  const shown = fit.shown.flatMap((f) => (byId.has(f.id) ? [{ ...byId.get(f.id)!, slim: f.state === "slim" }] : []));
+  const dots = fit.dots.flatMap((id) => byId.get(id)?.e ?? []);
   const bottom = settings.position === "bottom";
   const calm = lite || !settings.animations;
   const fresh = useFreshDots(dots);
   const ghosts = useGhosts(
-    whole.map((e) => e.source),
+    shown.map((x) => x.slot),
     host,
   );
   // The dot tapped goes back in line once it is gone.
   useEffect(() => {
     if (front && !entries.some((e) => e.source === front)) setFront(undefined);
   });
+  // The room the bar may take: the host's width (the screen beside the dock).
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const measure = () => setRoom(Math.max(0, el.clientWidth - 2 * SIDE));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // The bar's width slides from the old one to the new one.
+  const barWidth = useRef(0);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const to = el?.offsetWidth ?? 0;
+    const was = barWidth.current;
+    barWidth.current = to;
+    if (!el || calm || !was || !to || Math.abs(to - was) < 3 || typeof el.animate !== "function") return;
+    el.animate([{ width: `${was}px`, overflow: "hidden" }, { width: `${to}px`, overflow: "hidden" }], {
+      duration: MORPH_MS,
+      easing: "cubic-bezier(0.22, 1.2, 0.36, 1)",
+    });
+  });
   useIslandDodge(host, settings.avoid, active);
+  const onSizes = (w: Record<string, { full: number; slim: number }>, h: number) => {
+    // No island to measure gives no height: keep the last one (else every render would set it again).
+    h ||= sizes.h;
+    const same =
+      h === sizes.h &&
+      Object.keys(w).length === Object.keys(sizes.w).length &&
+      Object.entries(w).every(([k, v]) => sizes.w[k] && Math.abs(sizes.w[k].full - v.full) < 2 && Math.abs(sizes.w[k].slim - v.slim) < 2);
+    if (!same) setSizes({ w, h });
+  };
+  const any = shown.length > 0 || dots.length > 0;
 
   return (
     <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`}>
-      {whole.map((e) => (
-        <Slot key={e.source} e={e} bottom={bottom} calm={calm} slim={whole.length + (dots.length ? 1 : 0) > 1} />
-      ))}
-      {!calm &&
-        ghosts.map((g) => (
-          <div key={`ghost-${g.id}`} class="hisl-slot">
-            <div class="hisl ghost" style={{ width: `${g.w}px`, height: `${g.h}px` }} aria-hidden="true" />
-          </div>
-        ))}
-      {dots.length > 0 && (
-        <div class="hisl-dots">
-          {dots.map((e) => (
-            <button
-              key={e.source}
-              class={`hisl-dot${fresh.has(e.source) ? " fresh" : ""}`}
-              style={e.color ? { "--isl-tint": e.color } : undefined}
-              onClick={() => setFront(e.source)}
-              aria-label={e.spec.title ?? e.name}
-            >
-              <LeadingDot l={e.spec.leading} />
-            </button>
+      <Measure items={items.map((i) => i.e)} onSizes={onSizes} />
+      {any && (
+        <div ref={bar} class="hisl-bar">
+          {shown.map((x) => (
+            <Slot key={x.slot} e={x.e} slot={x.slot} bottom={bottom} calm={calm} slim={x.slim} />
           ))}
+          {!calm &&
+            ghosts.map((g) => (
+              <div key={`ghost-${g.id}`} class="hisl-slot">
+                <div class="hisl ghost" style={{ width: `${g.w}px`, height: `${g.h}px` }} aria-hidden="true" />
+              </div>
+            ))}
+          {dots.length > 0 && (
+            <div class="hisl-dots">
+              {dots.map((e) => (
+                <button
+                  key={e.source}
+                  class={`hisl-dot${fresh.has(e.source) ? " fresh" : ""}`}
+                  style={e.color ? { "--isl-tint": e.color } : undefined}
+                  onClick={() => setFront(e.source)}
+                  aria-label={e.spec.title ?? e.name}
+                >
+                  <LeadingDot l={e.spec.leading} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {legacy.map((m) =>

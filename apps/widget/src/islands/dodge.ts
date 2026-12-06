@@ -116,7 +116,8 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
 
     const place = () => {
       const v = bind();
-      const shown = [...host.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetWidth > 0);
+      // (The out-of-sight measuring copies are not the islands.)
+      const shown = [...host.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetWidth > 0 && !c.hasAttribute("data-isl-measure"));
       if (!v || !shown.length || mode === "off") {
         empty = true;
         reset();
