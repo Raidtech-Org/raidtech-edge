@@ -52,15 +52,15 @@ const boxIn = (el: Element, stage: Element): Box => {
 /**
  * Keyframes (translate + scale from the element's own box, origin top left) for a flight from `from` to `to` along an
  * arc that rises `lift` px above the higher of the two, the last part straight down by `drop` px (into the slot) or,
- * reversed for an eject, straight up first.
+ * reversed for an eject, straight up first. `room` is how far above `to` it may go before it is clipped. It flies in
+ * front of the console and only goes behind it for the drop (z-index 3, then 1: the console's body is 2).
  */
-function arc(from: Box, to: Box, lift: number, drop: number, reverse: boolean): Keyframe[] {
+function arc(from: Box, to: Box, lift: number, drop: number, room: number, reverse: boolean): Keyframe[] {
   const dx = from.left - to.left;
   const dy = from.top - to.top;
   const s = from.width / Math.max(1, to.width);
-  // Never above the stage's top edge (it clips).
-  drop = Math.max(0, Math.min(drop, to.top));
-  const peak = Math.max(-to.top, Math.min(dy, -drop) - lift);
+  drop = Math.max(0, Math.min(drop, room));
+  const peak = Math.max(-room, Math.min(dy, -drop) - lift);
   // Many frames sampled at even times, the easing baked into where each one sits on the path (the animation itself
   // runs linear): no corners between keyframes, no speed jump between the flight and the drop.
   const frames: Keyframe[] = [];
@@ -85,7 +85,11 @@ function arc(from: Box, to: Box, lift: number, drop: number, reverse: boolean): 
     }
     const cx = x - ((kk - k) * to.width) / 2;
     const cy = y - ((kk - k) * to.height) / 2;
-    frames.push({ offset: u, transform: `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) scale(${kk.toFixed(4)})` });
+    frames.push({
+      offset: u,
+      transform: `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) scale(${kk.toFixed(4)})`,
+      zIndex: u <= FLY ? 3 : 1,
+    });
   }
   if (!reverse) return frames;
   // Ejecting: the same path backwards (it pops up out of the slot, then the arc to the rack).
@@ -141,12 +145,27 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
     redraw((k) => k + 1);
   };
 
-  // Fly the new cartridge in: from its place in the rack, over in an arc, then down into the slot.
+  /**
+   * For a cartridge in the slot at `b`: how far it can rise before the view clips it (the view's top, not the rack's:
+   * the header row above is room too), and how far it has to drop so its hidden part clears the console's top edge
+   * before it goes behind it.
+   */
+  const slotPath = (b: Box) => {
+    const st = stage.current!;
+    const view = st.closest(".ep") ?? st;
+    const room = b.top + st.getBoundingClientRect().top - view.getBoundingClientRect().top - 4;
+    const body = st.querySelector(".ep-cbody");
+    const hidden = body ? b.top + b.height - boxIn(body, st).top : 0;
+    return { lift: Math.max(60, b.height * 0.25), drop: Math.max(hidden + 10, b.height * 0.3), room };
+  };
+
+  // Fly the new cartridge in: from its place in the rack, over in an arc in front of everything, then down into the slot.
   useLayoutEffect(() => {
     const el = seat.current;
     if (!flying || !el || !stage.current || el.dataset.id !== flying.id) return;
     const to = boxIn(el, stage.current);
-    const a = el.animate(arc(flying.from, to, Math.max(60, to.height * 0.25), to.height * 0.45, false), {
+    const p = slotPath(to);
+    const a = el.animate(arc(flying.from, to, p.lift, p.drop, p.room, false), {
       duration: FLIGHT_MS,
       easing: "linear",
       delay: ejecting ? 120 : 0,
@@ -163,7 +182,8 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
     const item = itemOf(ejecting.game.id);
     if (!item) return setEjecting(null);
     const to = boxIn(item, stage.current);
-    const a = el.animate(arc(to, ejecting.from, Math.max(60, ejecting.from.height * 0.25), ejecting.from.height * 0.45, true), {
+    const p = slotPath(ejecting.from);
+    const a = el.animate(arc(to, ejecting.from, p.lift, p.drop, p.room, true), {
       duration: FLIGHT_MS,
       easing: "linear",
       fill: "forwards",
@@ -260,6 +280,9 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
                       )}
                     </small>
                   </span>
+                  {/* When the cartridge lands: a band of light sweeps the screen and the glass glints (once). */}
+                  <span key={`sweep-${inSlot.id}`} class="ep-screen-sweep" aria-hidden="true" />
+                  <span key={`glint-${inSlot.id}`} class="ep-screen-glint" aria-hidden="true" />
                 </>
               ) : (
                 <span class="ep-screen-empty">{tr("Insert a cartridge", "Insère une cartouche")}</span>
