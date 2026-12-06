@@ -922,36 +922,95 @@
   grid-template-rows: 1fr 1fr;
   gap: clamp(8px, 2cqh, 14px);
 }
+/* Console keys: a raised key on a coloured lip; pressing sinks it onto the lip (transform only). */
 .ep-cbtn {
+  --lip: 5px;
+  --l: var(--lip);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.3em;
+  gap: 0.35em;
   min-width: 0;
   min-height: 0;
-  padding: 4px;
-  border-radius: 14px;
-  font-size: clamp(14px, 4.4cqh, 24px);
+  margin-bottom: var(--lip);
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+  font-size: clamp(14px, 4.2cqh, 23px);
   font-weight: 800;
+  letter-spacing: 0.02em;
   line-height: 1.1;
+  transition: transform 0.1s ease-out;
 }
-.ep-cbtn svg {
-  width: 1.4em;
-  height: 1.4em;
+/* The shine on the top half of the key. */
+.ep-cbtn::before {
+  content: "";
+  position: absolute;
+  inset: 2px 2px 52%;
+  border-radius: 14px 14px 50% 50% / 14px 14px 18px 18px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.ep-cbtn.ep-press:active:not(:disabled) {
+  --l: 1px;
+  transform: translateY(calc(var(--lip) - 1px));
+}
+/* The icon sits in a round badge. */
+.ep-cbtn-ico {
+  display: grid;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+}
+.ep-cbtn-ico svg {
+  width: 1.15em;
+  height: 1.15em;
+  stroke-width: 2.2;
 }
 .ep-cbtn.sheet {
-  background: rgb(240 138 50 / 0.12);
-  box-shadow: inset 0 0 0 2px #f08a32;
-  color: #ffb06a;
+  background: linear-gradient(180deg, #3b2a1b, #24180f);
+  box-shadow:
+    inset 0 0 0 2px #f08a32,
+    inset 0 2px 0 rgb(255 196 140 / 0.35),
+    0 var(--l) 0 #8f4a14,
+    0 calc(var(--l) + 4px) 14px rgb(0 0 0 / 0.45);
+  color: #ffc08a;
+}
+.ep-cbtn.sheet .ep-cbtn-ico {
+  background: rgb(240 138 50 / 0.2);
+  box-shadow: inset 0 0 0 1.5px rgb(240 138 50 / 0.7);
 }
 .ep-cbtn.play {
-  background: linear-gradient(180deg, #3cc46a, #23994b);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  background: linear-gradient(180deg, #55db84, #2bb05a 55%, #22964b);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.45),
+    inset 0 -3px 0 rgb(0 0 0 / 0.14),
+    0 var(--l) 0 #136a31,
+    0 calc(var(--l) + 4px) 16px rgb(34 150 75 / 0.4);
   color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+}
+.ep-cbtn.play .ep-cbtn-ico {
+  background: rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}
+.ep-cbtn.play:not(.front) .ep-cbtn-ico svg {
+  fill: currentColor;
+  /* the triangle looks centred a hair to the right */
+  translate: 0.08em 0;
 }
 .ep-cbtn:disabled {
-  opacity: 0.35;
+  opacity: 0.4;
+  filter: saturate(0.25);
+}
+@container (height < 330px) {
+  .ep-cbtn-ico {
+    width: 1.6em;
+    height: 1.6em;
+  }
 }
 .ep-screen {
   grid-column: 2;

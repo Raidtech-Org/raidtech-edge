@@ -62,25 +62,41 @@ function arc(from: Box, to: Box, lift: number, drop: number, reverse: boolean): 
   // Never above the stage's top edge (it clips).
   drop = Math.max(0, Math.min(drop, to.top));
   const peak = Math.max(-to.top, Math.min(dy, -drop) - lift);
+  // Many frames sampled at even times, the easing baked into where each one sits on the path (the animation itself
+  // runs linear): no corners between keyframes, no speed jump between the flight and the drop.
   const frames: Keyframe[] = [];
-  const N = 7;
+  const N = 32;
   for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    // Quadratic curve from the start to just above the slot.
-    const x = (1 - t) ** 2 * dx + 2 * (1 - t) * t * (dx * 0.4);
-    const y = (1 - t) ** 2 * dy + 2 * (1 - t) * t * peak + t * t * -drop;
-    const k = 1 + (s - 1) * (1 - t);
-    // Lifted toward the viewer mid-flight (reads as a jump even when there is no room to rise), around its centre.
-    const kk = k * (1 + 0.16 * Math.sin(Math.PI * t));
+    const u = i / N;
+    let x = 0;
+    let y = 0;
+    let k = 1;
+    let kk = 1;
+    if (u <= FLY) {
+      const t = easeInOut(u / FLY);
+      // Quadratic curve from the start to just above the slot.
+      x = (1 - t) ** 2 * dx + 2 * (1 - t) * t * (dx * 0.4);
+      y = (1 - t) ** 2 * dy + 2 * (1 - t) * t * peak + t * t * -drop;
+      k = 1 + (s - 1) * (1 - t);
+      // Lifted toward the viewer mid-flight (reads as a jump even when there is no room to rise), around its centre.
+      kk = k * (1 + 0.14 * Math.sin(Math.PI * t));
+    } else {
+      // Straight down into the slot, a touch too deep then back: it clicks in.
+      y = -drop * (1 - easeOutBack((u - FLY) / (1 - FLY)));
+    }
     const cx = x - ((kk - k) * to.width) / 2;
     const cy = y - ((kk - k) * to.height) / 2;
-    frames.push({ offset: 0.78 * t, transform: `translate(${cx}px, ${cy}px) scale(${kk})` });
+    frames.push({ offset: u, transform: `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) scale(${kk.toFixed(4)})` });
   }
-  frames.push({ offset: 1, transform: "translate(0px, 0px) scale(1)" });
   if (!reverse) return frames;
-  // Ejecting: the same path backwards (up out of the slot, then the arc to the rack).
+  // Ejecting: the same path backwards (it pops up out of the slot, then the arc to the rack).
   return frames.reverse().map((f) => ({ ...f, offset: 1 - (f.offset as number) }));
 }
+
+/** Share of the time spent on the arc; the rest is the drop into the slot. */
+const FLY = 0.72;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
 const FLIGHT_MS = 400;
 
@@ -125,7 +141,7 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
     const to = boxIn(el, stage.current);
     const a = el.animate(arc(flying.from, to, Math.max(60, to.height * 0.25), to.height * 0.45, false), {
       duration: FLIGHT_MS,
-      easing: "cubic-bezier(0.35, 0.1, 0.25, 1)",
+      easing: "linear",
       delay: ejecting ? 120 : 0,
       fill: "backwards",
     });
@@ -142,7 +158,7 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
     const to = boxIn(item, stage.current);
     const a = el.animate(arc(to, ejecting.from, Math.max(60, ejecting.from.height * 0.25), ejecting.from.height * 0.45, true), {
       duration: FLIGHT_MS,
-      easing: "cubic-bezier(0.35, 0.1, 0.25, 1)",
+      easing: "linear",
       fill: "forwards",
     });
     a.onfinish = a.oncancel = () => setEjecting(null);
@@ -194,11 +210,13 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
           <span class="ep-cslot" aria-hidden="true" />
           <div class="ep-cface">
             <button class="ep-cbtn sheet ep-press" onClick={() => inSlot && open(inSlot.id)} disabled={!inSlot} aria-label={tr("Sheet", "Fiche")}>
-              <FileIcon />
+              <span class="ep-cbtn-ico">
+                <FileIcon />
+              </span>
               <span>{tr("Sheet", "Fiche")}</span>
             </button>
             <button class={`ep-cbtn play ep-press${isRun ? " front" : ""}`} onClick={() => inSlot && play(inSlot)} disabled={!inSlot || busy} aria-label={playLabel}>
-              {isRun ? <ScreenIcon /> : <PlayIcon />}
+              <span class="ep-cbtn-ico">{isRun ? <ScreenIcon /> : <PlayIcon />}</span>
               <span>{playLabel}</span>
             </button>
             <div class={`ep-screen${inSlot ? " on" : ""}`}>
