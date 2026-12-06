@@ -93,25 +93,52 @@ const List = () => (
   </>
 );
 
-/** A cartridge: a notched shell with its cover as the label. */
+/** A cartridge: a dark shell, grip ridges on top, its cover as the label, gold contacts at the bottom. */
 const Cart = ({ x, y, w, h, i }: { x: number; y: number; w: number; h: number; i: number }) => (
   <g>
-    <path d={`M${x} ${y + 3}q0 -3 3 -3h${w - 12}l6 6v${h - 6}q0 3 -3 3h${-(w - 6)}q-3 0 -3 -3z`} fill="#3a4454" />
-    <rect x={x + 4} y={y + 8} width={w - 8} height={h - 14} rx={2} fill={tintAt(i)} />
+    <rect x={x} y={y} width={w} height={h} rx={2.5} fill="#2d3140" />
+    <rect x={x} y={y} width={w} height={3} rx={1.5} fill="#3a4050" />
+    <rect x={x + 2.5} y={y + 5} width={w - 5} height={h - 12} rx={1.5} fill={tintAt(i)} />
+    <rect x={x + w * 0.25} y={y + h - 3.5} width={w * 0.5} height={1.5} fill="#d9a93f" />
   </g>
 );
 
-/** Cartouches: a rack of cartridges, one in the console's slot, Play and Sheet on the console. */
+/**
+ * Cartouches: two rows of cartridges (one place empty: that one is in the console), and the gray console on the
+ * right with the cartridge sticking out of its slot, the two silver keys with their lamps, and the screen.
+ */
 const Cartridges = () => (
   <>
-    {range(4).map((i) => (
-      <Cart key={i} x={8 + i * 40} y={22} w={34} h={50} i={i + 1} />
+    {range(12).map((i) =>
+      i === 2 ? (
+        <rect key={i} x={8.5 + 2 * 29} y={6.5} width={24} height={37} rx={2.5} fill="none" stroke={MUTED} stroke-width={1} stroke-dasharray="3 2" />
+      ) : (
+        <Cart key={i} x={8 + (i % 6) * 29} y={i < 6 ? 6 : 47} w={25} h={38} i={i + 1} />
+      ),
+    )}
+    {/* the cartridge in the slot, its lower part behind the console */}
+    <Cart x={235} y={3} w={26} h={40} i={0} />
+    <rect x={186} y={34} width={126} height={52} rx={3} fill="#bdbab3" stroke="#3a3a3a" stroke-width={2} />
+    <rect x={230} y={35} width={36} height={2.5} fill="#1c1c1c" />
+    <circle cx={304} cy={40.5} r={1.6} fill="#ff3b30" />
+    <rect x={187} y={78} width={124} height={3.5} fill="#2b2b2b" />
+    {[0, 1].map((k) => (
+      <g key={k}>
+        <rect x={192} y={42 + k * 17} width={30} height={13} rx={1} fill="#cfd2d6" />
+        <rect x={192} y={53 + k * 17} width={30} height={2} fill="#7d8188" />
+        <circle cx={197} cy={48.5 + k * 17} r={1.6} fill={k ? "#3cff6b" : "#ff9a2e"} />
+        <Bar x={201} y={47.5 + k * 17} w={15} h={2} fill="#333" />
+      </g>
     ))}
-    <Cart x={234} y={2} w={36} h={34} i={0} />
-    <rect x={186} y={30} width={126} height={54} rx={10} fill={PANEL} />
-    <rect x={226} y={26} width={52} height={8} rx={2} fill={DEEP} />
-    <Pill x={204} y={62} w={44} h={12} />
-    <Pill x={256} y={62} w={40} h={12} fill="#3a4454" />
+    <rect x={228} y={41} width={78} height={34} rx={2} fill="#3a3a3a" />
+    <rect x={231} y={44} width={72} height={28} rx={1} fill={tintAt(0)} />
+    {/* scanlines and the glass glare */}
+    {range(9).map((k) => (
+      <rect key={k} x={231} y={45.5 + k * 3} width={72} height={0.8} fill={DEEP} fill-opacity={0.35} />
+    ))}
+    <path d="M262 44h10l-14 28h-10z" fill="#fff" fill-opacity={0.12} />
+    <Bar x={235} y={62} w={30} h={3} />
+    <Bar x={235} y={67} w={18} h={2} fill="#c9d3df" />
   </>
 );
 

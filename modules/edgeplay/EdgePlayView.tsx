@@ -8,10 +8,10 @@ import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import { GameSheet } from "./GameSheet.tsx";
 import { usePlay } from "./play.ts";
 import { Settings } from "./Settings.tsx";
-import { useAct, useCalm, useEdgePlay } from "./store.ts";
+import { useAct, useCalm, useEdgePlay, useKeys } from "./store.ts";
 import type { EdgePlayState, GameView, SortBy, ViewId } from "./types.ts";
 import { leadFirst, memoryFor } from "./viewlogic.ts";
-import { VIEWS } from "./views/index.ts";
+import { shownView, VIEWS } from "./views/index.ts";
 import "./edgeplay.css";
 import "./views/views.css";
 
@@ -47,6 +47,7 @@ export function EdgePlayView() {
   const act = useAct();
   const { toast } = useNav();
   const calm = useCalm();
+  const keys = useKeys();
   const { play, busy: playing } = usePlay();
   const [hiddenShelf, setHiddenShelf] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -56,15 +57,15 @@ export function EdgePlayView() {
   const shown = useRef<ViewId | undefined>(undefined);
 
   const open = openId ? s?.games.find((g) => g.id === openId) : undefined;
-  const view: ViewId = s && VIEWS[s.view] ? s.view : "featured";
+  const view: ViewId = shownView(s?.view);
   const list = s ? shelfGames(s, hiddenShelf) : [];
   const showing = !!s && !openId && !settings && list.length > 0;
   useEffect(() => {
     if (showing) shown.current = view;
   });
 
-  if (open && s) return <GameSheet game={open} running={s.running} calm={calm} onBack={() => setOpenId(null)} />;
-  if (settings) return <Settings calm={calm} onBack={() => setSettings(false)} />;
+  if (open && s) return <GameSheet game={open} running={s.running} calm={calm + keys} onBack={() => setOpenId(null)} />;
+  if (settings) return <Settings calm={calm + keys} onBack={() => setSettings(false)} />;
 
   const shelf: Shelf = hiddenShelf ? "hidden" : (s?.sort ?? "recent");
   const pick = (id: Shelf) => {
@@ -93,7 +94,7 @@ export function EdgePlayView() {
   const enter = calm ? "" : shown.current === undefined ? " ep-arrive" : shown.current !== view ? " ep-swap" : "";
 
   return (
-    <div class={`ep${calm}`}>
+    <div class={`ep${calm}${keys}`}>
       <div class="ep-top">
         <h1 class="ep-title">EdgePlay</h1>
         <div class="ep-sorts" role="tablist">

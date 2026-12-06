@@ -103,3 +103,6 @@ export const useLite: () => boolean = typeof hooks.useLite === "function" ? hook
 
 /** " ep-calm" in Lite mode or with animations off (no blur, nothing that loops): the root of each screen and the island carry it. */
 export const useCalm = () => calmClass(useLite(), useEdgePlay()?.animations);
+
+/** " ep-keys" when the buttons are drawn as console keys (Settings › Display): the root of each screen carries it. */
+export const useKeys = (): "" | " ep-keys" => (useEdgePlay()?.consoleKeys ? " ep-keys" : "");
