@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,15 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.2.4",
+      "notes": [
+        {
+          "en": "The island moves with a little spring when it dodges EdgeCord's buttons, shrinks away when there is no room and comes back when there is.",
+          "fr": "L'Island glisse avec un petit rebond quand elle évite les boutons d'EdgeCord, se rétracte quand il n'y a plus de place et revient quand il y en a."
+        }
+      ]
+    },
     {
       "version": "1.2.3",
       "notes": [

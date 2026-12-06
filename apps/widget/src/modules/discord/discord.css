@@ -58,17 +58,6 @@
   color: var(--dc-text);
   font-family: "gg sans", "Noto Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
-/* Another Edge's island at the top of the screen (a raid, a game, a reminder…): EdgeCord stays in place and the
-   islands slide sideways to a gap of the header with no button or text under them, or hide (dodge.ts). */
-.shell:has(> .stage > .discord) > .islands {
-  translate: var(--isl-dx, 0) 0;
-}
-.shell > .islands[data-dodge="hide"] {
-  visibility: hidden;
-}
-.shell > .islands[data-dodge="hide"] * {
-  pointer-events: none;
-}
 .discord.has-chat {
   grid-template-columns: auto minmax(0, 1fr) clamp(420px, 30cqw, 720px);
 }
