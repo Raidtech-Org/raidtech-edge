@@ -58,10 +58,16 @@
   color: var(--dc-text);
   font-family: "gg sans", "Noto Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
-/* Another Edge's island at the top of the screen (a raid, a reminder…): start under it, so it never covers the
-   header (timer, tabs). Lengths in here are zoomed with the module: divide by the zoom to keep screen pixels. */
-.shell:has(.islands > :not(:empty)) .discord {
-  padding-top: calc((clamp(52px, 9cqmin, 68px) + 18px) / var(--dc-zoom, 1));
+/* Another Edge's island at the top of the screen (a raid, a game, a reminder…): EdgeCord stays in place and the
+   islands slide sideways to a gap of the header with no button or text under them, or hide (dodge.ts). */
+.shell:has(> .stage > .discord) > .islands {
+  translate: var(--isl-dx, 0) 0;
+}
+.shell > .islands[data-dodge="hide"] {
+  visibility: hidden;
+}
+.shell > .islands[data-dodge="hide"] * {
+  pointer-events: none;
 }
 .discord.has-chat {
   grid-template-columns: auto minmax(0, 1fr) clamp(420px, 30cqw, 720px);

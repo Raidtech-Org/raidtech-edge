@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -13,6 +13,17 @@
   "view": "view.js",
   "style": "view.css",
   "icon": "icon.svg",
+  "changelog": [
+    {
+      "version": "1.2.3",
+      "notes": [
+        {
+          "en": "Another Edge's island (a raid, a game, a FlareSync pop-up) no longer pushes EdgeCord down: it moves to a free spot of the header, or hides when there is none.",
+          "fr": "L'Island d'un autre Edge (un raid, un jeu, une pop-up FlareSync) ne pousse plus EdgeCord vers le bas : elle se place dans un espace libre de l'en-tête, ou se masque s'il n'y en a pas."
+        }
+      ]
+    }
+  ],
   "build": {
     "hub": "hub.ts",
     "view": "view.ts",

@@ -6,6 +6,7 @@ import { tr } from "../../i18n.ts";
 import { ChannelsIcon, ChatIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
+import { useIslandDodge } from "./dodge.ts";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { StreamsButton } from "./streams.tsx";
@@ -149,6 +150,7 @@ function Ready({ state }: { state: DiscordState }) {
   }, [ch?.id]);
 
   const [root, wide] = useWide(1300, scale);
+  useIslandDodge(root);
   const close = () => setSheet(null);
   const openAudio = () => setSheet({ kind: "audio" });
   const openMembers = (channelId: string) => setSheet({ kind: "members", channelId });
