@@ -59,8 +59,11 @@ function obstacles(root: Element, top: number, bottom: number): Span[] {
  * over the view. Sets `--isl-dx` and `data-dodge="hide"` on the host; the motion is in islands.css. A view marks a
  * zone to keep clear with `data-island-avoid`, and the part the islands center on with `data-island-home`.
  */
-export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSettings["avoid"], active: string) {
+export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSettings["avoid"], active: string, onRoom?: (w: number) => void) {
   const again = useRef<() => void>();
+  // The widest free gap of the band, for the islands to fit in it (compact) rather than hide (0.16.9+).
+  const room = useRef(onRoom);
+  room.current = onRoom;
   // Another view: the islands slide from where they are to their new place (no reset, no snap). Placed at once, then
   // once more when the view's entry has settled.
   useEffect(() => {
@@ -121,13 +124,17 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
       if (!v || !shown.length || mode === "off") {
         empty = true;
         reset();
+        room.current?.(Infinity);
         return;
       }
       for (const c of shown) ro.observe(c);
       // Layout sizes, not boxes: entry animations and the hiding scale them. Measured where the row really lays them
-      // out (an old-style Edge's empty box still takes a gap in it), not assumed to be in the middle.
-      const start = Math.min(...shown.map((c) => c.offsetLeft));
-      const w = Math.max(...shown.map((c) => c.offsetLeft + c.offsetWidth)) - start;
+      // out (an old-style Edge's empty box still takes a gap in it), not assumed to be in the middle. The bar gives the
+      // width it is sliding to (`data-w`): placed for where it ends, not chased frame by frame while it slides.
+      const end = (c: HTMLElement) => Number(c.dataset.w) || c.offsetWidth;
+      const left0 = (c: HTMLElement) => c.offsetLeft + (c.offsetWidth - end(c)) / 2;
+      const start = Math.min(...shown.map(left0));
+      const w = Math.max(...shown.map((c) => left0(c) + end(c))) - start;
       const parent = (host.offsetParent ?? document.body).getBoundingClientRect();
       const left = parent.left + host.offsetLeft;
       const top = parent.top + host.offsetTop;
@@ -143,16 +150,20 @@ export function useIslandDodge(hostRef: RefObject<HTMLElement>, mode: IslandSett
       let best: number | null = null;
       if (mode === "hide") {
         best = taken.some(([a, b]) => a < home + w && b > home) ? null : home;
+        room.current?.(Infinity);
       } else {
         let from = left;
+        let widest = 0;
         for (const [a, b] of [...taken, [left + width, Infinity] as Span]) {
           const to = Math.min(a, left + width);
+          widest = Math.max(widest, to - from);
           if (to - from >= w) {
             const x = Math.min(Math.max(home, from), to - w);
             if (best === null || Math.abs(x - home) < Math.abs(best - home)) best = x;
           }
           from = Math.max(from, b);
         }
+        room.current?.(widest);
       }
       // Islands that just showed up land in their place at once (their own entry plays there); later moves slide,
       // a change of view included, hiding shrinks them away, room again brings them back.

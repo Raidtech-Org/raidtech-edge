@@ -561,6 +561,8 @@
 .hisl-bar > .hisl-slot,
 .hisl-bar > .hisl-dots {
   position: relative;
+  /* While the bar slides to a new width, its parts keep theirs (the edge clips them) instead of being squeezed. */
+  flex-shrink: 0;
 }
 .hisl-bar > * + *::before {
   content: "";

@@ -54,3 +54,21 @@ test("islands fit: one island too wide alone stays shown", () => {
   assert.deepEqual(r.shown, [{ id: "discord", state: "slim" }]);
   assert.deepEqual(r.dots, []);
 });
+
+test("islands fit: a compact island grows back only with room to spare", () => {
+  const last = fitIslands([call, game, raid], 560, dots);
+  // 636 wide whole: at 640 it would fit, but by less than HOLD; it stays compact.
+  assert.equal(fitIslands([call, game, raid], 640, dots, last).shown.find((s) => s.id === "edgeplay")?.state, "slim");
+  assert.equal(fitIslands([call, game, raid], 660, dots, last).shown.find((s) => s.id === "edgeplay")?.state, "full");
+});
+
+test("islands fit: two islands swap places only for a clear difference in width", () => {
+  const last = fitIslands([call, game, raid], 1000, dots);
+  assert.deepEqual(last.shown.map((s) => s.id), ["discord", "arc-raiders", "edgeplay"]);
+  // The game grows by 12 px, now 4 px wider than the raid: it keeps its place.
+  const grown = { ...game, full: 208 };
+  assert.deepEqual(fitIslands([call, grown, raid], 1000, dots, last).shown.map((s) => s.id), ["discord", "arc-raiders", "edgeplay"]);
+  // Clearly wider than both: it moves to the left end.
+  const wide = { ...game, full: 290 };
+  assert.deepEqual(fitIslands([call, wide, raid], 1000, dots, last).shown.map((s) => s.id), ["edgeplay", "discord", "arc-raiders"]);
+});

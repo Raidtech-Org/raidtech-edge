@@ -13,7 +13,7 @@ import { tr } from "../i18n.ts";
 import type { AddonRegistration, IslandAction, IslandLeading, IslandPerson, IslandSpec, WidgetModule } from "../modules/types.ts";
 import { useNav } from "../shell/nav.ts";
 import { useIslandDodge } from "./dodge.ts";
-import { fitIslands } from "./fit.ts";
+import { fitIslands, type FitResult } from "./fit.ts";
 import { dismissIsland, islandRank, islandsFor, publishIsland, useIslandStore, type IslandEntry } from "./store.ts";
 import "./islands.css";
 
@@ -508,13 +508,30 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   const [front, setFront] = useState<string>();
   const [sizes, setSizes] = useState<{ w: Record<string, { full: number; slim: number }>; h: number }>({ w: {}, h: 52 });
   const [room, setRoom] = useState(0);
+  const [gap, setGap] = useState(Infinity);
   const items = islandsFor(entries, settings, active);
-  const fit = fitIslands(
-    items.map(({ e }) => ({ id: e.source, rank: islandRank(e, front), full: sizes.w[e.source]?.full ?? 0, slim: sizes.w[e.source]?.slim ?? 0 })),
-    room || Infinity,
-    // The "+N" chip: as tall as a pill, 38 px dots 6 px apart.
-    (n) => (n ? sizes.h + 44 * (n - 1) : 0),
-  );
+  // The last placement: what is on screen moves only for a clear reason (fit.ts).
+  const lastFit = useRef<FitResult>();
+  // An island not measured yet waits (a moment) rather than being placed at a width of 0 and moved again.
+  const fitItems = items
+    .filter(({ e }) => sizes.w[e.source])
+    .map(({ e }) => ({ id: e.source, rank: islandRank(e, front), full: sizes.w[e.source]!.full, slim: sizes.w[e.source]!.slim }));
+  // The "+N" chip: as tall as a pill, 38 px dots 6 px apart.
+  const dotsWidth = (n: number) => (n ? sizes.h + 44 * (n - 1) : 0);
+  const widthOf = (f: FitResult) =>
+    f.shown.reduce((a, s) => {
+      const i = fitItems.find((x) => x.id === s.id)!;
+      return a + (s.state === "slim" ? i.slim : i.full);
+    }, 0) + dotsWidth(f.dots.length);
+  // Fitted to the widest free gap of the view; when even compact it cannot go there, to the screen (and the
+  // placement hides it until there is room) rather than crushed into "+N" for nothing.
+  const room0 = room || Infinity;
+  const inGap = gap < room0 ? fitIslands(fitItems, gap, dotsWidth, lastFit.current) : null;
+  const fit = inGap && widthOf(inGap) <= gap ? inGap : fitIslands(fitItems, room0, dotsWidth, lastFit.current);
+  const barEnd = widthOf(fit);
+  useLayoutEffect(() => {
+    lastFit.current = fit;
+  });
   const byId = new Map(items.map((i) => [i.e.source, i]));
   const shown = fit.shown.flatMap((f) => (byId.has(f.id) ? [{ ...byId.get(f.id)!, slim: f.state === "slim" }] : []));
   const dots = fit.dots.flatMap((id) => byId.get(id)?.e ?? []);
@@ -539,20 +556,41 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The bar's width slides from the old one to the new one.
-  const barWidth = useRef(0);
+  // The bar's width slides to the new one; a slide cut short goes on from where it is (not from its old end).
+  const barTarget = useRef(0);
+  const barSlide = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     const el = bar.current;
-    const to = el?.offsetWidth ?? 0;
-    const was = barWidth.current;
-    barWidth.current = to;
-    if (!el || calm || !was || !to || Math.abs(to - was) < 3 || typeof el.animate !== "function") return;
-    el.animate([{ width: `${was}px`, overflow: "hidden" }, { width: `${to}px`, overflow: "hidden" }], {
+    if (!el) {
+      barTarget.current = 0;
+      return;
+    }
+    // Where it ends: its islands' measured widths (fit.ts's), not their boxes now, which may be morphing.
+    const cs = getComputedStyle(el);
+    const to =
+      barEnd +
+      parseFloat(cs.paddingLeft) +
+      parseFloat(cs.paddingRight) +
+      parseFloat(cs.borderLeftWidth) +
+      parseFloat(cs.borderRightWidth);
+    // For the placement (dodge.ts): where the slide ends.
+    el.dataset.w = String(Math.round(to));
+    const was = barTarget.current;
+    if (Math.abs(to - was) < 3) return;
+    barTarget.current = to;
+    const sliding = barSlide.current?.playState === "running";
+    const from = sliding ? el.offsetWidth : was;
+    barSlide.current?.cancel();
+    barSlide.current = null;
+    if (calm || !from || typeof el.animate !== "function") return;
+    barSlide.current = el.animate([{ width: `${from}px`, overflow: "hidden" }, { width: `${to}px`, overflow: "hidden" }], {
       duration: MORPH_MS,
-      easing: "cubic-bezier(0.22, 1.2, 0.36, 1)",
+      // No overshoot: the bar's edge glides, the islands inside give the bounce.
+      easing: sliding ? "cubic-bezier(0.25, 0.8, 0.35, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)",
     });
   });
-  useIslandDodge(host, settings.avoid, active);
+  // The widest gap between the view's buttons and text: the bar compacts to fit in it rather than hiding.
+  useIslandDodge(host, settings.avoid, active, (w) => setGap((g) => (Math.abs(g - w) < 2 ? g : w)));
   const onSizes = (w: Record<string, { full: number; slim: number }>, h: number) => {
     // No island to measure gives no height: keep the last one (else every render would set it again).
     h ||= sizes.h;
