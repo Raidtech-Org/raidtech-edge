@@ -4,7 +4,6 @@
 // slot pops out and flies back to its place in the rack. A cartridge never launches anything on its own.
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../../../apps/widget/src/i18n.ts";
-import { FileIcon, PlayIcon, ScreenIcon } from "../../../apps/widget/src/icons.tsx";
 import { formatDuration } from "../format.ts";
 import type { GameView } from "../types.ts";
 import { Banner } from "./banner.tsx";
@@ -210,13 +209,11 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
           <span class="ep-cslot" aria-hidden="true" />
           <div class="ep-cface">
             <button class="ep-cbtn sheet ep-press" onClick={() => inSlot && open(inSlot.id)} disabled={!inSlot} aria-label={tr("Sheet", "Fiche")}>
-              <span class="ep-cbtn-ico">
-                <FileIcon />
-              </span>
+              <span class="ep-led" />
               <span>{tr("Sheet", "Fiche")}</span>
             </button>
             <button class={`ep-cbtn play ep-press${isRun ? " front" : ""}`} onClick={() => inSlot && play(inSlot)} disabled={!inSlot || busy} aria-label={playLabel}>
-              <span class="ep-cbtn-ico">{isRun ? <ScreenIcon /> : <PlayIcon />}</span>
+              <span class="ep-led" />
               <span>{playLabel}</span>
             </button>
             <div class={`ep-screen${inSlot ? " on" : ""}`}>
