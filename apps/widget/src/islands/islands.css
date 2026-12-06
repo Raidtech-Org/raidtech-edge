@@ -860,7 +860,8 @@
 
 @container (width >= 1000px) {
   .cp-body:has(> .cp-islands) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+    /* The hub (with its notes) and the long Islands list get the room; the few settings less. */
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
   }
 }
 .cp-islands-recent-head {

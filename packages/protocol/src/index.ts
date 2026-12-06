@@ -331,6 +331,8 @@ export interface HubUpdateState {
   checkedAt?: number;
   /** What's new in each published version newer than `current`, newest first (while `available`). */
   notes?: HubReleaseNotes[];
+  /** What's in the running version, once checked (shown while there is nothing newer). */
+  currentNotes?: HubReleaseNotes;
 }
 
 /**

@@ -98,7 +98,9 @@ code {
   height: clamp(24px, 6.5cqmin, 46px);
 }
 
-.dock-btn.active {
+/* The selection: the accent as a tint with a hairline. Also the control panel's switches and choices. */
+.dock-btn.active,
+.dock-foot.open {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 28%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
@@ -407,8 +409,7 @@ code {
   border-radius: 18px;
   transition: background 0.15s, transform 0.1s;
 }
-.dock-foot.open,
-.dock-foot:active {
+.dock-foot:active:not(.open) {
   background: var(--surface-2);
 }
 .dock-foot:active {
@@ -533,6 +534,10 @@ code {
     overflow: auto;
     overscroll-behavior: contain;
   }
+  /* A few rows: the card is as tall as they are, not a half-empty column. */
+  .cp-card.cp-settings:not(.cp-islands) {
+    align-self: start;
+  }
 }
 
 .cp-card {
@@ -604,6 +609,9 @@ code {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+.cp-notes.installed h4 {
+  color: var(--muted);
 }
 .cp-notes h4 {
   margin: 0 0 8px;
@@ -727,13 +735,12 @@ code {
   transition: background-color 0.16s var(--cp-ease), color 0.16s var(--cp-ease);
 }
 .hub-seg button.on {
-  background: color-mix(in srgb, var(--text) 20%, var(--bg));
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
   color: var(--text);
   font-weight: 500;
 }
-/* On/off switch, large enough for a finger. On is the off-white of the text, not the accent:
-   the violet stays for the update button and the selection. */
+/* On/off switch, large enough for a finger. On wears the dock's selection: the accent tint and hairline. */
 .cp-switch {
   position: relative;
   flex: none;
@@ -755,11 +762,12 @@ code {
   transition: transform 0.16s var(--cp-ease), background-color 0.16s var(--cp-ease);
 }
 .cp-switch.on {
-  background: var(--text);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 .cp-switch.on span {
   transform: translateX(40px);
-  background: var(--bg);
+  background: var(--text);
 }
 /* Small round buttons in a setting row (the Edges folder). */
 .cp-tools {

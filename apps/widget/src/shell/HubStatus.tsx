@@ -163,6 +163,10 @@ function HubPanel({ status, update, onClose }: { status: Status; update?: HubUpd
 
             <p class={`hub-panel-line${update?.phase === "error" ? " error" : ""}`}>{line}</p>
             {update?.available && update.notes && <ReleaseNotes notes={update.notes} lang={lang} />}
+            {/* Up to date: what the running version brought, instead of an empty card. */}
+            {update && !update.available && update.phase === "idle" && update.currentNotes && (
+              <ReleaseNotes notes={[update.currentNotes]} lang={lang} installed />
+            )}
             {update?.phase === "downloading" && (
               <div class="hub-progress">
                 <span style={{ transform: `scaleX(${pct / 100})` }} />

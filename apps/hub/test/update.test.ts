@@ -111,6 +111,11 @@ test("check reports an available update", async () => {
 test("splits the English notes from the hidden French ones", () => {
   const n = splitNotes("1.0.0", "**New** thing.\r\n\r\n- a\r\n\r\n<!-- fr\r\n**Nouveau** truc.\r\n\r\n- a\r\n-->\r\n");
   assert.deepEqual(n, { version: "1.0.0", en: "**New** thing.\n\n- a", fr: "**Nouveau** truc.\n\n- a" });
+  assert.deepEqual(splitNotes("1.0.0", "**New** thing.\n\n- a\n\n<details><summary>Français</summary>\n\n**Nouveau** truc.\n\n- a\n</details>\n"), {
+    version: "1.0.0",
+    en: "**New** thing.\n\n- a",
+    fr: "**Nouveau** truc.\n\n- a",
+  });
   assert.deepEqual(splitNotes("1.0.0", "Only English"), { version: "1.0.0", en: "Only English" });
   assert.deepEqual(splitNotes("1.0.0", null), { version: "1.0.0", en: "" });
 });
@@ -133,6 +138,7 @@ test("check sends the notes of every skipped version, newest first", async () =>
     { version: "0.4.0", en: "four", fr: "quatre" },
     { version: "0.3.1", en: "three one" },
   ]);
+  assert.deepEqual(s.currentNotes, { version: "0.3.0", en: "current" });
 });
 
 test("check falls back to the latest release's notes when the list fails", async () => {
@@ -146,6 +152,7 @@ test("no notes when up to date", async () => {
   const s = (await mod.handle("check", undefined)) as HubUpdateState;
   assert.equal(s.available, false);
   assert.equal(s.notes, undefined);
+  assert.deepEqual(s.currentNotes, { version: "0.3.0", en: "x" });
 });
 
 test("check with no release published", async () => {

@@ -48,12 +48,18 @@ interface GitHubRelease {
 }
 
 const FR_BLOCK = /<!--\s*fr\s*\r?\n([\s\S]*?)-->/i;
+/** The French as a folded section shown on GitHub (releases 0.16.8 to 0.16.15). */
+const FR_DETAILS = /<details>\s*<summary>\s*Fran[çc]ais\s*<\/summary>([\s\S]*?)<\/details>/i;
 
-/** A release body -> its English text (as shown on GitHub) and the French one hidden in `<!-- fr … -->`. */
+/**
+ * A release body -> its English text (as shown on GitHub) and the French one, hidden in
+ * `<!-- fr … -->` or folded in `<details><summary>Français</summary> … </details>`.
+ */
 export function splitNotes(version: string, body: string | null | undefined): HubReleaseNotes {
   const text = (body ?? "").replace(/\r\n/g, "\n");
-  const fr = FR_BLOCK.exec(text)?.[1]?.trim();
-  return { version, en: text.replace(FR_BLOCK, "").trim(), ...(fr ? { fr } : {}) };
+  const block = FR_BLOCK.test(text) ? FR_BLOCK : FR_DETAILS;
+  const fr = block.exec(text)?.[1]?.trim();
+  return { version, en: text.replace(block, "").trim(), ...(fr ? { fr } : {}) };
 }
 
 /** "v1.10.2" -> [1, 10, 2]; anything after the numbers (-beta…) is ignored. */
@@ -109,6 +115,7 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     if (state.phase !== "downloading") delete state.progress;
     if (state.phase !== "error") delete state.message;
     if (!state.notes?.length) delete state.notes;
+    if (!state.currentNotes) delete state.currentNotes;
     ctx?.broadcast("state", state);
   };
 
@@ -132,24 +139,30 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
 
   /**
    * Notes of every published version between this one and `latest`, newest first, so skipped
-   * releases are not missed. Falls back to the latest release's own notes if the list fails.
+   * releases are not missed (falls back to the latest release's own notes if the list fails),
+   * and the notes of the running version.
    */
-  async function fetchNotes(latest: Release): Promise<HubReleaseNotes[]> {
-    const fallback = latest.notes ? [latest.notes] : [];
+  async function fetchNotes(latest: Release, available: boolean): Promise<{ notes?: HubReleaseNotes[]; currentNotes?: HubReleaseNotes }> {
+    const fallback = available && latest.notes ? [latest.notes] : undefined;
+    const sameAsCurrent = (v: string) => !isNewer(v, opts.current) && !isNewer(opts.current, v);
+    if (sameAsCurrent(latest.version)) return { currentNotes: latest.notes };
     try {
       const res = await doFetch(LIST_URL, { headers, signal: AbortSignal.timeout(15_000) });
-      if (!res.ok) return fallback;
+      if (!res.ok) return { notes: fallback };
       const list = (await res.json()) as GitHubRelease[];
-      if (!Array.isArray(list)) return fallback;
-      const notes = list
+      if (!Array.isArray(list)) return { notes: fallback };
+      const all = list
         .filter((r) => r.tag_name && !r.draft && !r.prerelease)
-        .map((r) => splitNotes(r.tag_name!.replace(/^v/i, ""), r.body))
-        .filter((n) => isNewer(n.version, opts.current) && !isNewer(n.version, latest.version))
-        .sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0))
-        .slice(0, MAX_NOTES);
-      return notes.length ? notes : fallback;
+        .map((r) => splitNotes(r.tag_name!.replace(/^v/i, ""), r.body));
+      const notes = available
+        ? all
+            .filter((n) => isNewer(n.version, opts.current) && !isNewer(n.version, latest.version))
+            .sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0))
+            .slice(0, MAX_NOTES)
+        : [];
+      return { notes: notes.length ? notes : fallback, currentNotes: all.find((n) => sameAsCurrent(n.version)) };
     } catch {
-      return fallback;
+      return { notes: fallback };
     }
   }
 
@@ -162,8 +175,8 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
       const latest = release?.version;
       const available = !!latest && isNewer(latest, opts.current);
       if (available) ctx?.log.info(`update available: ${latest}`);
-      const notes = available && release ? await fetchNotes(release) : undefined;
-      set({ phase: "idle", latest, available, checkedAt: Date.now(), notes });
+      const { notes, currentNotes } = release ? await fetchNotes(release, available) : {};
+      set({ phase: "idle", latest, available, checkedAt: Date.now(), notes, currentNotes });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       ctx?.log.warn(`update check failed: ${message}`);

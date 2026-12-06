@@ -8,14 +8,18 @@ import { tr } from "../i18n.ts";
  * use is rendered (## headings, "- " lists, **bold**, `code`, [links](…) as plain text), without
  * innerHTML.
  */
-export function ReleaseNotes({ notes, lang }: { notes: HubReleaseNotes[]; lang: Lang }) {
+export function ReleaseNotes({ notes, lang, installed }: { notes: HubReleaseNotes[]; lang: Lang; installed?: boolean }) {
   const shown = notes.map((n) => ({ version: n.version, text: tidy(lang === "fr" && n.fr ? n.fr : n.en) })).filter((n) => n.text);
   if (!shown.length) return null;
   return (
-    <div class="cp-notes" aria-label={tr("What's new", "Nouveautés")}>
+    <div class={`cp-notes${installed ? " installed" : ""}`} aria-label={tr("What's new", "Nouveautés")}>
       {shown.map((n) => (
         <section key={n.version}>
-          <h4>{tr(`What's new in ${n.version}`, `Nouveautés de la ${n.version}`)}</h4>
+          <h4>
+            {installed
+              ? tr(`In version ${n.version}`, `Dans la version ${n.version}`)
+              : tr(`What's new in ${n.version}`, `Nouveautés de la ${n.version}`)}
+          </h4>
           {blocks(n.text)}
         </section>
       ))}
@@ -29,7 +33,7 @@ function tidy(md: string): string {
     .replace(/\r\n/g, "\n")
     .replace(/^##\s*(Install \/ update|Installer \/ mettre à jour)\s*\n[\s\S]*?(?=^##\s|(?![\s\S]))/gim, "")
     .replace(/\s*(Update from the (Xeneon|Edge)|Mets à jour depuis le Xeneon)[^\n]*?RaidtechEdgeHub\.exe`?\.?/g, "")
-    .replace(/^(The iCUE widget does not need|Pas besoin de réimporter le widget iCUE)[^\n]*$/gim, "")
+    .replace(/^(The iCUE widget\b|Pas besoin de réimporter le widget iCUE)[^\n]*$/gim, "")
     .trim();
 }
 
