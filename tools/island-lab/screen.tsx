@@ -17,7 +17,8 @@ import { dropPopup, currentPopup } from "../../modules/flaresync/store.ts";
 import type { ArcRaid, ArcState } from "../../modules/arc-raiders/types.ts";
 import type { EdgePlayState } from "../../modules/edgeplay/types.ts";
 import type { FlarePopup } from "../../modules/flaresync/types.ts";
-import { decode, skinList, type Scenario } from "./scenario.ts";
+import { decode, skinList, STYLES, type Scenario } from "./scenario.ts";
+import { LEGACY_ID, registerTestEdges, setTestScenario, TEST_ID } from "./testEdge.tsx";
 
 declare global {
   interface Window {
@@ -204,19 +205,16 @@ function playState(): EdgePlayState {
   } as EdgePlayState;
 }
 
-const COSMETICS: [string, string, "shape" | "material" | "effect"][] = [
-  ["notch", "Notch", "shape"],
-  ["liquid-glass", "Liquid glass", "material"],
-  ["edge-tint", "Edge tint", "material"],
-  ["sound-aura", "Sound aura", "effect"],
-];
-
 const packages = (): PackageInfo[] => [
   { id: "discord", name: "EdgeCord", version: "1.4.1", source: "store", icon: "/lab/m/discord/icon.svg" },
   { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
   { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
-  ...COSMETICS.map(([id, name, slot]): PackageInfo => ({ id, name, version: "1.2.0", source: "store", kind: "cosmetic", target: "island", slot, style: `/cosmetics/${id}/skin.css`, icon: `/cosmetics/${id}/icon.svg` })),
+  ...(made() ? [
+    { id: TEST_ID, name: "Test Edge", version: "1.0.0", source: "local", icon: "/lab/m/discord/icon.svg" },
+    { id: LEGACY_ID, name: "Old-style Edge", version: "0.9.0", source: "local", icon: "/lab/m/edgeplay/icon.svg" },
+  ] : []),
+  ...STYLES.map(({ id, name, slot, version }): PackageInfo => ({ id, name, version, source: "store", kind: "cosmetic", target: "island", slot, style: `/cosmetics/${id}/skin.css`, icon: `/cosmetics/${id}/icon.svg` })),
 ];
 
 const uiSettings = () => ({
@@ -228,7 +226,12 @@ const uiSettings = () => ({
 
 // ---------- the fake hub's answers ----------
 
-fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay"].map((id) => ({ id, name: id, version: "lab" }));
+/** The made-up Edges are there only in the scenarios that use them (turning them on or off reloads the screen). */
+function made() {
+  return s.test.on || s.legacy;
+}
+
+fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay", ...(made() ? [TEST_ID, LEGACY_ID] : [])].map((id) => ({ id, name: id, version: "lab" }));
 fake.handler = (module, action) => {
   if (module === UI_ID && (action === "settings" || action === "set-settings")) return uiSettings();
   if (module === STORE_ID && action === "list") return { packages: packages() };
@@ -283,6 +286,7 @@ function apply(next: Scenario, prev?: Scenario) {
   if (changed("arc") || changed("lang")) applyArc();
   if (changed("flare") || changed("lang")) applyFlare();
   if (changed("edgeplay") || changed("lang")) fake.emit("edgeplay", "changed", playState());
+  setTestScenario(s);
 }
 
 // ---------- start, as main.tsx ----------
@@ -318,6 +322,8 @@ async function main() {
   await import("../../modules/arc-raiders/view.ts");
   await import("../../modules/flaresync/view.ts");
   await import("../../modules/edgeplay/view.ts");
+  if (made()) registerTestEdges();
+  setTestScenario(s);
   render(<App />, document.getElementById("app")!);
   // Once every Edge's store listens and has its first answer: push the scenario's events (join, messages, magazine…).
   const stores: [string, string][] = [
@@ -338,7 +344,7 @@ async function main() {
   window.addEventListener("message", (e) => {
     if (e.data?.type !== "lab-scenario") return;
     const next = e.data.scenario as Scenario;
-    if (next.active !== s.active || next.orientation !== s.orientation) {
+    if (next.active !== s.active || next.orientation !== s.orientation || next.test.on !== s.test.on || next.legacy !== s.legacy) {
       location.hash = encodeURIComponent(JSON.stringify(next));
       location.reload();
       return;

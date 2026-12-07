@@ -76,6 +76,11 @@ try {
   edge.kill();
   server.kill();
   await sleep(500);
-  fs.rmSync(profile, { recursive: true, force: true });
+  // Edge's helper processes can hold the profile a moment longer: retry, then leave it to the system's temp cleanup.
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch {
+    console.warn(`left behind (still in use): ${profile}`);
+  }
 }
 process.exit(0);

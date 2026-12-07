@@ -1,6 +1,64 @@
 // What the island lab can set: every input that changes what the Edge Islands show (the Edges' states, the island
 // settings, the styles worn, Lite mode, the view on screen, the orientation, the language). Shared by the control
-// page (lab.tsx), the screen (screen.tsx) and the contact sheet (the CASES below).
+// page (lab.tsx), the screen (screen.tsx) and the contact sheet (the CASES below). Keep it current: see README.md,
+// "Keeping it current"; `node tools/island-lab/check.mjs` (in `pnpm docs:check`) fails when it lags behind.
+import { STYLE_SLOTS } from "@raidtech/protocol";
+
+/** An island style of the repository (cosmetics/<id>/manifest.json), read by build.mjs: a new one shows up by itself. */
+export interface LabStyle {
+  id: string;
+  name: string;
+  slot: string;
+  conflicts: string[];
+  version: string;
+}
+declare const __LAB_STYLES__: LabStyle[];
+export const STYLES: LabStyle[] = typeof __LAB_STYLES__ !== "undefined" ? __LAB_STYLES__ : [];
+export const SLOTS: readonly string[] = STYLE_SLOTS;
+
+/** Two styles that cannot be worn together (a manifest's `conflicts`: an id, or `slot:<slot>`). */
+const clash = (a: LabStyle, b: LabStyle) =>
+  a.conflicts.includes(b.id) || b.conflicts.includes(a.id) || a.conflicts.includes(`slot:${b.slot}`) || b.conflicts.includes(`slot:${a.slot}`);
+
+/** Every set of styles that can be worn: at most one per slot, none clashing. */
+export function styleCombos(): Record<string, string>[] {
+  let out: Record<string, string>[] = [{}];
+  for (const slot of SLOTS) {
+    const next: Record<string, string>[] = [];
+    for (const c of out) {
+      next.push({ ...c, [slot]: "" });
+      for (const st of STYLES.filter((x) => x.slot === slot)) {
+        const worn = Object.values(c).filter(Boolean).map((id) => STYLES.find((x) => x.id === id)!);
+        if (!worn.some((w) => clash(w, st))) next.push({ ...c, [slot]: st.id });
+      }
+    }
+    out = next;
+  }
+  return out;
+}
+
+/** The made-up "Test Edge": any IslandSpec a third-party Edge could give, built from controls. */
+export interface TestEdge {
+  on: boolean;
+  priority: "call" | "alert" | "live" | "info";
+  tone: "" | "ring" | "live" | "join" | "leave" | "danger";
+  size: "compact" | "wide";
+  leading: "none" | "faces" | "image" | "round" | "poster" | "ring" | "icon" | "icon-color" | "meters";
+  title: boolean;
+  subtitle: boolean;
+  badge: number;
+  timer: "" | "long" | "short";
+  live: boolean;
+  /** A time bar (ms), 0 for none. */
+  progress: number;
+  blur: boolean;
+  backdrop: boolean;
+  actions: "none" | "plain" | "pressed" | "danger" | "accept-pulse" | "hold" | "three";
+  /** Its slim view: only the picture (a round pill), or the same as whole. */
+  slim: "same" | "picture";
+  game: boolean;
+  notify: boolean;
+}
 
 export type DiscordMode = "off" | "call" | "ring" | "message" | "join" | "leave";
 export type ArcMode = "off" | "raid" | "reminder";
@@ -16,7 +74,8 @@ export interface Scenario {
   hold: boolean;
   lite: boolean;
   islands: { enabled: boolean; animations: boolean; quietInGame: boolean; muted: string[] };
-  skins: { shape: "" | "notch"; material: "" | "liquid-glass" | "edge-tint"; effect: "" | "sound-aura" };
+  /** Slot → the style worn in it ("" for none). */
+  skins: Record<string, string>;
   discord: {
     mode: DiscordMode;
     /** People in the call, us included (1–8). */
@@ -47,6 +106,9 @@ export interface Scenario {
   };
   flare: { mode: FlareMode };
   edgeplay: { mode: PlayMode; cover: boolean; hero: boolean; long: boolean };
+  test: TestEdge;
+  /** A made-up old-style Edge that draws its own pill (`Island`, no `useIsland`): shown after the bar. */
+  legacy: boolean;
 }
 
 export const DEFAULT: Scenario = {
@@ -56,14 +118,34 @@ export const DEFAULT: Scenario = {
   hold: true,
   lite: false,
   islands: { enabled: true, animations: true, quietInGame: false, muted: [] },
-  skins: { shape: "", material: "", effect: "" },
+  skins: Object.fromEntries(STYLE_SLOTS.map((slot) => [slot, ""])),
   discord: { mode: "call", people: 4, avatars: true, speaking: "one", mute: false, deaf: false, messages: 1, mention: false, streamer: false, long: false },
   arc: { mode: "off", health: 82, shield: 60, ammo: "ok", downed: false, voice: "none", started: false, condition: "Matriarch" },
   flare: { mode: "off" },
   edgeplay: { mode: "off", cover: true, hero: true, long: false },
+  test: {
+    on: false,
+    priority: "info",
+    tone: "",
+    size: "compact",
+    leading: "icon",
+    title: true,
+    subtitle: true,
+    badge: 0,
+    timer: "",
+    live: false,
+    progress: 0,
+    blur: false,
+    backdrop: false,
+    actions: "plain",
+    slim: "picture",
+    game: false,
+    notify: false,
+  },
+  legacy: false,
 };
 
-export const skinList = (s: Scenario) => [s.skins.shape, s.skins.material, s.skins.effect].filter(Boolean);
+export const skinList = (s: Scenario) => SLOTS.map((slot) => s.skins[slot]).filter((x): x is string => !!x);
 
 /** A scenario from a partial one (deep for each part). */
 export function make(p: DeepPartial<Scenario> = {}): Scenario {
@@ -104,11 +186,14 @@ const call = (d: DeepPartial<Scenario["discord"]> = {}) => ({ discord: { mode: "
 const game = { edgeplay: { mode: "game" as const } };
 const raid = (a: DeepPartial<Scenario["arc"]> = {}) => ({ arc: { mode: "raid" as const, ...a } });
 
-/** The style combinations: every shape × material × effect (no style conflicts with another today). */
-const SHAPES = ["", "notch"] as const;
-const MATERIALS = ["", "liquid-glass", "edge-tint"] as const;
-const EFFECTS = ["", "sound-aura"] as const;
-const styleName = (k: Scenario["skins"]) => [k.shape, k.material, k.effect].filter(Boolean).join(" + ") || "default";
+const styleName = (k: Scenario["skins"]) => SLOTS.map((slot) => k[slot]).filter(Boolean).join(" + ") || "default";
+const one = (id: string): Scenario["skins"] => {
+  const st = STYLES.find((x) => x.id === id)!;
+  return { ...DEFAULT.skins, [st.slot]: id };
+};
+const test = (t: Partial<TestEdge> = {}) => ({ test: { on: true, ...t } });
+/** Enough islands besides a call and a game for every one to go slim. */
+const crowd = { arc: { mode: "reminder" as const }, flare: { mode: "station" as const } };
 
 /** The bar every style is tried on: a call with a speaker, a game (picture behind), a message waiting as a slim view. */
 const STYLE_BAR = { ...call({ speaking: "one" as const }), ...game, ...raid() };
@@ -203,23 +288,52 @@ export function cases(): Group[] {
       { label: "French", s: make({ lang: "fr", discord: { mode: "message", mention: true, messages: 2 }, ...game, ...raid() }) },
     ],
   });
+  g.push({
+    title: "Any Edge (Test Edge)",
+    note: "A made-up third-party Edge giving each IslandSpec field, leading kind, tone and button kind; then an old-style Edge drawing its own pill",
+    cases: [
+      { label: "icon, title, subtitle (info)", s: make({ ...off, ...test() }) },
+      { label: "coloured icon", s: make({ ...off, ...test({ leading: "icon-color" }) }) },
+      { label: "meters", s: make({ ...off, ...test({ leading: "meters", subtitle: false }) }) },
+      { label: "square picture", s: make({ ...off, ...test({ leading: "image" }) }) },
+      { label: "round picture", s: make({ ...off, ...test({ leading: "round" }) }) },
+      { label: "poster", s: make({ ...off, ...test({ leading: "poster" }) }) },
+      { label: "picture with a ring at 60 %", s: make({ ...off, ...test({ leading: "ring" }) }) },
+      { label: "faces", s: make({ ...off, ...test({ leading: "faces" }) }) },
+      { label: "no leading, title only", s: make({ ...off, ...test({ leading: "none", subtitle: false, actions: "none" }) }) },
+      { label: "wide, badge 3, time bar", s: make({ ...off, ...test({ size: "wide", badge: 3, progress: 600000, actions: "none" }) }) },
+      { label: "clock, live dot, backdrop", s: make({ ...off, ...test({ timer: "long", live: true, backdrop: true, actions: "none" }) }) },
+      { label: "short clock", s: make({ ...off, ...test({ timer: "short", actions: "none" }) }) },
+      { label: "blurred (streamer)", s: make({ ...off, ...test({ blur: true }) }) },
+      { label: "tone ring, accept pulsing (call)", s: make({ ...off, ...test({ priority: "call", tone: "ring", actions: "accept-pulse" }) }) },
+      { label: "tone live", s: make({ ...off, ...test({ priority: "live", tone: "live" }) }) },
+      { label: "tone join", s: make({ ...off, ...test({ tone: "join", leading: "faces" }) }) },
+      { label: "tone leave", s: make({ ...off, ...test({ tone: "leave", leading: "faces" }) }) },
+      { label: "tone danger, danger button (alert)", s: make({ ...off, ...test({ priority: "alert", tone: "danger", actions: "danger" }) }) },
+      { label: "pressed button", s: make({ ...off, ...test({ actions: "pressed" }) }) },
+      { label: "hold button", s: make({ ...off, ...test({ actions: "hold" }) }) },
+      { label: "three buttons", s: make({ ...off, ...test({ actions: "three" }) }) },
+      { label: "slim, picture only (all five)", s: make({ ...call(), ...game, ...crowd, ...test({ leading: "round", progress: 600000, badge: 2 }) }) },
+      { label: "no slim view (all five)", s: make({ ...call(), ...game, ...crowd, ...test({ slim: "same" }) }) },
+      { label: "old-style Edge (its own pill)", s: make({ ...off, legacy: true }) },
+      { label: "old-style Edge + call + game", s: make({ ...call(), ...game, legacy: true }) },
+    ],
+  });
+  const combos = styleCombos();
   const styles: Case[] = [];
   for (const lite of [false, true])
-    for (const shape of SHAPES)
-      for (const material of MATERIALS)
-        for (const effect of EFFECTS) {
-          const skins = { shape, material, effect } as Scenario["skins"];
-          styles.push({ label: `${styleName(skins)}${lite ? ", Lite" : ""}`, s: make({ ...STYLE_BAR, skins, lite }) });
-        }
-  g.push({ title: "Styles", note: "Every shape × material × effect, worn together, on the same bar (call, game, raid), then in Lite mode", cases: styles });
+    for (const skins of combos)
+      styles.push({ label: `${styleName(skins)}${lite ? ", Lite" : ""}`, s: make({ ...STYLE_BAR, skins, lite }) });
+  g.push({
+    title: "Styles",
+    note: `Every set of styles that can be worn together (${combos.length}, from cosmetics/*), on the same bar (call, game, raid), then in Lite mode`,
+    cases: styles,
+  });
   g.push({
     title: "Styles on single islands",
     note: "Each style alone on the islands with the most layers: ring, message with time bar, game art, downed raid",
-    cases: (["notch", "liquid-glass", "edge-tint", "sound-aura"] as const).flatMap((id) => {
-      const skins: Scenario["skins"] = { shape: "", material: "", effect: "" };
-      if (id === "notch") skins.shape = id;
-      else if (id === "sound-aura") skins.effect = id;
-      else skins.material = id;
+    cases: STYLES.flatMap(({ id }) => {
+      const skins = one(id);
       return [
         { label: `${id}: ring`, s: make({ skins, discord: { mode: "ring" } }) },
         { label: `${id}: message`, s: make({ skins, discord: { mode: "message", messages: 2 } }) },

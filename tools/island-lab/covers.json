@@ -1,0 +1,88 @@
+{
+  "_": "What the island lab covers, input by input: tools/island-lab/check.mjs (in pnpm docs:check) fails when the islands' contract gains an input not listed here, or loses one still listed. Add the control and the case first, then list it with where it is tried.",
+  "IslandSpec": {
+    "key": "every case (a new key morphs: Test Edge tones, EdgeCord join then leave)",
+    "priority": "Test Edge: Priority; Sharing the bar (ring + game + raid)",
+    "size": "Test Edge: Size; EdgeCord: DM, wide",
+    "leading": "Test Edge: Leading (each kind)",
+    "title": "Test Edge: Title",
+    "subtitle": "Test Edge: Subtitle",
+    "badge": "Test Edge: Badge; EdgeCord: mention, 3 waiting",
+    "timer": "Test Edge: Clock; EdgeCord call; EdgeStart game",
+    "timerShort": "Test Edge: Clock h:mm; EdgeStart game",
+    "live": "Test Edge: Live dot; EdgeStart game",
+    "backdrop": "Test Edge: Art behind; EdgeStart: game, cover and art",
+    "slim": "Test Edge: Slim view; Sharing the bar (every Store Edge's slim view)",
+    "actions": "Test Edge: Buttons; EdgeCord call and ring",
+    "tone": "Test Edge: Tone",
+    "progress": "Test Edge: Time bar; EdgeCord message",
+    "notify": "Test Edge: Notification (the control panel's recent list, not the pill)",
+    "blur": "Test Edge: Blurred; EdgeCord: streamer mode",
+    "game": "Test Edge: Part of a game; Settings: quiet while playing",
+    "onOpen": "tap the pill in the interactive lab (no look of its own)",
+    "onDismiss": "no longer called since 0.16.10 (nothing to show)",
+    "Custom": "RaiderFlare: raid and reminder"
+  },
+  "IslandSpec.priority": {
+    "call": "Test Edge: tone ring (call); EdgeCord ring",
+    "alert": "Test Edge: tone danger (alert); RaiderFlare: downed",
+    "live": "Test Edge: tone live; EdgeCord call",
+    "info": "Test Edge (default); EdgeCord message"
+  },
+  "IslandSpec.tone": {
+    "ring": "Test Edge: tone ring; EdgeCord: incoming call",
+    "live": "Test Edge: tone live; EdgeCord: one speaks",
+    "join": "Test Edge: tone join; EdgeCord: someone joins",
+    "leave": "Test Edge: tone leave; EdgeCord: someone leaves",
+    "danger": "Test Edge: tone danger; RaiderFlare: downed"
+  },
+  "IslandLeading": {
+    "faces": "Test Edge: faces; EdgeCord call",
+    "image": "Test Edge: square picture",
+    "round": "Test Edge: round picture",
+    "poster": "Test Edge: poster; EdgeStart game",
+    "ring": "Test Edge: picture with a ring",
+    "icon": "Test Edge: icon",
+    "color": "Test Edge: coloured icon",
+    "meters": "Test Edge: meters"
+  },
+  "IslandPerson": {
+    "id": "Test Edge: faces",
+    "name": "EdgeCord: no avatars (initials)",
+    "avatar": "EdgeCord: call (pictures) and no avatars",
+    "speaking": "EdgeCord: one, two, hidden speaker"
+  },
+  "IslandMeter": {
+    "value": "Test Edge: meters",
+    "color": "Test Edge: meters",
+    "label": "Test Edge: meters"
+  },
+  "IslandAction": {
+    "id": "Test Edge: Buttons",
+    "icon": "Test Edge: Buttons",
+    "label": "Test Edge: Buttons (the button's name)",
+    "tone": "Test Edge: Buttons (danger, decline + answer)",
+    "pressed": "Test Edge: pressed button; EdgeCord: muted",
+    "onTap": "tap a button in the interactive lab",
+    "onHold": "Test Edge: hold button",
+    "holdMs": "Test Edge: hold button",
+    "holdHint": "Test Edge: hold button",
+    "pulse": "Test Edge: decline + answer; EdgeCord ring"
+  },
+  "IslandAction.tone": {
+    "default": "Test Edge: one button",
+    "danger": "Test Edge: danger button",
+    "accept": "Test Edge: decline + answer",
+    "leave": "Test Edge: decline + answer"
+  },
+  "IslandSettings": {
+    "enabled": "Island settings: Islands",
+    "avoid": "always \"move\" since 0.16.6 (the hub forces it)",
+    "position": "always \"top\" since 0.16.6 (the hub forces it)",
+    "animations": "Island settings: Animations; Settings: animations off",
+    "max": "always 3 since 0.16.6 (the hub forces it)",
+    "muted": "Island settings: Muted; Settings: EdgeCord muted",
+    "quietInGame": "Island settings: Quiet while playing",
+    "skins": "Styles worn (from cosmetics/*); Styles and Styles on single islands"
+  }
+}

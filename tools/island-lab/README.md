@@ -27,8 +27,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet. Add a case there when an Edge, a state or a setting
-is added.
+`scenario.ts` lists the inputs and the cases of the contact sheet (123 today).
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
   an incoming call, a DM or a mention (1 to 3 waiting, long text, streamer mode), someone joining or leaving.
@@ -38,10 +37,36 @@ is added.
 - **EdgeStart**: a game with or without a cover and art, a long name.
 - **Settings**: islands on or off, animations, Lite mode, quiet while playing, each Edge muted, the view on screen
   (its own island hides), the orientation, the language.
-- **Styles**: every shape × material × effect worn together (12 looks), in Lite mode too.
+- **Any Edge** (`testEdge.tsx`): a made-up third-party "Test Edge" whose island is built from controls, so every
+  `IslandSpec` field, leading kind (faces, square, round, poster, ring, icon, coloured icon, meters), tone, priority,
+  button kind (pressed, danger, decline + answer pulsing, hold, three) and slim view is tried, not only those the Store
+  Edges happen to use. And an "Old-style Edge" that only gives `Island` (its own pill, for hubs before 0.16), shown
+  after the bar. Both are loaded only in the scenarios that turn them on.
+- **Styles**: read from `cosmetics/*/manifest.json` at build time: a control per slot, every set that can be worn
+  together (one per slot, `conflicts` respected), in Lite mode too, and each style alone on the busiest islands.
 
-Not reachable since hub 0.16.6, so not in the lab: islands at the bottom, `avoid` other than "move" (the settings
-force them). Old-style islands (an Edge giving only `Island`) are gone from every Edge in this repository.
+Not reachable since hub 0.16.6, so not in the lab: islands at the bottom, `avoid` other than "move", `max` other than 3
+(the settings force them).
+
+## Keeping it current
+
+The lab is reused for every inspection of the islands, never rebuilt. It is kept up to date in the same commit as the
+change that needs it:
+
+| Change | What to update in the lab |
+| --- | --- |
+| A new island style in `cosmetics/` | Nothing: `build.mjs` reads the manifests (controls, combinations, single-island cases) |
+| A field, leading kind, tone, priority or button option added to `IslandSpec` (`modules/types.ts`) | `testEdge.tsx` (draw it), `TestEdge` and a case in `scenario.ts`, a control in `lab.tsx`, a line in `covers.json` |
+| A key added to `IslandSettings` (`packages/protocol`) | `Scenario.islands`, `uiSettings()` in `screen.tsx`, a control, a case, `covers.json` |
+| A new Edge or add-on with an island in `modules/` | Import its `view.ts` in `screen.tsx`, answer its hub requests in the fake hub, its states in `scenario.ts` (cases) and `lab.tsx` (controls), its package in `packages()` |
+| A new state of an existing Edge's island | Its control and a case |
+| A new view or setting that hides or moves the islands | A control and a case under "Settings and views" |
+
+`check.mjs` (run by `pnpm docs:check`) fails when the contract has an input `covers.json` does not list, when an Edge
+of `modules/` gives an island the screen does not load, or when a style lacks a file the lab loads. It cannot see a new
+state of an Edge: add that case by hand.
+
+After a change to the islands, rebuild with `--shot` and keep `dist/sheet.png` from before to compare.
 
 ## How it works
 

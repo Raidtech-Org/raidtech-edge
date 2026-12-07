@@ -33,6 +33,13 @@ const fakeHubPlugin = {
   },
 };
 
+/** The repository's island styles (cosmetics/<id>/manifest.json): a new style joins the controls and the cases by itself. */
+const STYLES = fs
+  .readdirSync(path.join(repo, "cosmetics"))
+  .map((id) => JSON.parse(fs.readFileSync(path.join(repo, "cosmetics", id, "manifest.json"), "utf8")))
+  .filter((m) => m.kind === "cosmetic" && m.target === "island")
+  .map((m) => ({ id: m.id, name: m.name.en ?? m.id, slot: m.slot, conflicts: m.conflicts ?? [], version: m.version }));
+
 const common = {
   bundle: true,
   format: "iife",
@@ -41,7 +48,7 @@ const common = {
   jsxImportSource: "preact",
   nodePaths: [path.join(widget, "node_modules")],
   loader: { ".png": "file", ".jpg": "file", ".svg": "file", ".woff2": "file" },
-  define: { __DEV__: "false" },
+  define: { __DEV__: "false", __LAB_STYLES__: JSON.stringify(STYLES) },
   legalComments: "none",
   logLevel: "warning",
   minify: true,
@@ -118,7 +125,7 @@ fs.writeFileSync(
 // ---------- files the screen loads ----------
 
 const copy = (from, to) => fs.cpSync(from, path.join(out, to), { recursive: true });
-for (const id of fs.readdirSync(path.join(repo, "cosmetics"))) {
+for (const { id } of STYLES) {
   copy(path.join(repo, "cosmetics", id, "skin.css"), `cosmetics/${id}/skin.css`);
   copy(path.join(repo, "cosmetics", id, "icon.svg"), `cosmetics/${id}/icon.svg`);
 }

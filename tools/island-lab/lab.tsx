@@ -2,7 +2,7 @@
 // control for every input of the Edge Islands. Changes go to the screen live; the scenario is kept in the URL.
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DEFAULT, cases, decode, encode, make, type Scenario } from "./scenario.ts";
+import { DEFAULT, SLOTS, STYLES, cases, decode, encode, make, type Scenario } from "./scenario.ts";
 import "./lab.css";
 
 type Opt<T> = [T, string][];
@@ -78,6 +78,7 @@ function Lab() {
     setS((o) => ({ ...o, [k]: typeof v === "object" && !Array.isArray(v) ? { ...(o[k] as object), ...v } : v }));
   const d = s.discord;
   const a = s.arc;
+  const t = s.test;
   const muted = (id: string) => s.islands.muted.includes(id);
   const toggleMute = (id: string) => up("islands", { muted: muted(id) ? s.islands.muted.filter((x) => x !== id) : [...s.islands.muted, id] });
 
@@ -150,9 +151,16 @@ function Lab() {
         </Section>
 
         <Section title="Styles worn">
-          <Seg label="Shape" value={s.skins.shape} set={(v) => up("skins", { shape: v })} opts={[["", "None"], ["notch", "Notch"]]} />
-          <Seg label="Material" value={s.skins.material} set={(v) => up("skins", { material: v })} opts={[["", "None"], ["liquid-glass", "Liquid glass"], ["edge-tint", "Edge tint"]]} />
-          <Seg label="Effect" value={s.skins.effect} set={(v) => up("skins", { effect: v })} opts={[["", "None"], ["sound-aura", "Sound aura"]]} />
+          {/* One row per slot, one button per style of the repository (cosmetics/*): a new style shows up by itself. */}
+          {SLOTS.map((slot) => (
+            <Seg
+              key={slot}
+              label={slot[0]!.toUpperCase() + slot.slice(1)}
+              value={s.skins[slot] ?? ""}
+              set={(v) => up("skins", { [slot]: v })}
+              opts={[["", "None"], ...STYLES.filter((st) => st.slot === slot).map((st): [string, string] => [st.id, st.name])]}
+            />
+          ))}
         </Section>
 
         <Section title="EdgeCord">
@@ -187,6 +195,40 @@ function Lab() {
           <Seg label="Cover" value={s.edgeplay.cover} set={(v) => up("edgeplay", { cover: v })} opts={[[true, "Yes"], [false, "No (letter)"]]} />
           <Seg label="Art behind" value={s.edgeplay.hero} set={(v) => up("edgeplay", { hero: v })} opts={YES} />
           <Seg label="Long name" value={s.edgeplay.long} set={(v) => up("edgeplay", { long: v })} opts={YES} />
+        </Section>
+
+        <Section title="Test Edge (any third-party Edge)">
+          <Seg label="Shows" value={t.on} set={(v) => up("test", { on: v })} opts={YES} />
+          <Seg label="Priority" value={t.priority} set={(v) => up("test", { priority: v })} opts={[["call", "Call"], ["alert", "Alert"], ["live", "Live"], ["info", "Info"]]} />
+          <Seg label="Tone" value={t.tone} set={(v) => up("test", { tone: v })} opts={[["", "None"], ["ring", "Ring"], ["live", "Live"], ["join", "Join"], ["leave", "Leave"], ["danger", "Danger"]]} />
+          <Seg label="Size" value={t.size} set={(v) => up("test", { size: v })} opts={[["compact", "Compact"], ["wide", "Wide"]]} />
+          <Seg
+            label="Leading"
+            value={t.leading}
+            set={(v) => up("test", { leading: v })}
+            opts={[["none", "None"], ["faces", "Faces"], ["image", "Picture"], ["round", "Round"], ["poster", "Poster"], ["ring", "Ring 60 %"], ["icon", "Icon"], ["icon-color", "Coloured icon"], ["meters", "Meters"]]}
+          />
+          <Seg label="Title" value={t.title} set={(v) => up("test", { title: v })} opts={YES} />
+          <Seg label="Subtitle" value={t.subtitle} set={(v) => up("test", { subtitle: v })} opts={YES} />
+          <Num label="Badge" value={t.badge} min={0} max={12} set={(v) => up("test", { badge: v })} />
+          <Seg label="Clock" value={t.timer} set={(v) => up("test", { timer: v })} opts={[["", "None"], ["long", "h:mm:ss"], ["short", "h:mm"]]} />
+          <Seg label="Live dot" value={t.live} set={(v) => up("test", { live: v })} opts={YES} />
+          <Seg label="Time bar" value={t.progress} set={(v) => up("test", { progress: v })} opts={[[0, "None"], [8000, "8 s"], [600000, "10 min"]]} />
+          <Seg label="Art behind" value={t.backdrop} set={(v) => up("test", { backdrop: v })} opts={YES} />
+          <Seg label="Blurred" value={t.blur} set={(v) => up("test", { blur: v })} opts={YES} />
+          <Seg
+            label="Buttons"
+            value={t.actions}
+            set={(v) => up("test", { actions: v })}
+            opts={[["none", "None"], ["plain", "One"], ["pressed", "Pressed"], ["danger", "Danger"], ["accept-pulse", "Decline + answer"], ["hold", "Hold"], ["three", "Three"]]}
+          />
+          <Seg label="Slim view" value={t.slim} set={(v) => up("test", { slim: v })} opts={[["picture", "Picture only"], ["same", "Same as whole"]]} />
+          <Seg label="Part of a game" value={t.game} set={(v) => up("test", { game: v })} opts={YES} />
+          <Seg label="Notification" value={t.notify} set={(v) => up("test", { notify: v })} opts={YES} />
+        </Section>
+
+        <Section title="Old-style Edge">
+          <Seg label="Draws its own pill" value={s.legacy} set={(v) => up("legacy", v)} opts={YES} />
         </Section>
       </div>
       <p class="foot">Tap the islands, their buttons and the dots on the screen: they work. Defaults: {JSON.stringify(DEFAULT.islands)}</p>

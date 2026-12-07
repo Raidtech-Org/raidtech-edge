@@ -14,6 +14,7 @@ not later. Before committing, check which pages the change touches:
 | EdgeCord / Discord setup | `docs/DISCORD.md` |
 | A feature shipped or planned | `docs/ROADMAP.md` |
 | Anything a user sees: features, install, Edges list, screenshots | `README.md` |
+| An Edge's or add-on's island, `IslandSpec`, island settings, a view that hides the islands | `tools/island-lab` (its `README.md`, "Keeping it current") |
 
 ### Edge pages and the catalogue
 
@@ -66,6 +67,12 @@ content only):
   before and after.
 
 The audit cites the cases where each problem shows. For the islands, both live in `tools/island-lab`.
+
+A lab is reused, never rebuilt: start every inspection of its surface from it, and keep it current in the same commit
+as the change that needs it (a new Edge or add-on island, a state, an `IslandSpec` field or tone, an island setting, a
+view that hides the islands); its `README.md` says what to update for each. `pnpm docs:check` runs
+`tools/island-lab/check.mjs`, which fails when the islands' contract or the Edges outgrow it. A surface inspected
+without a lab gets one built the same way (real code, fake content, both forms) and kept the same way.
 
 Docs are written in English. A new UI follows `docs/DESIGN.md`; if it has to break a rule there, change the rule in the
 same commit and say why.
