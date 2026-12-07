@@ -291,12 +291,16 @@ function Pill({ e, s, morph, from, calm }: { e: IslandEntry; s: IslandSpec; morp
   ]
     .filter(Boolean)
     .join(" ");
+  // For skins (CSS only): someone in the faces speaking, as a level from 0 to 1 (1 or 0 until Edges report volumes).
+  const level = s.leading && "faces" in s.leading && s.leading.faces.some((p) => p.speaking) ? 1 : 0;
   return (
     <div
       ref={el}
       class={cls}
       role={s.priority === "call" || s.priority === "alert" ? "alert" : "status"}
-      style={e.color ? { "--isl-tint": e.color } : undefined}
+      data-edge={e.module}
+      data-speaking={level ? "" : undefined}
+      style={{ ...(e.color ? { "--isl-tint": e.color } : {}), "--isl-level": level }}
     >
       {s.tone === "ring" && <span class="hisl-glow" aria-hidden="true" />}
       {s.backdrop && <span class="hisl-backdrop" style={{ backgroundImage: `url(${JSON.stringify(s.backdrop)})` }} aria-hidden="true" />}
@@ -363,7 +367,7 @@ function Slot({ e, slot, calm, slim }: { e: IslandEntry; slot: string; calm: boo
     shown.current = (box.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
   });
   return (
-    <div ref={box} class="hisl-slot" data-isl={slot}>
+    <div ref={box} class="hisl-slot" data-isl={slot} data-view={slim && e.spec.slim ? "slim" : "full"}>
       <Pill key={view} e={e} s={s} morph={morph.current} from={from.current} calm={calm} />
     </div>
   );
@@ -557,7 +561,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   const any = shown.length > 0 || dots.length > 0;
 
   return (
-    <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`}>
+    <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`} data-skin={settings.skin || undefined}>
       <Measure items={items.map((i) => i.e)} onSizes={onSizes} />
       {any && (
         <div ref={bar} class="hisl-bar">
@@ -576,6 +580,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
                 <button
                   key={e.source}
                   class={`hisl-dot${fresh.has(e.source) ? " fresh" : ""}`}
+                  data-edge={e.module}
                   style={e.color ? { "--isl-tint": e.color } : undefined}
                   onClick={() => setFront(e.source)}
                   aria-label={e.spec.title ?? e.name}

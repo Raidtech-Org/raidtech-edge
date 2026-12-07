@@ -99,6 +99,10 @@
 - [x] 0.16.9: the island bar is steady: an island is placed once measured (not at 0 then moved), a compact island grows back only with 16 px to spare, two islands swap places only for 24 px of difference, a slide cut short goes on from where it is; the placement goes by the bar's final width (not chased mid-slide) and the bar compacts to fit in the widest free gap of the view rather than hiding
 - [x] 0.16.10: the islands glide sideways without a spring (0.62 s soft ease-out on the GPU) and the bar's width slides on the same curve and time; islands can no longer be swiped away (onDismiss kept in the API but no longer called)
 - [ ] Island cosmetics (Store tab "Cosmetics", CSS-only packages in the catalogue): Liquid glass, Edge tint, Notch, Sound aura — design canvas https://claude.ai/artifact/LCtZoJmFBVfxtrmcrANj99
+  - [x] 0.16.20: groundwork: island setting `skin` (a package id, "" = default), `data-skin` on the host, `data-edge`, `data-view`, `--isl-level` / `data-speaking` on the islands; DESIGN.md: its rules are for the default look, skins and Edges may look their own way (Lite mode, touch size and contrast still hold)
+  - [ ] Catalogue: a `cosmetic` kind (style only, no hub or view), checked by the CI; the widget loads style-only packages
+  - [ ] Store: a "Cosmetics" tab to install and wear a skin
+  - [ ] The four skins, Edge tint first
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
 - [x] RaiderFlare 1.9.0 / FlareSync 1.5.0: the 24 ARC from arctracker.io/arc (all maps, official French names, how they move, toughness, spawns per map and the conditions that bring more, detection range)
 - [x] FlareSync 1.8.1: after a match, the rounds checks start at +15 s and +30 s (ArcTracker has the raid ~15 s after the end), then +1, +2, +3, +5 min; the hub's log says when a match ended, when the new raid was found and when it gave up

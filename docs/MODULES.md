@@ -162,7 +162,9 @@ While another view is on screen, an Edge can show a pill at the top (or bottom) 
 running, a pop-up. Since hub 0.16 the **interface** draws it: the Edge only describes it with a hook, and the hub
 places it where it covers no button or text, animates it (drop in, morph, slide, shrink away), arbitrates between
 Edges and applies the user's island settings (control panel → **Edge Islands**: move / hide / stay over the view,
-top or bottom, 1 to 3 at once, animations, quiet while playing, one switch per Edge, recent pop-ups).
+top or bottom, 1 to 3 at once, animations, quiet while playing, one switch per Edge, recent pop-ups). The look
+follows the skin the user wears (hub 0.16.20+, CSS only, see [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto)):
+an Edge describes what its island says, never how it is dressed.
 
 ```js
 useIsland: () => (inCall ? {

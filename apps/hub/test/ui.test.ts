@@ -154,6 +154,12 @@ test("island settings: bad values fall back to the defaults; move, top and 3 at 
   assert.equal(cleanIslandSettings({ enabled: false }).enabled, false);
 });
 
+test("island settings: the skin is a package id or the default look", () => {
+  assert.equal(DEFAULT_ISLAND_SETTINGS.skin, "");
+  assert.equal(cleanIslandSettings({ skin: "liquid-glass" }).skin, "liquid-glass");
+  for (const bad of ["Glass", "../x", '"]{}', "", 3, "-x", "a".repeat(65)]) assert.equal(cleanIslandSettings({ skin: bad }).skin, "");
+});
+
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`);
   const changed = new Promise<unknown>((resolve) => {

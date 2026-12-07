@@ -20,6 +20,36 @@ often in the middle of a game. So:
 - **Edges bring their own color, the shell doesn't.** An Edge's icon, its tile and its island's time bar use the Edge's
   brand color. The shell around them stays neutral.
 
+## Defaults, skins and Edges
+
+The rules on this page are for **what ships by default**: the shell, the control panel, the Store, the shared pieces
+and the islands' default look. They keep the base calm and consistent.
+
+**Skins** (island cosmetics from the Store) and **Edges** inside their own views are free to look different, their
+own way and as special as they like: glows, glass and blur, gradients, color, looping effects, their own type. The user
+chose them, so they may break the rules here on purpose. Three things still hold, because they are about use, not
+looks:
+
+- **Lite mode**: heavy or looping effects calm down under `html.lite` (blur off, loops played once).
+- **The finger**: touch targets stay as large as the default ones.
+- **Reading**: text that must be read keeps enough contrast.
+
+A skin only styles under its own `[data-skin="<id>"]` and never changes what the islands contain or how they behave.
+
+### What a skin can hook onto
+
+Skins are CSS only. The islands' host gives them (hub 0.16.20+):
+
+| Hook | On | What |
+| --- | --- | --- |
+| `data-skin="<id>"` | `.hisl-host` | The skin the user wears (the island setting `skin`); absent for the default look |
+| `.hisl-bar` | the bar | The one bar holding every island |
+| `.hisl-slot[data-view]` | each island's place | `full` or `slim` (compact while it shares the bar) |
+| `.hisl[data-edge]` | each island | The Edge it belongs to (`discord`, `edgeplay`…); also on each `.hisl-dot` |
+| `--isl-tint` | each island and dot | The Edge's color |
+| `--isl-level`, `[data-speaking]` | each island | Someone in its faces is speaking: 1 or 0 for now, a level later |
+| `html.lite`, `.hisl-host.calm` | page, host | Lite mode / animations off: calm the skin down |
+
 ## Color
 
 Three base colors, all of which iCUE can override (`textColor`, `accentColor`, `backgroundColor` in
@@ -132,8 +162,9 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 | Toast | `--surface-2`, 14 px radius, bottom right; red border for an error | `.toast` |
 | Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow, white text (title 600); the Edge's color only on its time bar and the still ring of a fresh dot; tones (live, join, danger) as a thin ring | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
 
-Edges may have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), but they keep the
-shell's tokens for their own controls and use the islands the hub draws ([MODULES.md](MODULES.md)).
+Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), as free as they like
+(see [Defaults, skins and Edges](#defaults-skins-and-edges)). Their islands are drawn by the hub
+([MODULES.md](MODULES.md)), so they wear the default look or the skin the user chose.
 
 ## Motion
 

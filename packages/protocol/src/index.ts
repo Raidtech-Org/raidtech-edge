@@ -125,9 +125,17 @@ export interface IslandSettings {
   muted: string[];
   /** While a game runs (an island marked `game`): only calls and alerts besides the game's own islands. */
   quietInGame: boolean;
+  /**
+   * The island skin worn (hub 0.16.20+): the id of an installed cosmetic, set as `data-skin` on the islands' host so its
+   * CSS applies; "" = the default look.
+   */
+  skin: string;
 }
 
-export const DEFAULT_ISLAND_SETTINGS: IslandSettings = { enabled: true, avoid: "move", position: "top", animations: true, max: 3, muted: [], quietInGame: false };
+export const DEFAULT_ISLAND_SETTINGS: IslandSettings = { enabled: true, avoid: "move", position: "top", animations: true, max: 3, muted: [], quietInGame: false, skin: "" };
+
+/** What a skin id may be (the Store's package ids): lowercase letters, digits and dashes. */
+const SKIN_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** Settings from anywhere (a file, a request) made valid: unknown values fall back to the defaults. */
 export function cleanIslandSettings(v: unknown): IslandSettings {
@@ -142,6 +150,7 @@ export function cleanIslandSettings(v: unknown): IslandSettings {
     max: d.max,
     muted: Array.isArray(o.muted) ? [...new Set(o.muted.filter((x): x is string => typeof x === "string"))].slice(0, 100) : [],
     quietInGame: typeof o.quietInGame === "boolean" ? o.quietInGame : d.quietInGame,
+    skin: typeof o.skin === "string" && SKIN_RE.test(o.skin) ? o.skin : d.skin,
   };
 }
 
