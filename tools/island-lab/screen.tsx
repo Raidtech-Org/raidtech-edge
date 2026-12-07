@@ -12,6 +12,10 @@ import { syncDockLayout, syncLite } from "../../apps/widget/src/modules/registry
 import { startPackages } from "../../apps/widget/src/packages.ts";
 import { installSdk } from "../../apps/widget/src/sdk.ts";
 import { App } from "../../apps/widget/src/shell/App.tsx";
+import { useAllAddons } from "../../apps/widget/src/addons.ts";
+import { useHubStatus } from "../../apps/widget/src/hooks.ts";
+import { IslandHost, IslandProbes } from "../../apps/widget/src/islands/Host.tsx";
+import { useModules } from "../../apps/widget/src/modules/registry.ts";
 import { dismissPopup } from "../../apps/widget/src/modules/discord/store.ts";
 import { dropPopup, currentPopup } from "../../modules/flaresync/store.ts";
 import type { ArcRaid, ArcState } from "../../modules/arc-raiders/types.ts";
@@ -289,6 +293,26 @@ function apply(next: Scenario, prev?: Scenario) {
   setTestScenario(s);
 }
 
+// ---------- the islands alone ----------
+
+/** `screen.html?strip`: only the islands, as App draws them (same probes, same host, same Edges and size), without the
+ *  dock and the views: what the contact sheet shows for every case that does not need what is around the islands. */
+const STRIP = new URLSearchParams(location.search).has("strip");
+
+function Strip() {
+  const status = useHubStatus();
+  const { openable } = useModules();
+  const addons = useAllAddons();
+  const live = status === "online" ? openable.filter((m) => !m.hubModule || hub.hasModule(m.hubModule)) : [];
+  const go = () => {};
+  return (
+    <div class="shell">
+      <IslandProbes modules={live} addons={addons} go={go} />
+      <IslandHost active={s.active} legacy={live} addons={addons} go={go} />
+    </div>
+  );
+}
+
 // ---------- start, as main.tsx ----------
 
 function size() {
@@ -324,7 +348,7 @@ async function main() {
   await import("../../modules/edgeplay/view.ts");
   if (made()) registerTestEdges();
   setTestScenario(s);
-  render(<App />, document.getElementById("app")!);
+  render(STRIP ? <Strip /> : <App />, document.getElementById("app")!);
   // Once every Edge's store listens and has its first answer: push the scenario's events (join, messages, magazine…).
   const stores: [string, string][] = [
     [DISCORD_ID, "state"],

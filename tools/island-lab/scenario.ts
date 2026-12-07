@@ -174,6 +174,9 @@ export function decode(hash: string): Scenario {
 export interface Case {
   label: string;
   s: Scenario;
+  /** Drawn on the whole screen (the view, the dock): what is around the islands is part of the case. The others show
+   *  the islands alone (screen.html?strip). */
+  context?: boolean;
 }
 export interface Group {
   title: string;
@@ -202,7 +205,7 @@ export function cases(): Group[] {
   const g: Group[] = [];
   g.push({
     title: "EdgeCord alone",
-    note: "Each state of EdgeCord's island, whole, default look, Home on screen",
+    note: "Each state of EdgeCord's island, whole, default look",
     cases: [
       { label: "call, 1 person (us), nobody speaks", s: make(call({ people: 1, speaking: "none" })) },
       { label: "call, 4, one speaks (tone live)", s: make(call({ people: 4, speaking: "one" })) },
@@ -266,7 +269,7 @@ export function cases(): Group[] {
       { label: "all four: raid slim (rings)", s: make({ ...call(), ...game, ...raid(), flare: { mode: "station" } }) },
       { label: "all four: downed raid slim", s: make({ ...call(), ...game, ...raid({ downed: true }), flare: { mode: "station" } }) },
       { label: "all four: game without cover slim", s: make({ ...call(), edgeplay: { mode: "game", cover: false }, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
-      { label: "portrait, Home: the island above the clock", s: make({ orientation: "portrait", ...call() }) },
+
       { label: "portrait, Edges app: call alone", s: make({ orientation: "portrait", active: "edges", ...call() }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "portrait, Edges app: all four (dots, +N)", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
@@ -274,15 +277,12 @@ export function cases(): Group[] {
     ],
   });
   g.push({
-    title: "Settings and views",
-    note: "What the island settings and the view on screen change",
+    title: "Settings",
+    note: "What the island settings change",
     cases: [
       { label: "quiet while playing: the message waits", s: make({ islands: { quietInGame: true }, discord: { mode: "message" }, ...game }) },
       { label: "EdgeCord muted", s: make({ islands: { muted: ["discord"] }, ...call(), ...game }) },
-      { label: "EdgeCord on screen: its island hides", s: make({ active: "discord", ...call(), ...game }) },
-      { label: "RaiderFlare on screen + FlareSync pop-up", s: make({ ...off, active: "arc-raiders", ...raid(), flare: { mode: "raid" } }) },
-      { label: "Edges app on screen", s: make({ active: "edges", ...call(), ...game }) },
-      { label: "Media on screen", s: make({ active: "media", ...call(), ...game }) },
+
       { label: "animations off (no time bar)", s: make({ islands: { animations: false }, discord: { mode: "message" }, ...game }) },
       { label: "Lite mode", s: make({ lite: true, discord: { mode: "message" }, ...game }) },
       { label: "French", s: make({ lang: "fr", discord: { mode: "message", mention: true, messages: 2 }, ...game, ...raid() }) },
@@ -318,6 +318,20 @@ export function cases(): Group[] {
       { label: "old-style Edge (its own pill)", s: make({ ...off, legacy: true }) },
       { label: "old-style Edge + call + game", s: make({ ...call(), ...game, legacy: true }) },
     ],
+  });
+  g.push({
+    title: "In context (the whole screen)",
+    note: "The cases where what is around the islands counts: the view under them (it moves or hides them), the upright Home, a see-through material over real content",
+    cases: [
+      { label: "Home with a call", s: make({ ...call(), ...game }) },
+      { label: "portrait, Home: the island above the clock", s: make({ orientation: "portrait", ...call() }) },
+      { label: "EdgeCord on screen: its island hides", s: make({ active: "discord", ...call(), ...game }) },
+      { label: "RaiderFlare on screen + FlareSync pop-up", s: make({ ...off, active: "arc-raiders", ...raid(), flare: { mode: "raid" } }) },
+      { label: "Edges app on screen", s: make({ active: "edges", ...call(), ...game }) },
+      { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
+      { label: "Media on screen", s: make({ active: "media", ...call(), ...game }) },
+      ...STYLES.filter((st) => st.slot === "material").map(({ id }) => ({ label: `${id} over EdgeStart's art`, s: make({ ...STYLE_BAR, active: "edgeplay", skins: one(id) }) })),
+    ].map((c) => ({ ...c, context: true })),
   });
   const combos = styleCombos();
   const styles: Case[] = [];

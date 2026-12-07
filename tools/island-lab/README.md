@@ -21,13 +21,13 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 | Page | What it is |
 | --- | --- |
 | `index.html` | The interactive lab: the screen at the Xeneon Edge's size (2560 × 720 or 720 × 2560), scaled to fit, and a control for every input. Changes go in live, so the islands morph as they do on the Edge. "Load a case" picks any case of the contact sheet. The scenario stays in the URL |
-| `sheet.html` | The contact sheet: every case side by side, each a real screen at 60 %, cropped around the islands wherever they slid. A caption opens the case in the lab |
+| `sheet.html` | The contact sheet: every case side by side at 60 %, cropped to the islands. Most cases are the islands alone (`screen.html?strip`); the "In context" group is the whole screen. A caption opens the case in the lab |
 | `sheet.png` | The contact sheet as a picture (`build.mjs --shot`, headless Microsoft Edge), to keep a before and an after |
-| `screen.html` | One screen, its scenario in the hash |
+| `screen.html` | One screen, its scenario in the hash. With `?strip`, the islands alone: the same probes, host, Edges and screen size as the interface, without the dock and the views |
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet (123 today).
+`scenario.ts` lists the inputs and the cases of the contact sheet (127 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
   an incoming call, a DM or a mention (1 to 3 waiting, long text, streamer mode), someone joining or leaving.
@@ -60,7 +60,7 @@ change that needs it:
 | A key added to `IslandSettings` (`packages/protocol`) | `Scenario.islands`, `uiSettings()` in `screen.tsx`, a control, a case, `covers.json` |
 | A new Edge or add-on with an island in `modules/` | Import its `view.ts` in `screen.tsx`, answer its hub requests in the fake hub, its states in `scenario.ts` (cases) and `lab.tsx` (controls), its package in `packages()` |
 | A new state of an existing Edge's island | Its control and a case |
-| A new view or setting that hides or moves the islands | A control and a case under "Settings and views" |
+| A new view or setting that hides or moves the islands | A control, and a case under "In context" (a view) or "Settings" (a setting) |
 
 `check.mjs` (run by `pnpm docs:check`) fails when the contract has an input `covers.json` does not list, when an Edge
 of `modules/` gives an island the screen does not load, or when a style lacks a file the lab loads. It cannot see a new

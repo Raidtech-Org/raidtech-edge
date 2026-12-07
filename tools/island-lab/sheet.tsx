@@ -1,5 +1,7 @@
-// The island lab's contact sheet: every case of scenario.ts on the real screen, side by side, cropped to the band
-// the islands live in. Static: for a look at all of them at once, and a PNG to compare before and after.
+// The island lab's contact sheet: every case of scenario.ts side by side, cropped to the band the islands live in.
+// Most cases are the islands alone (screen.html?strip: the real islands and Edges at the screen's size, no dock, no
+// view); the "In context" ones are the whole screen. Static: for a look at all of them at once, and a PNG to compare
+// before and after.
 import { render } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { cases, encode, type Case } from "./scenario.ts";
@@ -30,21 +32,24 @@ function Cell({ c }: { c: Case }) {
   const band = portrait ? 240 : BAND;
   const frame = useRef<HTMLIFrameElement>(null);
   const [x, setX] = useState((w - cropW) / 2);
-  // Once the islands have landed (and slid aside), center the crop on them; again a little later for late morphs.
-  const follow = () =>
-    [1500, 3500, 6000].forEach((ms) =>
-      setTimeout(() => {
-        const mid = frame.current && islandsLeft(frame.current);
-        if (mid !== undefined) setX(Math.max(0, Math.min(w - cropW, Math.round(mid - cropW / 2))));
-      }, ms),
-    );
+  // Once the scenario is in, center the crop on the islands; once more after their morphs and, in context, a glide aside.
+  const center = () => {
+    const mid = frame.current && islandsLeft(frame.current);
+    if (mid !== undefined) setX(Math.max(0, Math.min(w - cropW, Math.round(mid - cropW / 2))));
+  };
+  const follow = () => {
+    const win = frame.current?.contentWindow as (Window & { __labReady?: boolean }) | null | undefined;
+    if (!win?.__labReady) return void setTimeout(follow, 100);
+    center();
+    for (const ms of c.context ? [1200, 3000] : [1200]) setTimeout(center, ms);
+  };
   return (
-    <figure class={`cell${portrait ? " portrait" : ""}`}>
+    <figure class={`cell${portrait ? " portrait" : ""}${c.context ? " context" : ""}`}>
       <div class="crop" style={{ width: `${cropW * SCALE}px`, height: `${band * SCALE}px` }}>
         <iframe
           ref={frame}
           title={c.label}
-          src={`screen.html#${encode(c.s)}`}
+          src={`screen.html${c.context ? "" : "?strip"}#${encode(c.s)}`}
           width={w}
           height={h}
           style={{ transform: `scale(${SCALE}) translateX(${-x}px)` }}
@@ -62,12 +67,13 @@ function Cell({ c }: { c: Case }) {
 function Sheet() {
   const groups = cases();
   const total = groups.reduce((n, g) => n + g.cases.length, 0);
+  const context = groups.reduce((n, g) => n + g.cases.filter((c) => c.context).length, 0);
   return (
     <div class="sheet">
       <header class="top">
         <h1>Edge Island contact sheet</h1>
         <p class="sub">
-          {total} cases, each the real interface at 2560 × 720 (or 720 × 2560) at 60 %, cropped around the islands wherever they slid. A caption opens the case in the lab
+          {total} cases at 60 %: the real islands and Edges at the screen's size (2560 × 720 or 720 × 2560), alone, or on the whole screen for the {context} in context. A caption opens the case in the lab
         </p>
         <div class="tools">
           <a class="btn" href="sheet.png">As a picture</a>
