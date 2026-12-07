@@ -295,7 +295,7 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
           {/* The flap closes over an empty slot and swings up when a cartridge goes in. */}
           <span class="ep-cflap" aria-hidden="true" />
           <div class="ep-ctop" aria-hidden="true">
-            <span class="ep-clogo">EDGEPLAY</span>
+            <span class="ep-clogo">EDGESTART</span>
             <span class="ep-cpower">
               <i />
               POWER
@@ -353,7 +353,7 @@ export function Cartridges({ games, running, calm, memory, open, play, busy }: V
             <span class="ep-cvents" aria-hidden="true" />
           </div>
           <span class="ep-cband" aria-hidden="true">
-            EDGEPLAY · 8 BITS
+            EDGESTART · 8 BITS
           </span>
         </div>
       </div>

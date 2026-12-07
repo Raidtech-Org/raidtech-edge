@@ -96,7 +96,7 @@ export function EdgePlayView() {
   return (
     <div class={`ep${calm}${keys}`}>
       <div class="ep-top">
-        <h1 class="ep-title">EdgePlay</h1>
+        <h1 class="ep-title">EdgeStart</h1>
         <div class="ep-sorts" role="tablist">
           {SHELVES.map((x) => (
             <button key={x.id} role="tab" aria-selected={shelf === x.id} class={shelf === x.id ? "on" : ""} onClick={() => pick(x.id)} disabled={!s}>
