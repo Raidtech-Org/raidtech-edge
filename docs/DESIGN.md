@@ -171,6 +171,8 @@ Rules:
   the most vivid color, lifted if it is too dark to show. It lives in the fill only; the tile's edge is a `--line`
   hairline. A launched tile gets a still 1.5 px ring of that color lifted with white, no halo. Both groups
   (favorites, other apps) share the width of the fuller row and are centered on the stage, titles over the tiles.
+  The **Add apps** sheet fills the screen (minus `--pad`), so a PC's whole Start menu spreads across the Xeneon
+  instead of scrolling in a small window; its close is the 52 px round close.
 
 ## Components
 
