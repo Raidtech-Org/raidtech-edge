@@ -73,11 +73,11 @@ Everything that is not built in comes from the Store, which installs modules fro
 [module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. It checks each
 file's SHA-256 before installing it. A removed module keeps its settings, so they are back if you reinstall it.
 
-The Store has four tabs: **Discover** (the Edges), **Add-Ons**, **Installed** and **Updates**. Each update shows its
+The Store has four tabs: **Discover** (the Edges), **Add-ons**, **Installed** and **Updates**. Each update shows its
 patch notes: the **Updates** tab lists what every new version brings, an Edge's card shows them too, and once an update
 is installed a **What's new** window sums it up.
 
-Add-ons plug into an Edge and show up as a tab inside it, with no dock button of their own. The **Add-Ons** tab lists
+Add-ons plug into an Edge and show up as a tab inside it, with no dock button of their own. The **Add-ons** tab lists
 them with the Edge they need; they install once that Edge is there, and leave with it when it is uninstalled.
 
 Each Edge has its own page:
@@ -86,10 +86,13 @@ Each Edge has its own page:
 |---|---|---|
 | [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
-| **FlareSync** (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
-| [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
+| [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
+| [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 
-They are unofficial and not affiliated with Discord, Embark Studios, ArcTracker or the game stores.
+Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
+Discord, Embark Studios, ArcTracker or the game stores. EdgeCord talks to Discord only through its official local RPC,
+with a Discord application you create yourself ([setup](docs/DISCORD.md)): it never reads your token and never runs
+as a self-bot.
 
 ### Edge Islands
 
@@ -110,31 +113,8 @@ tap it to open its Edge.
 
 The **Edge Islands** card of the control panel sets them for every Edge: what to do over a button or text (move, hide
 or stay), top or bottom of the screen, 1 to 3 islands at once, animations, **Quiet while playing** (while a game runs,
-only calls, alerts and the game's own islands show), one switch per Edge, and the recent pop-ups.
-
-### EdgeCord, for Discord
-
-- Voice: your voice channel, who is speaking, mute / deafen (hold Mic to talk), hang up, per-person volume, "mute for me"
-- Channels: favorite and recent voice channels, every server with who is inside, join with one tap
-- Chat: voice channel chat or any text channel, images, GIFs, replies, reactions, sending messages and quick replies
-- Direct messages and group DMs, incoming calls (answer / decline), notifications for mentions and DMs
-- Soundboard, camera, screen share, microphone / output device, noise suppression, echo cancellation
-- Streamer mode (blurs messages and names), themes, adjustable size for the touchscreen
-
-EdgeCord talks to Discord through its official local RPC, with a Discord application you create yourself
-([setup](docs/DISCORD.md)). It never reads your token and never runs as a self-bot.
-
-While another screen is shown, EdgeCord keeps Discord in its [Edge Island](#edge-islands), which drops in when there
-is something to show and slips back after:
-
-| When | The island shows |
-|---|---|
-| You are in a voice channel | The faces of the people in the call, a green ripple around whoever speaks, a mic key and hang up |
-| A call comes in | The caller, a ringing phone, Answer / Decline, a green light running around the edge |
-| A DM or a mention arrives | The sender and the start of the message for a few seconds; tap it to read the conversation |
-| Someone joins or leaves | Their face for a moment: "joined" with a green shock wave, "left" fading to grey |
-
-Tap the faces to open Discord; hold hang up to leave the call. Streamer mode blurs the island.
+only calls, alerts and the game's own islands show), one switch per Edge, and the recent pop-ups. Next to other
+islands, each one goes compact (a face, a ring, a clock) so that up to three fit.
 
 ## How it works
 
@@ -290,7 +270,7 @@ account token and never runs as a self-bot.
 
 ## Development
 
-Requires Node.js 25.5+ and pnpm.
+Requires Node.js 24+ and pnpm; building the `.exe` (`pnpm hub:exe`, `node --build-sea`) needs Node.js 25.5+.
 
 ```powershell
 pnpm install
