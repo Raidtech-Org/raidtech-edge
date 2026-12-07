@@ -100,7 +100,7 @@
 - [x] 0.16.10: the islands glide sideways without a spring (0.62 s soft ease-out on the GPU) and the bar's width slides on the same curve and time; islands can no longer be swiped away (onDismiss kept in the API but no longer called)
 - [ ] Island cosmetics (Store tab "Cosmetics", CSS-only packages in the catalogue): Liquid glass, Edge tint, Notch, Sound aura — design canvas https://claude.ai/artifact/LCtZoJmFBVfxtrmcrANj99
   - [x] 0.16.20: groundwork: island setting `skin` (a package id, "" = default), `data-skin` on the host, `data-edge`, `data-view`, `--isl-level` / `data-speaking` on the islands; DESIGN.md: its rules are for the default look, skins and Edges may look their own way (Lite mode, touch size and contrast still hold)
-  - [ ] Catalogue: a `cosmetic` kind (style only, no hub or view), checked by the CI; the widget loads style-only packages
+  - [x] 0.16.21: a `cosmetic` kind (`target: "island"`, only a style): the hub loads it without a hub module, the interface loads its stylesheet and swaps it in place, Discover and Edges leave it out; the catalogue's check (raidtech-edge-modules#78) refuses anything that runs, `@import`, outside `url()` and rules not under `[data-skin="<id>"]`
   - [ ] Store: a "Cosmetics" tab to install and wear a skin
   - [ ] The four skins, Edge tint first
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page

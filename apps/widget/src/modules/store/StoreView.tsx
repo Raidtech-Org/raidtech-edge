@@ -387,7 +387,8 @@ export function StoreView() {
   const catalog = s.catalog;
   const items = catalog?.modules ?? [];
   // Discover lists the Edges; add-ons have their own tab (and are on their parent's card, under it in Installed).
-  const topItems = items.filter((m) => !m.addonOf);
+  // Cosmetics (skins) are not Edges: they get their own tab.
+  const topItems = items.filter((m) => !m.addonOf && m.kind !== "cosmetic");
   const addonItems = items.filter((m) => m.addonOf);
   const jobs = new Map((s.jobs ?? []).map((j) => [j.id, j]));
   // Add-on updates are listed too, each right after its parent: the Store's red dot counts the same list.

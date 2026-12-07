@@ -80,6 +80,20 @@ test("manifest checks", () => {
   assert.deepEqual(parseManifest(manifest({ name: { en: "Hello", fr: "Bonjour" } }), "0.10.0").name, { en: "Hello", fr: "Bonjour" });
 });
 
+test("cosmetic manifests: a style for the islands and nothing that runs", () => {
+  const skin = (over: Record<string, unknown> = {}) => manifest({ hub: undefined, kind: "cosmetic", target: "island", style: "skin.css", ...over });
+  const m = parseManifest(skin(), "0.10.0");
+  assert.deepEqual([m.kind, m.target, m.style, m.hub, m.view], ["cosmetic", "island", "skin.css", undefined, undefined]);
+  assert.throws(() => parseManifest(skin({ hub: "hub.js" }), "0.10.0"), /only a style/);
+  assert.throws(() => parseManifest(skin({ view: "view.js" }), "0.10.0"), /only a style/);
+  assert.throws(() => parseManifest(skin({ addonOf: "discord" }), "0.10.0"), /only a style/);
+  assert.throws(() => parseManifest(skin({ style: undefined }), "0.10.0"), /needs a style/);
+  assert.throws(() => parseManifest(skin({ target: "dock" }), "0.10.0"), /target/);
+  assert.throws(() => parseManifest(skin({ kind: "theme" }), "0.10.0"), /kind/);
+  assert.throws(() => parseManifest(manifest({ target: "island" }), "0.10.0"), /target/); // an Edge has no target
+  assert.equal(parseManifest(manifest(), "0.10.0").kind, undefined);
+});
+
 let hub: Hub;
 let store: ReturnType<typeof createStoreModule>;
 let builtinStarts = 0;
@@ -127,6 +141,10 @@ test("installed modules: load, serve, reload, remove, replace a built-in", async
     `module.exports = { info: { id: "legacy", name: "Legacy", version: "0.1.0" }, handle: () => "old" };`,
   );
   fs.mkdirSync(path.join(modulesDir, "empty"), { recursive: true });
+  const skinDir = path.join(modulesDir, "glass");
+  fs.mkdirSync(skinDir, { recursive: true });
+  fs.writeFileSync(path.join(skinDir, "manifest.json"), JSON.stringify({ id: "glass", name: "Glass", version: "1.0.0", sdk: 1, kind: "cosmetic", target: "island", style: "skin.css" }));
+  fs.writeFileSync(path.join(skinDir, "skin.css"), '[data-skin="glass"] .hisl-bar { opacity: .9 }');
 
   store = createStoreModule({ dir: modulesDir, hubVersion: "0.10.0", log: silentLogger, builtins: { media: builtin }, watch: false });
   const installed = await store.loadAll();
@@ -148,6 +166,9 @@ test("installed modules: load, serve, reload, remove, replace a built-in", async
   assert.ok(byId.hello!.rev);
   assert.equal(byId.legacy!.view, undefined);
   assert.ok(!("empty" in byId));
+  // A skin: listed with its stylesheet, no error, but no hub module (it is no Edge).
+  assert.deepEqual([byId.glass!.kind, byId.glass!.target, byId.glass!.style, byId.glass!.view, byId.glass!.error], ["cosmetic", "island", "/m/store/pkg/glass/skin.css", undefined, undefined]);
+  assert.equal(hub.hasModule("glass"), false);
 
   assert.equal((await c.request("hello", "ping")).data, "pong");
   assert.equal((await c.request("viewonly", "ping")).ok, false);

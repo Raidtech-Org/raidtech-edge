@@ -56,7 +56,7 @@ export function useEdgesAlert(): ModuleAlert {
   }, []);
   const store = useStoreState();
   const installed = new Set(store.packages.map((p) => p.id));
-  return [...alerts.values()].some(Boolean) || !!store.catalog?.modules.some((m) => m.update && !m.addonOf && installed.has(m.id));
+  return [...alerts.values()].some(Boolean) || !!store.catalog?.modules.some((m) => m.update && !m.addonOf && m.kind !== "cosmetic" && installed.has(m.id));
 }
 
 /* ---------- actions ---------- */
@@ -371,8 +371,8 @@ export function EdgesView() {
     return () => ro.disconnect();
   }, []);
 
-  // Add-ons are tabs inside their parent Edge: not tiles of their own.
-  const catalog = (store.catalog?.modules ?? []).filter((c) => !c.addonOf);
+  // Add-ons are tabs inside their parent Edge, cosmetics dress the islands: not tiles of their own.
+  const catalog = (store.catalog?.modules ?? []).filter((c) => !c.addonOf && c.kind !== "cosmetic");
   const jobs = new Map((store.jobs ?? []).map((j) => [j.id, j]));
   const installedIds = new Set(edges.map((m) => m.id));
   const updates = new Map(catalog.filter((c) => c.update && installedIds.has(c.id)).map((c) => [c.id, c]));

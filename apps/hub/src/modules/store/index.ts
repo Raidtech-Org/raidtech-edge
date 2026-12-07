@@ -144,7 +144,17 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
   if (m.style !== undefined && !String(m.style).endsWith(".css")) throw bad("style");
   if (m.view !== undefined && !String(m.view).endsWith(".js")) throw bad("view");
   if (m.icon !== undefined && !/\.(svg|png|webp)$/i.test(String(m.icon))) throw bad("icon");
-  if (m.hub === undefined && m.view === undefined) throw new Error(tr("manifest.json names neither hub nor view", "manifest.json n'indique ni hub ni view"));
+  if (m.kind !== undefined && m.kind !== "cosmetic") throw bad("kind");
+  if (m.kind === "cosmetic") {
+    // A skin is only a stylesheet: nothing that runs, no tab in an Edge.
+    if (m.target !== "island") throw bad("target");
+    if (m.style === undefined) throw new Error(tr("a cosmetic needs a style", "un cosmétique demande un style"));
+    if (m.hub !== undefined || m.view !== undefined || m.addonOf !== undefined)
+      throw new Error(tr("a cosmetic has only a style (no hub, view or addonOf)", "un cosmétique n'a qu'un style (ni hub, ni view, ni addonOf)"));
+  } else {
+    if (m.target !== undefined) throw bad("target");
+    if (m.hub === undefined && m.view === undefined) throw new Error(tr("manifest.json names neither hub nor view", "manifest.json n'indique ni hub ni view"));
+  }
   if (m.addonOf !== undefined && (typeof m.addonOf !== "string" || !ID_RE.test(m.addonOf) || m.addonOf === m.id)) throw bad("addonOf");
   if (m.addonOfMin !== undefined && (m.addonOf === undefined || typeof m.addonOfMin !== "string" || !/^\d+(\.\d+)*/.test(m.addonOfMin)))
     throw bad("addonOfMin");
@@ -162,6 +172,8 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     icon: m.icon as string | undefined,
     addonOf: m.addonOf as string | undefined,
     addonOfMin: m.addonOfMin as string | undefined,
+    kind: m.kind as ModuleManifest["kind"],
+    target: m.target as ModuleManifest["target"],
     changelog: parseChangelog(m.changelog),
   };
 }
@@ -292,6 +304,8 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       compatible: !reason,
       reason,
       addonOf: e.manifest.addonOf,
+      kind: e.manifest.kind,
+      target: e.manifest.target,
       changelog: e.manifest.changelog,
     };
   };
@@ -374,8 +388,13 @@ export function createStoreModule(options: StoreOptions): StoreModule {
           style: url(manifest.id, manifest.style),
           icon: url(manifest.id, manifest.icon),
           addonOf: manifest.addonOf,
+          kind: manifest.kind,
+          target: manifest.target,
         }
       : fallbackInfo(folder);
+
+    // A skin runs nothing on the PC: no hub module, not even a stub (it is no Edge).
+    if (manifest?.kind === "cosmetic") return { info, dir, manifest, stamp };
 
     let module: HubModule;
     if (hubEntry) {

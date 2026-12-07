@@ -2,7 +2,7 @@
  * Loads the Edge side of the modules installed in the hub's modules folder: their stylesheet and view.js
  * (served by the hub's store at /m/store/pkg/<id>/…). The script calls window.RaidtechEdge.register()
  * (see sdk.ts) and the module appears in the dock. A module updated or removed while the page runs
- * reloads the page: a script cannot be unloaded.
+ * reloads the page: a script cannot be unloaded. A cosmetic (skin) is only its stylesheet, swapped in place.
  */
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -60,9 +60,10 @@ function inject(p: PackageInfo) {
     css.rel = "stylesheet";
     css.href = fileUrl(p, p.style);
     css.dataset.pkg = p.id;
+    if (p.kind === "cosmetic") css.dataset.cosmetic = "";
     document.head.appendChild(css);
   }
-  if (p.view) {
+  if (p.view && p.kind !== "cosmetic") {
     const script = document.createElement("script");
     script.src = fileUrl(p, p.view);
     script.dataset.pkg = p.id;
@@ -76,7 +77,16 @@ function apply(s: StoreState) {
   storeState = { ...s, packages };
   listeners.forEach((fn) => fn(packages));
   stateListeners.forEach((fn) => fn(storeState));
-  const usable = packages.filter((p) => p.view && !p.error);
+  const usable = packages.filter((p) => (p.view || (p.kind === "cosmetic" && p.style)) && !p.error);
+  // A skin is only a stylesheet: swapped or taken away in place, no reload.
+  for (const [id, rev] of loaded) {
+    const was = document.head.querySelector<HTMLLinkElement>(`link[data-pkg="${CSS.escape(id)}"][data-cosmetic]`);
+    if (!was) continue;
+    const p = usable.find((x) => x.id === id);
+    if (p?.kind === "cosmetic" && revOf(p) === rev) continue;
+    was.remove();
+    loaded.delete(id);
+  }
   // Updated or removed since this page loaded its script: start again from a clean page.
   for (const [id, rev] of loaded) {
     const p = usable.find((x) => x.id === id);

@@ -94,6 +94,17 @@ An installed module is a folder:
 - `addonOf` (hub 0.14+) makes the module an add-on of another Edge: no dock button, a tab inside that Edge.
   `addonOfMin` is the oldest version of that Edge it needs. The Store installs it only once that Edge is there (and new
   enough), and uninstalling that Edge removes its add-ons too (their data stays).
+- `"kind": "cosmetic"` with `"target": "island"` (hub 0.16.21+) makes it a **skin** for the Edge Islands: only a
+  `style` (plus its icon, pictures and fonts), no `hub`, `view` or `addonOf`, and `minHub` 0.16.21 or newer. Nothing
+  runs on the PC and it is no Edge (no dock button, no tile); the interface loads its stylesheet and swaps it in place
+  on an update. Every rule sits under `[data-skin="<id>"]`, so it only shows while the user wears it; the catalogue's
+  check refuses `@import`, a `url()` outside its own folder (`data:image/…` is fine) and a rule outside that scope.
+  The hooks a skin can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto).
+
+  ```json
+  { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.0.0", "author": "you",
+    "sdk": 1, "minHub": "0.16.21", "kind": "cosmetic", "target": "island", "style": "skin.css", "icon": "icon.svg" }
+  ```
 - `changelog` (hub 0.15+) lists what changed in each version, newest first; the Store shows it with updates (Updates
   tab, the module's card, the **What's new** window after an update). It keeps the 10 newest versions; a malformed
   entry is skipped, never an error. Older hubs ignore it.

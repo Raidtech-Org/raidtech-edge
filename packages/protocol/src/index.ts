@@ -220,9 +220,19 @@ export interface ModuleManifest {
   addonOf?: string;
   /** Oldest version of that Edge it needs. */
   addonOfMin?: string;
+  /**
+   * "cosmetic" (hub 0.16.21+): a skin, only a stylesheet (`style`), no hub, no view, no add-on; it styles under
+   * `[data-skin="<id>"]` and the user wears it from the Store. Absent: an Edge (or an add-on).
+   */
+  kind?: ModuleKind;
+  /** What a cosmetic dresses: "island" (the Edge Islands). */
+  target?: CosmeticTarget;
   /** What changed in each version (hub 0.15+), newest first: the Store shows it with updates. */
   changelog?: ChangelogEntry[];
 }
+
+export type ModuleKind = "cosmetic";
+export type CosmeticTarget = "island";
 
 /** What changed in one version of a module: one line per change. */
 export interface ChangelogEntry {
@@ -249,6 +259,10 @@ export interface PackageInfo {
   overrides?: boolean;
   /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
   addonOf?: string;
+  /** "cosmetic": a skin (only its stylesheet is loaded); absent: an Edge or an add-on. */
+  kind?: ModuleKind;
+  /** What a cosmetic dresses. */
+  target?: CosmeticTarget;
   /** Why it is not running (bad manifest, too new, failed to start…). */
   error?: string;
 }
@@ -266,6 +280,10 @@ export interface CatalogItem {
   icon?: string;
   /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
   addonOf?: string;
+  /** "cosmetic": a skin (the Store's Cosmetics tab); absent: an Edge or an add-on. */
+  kind?: ModuleKind;
+  /** What a cosmetic dresses. */
+  target?: CosmeticTarget;
   /** Bytes to download. */
   size: number;
   /** Version installed on this PC, if any. */
