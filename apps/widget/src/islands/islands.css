@@ -25,7 +25,6 @@
     translate var(--isl-glide, 0.62s) cubic-bezier(0.25, 1, 0.5, 1),
     opacity 0.3s ease-out,
     scale 0.5s cubic-bezier(0.22, 1.3, 0.36, 1),
-    filter 0.3s ease-out,
     visibility 0s;
 }
 .hisl-host.bottom {
@@ -43,12 +42,10 @@
   visibility: hidden;
   opacity: 0;
   scale: 0.4 0.7;
-  filter: blur(8px);
   transition:
     translate var(--isl-glide, 0.62s) cubic-bezier(0.25, 1, 0.5, 1),
     opacity 0.3s ease-in,
     scale 0.35s cubic-bezier(0.55, 0, 0.75, 0.2),
-    filter 0.3s ease-in,
     visibility 0s 0.35s;
 }
 .hisl-host[data-dodge="hide"] * {
@@ -97,6 +94,11 @@
   --isl-green: #22c55e;
   --isl-green-hi: color-mix(in srgb, #22c55e 70%, #fff);
   --isl-red: #ef4444;
+  /* Two text roles on the black (white, and this secondary), one see-through chip fill, one opaque neutral for what
+     overlaps (an initial, "+N"): no other white or grey is written by hand. */
+  --isl-text-2: rgb(255 255 255 / 0.72);
+  --isl-chip: rgb(255 255 255 / 0.12);
+  --isl-chip-solid: #2a2b30;
 }
 .hisl,
 .hisl-dot {
@@ -208,7 +210,7 @@
 }
 .hisl.solo.tone-leave .hisl-main::after {
   content: "−";
-  background: #5c6370;
+  background: var(--isl-chip-solid);
 }
 /* Time left, alone with a picture: a ring in the Edge's color around it, emptying. */
 @property --isl-left {
@@ -244,7 +246,7 @@
   height: var(--isl-face);
   flex: none;
   border-radius: 50%;
-  background: #5865f2;
+  background: var(--isl-chip-solid);
   font-weight: 700;
   font-size: calc(var(--isl-face) * 0.42);
   color: #fff;
@@ -269,7 +271,6 @@
 .hisl-face.speaking {
   z-index: 1;
   box-shadow: 0 0 0 2px #000, 0 0 0 4.5px var(--isl-green);
-  transform: scale(1.06);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both, hisl-talk 1.3s ease-in-out 0.45s infinite;
 }
 /* The others ("+2"): a round chip in line with the faces. */
@@ -281,11 +282,11 @@
   flex: none;
   margin-left: calc(var(--isl-face) * -0.22);
   border-radius: 50%;
-  background: #26282e;
+  background: var(--isl-chip-solid);
   box-shadow: 0 0 0 2px #000;
   font-weight: 700;
   font-size: calc(var(--isl-face) * 0.34);
-  color: rgb(255 255 255 / 0.85);
+  color: var(--isl-text-2);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
 }
 
@@ -315,7 +316,8 @@
 .hisl-pic.ringed {
   padding: 3px;
   box-sizing: border-box;
-  background: conic-gradient(var(--isl-green-hi) var(--ring, 0%), rgb(255 255 255 / 0.14) 0);
+  /* The Edge's color, like its time bar (green is for someone live). */
+  background: conic-gradient(var(--isl-bar) var(--ring, 0%), var(--isl-chip) 0);
 }
 .hisl-pic.ringed img {
   border-radius: 50%;
@@ -349,7 +351,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--isl-surface, #000) 58%, transparent);
+  background: color-mix(in srgb, var(--isl-surface, #000) 66%, transparent);
 }
 /* The text stays readable over the picture. */
 .hisl:has(.hisl-backdrop) :is(.hisl-text, .hisl-clock) {
@@ -376,11 +378,11 @@
   height: var(--isl-face);
   flex: none;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.1);
+  background: var(--isl-chip);
 }
 .hisl-icon svg {
-  width: 56%;
-  height: 56%;
+  width: 60%;
+  height: 60%;
 }
 .hisl-meters {
   display: grid;
@@ -424,7 +426,7 @@
 .hisl-text small {
   font-weight: 500;
   font-size: calc(var(--isl-h) * 0.22);
-  color: rgb(255 255 255 / 0.72);
+  color: var(--isl-text-2);
 }
 .hisl.blurred .hisl-text {
   filter: blur(7px);
@@ -436,22 +438,24 @@
   margin-left: 8px;
   padding: 0 0.35em;
   border-radius: 999px;
-  background: var(--isl-red);
+  /* A count, not an alert: white with black figures (red is for what needs you now). */
+  background: #fff;
+  color: #000;
+  font-weight: 700;
   font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
   vertical-align: middle;
 }
 .hisl-clock {
   flex: none;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 500;
   font-size: calc(var(--isl-h) * 0.26);
-  color: rgb(255 255 255 / 0.8);
+  color: #fff;
 }
-/* Hours:minutes alone next to a picture (a slim view): bigger, the only text. */
+/* Hours:minutes: the same size as the long clock (it was bigger, so two clocks on one bar did not match). */
 .hisl-clock.short {
   padding-right: 8px;
-  font-size: calc(var(--isl-h) * 0.32);
-  color: #fff;
 }
 
 .hisl-btn {
@@ -461,33 +465,41 @@
   height: var(--isl-face);
   flex: none;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.12);
-  transition: background 0.15s, transform 0.1s;
+  background: var(--isl-chip);
+  transition: background 0.15s, color 0.15s, transform 0.1s;
   animation: hisl-content 0.4s ease-out 0.14s both;
 }
 .hisl-btn:active {
   transform: scale(0.92);
 }
 .hisl-btn svg {
-  width: 66%;
-  height: 66%;
-  stroke-width: 2.2;
+  width: 60%;
+  height: 60%;
+  stroke-width: 1.8;
 }
-.hisl-btn.pressed,
+/* Pressed: a switch that is on (a muted mic), white with a black icon. Red only says danger (hang up, deafened). */
+.hisl-btn.pressed {
+  background: #fff;
+  color: #000;
+}
 .hisl-btn.danger {
   background: var(--isl-red);
+  color: #fff;
 }
 .hisl-btn.leave {
   background: color-mix(in srgb, var(--isl-red) 22%, transparent);
   color: #f87171;
 }
 .hisl-btn.leave svg {
-  width: 76%;
-  height: 76%;
+  width: 68%;
+  height: 68%;
   fill: currentColor;
 }
-/* Holding to hang up: the button fills like a clock hand. */
-.hisl-btn.leave.holding {
+/* A button to hold (hang up): a thin ring of its own color says it is not a tap; holding fills it like a clock hand. */
+.hisl-btn.hold {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 50%, transparent);
+}
+.hisl-btn.holding {
   background: conic-gradient(var(--isl-red) var(--hold-fill), color-mix(in srgb, var(--isl-red) 22%, transparent) 0);
   color: #fff;
   animation: hisl-hold var(--hold, 0.7s) linear forwards;
@@ -497,7 +509,7 @@
 }
 /* Answer: rings go out from it. */
 .hisl-btn.pulse {
-  animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.4s ease-out 0.6s infinite;
+  animation: hisl-content 0.4s ease-out 0.14s both, hisl-pulse 1.6s ease-out 0.6s infinite;
 }
 .tone-ring .hisl-btn.leave {
   background: var(--isl-red);
@@ -511,9 +523,6 @@
 }
 .hisl.tone-join {
   box-shadow: var(--isl-lift), 0 0 0 1.5px color-mix(in srgb, var(--isl-green) 80%, transparent), var(--isl-drop);
-}
-.hisl.tone-join .hisl-text small {
-  color: var(--isl-green-hi);
 }
 .hisl.tone-leave .hisl-text {
   opacity: 0.7;
@@ -542,7 +551,7 @@
   left: 50%;
   width: 300%;
   aspect-ratio: 1;
-  background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--isl-green) 25%, transparent) 70%, var(--isl-green-hi) 88%, #b9ffd6 92%, transparent 100%);
+  background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--isl-green) 25%, transparent) 70%, var(--isl-green-hi) 90%, transparent 100%);
   transform: translate(-50%, -50%);
   animation: hisl-spin 1.6s linear infinite;
 }
@@ -619,7 +628,7 @@
   top: 25%;
   bottom: 25%;
   width: 1px;
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.1);
   pointer-events: none;
 }
 .hisl-bar .hisl,
@@ -655,7 +664,6 @@
   from {
     opacity: 0;
     transform: scale(0.6);
-    filter: blur(4px);
   }
 }
 @keyframes hisl-close {
@@ -758,12 +766,10 @@
 @keyframes hisl-drop {
   0% {
     opacity: 0;
-    filter: blur(10px);
     transform: translateY(-120%) scale(0.35, 0.7);
   }
   55% {
     opacity: 1;
-    filter: blur(0);
   }
   100% {
     transform: none;
@@ -772,12 +778,10 @@
 @keyframes hisl-rise {
   0% {
     opacity: 0;
-    filter: blur(10px);
     transform: translateY(120%) scale(0.35, 0.7);
   }
   55% {
     opacity: 1;
-    filter: blur(0);
   }
   100% {
     transform: none;
@@ -787,11 +791,9 @@
 @keyframes hisl-morph {
   0% {
     transform: scale(0.97, 0.9);
-    filter: blur(2px);
   }
   45% {
     transform: scale(1.01, 1.02);
-    filter: blur(0);
   }
   100% {
     transform: none;
@@ -805,7 +807,6 @@
   100% {
     transform: translateY(-110%) scale(0.12, 0.4);
     opacity: 0;
-    filter: blur(6px);
   }
 }
 @keyframes hisl-away-down {
@@ -816,21 +817,18 @@
   100% {
     transform: translateY(110%) scale(0.12, 0.4);
     opacity: 0;
-    filter: blur(6px);
   }
 }
 @keyframes hisl-content {
   from {
     opacity: 0;
     transform: scale(0.6);
-    filter: blur(4px);
   }
 }
 @keyframes hisl-slide {
   from {
     opacity: 0;
     transform: translateX(-14px);
-    filter: blur(3px);
   }
 }
 @keyframes hisl-pop {
@@ -985,7 +983,7 @@
   filter: none !important;
 }
 /* Holding still shows its fill, without motion: at once when the hold starts. */
-.hisl-host.calm .hisl-btn.leave.holding {
+.hisl-host.calm .hisl-btn.holding {
   background: var(--isl-red);
   color: #fff;
 }

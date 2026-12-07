@@ -164,7 +164,7 @@ function Leading({ l }: { l: IslandLeading }) {
   return (
     <span class="hisl-meters">
       {l.meters.map((m, i) => (
-        <span key={i} class="hisl-meter" title={m.label}>
+        <span key={i} class="hisl-meter" title={m.label} role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.value)}>
           <span style={{ width: `${Math.max(0, Math.min(100, m.value))}%`, background: m.color }} />
         </span>
       ))}
@@ -203,7 +203,7 @@ function ActionButton({ a }: { a: IslandAction }) {
   const held = useRef(false);
   const [holding, setHolding] = useState(false);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const cls = `hisl-btn${a.tone && a.tone !== "default" ? ` ${a.tone}` : ""}${a.pressed ? " pressed" : ""}${a.pulse ? " pulse" : ""}${holding ? " holding" : ""}`;
+  const cls = `hisl-btn${a.tone && a.tone !== "default" ? ` ${a.tone}` : ""}${a.pressed ? " pressed" : ""}${a.pulse ? " pulse" : ""}${a.onHold ? " hold" : ""}${holding ? " holding" : ""}`;
   if (!a.onHold)
     return (
       <button class={cls} aria-label={a.label} aria-pressed={a.pressed} onClick={(e) => (e.stopPropagation(), a.onTap?.())}>

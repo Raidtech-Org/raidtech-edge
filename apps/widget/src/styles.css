@@ -1161,6 +1161,11 @@ code {
   .clock {
     font-size: clamp(44px, 20cqw, 160px);
   }
+  /* Upright, the clock spans the width: it starts under the islands' row (12 px + a pill of up to 68 px + 16 px) so
+     they have room at the top instead of hiding. */
+  .home-clock {
+    padding-top: 96px;
+  }
 }
 
 /* Small slots: just the clock. */

@@ -106,6 +106,10 @@ Rules:
   error / alert (`#f87171` for a destructive button's text, `#fca5a5` for a red line of text on dark), gold `#facc15`
   favorites. Discord's own colors (`#5865f2`, `#23a55a`) only inside Discord things. The islands use the same green
   and red (`--isl-green`, `--isl-red`), the green lifted with white (`--isl-green-hi`) where it is thin on black.
+  On the islands, green says someone or something is live (a speaker's ring, the live, join and ring tones, the live
+  dot) and red says danger (hang up, deafened, a downed raid, a fresh dot's mark), nothing else: a count is white with
+  black figures, a pressed switch (a muted mic) is white with a black icon, and the ring around a picture
+  (`leading.ring`) is the Edge's color like its time bar (all since 0.16.28).
 - No gradients on the shell. Gradients belong to tiles (an app's or an Edge's color, light to dark at 160°) and to the
   islands' black.
 
@@ -192,7 +196,7 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 | Ring | 10 px stroke, `--surface-2` track, accent value, round cap | `.ring` |
 | Alert dot | Red dot with a ring of the surface it sits on; with an icon when it says what (mic cut) | `.alert-dot` |
 | Toast | `--surface-2`, 14 px radius, bottom right; red border for an error | `.toast` |
-| Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow, white text (title 600); the Edge's color only on its time bar and the still ring of a fresh dot; tones (live, join, danger) as a thin ring | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
+| Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow; two text roles, white (title 600, clock 500 at the title's size in both formats) and `--isl-text-2` (72 %); buttons and icon wells in `--isl-chip`, initials and "+N" on `--isl-chip-solid`, icons at 60 % with a 1.8 stroke; a 10 % hairline between islands in the bar; a button to hold wears a thin ring of its own color; the Edge's color only on its time bar, its picture's ring and the still ring of a fresh dot; tones (live, join, danger) as a thin ring | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
 
 Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), as free as they like
 (see [Defaults, skins and Edges](#defaults-skins-and-edges)). Their islands are drawn by the hub
@@ -217,6 +221,10 @@ islands there, before and after.
   dot popping in, an island dropping in, a rearrange key. Never on controls (switches, buttons) and never on things
   that move sideways (islands glide on `cubic-bezier(0.25, 1, 0.5, 1)`). Tiles that change place while rearranging
   (Apps, Edges) take the same glide, 340 ms: they stop on their place, never past it.
+- **No blur in motion.** Islands come, morph and go with scale and opacity only (their entries had a 2–10 px blur
+  until 0.16.27): blur is soft and costly on the Xeneon. Only streamer mode blurs, and it is still. A speaker's face
+  is marked by its ring, not made bigger (it covered its neighbors). Loops that play together share a beat (the
+  incoming call's light and its Answer pulse, 1.6 s).
 - **Lite mode** ([`lite.css`](../apps/widget/src/lite.css)) plays every loop once, drops backdrop blur and Media's
   blurred artwork. What says "still working" keeps looping. New looping or heavy effects must behave under
   `html.lite`.
@@ -229,6 +237,8 @@ islands there, before and after.
   runs in iCUE slots of many sizes.
 - On the long Xeneon, spread across the width rather than scroll down (the control panel's two columns, home's clock
   next to the apps). Small slots fall back to one column or to the essential (home shows only the clock).
+- A view's top row leaves the islands room where it can: upright, home's clock starts 96 px down (it spans the width,
+  so the islands had nowhere to go and hid until 0.16.27).
 - Rows of tiles are balanced (4 + 4, not 7 + 1) and centered.
 - What scrolls has `overscroll-behavior: contain`; nothing rubber-bands.
 
