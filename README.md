@@ -82,7 +82,16 @@ them with the Edge they need; they install once that Edge is there, and leave wi
 
 Cosmetics are skins for the Edge Islands: they change how the islands look, never what they show. The **Cosmetics**
 tab lists them next to the default look; install one, then tap **Wear**. A skin is only a stylesheet, nothing in it
-runs on the PC, and uninstalling the one you wear brings the default look back.
+runs on the PC, and uninstalling the one you wear brings the default look back. Four skins to start with:
+
+| Skin | Look |
+| --- | --- |
+| **Edge tint** | Each island takes its Edge's colour: a halo behind its picture, a thin rim, its time bar |
+| **Liquid glass** | The bar turns into frosted glass with a highlight on its top edge; smoked glass in Lite mode |
+| **Notch** | The bar hangs from the top of the screen like a notch |
+| **Sound aura** | While someone speaks, an aura in the Edge's colour and a small equalizer |
+
+Their sources live in [`cosmetics/`](cosmetics).
 
 Each Edge has its own page:
 

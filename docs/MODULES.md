@@ -99,7 +99,8 @@ An installed module is a folder:
   runs on the PC and it is no Edge (no dock button, no tile); the interface loads its stylesheet and swaps it in place
   on an update. Every rule sits under `[data-skin="<id>"]`, so it only shows while the user wears it; the catalogue's
   check refuses `@import`, a `url()` outside its own folder (`data:image/…` is fine) and a rule outside that scope.
-  The hooks a skin can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto).
+  The hooks a skin can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto); the four published skins, in
+  [`cosmetics/`](../cosmetics), are worked examples.
 
   ```json
   { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.0.0", "author": "you",

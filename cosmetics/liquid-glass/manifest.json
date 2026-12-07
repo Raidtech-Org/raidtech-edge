@@ -1,0 +1,30 @@
+{
+  "id": "liquid-glass",
+  "name": {
+    "en": "Liquid glass",
+    "fr": "Verre liquide"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "The bar becomes frosted glass laid on the view, with a light on its top edge; the speaker's ring shines through. Smoked glass without blur in Lite mode",
+    "fr": "La barre devient une lame de verre dépoli posée sur la vue, avec un reflet sur le bord haut ; l'anneau de qui parle brille à travers. Verre fumé sans flou en mode Lite"
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.22",
+  "kind": "cosmetic",
+  "target": "island",
+  "style": "skin.css",
+  "icon": "icon.svg",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version",
+          "fr": "Première version"
+        }
+      ]
+    }
+  ]
+}

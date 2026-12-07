@@ -1,0 +1,30 @@
+{
+  "id": "sound-aura",
+  "name": {
+    "en": "Sound aura",
+    "fr": "Aura sonore"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "An equalizer dances next to the faces while someone speaks, and the island glows in its Edge's color, breathing. Time left fills like a glowing gauge",
+    "fr": "Un égaliseur danse à côté des visages quand quelqu'un parle, et l'Island s'entoure d'une aura à la couleur de son Edge, qui respire. Le temps restant se vide comme une jauge lumineuse"
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.22",
+  "kind": "cosmetic",
+  "target": "island",
+  "style": "skin.css",
+  "icon": "icon.svg",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version",
+          "fr": "Première version"
+        }
+      ]
+    }
+  ]
+}
