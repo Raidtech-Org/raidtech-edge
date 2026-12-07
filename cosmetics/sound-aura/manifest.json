@@ -4,7 +4,7 @@
     "en": "Sound aura",
     "fr": "Aura sonore"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": {
     "en": "An equalizer dances next to the faces while someone speaks, and the island glows in its Edge's color, breathing. Time left fills like a glowing gauge",
     "fr": "Un égaliseur danse à côté des visages quand quelqu'un parle, et l'Island s'entoure d'une aura à la couleur de son Edge, qui respire. Le temps restant se vide comme une jauge lumineuse"
@@ -14,9 +14,19 @@
   "minHub": "0.16.22",
   "kind": "cosmetic",
   "target": "island",
+  "slot": "effect",
   "style": "skin.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.1.0",
+      "notes": [
+        {
+          "en": "An effect: worn on top of any shape and material",
+          "fr": "Un effet : se porte par-dessus n'importe quelle forme et matière"
+        }
+      ]
+    },
     {
       "version": "1.0.0",
       "notes": [

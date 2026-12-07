@@ -4,7 +4,7 @@
     "en": "Notch",
     "fr": "Encoche"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": {
     "en": "The islands come out of the Xeneon's top edge like a notch, with rounded fillets that melt into the frame, as if part of the screen",
     "fr": "Les Islands sortent du bord haut du Xeneon comme une encoche, avec des congés arrondis qui la fondent dans le cadre, comme si elle faisait partie de l'écran"
@@ -14,9 +14,19 @@
   "minHub": "0.16.22",
   "kind": "cosmetic",
   "target": "island",
+  "slot": "shape",
   "style": "skin.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.1.0",
+      "notes": [
+        {
+          "en": "A shape: worn with a material (Liquid glass, Edge tint) and an effect (Sound aura), it takes the material's fill",
+          "fr": "Une forme : se porte avec une matière (Verre liquide, Teinte de l'Edge) et un effet (Aura sonore), elle prend le remplissage de la matière"
+        }
+      ]
+    },
     {
       "version": "1.0.0",
       "notes": [

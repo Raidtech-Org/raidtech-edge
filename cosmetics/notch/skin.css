@@ -1,41 +1,45 @@
 /*
- * Notch: the islands no longer float, they come out of the Xeneon's top edge like a notch, its rounded fillets melting
- * into the frame, as if part of the screen. Every Edge shares the one notch, split by a thin line.
+ * Notch (slot "shape"): the islands no longer float, they come out of the Xeneon's top edge like a notch, its rounded
+ * fillets melting into the frame, as if part of the screen. Every Edge shares the one notch, split by a thin line.
+ * It only gives the shape: the fill is the worn material's (--isl-black, --isl-surface), black by default.
  * Hooks: DESIGN.md "What a skin can hook onto".
  */
 
-.hisl-host[data-skin="notch"] {
+.hisl-host[data-skin~="notch"] {
   top: 0;
 }
-[data-skin="notch"] .hisl-bar {
+[data-skin~="notch"] .hisl-bar {
   position: relative;
   padding: 0 6px 4px;
   border-radius: 0 0 28px 28px;
-  background: #000;
+  background: var(--isl-black);
   box-shadow: none;
   filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.45));
 }
 
-/* The fillets: a quarter circle of black on each side, hollowed out, joining the bar to the top edge. */
-[data-skin="notch"] .hisl-bar::before,
-[data-skin="notch"] .hisl-bar::after {
+/* The fillets: a quarter circle of the surface on each side, hollowed out, joining the bar to the top edge. */
+[data-skin~="notch"] .hisl-bar::before,
+[data-skin~="notch"] .hisl-bar::after {
   content: "";
   position: absolute;
   top: 0;
   width: 18px;
   height: 18px;
+  background: var(--isl-surface, #000);
   pointer-events: none;
 }
-[data-skin="notch"] .hisl-bar::before {
+[data-skin~="notch"] .hisl-bar::before {
   left: -18px;
-  background: radial-gradient(circle at 0 100%, transparent 17.5px, #000 18px);
+  -webkit-mask-image: radial-gradient(circle at 0 100%, transparent 17.5px, #000 18px);
+  mask-image: radial-gradient(circle at 0 100%, transparent 17.5px, #000 18px);
 }
-[data-skin="notch"] .hisl-bar::after {
+[data-skin~="notch"] .hisl-bar::after {
   right: -18px;
-  background: radial-gradient(circle at 100% 100%, transparent 17.5px, #000 18px);
+  -webkit-mask-image: radial-gradient(circle at 100% 100%, transparent 17.5px, #000 18px);
+  mask-image: radial-gradient(circle at 100% 100%, transparent 17.5px, #000 18px);
 }
 
-/* Pure black: faces and chips cut out of it, no light edge. */
-[data-skin="notch"] .hisl-bar > * + *::before {
+/* Faces and chips cut out of it, a thin line between Edges. */
+[data-skin~="notch"] .hisl-bar > * + *::before {
   background: rgb(255 255 255 / 0.16);
 }

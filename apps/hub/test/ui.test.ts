@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import WebSocket from "ws";
 import { getLang, setLang } from "../src/i18n.ts";
 import { silentLogger } from "../src/log.ts";
-import { DEFAULT_ISLAND_SETTINGS, cleanIslandSettings, type UiSettings } from "@raidtech/protocol";
+import { DEFAULT_ISLAND_SETTINGS, cleanIslandSettings, stylesReplaced, wearStyle, type StyleInfo, type UiSettings } from "@raidtech/protocol";
 import { createUiModule, type UiSettingsSource } from "../src/modules/ui/index.ts";
 import { startHub, type Hub } from "../src/server.ts";
 
@@ -154,10 +154,36 @@ test("island settings: bad values fall back to the defaults; move, top and 3 at 
   assert.equal(cleanIslandSettings({ enabled: false }).enabled, false);
 });
 
-test("island settings: the skin is a package id or the default look", () => {
-  assert.equal(DEFAULT_ISLAND_SETTINGS.skin, "");
-  assert.equal(cleanIslandSettings({ skin: "liquid-glass" }).skin, "liquid-glass");
-  for (const bad of ["Glass", "../x", '"]{}', "", 3, "-x", "a".repeat(65)]) assert.equal(cleanIslandSettings({ skin: bad }).skin, "");
+test("island settings: the styles worn are package ids, [] the default look", () => {
+  assert.deepEqual(DEFAULT_ISLAND_SETTINGS.skins, []);
+  assert.deepEqual(cleanIslandSettings({ skins: ["notch", "sound-aura", "notch"] }).skins, ["notch", "sound-aura"]);
+  // What 0.16.20–0.16.22 saved: one skin.
+  assert.deepEqual(cleanIslandSettings({ skin: "liquid-glass" }).skins, ["liquid-glass"]);
+  assert.deepEqual(cleanIslandSettings({ skin: "" }).skins, []);
+  for (const bad of ["Glass", "../x", '"]{}', "", 3, "-x", "a".repeat(65)]) {
+    assert.deepEqual(cleanIslandSettings({ skins: [bad] }).skins, []);
+    assert.deepEqual(cleanIslandSettings({ skin: bad }).skins, []);
+  }
+  assert.equal(cleanIslandSettings({ skins: Array.from({ length: 20 }, (_, i) => `s${i}`) }).skins.length, 8);
+});
+
+test("wearing a style replaces the one in its slot and the ones it conflicts with", () => {
+  const known: StyleInfo[] = [
+    { id: "notch", slot: "shape" },
+    { id: "glass", slot: "material" },
+    { id: "tint" }, // no slot: material
+    { id: "aura", slot: "effect" },
+    { id: "pill", slot: "shape", conflicts: ["aura"] },
+  ];
+  assert.deepEqual(wearStyle([], "glass", known), ["glass"]);
+  assert.deepEqual(wearStyle(["notch", "glass"], "aura", known), ["notch", "glass", "aura"]);
+  assert.deepEqual(wearStyle(["notch", "glass", "aura"], "tint", known), ["notch", "aura", "tint"]);
+  assert.deepEqual(wearStyle(["notch", "glass", "aura"], "pill", known), ["glass", "pill"]); // its slot and its conflict
+  assert.deepEqual(wearStyle(["pill"], "aura", known), ["aura"]); // the other one's conflict counts too
+  assert.deepEqual(wearStyle(["gone", "glass"], "aura", known), ["glass", "aura"]); // uninstalled ones drop
+  assert.deepEqual(wearStyle(["glass"], "glass", known), ["glass"]);
+  assert.deepEqual(stylesReplaced(["notch", "glass", "aura"], "pill", known), ["notch", "aura"]);
+  assert.deepEqual(stylesReplaced(["notch"], "aura", known), []);
 });
 
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {

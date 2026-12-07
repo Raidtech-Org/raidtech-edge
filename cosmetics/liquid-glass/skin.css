@@ -1,70 +1,72 @@
 /*
- * Liquid glass: the bar becomes a pane of frosted glass laid on the view (the artwork and colors behind show through),
+ * Liquid glass (slot "material"): the bar becomes a pane of frosted glass laid on the view (the artwork and colors behind show through),
  * with a light on its top edge. Buttons are glass too; Answer and Decline stay solid so they read at once.
  * Lite mode: no blur (lite.css), a darker smoked glass instead so the text still reads.
  * Hooks: DESIGN.md "What a skin can hook onto".
  */
 
-[data-skin="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
+[data-skin~="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
   --isl-black: rgb(24 27 36 / 0.45);
+  --isl-surface: rgb(24 27 36 / 0.45);
   --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 -1px 0 rgb(255 255 255 / 0.06);
   --isl-drop: 0 14px 34px rgb(0 0 0 / 0.42);
 }
-[data-skin="liquid-glass"] .hisl-bar {
+[data-skin~="liquid-glass"] .hisl-bar {
   -webkit-backdrop-filter: blur(22px) saturate(1.8);
   backdrop-filter: blur(22px) saturate(1.8);
   box-shadow: var(--isl-lift), inset 0 0 0 1px rgb(255 255 255 / 0.14), var(--isl-drop);
 }
-html.lite [data-skin="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
+html.lite [data-skin~="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
   --isl-black: rgb(20 22 30 / 0.88);
+  --isl-surface: rgb(20 22 30 / 0.88);
 }
-[data-skin="liquid-glass"] .hisl-bar > * + *::before {
+[data-skin~="liquid-glass"] .hisl-bar > * + *::before {
   background: rgb(255 255 255 / 0.22);
 }
 
 /* Text lifted off the glass. */
-[data-skin="liquid-glass"] :is(.hisl-text, .hisl-clock) {
+[data-skin~="liquid-glass"] :is(.hisl-text, .hisl-clock) {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
-[data-skin="liquid-glass"] .hisl-text small {
+[data-skin~="liquid-glass"] .hisl-text small {
   color: rgb(255 255 255 / 0.82);
 }
 
 /* Faces and buttons: rimmed with light instead of cut out of black. */
-[data-skin="liquid-glass"] .hisl-face:not(.speaking),
-[data-skin="liquid-glass"] .hisl-more {
+[data-skin~="liquid-glass"] .hisl-face:not(.speaking),
+[data-skin~="liquid-glass"] .hisl-more {
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.28);
 }
-[data-skin="liquid-glass"] .hisl-more {
+[data-skin~="liquid-glass"] .hisl-more {
   background: rgb(255 255 255 / 0.16);
 }
 /* Who speaks: a green ring that shines through the glass. */
-[data-skin="liquid-glass"] .hisl-face.speaking {
+[data-skin~="liquid-glass"] .hisl-face.speaking {
   box-shadow: 0 0 0 2.5px #4ade80, 0 0 16px rgb(74 222 128 / 0.75);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
-[data-skin="liquid-glass"] .hisl-btn:not(.accept, .danger, .pressed, .leave) {
+[data-skin~="liquid-glass"] .hisl-btn:not(.accept, .danger, .pressed, .leave) {
   background: rgb(255 255 255 / 0.16);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
-[data-skin="liquid-glass"] .hisl-icon {
+[data-skin~="liquid-glass"] .hisl-icon {
   background: rgb(255 255 255 / 0.16);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
 
 /* A call coming in: the glass tints green from inside instead of the spinning edge. */
-[data-skin="liquid-glass"] .hisl-bar .hisl.tone-ring {
+[data-skin~="liquid-glass"] .hisl-bar .hisl.tone-ring {
   box-shadow: inset 0 0 0 1.5px rgb(74 222 128 / 0.7), inset 0 0 22px rgb(74 222 128 / 0.25);
 }
-[data-skin="liquid-glass"] .hisl-glow {
+[data-skin~="liquid-glass"] .hisl-glow {
   display: none;
 }
 
 /* Time left: a thread of light. */
-[data-skin="liquid-glass"] .hisl-rail {
+[data-skin~="liquid-glass"] .hisl-rail {
   background: rgb(255 255 255 / 0.12);
 }
-[data-skin="liquid-glass"] .hisl-progress {
+[data-skin~="liquid-glass"] .hisl-progress {
   background: rgb(255 255 255 / 0.8);
   box-shadow: 0 0 8px rgb(255 255 255 / 0.6);
 }

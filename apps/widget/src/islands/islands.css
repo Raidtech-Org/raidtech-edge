@@ -73,6 +73,8 @@
   --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.14);
   --isl-drop: 0 12px 32px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.5);
   --isl-black: linear-gradient(#0c0c0f, #000 55%);
+  /* The same surface as one solid colour, for what a gradient cannot fill (a style's shapes: a notch's fillets…). */
+  --isl-surface: #000;
 }
 .hisl-host {
   /* The status colors (DESIGN.md), and the green lifted with white where it is thin on black (a dot, a ring). */
@@ -302,7 +304,8 @@
 .hisl-pic.ringed img {
   border-radius: 50%;
 }
-/* A picture behind the pill, fading into the black from left to right. */
+/* A picture behind the pill, fading from left to right into the bar under it (black by default, the worn style's own
+   surface otherwise): it ends transparent, so a style's fill and rim are never covered. */
 .hisl-backdrop {
   position: absolute;
   inset: 0;
@@ -310,13 +313,15 @@
   border-radius: inherit;
   background: center / cover no-repeat;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 78%);
+  mask-image: linear-gradient(90deg, #000 40%, transparent 78%);
 }
 .hisl-backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.82) 45%, #000 75%);
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.85) 45%);
 }
 .hisl:has(.hisl-backdrop) {
   overflow: hidden;

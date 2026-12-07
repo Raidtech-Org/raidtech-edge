@@ -561,7 +561,7 @@ export function IslandHost({ active, legacy, addons, go }: { active: string; leg
   const any = shown.length > 0 || dots.length > 0;
 
   return (
-    <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`} data-skin={settings.skin || undefined}>
+    <div ref={host} class={`hisl-host${bottom ? " bottom" : ""}${calm ? " calm" : ""}`} data-skin={settings.skins.join(" ") || undefined}>
       <Measure items={items.map((i) => i.e)} onSizes={onSizes} />
       {any && (
         <div ref={bar} class="hisl-bar">

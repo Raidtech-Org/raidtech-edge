@@ -84,9 +84,16 @@ test("cosmetic manifests: a style for the islands and nothing that runs", () => 
   const skin = (over: Record<string, unknown> = {}) => manifest({ hub: undefined, kind: "cosmetic", target: "island", style: "skin.css", ...over });
   const m = parseManifest(skin(), "0.10.0");
   assert.deepEqual([m.kind, m.target, m.style, m.hub, m.view], ["cosmetic", "island", "skin.css", undefined, undefined]);
-  assert.throws(() => parseManifest(skin({ hub: "hub.js" }), "0.10.0"), /only a style/);
-  assert.throws(() => parseManifest(skin({ view: "view.js" }), "0.10.0"), /only a style/);
-  assert.throws(() => parseManifest(skin({ addonOf: "discord" }), "0.10.0"), /only a style/);
+  assert.throws(() => parseManifest(skin({ hub: "hub.js" }), "0.10.0"), /only a stylesheet/);
+  assert.throws(() => parseManifest(skin({ view: "view.js" }), "0.10.0"), /only a stylesheet/);
+  assert.throws(() => parseManifest(skin({ addonOf: "discord" }), "0.10.0"), /only a stylesheet/);
+  // Its slot and the styles it cannot be worn with.
+  const s = parseManifest(skin({ slot: "effect", conflicts: ["notch"] }), "0.10.0");
+  assert.deepEqual([s.slot, s.conflicts], ["effect", ["notch"]]);
+  assert.equal(parseManifest(skin(), "0.10.0").slot, undefined);
+  for (const slot of ["Shape", "dock", 3]) assert.throws(() => parseManifest(skin({ slot }), "0.10.0"), /slot/);
+  for (const conflicts of ["notch", [3], ["../x"], ["hello"]]) assert.throws(() => parseManifest(skin({ conflicts }), "0.10.0"), /conflicts/); // "hello" = itself
+  assert.throws(() => parseManifest(manifest({ slot: "shape" }), "0.10.0"), /slot/); // an Edge has no slot
   assert.throws(() => parseManifest(skin({ style: undefined }), "0.10.0"), /needs a style/);
   assert.throws(() => parseManifest(skin({ target: "dock" }), "0.10.0"), /target/);
   assert.throws(() => parseManifest(skin({ kind: "theme" }), "0.10.0"), /kind/);

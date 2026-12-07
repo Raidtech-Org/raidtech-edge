@@ -6,7 +6,7 @@
  */
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { STORE_ID, type LocalText, type PackageInfo, type StoreState } from "@raidtech/protocol";
+import { STORE_ID, STYLE_SLOTS, type LocalText, type PackageInfo, type StoreState } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "./hub.ts";
 import { tr } from "./i18n.ts";
 import { GridIcon } from "./icons.tsx";
@@ -60,8 +60,13 @@ function inject(p: PackageInfo) {
     css.rel = "stylesheet";
     css.href = fileUrl(p, p.style);
     css.dataset.pkg = p.id;
-    if (p.kind === "cosmetic") css.dataset.cosmetic = "";
-    document.head.appendChild(css);
+    if (p.kind === "cosmetic") {
+      // Styles load in slot order (shape, material, effect): when two set the same thing, the later slot wins.
+      const rank = STYLE_SLOTS.indexOf(p.slot ?? "material");
+      css.dataset.cosmetic = String(rank);
+      const after = [...document.head.querySelectorAll<HTMLLinkElement>("link[data-cosmetic]")].find((l) => Number(l.dataset.cosmetic) > rank);
+      document.head.insertBefore(css, after ?? null);
+    } else document.head.appendChild(css);
   }
   if (p.view && p.kind !== "cosmetic") {
     const script = document.createElement("script");

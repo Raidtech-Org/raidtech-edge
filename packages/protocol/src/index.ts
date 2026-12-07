@@ -126,21 +126,29 @@ export interface IslandSettings {
   /** While a game runs (an island marked `game`): only calls and alerts besides the game's own islands. */
   quietInGame: boolean;
   /**
-   * The island skin worn (hub 0.16.20+): the id of an installed cosmetic, set as `data-skin` on the islands' host so its
-   * CSS applies; "" = the default look.
+   * The island styles worn (hub 0.16.23+; one `skin` string from 0.16.20): ids of installed styles, at most one per
+   * slot, set space-separated as `data-skin` on the islands' host so their CSS applies; [] = the default look.
    */
-  skin: string;
+  skins: string[];
 }
 
-export const DEFAULT_ISLAND_SETTINGS: IslandSettings = { enabled: true, avoid: "move", position: "top", animations: true, max: 3, muted: [], quietInGame: false, skin: "" };
+export const DEFAULT_ISLAND_SETTINGS: IslandSettings = { enabled: true, avoid: "move", position: "top", animations: true, max: 3, muted: [], quietInGame: false, skins: [] };
 
-/** What a skin id may be (the Store's package ids): lowercase letters, digits and dashes. */
+/** What a style id may be (the Store's package ids): lowercase letters, digits and dashes. */
 const SKIN_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Styles worn at once at most (one per slot, with room for slots to come). */
+const MAX_SKINS = 8;
+
+function cleanSkins(o: { skins?: unknown; skin?: unknown }): string[] {
+  // Settings saved by 0.16.20–0.16.22 hold one `skin`.
+  const list = Array.isArray(o.skins) ? o.skins : typeof o.skin === "string" && o.skin ? [o.skin] : [];
+  return [...new Set(list.filter((x): x is string => typeof x === "string" && SKIN_RE.test(x)))].slice(0, MAX_SKINS);
+}
 
 /** Settings from anywhere (a file, a request) made valid: unknown values fall back to the defaults. */
 export function cleanIslandSettings(v: unknown): IslandSettings {
   const d = DEFAULT_ISLAND_SETTINGS;
-  const o = v && typeof v === "object" ? (v as Partial<Record<keyof IslandSettings, unknown>>) : {};
+  const o = v && typeof v === "object" ? (v as Partial<Record<keyof IslandSettings | "skin", unknown>>) : {};
   return {
     enabled: typeof o.enabled === "boolean" ? o.enabled : d.enabled,
     // Fixed since 0.16.6: whatever an older version saved, islands move away, sit at the top and show as many as fit.
@@ -150,7 +158,7 @@ export function cleanIslandSettings(v: unknown): IslandSettings {
     max: d.max,
     muted: Array.isArray(o.muted) ? [...new Set(o.muted.filter((x): x is string => typeof x === "string"))].slice(0, 100) : [],
     quietInGame: typeof o.quietInGame === "boolean" ? o.quietInGame : d.quietInGame,
-    skin: typeof o.skin === "string" && SKIN_RE.test(o.skin) ? o.skin : d.skin,
+    skins: cleanSkins(o),
   };
 }
 
@@ -221,18 +229,61 @@ export interface ModuleManifest {
   /** Oldest version of that Edge it needs. */
   addonOfMin?: string;
   /**
-   * "cosmetic" (hub 0.16.21+): a skin, only a stylesheet (`style`), no hub, no view, no add-on; it styles under
-   * `[data-skin="<id>"]` and the user wears it from the Store. Absent: an Edge (or an add-on).
+   * "cosmetic" (hub 0.16.21+): a style, only a stylesheet (`style`), no hub, no view, no add-on; it styles under
+   * `[data-skin~="<id>"]` and the user wears it from the Store's Styles tab. Absent: an Edge (or an add-on).
    */
   kind?: ModuleKind;
-  /** What a cosmetic dresses: "island" (the Edge Islands). */
+  /** What a style dresses: "island" (the Edge Islands). */
   target?: CosmeticTarget;
+  /** Where a style sits (hub 0.16.23+): one style per slot is worn at once. Absent: "material". */
+  slot?: StyleSlot;
+  /** Styles it cannot be worn with, whatever their slot (hub 0.16.23+): wearing it takes them off. */
+  conflicts?: string[];
   /** What changed in each version (hub 0.15+), newest first: the Store shows it with updates. */
   changelog?: ChangelogEntry[];
 }
 
 export type ModuleKind = "cosmetic";
 export type CosmeticTarget = "island";
+/**
+ * The slots of a style, in the order their stylesheets load (a later one wins a tie):
+ * - "shape": where the bar sits and its outline (Notch);
+ * - "material": its fill, colours and light, given to the others as `--isl-surface` (Liquid glass, Edge tint);
+ * - "effect": what plays on top (Sound aura).
+ */
+export type StyleSlot = "shape" | "material" | "effect";
+export const STYLE_SLOTS: readonly StyleSlot[] = ["shape", "material", "effect"];
+
+/** What wearing needs to know of a style. */
+export interface StyleInfo {
+  id: string;
+  target?: CosmeticTarget;
+  slot?: StyleSlot;
+  conflicts?: string[];
+}
+
+/**
+ * The styles worn once `id` is put on: it replaces the one in its slot for the same target, and any it conflicts with
+ * or that conflicts with it. Styles not in `known` (uninstalled) are dropped.
+ */
+export function wearStyle(worn: readonly string[], id: string, known: readonly StyleInfo[]): string[] {
+  const by = new Map(known.map((s) => [s.id, s]));
+  const it = by.get(id);
+  if (!it) return worn.filter((w) => by.has(w));
+  const slot = (s: StyleInfo) => s.slot ?? "material";
+  const clash = (s: StyleInfo) =>
+    ((s.target ?? "island") === (it.target ?? "island") && slot(s) === slot(it)) ||
+    !!it.conflicts?.includes(s.id) ||
+    !!s.conflicts?.includes(it.id);
+  const kept = worn.filter((w) => w !== id && by.has(w) && !clash(by.get(w)!));
+  return [...kept, id];
+}
+
+/** The styles that wearing `id` would take off (for "Replaces …" on its button). */
+export function stylesReplaced(worn: readonly string[], id: string, known: readonly StyleInfo[]): string[] {
+  const after = new Set(wearStyle(worn, id, known));
+  return worn.filter((w) => w !== id && !after.has(w));
+}
 
 /** What changed in one version of a module: one line per change. */
 export interface ChangelogEntry {
@@ -259,10 +310,13 @@ export interface PackageInfo {
   overrides?: boolean;
   /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
   addonOf?: string;
-  /** "cosmetic": a skin (only its stylesheet is loaded); absent: an Edge or an add-on. */
+  /** "cosmetic": a style (only its stylesheet is loaded); absent: an Edge or an add-on. */
   kind?: ModuleKind;
-  /** What a cosmetic dresses. */
+  /** What a style dresses. */
   target?: CosmeticTarget;
+  /** A style's slot (absent: "material") and the styles it cannot be worn with. */
+  slot?: StyleSlot;
+  conflicts?: string[];
   /** Why it is not running (bad manifest, too new, failed to start…). */
   error?: string;
 }
@@ -280,10 +334,13 @@ export interface CatalogItem {
   icon?: string;
   /** Id of the Edge this add-on plugs into: no dock button, a tab in that Edge. */
   addonOf?: string;
-  /** "cosmetic": a skin (the Store's Cosmetics tab); absent: an Edge or an add-on. */
+  /** "cosmetic": a style (the Store's Styles tab); absent: an Edge or an add-on. */
   kind?: ModuleKind;
-  /** What a cosmetic dresses. */
+  /** What a style dresses. */
   target?: CosmeticTarget;
+  /** A style's slot (absent: "material") and the styles it cannot be worn with. */
+  slot?: StyleSlot;
+  conflicts?: string[];
   /** Bytes to download. */
   size: number;
   /** Version installed on this PC, if any. */

@@ -94,17 +94,25 @@ An installed module is a folder:
 - `addonOf` (hub 0.14+) makes the module an add-on of another Edge: no dock button, a tab inside that Edge.
   `addonOfMin` is the oldest version of that Edge it needs. The Store installs it only once that Edge is there (and new
   enough), and uninstalling that Edge removes its add-ons too (their data stays).
-- `"kind": "cosmetic"` with `"target": "island"` (hub 0.16.21+) makes it a **skin** for the Edge Islands: only a
-  `style` (plus its icon, pictures and fonts), no `hub`, `view` or `addonOf`, and `minHub` 0.16.21 or newer. Nothing
-  runs on the PC and it is no Edge (no dock button, no tile); the interface loads its stylesheet and swaps it in place
-  on an update. Every rule sits under `[data-skin="<id>"]`, so it only shows while the user wears it; the catalogue's
-  check refuses `@import`, a `url()` outside its own folder (`data:image/…` is fine) and a rule outside that scope.
-  The hooks a skin can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto); the four published skins, in
+- `"kind": "cosmetic"` with `"target": "island"` (hub 0.16.21+) makes it a **style** (a skin) for the Edge Islands,
+  listed in the Store's **Styles** tab under the Edge Island filter: only a `style` (plus its icon, pictures and fonts),
+  no `hub`, `view` or `addonOf`, and `minHub` 0.16.21 or newer. Nothing runs on the PC and it is no Edge (no dock
+  button, no tile); the interface loads its stylesheet and swaps it in place on an update. Every rule sits under
+  `[data-skin~="<id>"]` (`~=`: several styles are worn at once), so it only shows while the user wears it; the
+  catalogue's check refuses `@import`, a `url()` outside its own folder (`data:image/…` is fine), `[data-skin="<id>"]`
+  and a rule outside that scope.
+  - `slot` (hub 0.16.23+): `"shape"`, `"material"` (the default) or `"effect"`. The user wears one style per slot;
+    wearing another one of the same slot replaces it. What each slot may set: [DESIGN.md](DESIGN.md#wearing-several).
+  - `conflicts` (hub 0.16.23+): ids of styles it cannot be worn with, whatever their slot; wearing it takes them off
+    (either side declaring it is enough), and its card says "Replaces …" first.
+
+  The hooks a style can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto); the four published styles, in
   [`cosmetics/`](../cosmetics), are worked examples.
 
   ```json
-  { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.0.0", "author": "you",
-    "sdk": 1, "minHub": "0.16.21", "kind": "cosmetic", "target": "island", "style": "skin.css", "icon": "icon.svg" }
+  { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.1.0", "author": "you",
+    "sdk": 1, "minHub": "0.16.22", "kind": "cosmetic", "target": "island", "slot": "material", "style": "skin.css",
+    "icon": "icon.svg" }
   ```
 - `changelog` (hub 0.15+) lists what changed in each version, newest first; the Store shows it with updates (Updates
   tab, the module's card, the **What's new** window after an update). It keeps the 10 newest versions; a malformed
@@ -175,7 +183,7 @@ running, a pop-up. Since hub 0.16 the **interface** draws it: the Edge only desc
 places it where it covers no button or text, animates it (drop in, morph, slide, shrink away), arbitrates between
 Edges and applies the user's island settings (control panel → **Edge Islands**: move / hide / stay over the view,
 top or bottom, 1 to 3 at once, animations, quiet while playing, one switch per Edge, recent pop-ups). The look
-follows the skin the user wears (hub 0.16.20+, CSS only, see [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto)):
+follows the styles the user wears (hub 0.16.20+, several at once since 0.16.23, CSS only, see [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto)):
 an Edge describes what its island says, never how it is dressed.
 
 ```js

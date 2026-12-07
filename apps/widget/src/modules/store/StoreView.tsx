@@ -1,5 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
-import { STORE_ID, type CatalogItem, type ChangelogEntry, type PackageInfo, type StoreJob, type StoreState } from "@raidtech/protocol";
+import {
+  STORE_ID,
+  STYLE_SLOTS,
+  stylesReplaced,
+  wearStyle,
+  type CatalogItem,
+  type ChangelogEntry,
+  type CosmeticTarget,
+  type PackageInfo,
+  type StoreJob,
+  type StoreState,
+  type StyleInfo,
+  type StyleSlot,
+} from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
 import { CheckIcon, CloseIcon, DownloadIcon, GridIcon, ReloadIcon, TrashIcon, VerifiedIcon } from "../../icons.tsx";
@@ -12,9 +25,15 @@ import { useModules } from "../registry.ts";
 import type { WidgetModule } from "../types.ts";
 import "./store.css";
 
-type Tab = "discover" | "addons" | "cosmetics" | "installed" | "updates";
+type Tab = "discover" | "addons" | "styles" | "installed" | "updates";
 
-/** The Edge Islands' default look, as a skin's icon: a pill. */
+/** What styles dress, as the Styles tab's filters (one for now; the dock, home… later). */
+const STYLE_TARGETS: { id: CosmeticTarget; name(): string }[] = [{ id: "island", name: () => "Edge Island" }];
+
+const slotName = (s: StyleSlot | undefined) =>
+  ({ shape: tr("Shape", "Forme"), material: tr("Material", "Matière"), effect: tr("Effect", "Effet") })[s ?? "material"];
+
+/** The Edge Islands' default look, as a style's icon: a pill. */
 function IslandIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -25,19 +44,39 @@ function IslandIcon() {
   );
 }
 
-/** Wear a skin, or the mark of the one worn (the selection recipe). */
-function WearButton({ worn, onWear }: { worn: boolean; onWear(): void }) {
+/** How a style is worn from its card: on, off, and what putting it on would take off. */
+interface Wear {
+  worn: boolean;
+  onWear(): void;
+  /** Absent: it cannot be taken off alone (the default look). */
+  onTakeOff?(): void;
+  /** Names of the styles worn that it replaces (same slot, or a conflict). */
+  replaces?: string[];
+}
+
+/** Wear a style, or the mark of one worn (the selection recipe): a tap on it takes it off. */
+function WearButton({ worn, onWear, onTakeOff }: Wear) {
+  if (worn && !onTakeOff)
+    return (
+      <span class="store-btn worn">
+        <CheckIcon />
+        {tr("Worn", "Porté")}
+      </span>
+    );
   return worn ? (
-    <span class="store-btn worn">
+    <button class="store-btn worn" onClick={(e) => (e.stopPropagation(), onTakeOff!())} aria-label={tr("Worn: tap to take it off", "Porté : touche pour le retirer")}>
       <CheckIcon />
       {tr("Worn", "Porté")}
-    </span>
+    </button>
   ) : (
     <button class="store-btn" onClick={(e) => (e.stopPropagation(), onWear())}>
       {tr("Wear", "Porter")}
     </button>
   );
 }
+
+/** Under a style not worn: the ones wearing it would take off. */
+const replacesText = (names: string[]) => tr(`Replaces ${names.join(", ")}`, `Remplace ${names.join(", ")}`);
 type Action = "check" | "install" | "uninstall" | "erase-data";
 
 /** The catalogue is read again when the Store opens if the last read is older than this. */
@@ -184,8 +223,8 @@ function PrimaryButton({
   item: CatalogItem;
   job?: StoreJob;
   quiet?: boolean;
-  /** A skin: once installed, worn rather than opened. */
-  wear?: { worn: boolean; onWear(): void };
+  /** A style: once installed, worn rather than opened. */
+  wear?: Wear;
   onInstall(): void;
   onOpen(): void;
 }) {
@@ -274,7 +313,7 @@ function Sheet({
 }: {
   item: CatalogItem;
   job?: StoreJob;
-  wear?: { worn: boolean; onWear(): void };
+  wear?: Wear;
   jobs: Map<string, StoreJob>;
   addons: CatalogItem[];
   dataKept: boolean;
@@ -301,6 +340,7 @@ function Sheet({
             <div class="store-meta">
               <Badge item={item} />
               {parentName && <span>{tr(`Add-on of ${parentName}`, `Add-on de ${parentName}`)}</span>}
+              {item.kind === "cosmetic" && <span>{tr(`Style · ${slotName(item.slot)}`, `Style · ${slotName(item.slot)}`)}</span>}
               {item.author && <span>{tr(`by ${item.author}`, `par ${item.author}`)}</span>}
               <span>v{item.version}</span>
               <span>{sizeText(item.size)}</span>
@@ -328,6 +368,7 @@ function Sheet({
         )}
         {!item.compatible && item.reason && <p class="store-note warn">{item.reason}</p>}
         {job?.phase === "error" && <p class="store-note error">{job.message}</p>}
+        {item.installed && !item.update && wear && !wear.worn && !!wear.replaces?.length && <p class="store-note">{replacesText(wear.replaces)}</p>}
         <div class="store-sheet-actions">
           <PrimaryButton item={item} job={job} wear={wear} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
           {item.installed && !busy && (
@@ -370,11 +411,12 @@ function Card({
   job?: StoreJob;
   /** For an add-on: the name of the Edge it plugs into. */
   parentName?: string;
-  wear?: { worn: boolean; onWear(): void };
+  wear?: Wear;
   onOpen(): void;
   run(a: Action, id: string): void;
   open(id: string): void;
 }) {
+  const replaces = item.installed && !item.update && wear && !wear.worn && wear.replaces?.length ? replacesText(wear.replaces) : "";
   return (
     <div class={`store-card${wear?.worn ? " worn" : ""}`} role="button" tabIndex={0} onClick={onOpen}>
       <div class="store-card-top">
@@ -383,31 +425,37 @@ function Card({
           <strong>{localText(item.name)}</strong>
           <Badge item={item} />
           {parentName && <span class="store-card-parent">{tr(`Add-on of ${parentName}`, `Add-on de ${parentName}`)}</span>}
+          {item.kind === "cosmetic" && <span class="store-card-parent">{slotName(item.slot)}</span>}
         </div>
       </div>
       <p>{parentName && !item.compatible && item.reason ? <span class="store-card-reason">{item.reason}</span> : localText(item.description)}</p>
       <div class="store-card-bottom">
-        {job?.phase === "error" ? <span class="store-card-error">{tr("Failed: tap for details", "Échec : touche pour le détail")}</span> : <span />}
+        {job?.phase === "error" ? (
+          <span class="store-card-error">{tr("Failed: tap for details", "Échec : touche pour le détail")}</span>
+        ) : (
+          <span class="store-card-hint">{replaces}</span>
+        )}
         <PrimaryButton item={item} job={job} quiet wear={wear} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
       </div>
     </div>
   );
 }
 
-/** A skin with no catalogue entry: the default look, or one installed from a local folder. */
-function SkinCard({ icon, name, detail, worn, error, onWear }: { icon: preact.ComponentChildren; name: string; detail: string; worn: boolean; error?: string; onWear(): void }) {
+/** A style with no catalogue entry: the default look, or one installed from a local folder. */
+function SkinCard({ icon, name, slot, detail, error, wear }: { icon: preact.ComponentChildren; name: string; slot?: string; detail: string; error?: string; wear: Wear }) {
   return (
-    <div class={`store-card${worn ? " worn" : ""}`}>
+    <div class={`store-card${wear.worn ? " worn" : ""}`}>
       <div class="store-card-top">
         {icon}
         <div class="store-card-title">
           <strong>{name}</strong>
+          {slot && <span class="store-card-parent">{slot}</span>}
         </div>
       </div>
       <p>{error ? <span class="store-card-reason">{error}</span> : detail}</p>
       <div class="store-card-bottom">
-        <span />
-        {!error && <WearButton worn={worn} onWear={onWear} />}
+        <span class="store-card-hint">{!wear.worn && wear.replaces?.length ? replacesText(wear.replaces) : ""}</span>
+        {!error && <WearButton {...wear} />}
       </div>
     </div>
   );
@@ -454,37 +502,54 @@ export function StoreView() {
   const catalog = s.catalog;
   const items = catalog?.modules ?? [];
   // Discover lists the Edges; add-ons have their own tab (and are on their parent's card, under it in Installed).
-  // Cosmetics (skins) are not Edges: they get their own tab.
+  // Styles (kind "cosmetic") are not Edges: they get their own tab.
   const topItems = items.filter((m) => !m.addonOf && m.kind !== "cosmetic");
   const addonItems = items.filter((m) => m.addonOf);
   const jobs = new Map((s.jobs ?? []).map((j) => [j.id, j]));
   // Add-on updates are listed too, each right after its parent: the Store's red dot counts the same list.
   const updates = storeUpdates(items);
   const updateAll = updatableNow(updates, (id) => jobs.has(id));
-  const nameOf = (id: string) => {
-    const m = items.find((x) => x.id === id);
-    return m ? localText(m.name) : id;
-  };
   const packages = s.packages;
+  const nameOf = (id: string) => {
+    const m = items.find((x) => x.id === id) ?? packages.find((x) => x.id === id);
+    return (m && localText(m.name)) || id;
+  };
   const addonsOf = (id: string) => packages.filter((p) => p.addonOf === id);
   // An add-on whose parent is not installed (should not happen: it leaves with it) stays visible at the top level.
-  // Skins are listed too (Open leads to the Cosmetics tab), so a local one can be removed here.
+  // Styles are listed too (Open leads to the Styles tab), so a local one can be removed here.
   const topPackages = packages.filter((p) => !p.addonOf || !packages.some((x) => x.id === p.addonOf));
   const builtins = ordered.filter((m) => m.source === "builtin");
-  // Skins: the catalogue's, then those installed from a local folder. The one worn counts only while installed.
+  // Styles of the target picked: the catalogue's, then those installed from a local folder, each group in slot order.
+  // Those worn count only while installed and working.
+  const [target, setTarget] = useState<CosmeticTarget>("island");
   const { settings: islands } = useIslandStore();
-  const skinItems = items.filter((m) => m.kind === "cosmetic");
-  const localSkins = packages.filter((p) => p.kind === "cosmetic" && !skinItems.some((m) => m.id === p.id));
-  const wornId = packages.some((p) => p.id === islands.skin && p.kind === "cosmetic" && !p.error) ? islands.skin : "";
-  const wear = (id: string) => {
-    void saveIslandSettings({ skin: id }).catch((e: Error) => toast(e.message, "error"));
-  };
-  const wearOf = (id: string) => ({ worn: wornId === id, onWear: () => wear(id) });
+  const bySlot = <T extends { slot?: StyleSlot }>(a: T, b: T) => STYLE_SLOTS.indexOf(a.slot ?? "material") - STYLE_SLOTS.indexOf(b.slot ?? "material");
+  const ofTarget = (x: { kind?: string; target?: CosmeticTarget }) => x.kind === "cosmetic" && (x.target ?? "island") === target;
+  // The slot of the version installed wins (a catalogue entry may be older or newer).
+  const skinItems = items
+    .filter(ofTarget)
+    .map((m) => {
+      const p = packages.find((x) => x.id === m.id);
+      return p && p.slot !== m.slot ? { ...m, slot: p.slot } : m;
+    })
+    .sort(bySlot);
+  const localSkins = packages.filter((p) => ofTarget(p) && !skinItems.some((m) => m.id === p.id)).sort(bySlot);
+  const known: StyleInfo[] = packages.filter((p) => p.kind === "cosmetic" && !p.error);
+  const worn = islands.skins.filter((id) => known.some((p) => p.id === id));
+  const wornHere = worn.filter((id) => known.some((p) => p.id === id && (p.target ?? "island") === target));
+  const saveSkins = (skins: string[]) => void saveIslandSettings({ skins }).catch((e: Error) => toast(e.message, "error"));
+  const takeOff = (id: string) => saveSkins(worn.filter((w) => w !== id));
+  const wearOf = (id: string): Wear => ({
+    worn: worn.includes(id),
+    onWear: () => saveSkins(wearStyle(worn, id, known)),
+    onTakeOff: () => takeOff(id),
+    replaces: stylesReplaced(worn, id, known).map(nameOf),
+  });
   const isSkin = (id: string) => items.some((m) => m.id === id && m.kind === "cosmetic") || packages.some((p) => p.id === id && p.kind === "cosmetic");
   const run = (a: Action, id: string) => {
     const m = items.find((x) => x.id === id);
-    // The skin worn leaves: back to the default look.
-    if (a === "uninstall" && id === islands.skin) wear("");
+    // A style worn leaves: taken off, the others stay.
+    if (a === "uninstall" && islands.skins.includes(id)) takeOff(id);
     // An update: its notes are shown once it is installed.
     if (a === "install" && m?.installed && m.update) {
       updating.set(id, m.installed);
@@ -521,10 +586,10 @@ export function StoreView() {
   };
   /** Opens a module; an add-on opens its parent on the add-on's tab. */
   const open = (id: string) => {
-    // A skin is no Edge to open: its place is the Cosmetics tab.
+    // A style is no Edge to open: its place is the Styles tab.
     if (isSkin(id)) {
       setSheet(undefined);
-      setTab("cosmetics");
+      setTab("styles");
       return;
     }
     const parent = items.find((m) => m.id === id)?.addonOf ?? packages.find((p) => p.id === id)?.addonOf;
@@ -571,8 +636,8 @@ export function StoreView() {
           <button role="tab" aria-selected={tab === "addons"} class={tab === "addons" ? "on" : ""} onClick={() => setTab("addons")}>
             {tr("Add-ons", "Add-ons")}
           </button>
-          <button role="tab" aria-selected={tab === "cosmetics"} class={tab === "cosmetics" ? "on" : ""} onClick={() => setTab("cosmetics")}>
-            {tr("Cosmetics", "Cosmétiques")}
+          <button role="tab" aria-selected={tab === "styles"} class={tab === "styles" ? "on" : ""} onClick={() => setTab("styles")}>
+            {tr("Styles", "Styles")}
           </button>
           <button role="tab" aria-selected={tab === "installed"} class={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
             {tr("Installed", "Installés")}
@@ -622,41 +687,51 @@ export function StoreView() {
         </div>
       )}
 
-      {tab === "cosmetics" && (
-        <div class="store-grid">
-          <SkinCard
-            icon={
-              <span class="store-icon">
-                <IslandIcon />
-              </span>
-            }
-            name={tr("Default", "Par défaut")}
-            detail={tr("The Edge Islands' own look: black pill, calm", "L'apparence d'origine des Edge Islands : pilule noire, calme")}
-            worn={!wornId}
-            onWear={() => wear("")}
-          />
-          {skinItems.map((m) => (
-            <Card key={m.id} item={m} job={jobs.get(m.id)} wear={wearOf(m.id)} onOpen={() => setSheet(m.id)} run={run} open={open} />
-          ))}
-          {localSkins.map((p) => (
+      {tab === "styles" && (
+        <div class="store-styles">
+          <div class="store-filters" role="radiogroup" aria-label={tr("What the styles dress", "Ce que les styles habillent")}>
+            {STYLE_TARGETS.map((t) => (
+              <button key={t.id} role="radio" aria-checked={target === t.id} class={target === t.id ? "on" : ""} onClick={() => setTarget(t.id)}>
+                {t.name()}
+              </button>
+            ))}
+            <span class="store-filters-note">{tr("One style per kind (shape, material, effect): they add up", "Un style par type (forme, matière, effet) : ils se cumulent")}</span>
+          </div>
+          <div class="store-grid">
             <SkinCard
-              key={p.id}
-              icon={<ItemIcon src={p.icon} />}
-              name={localText(p.name) || p.id}
-              detail={`v${p.version} · ${tr("local folder", "dossier local")}`}
-              error={p.error}
-              {...wearOf(p.id)}
+              icon={
+                <span class="store-icon">
+                  <IslandIcon />
+                </span>
+              }
+              name={tr("Default", "Par défaut")}
+              detail={tr("The Edge Islands' own look: black pill, calm. Takes every style off", "L'apparence d'origine des Edge Islands : pilule noire, calme. Retire tous les styles")}
+              wear={{ worn: !wornHere.length, onWear: () => saveSkins(worn.filter((id) => !wornHere.includes(id))) }}
             />
-          ))}
-          {!skinItems.length && !localSkins.length && (
-            <p class="store-empty">
-              {catalog?.checking
-                ? tr("Reading the store…", "Lecture du store…")
-                : catalog?.error
-                  ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
-                  : tr("No island skin in the Store yet", "Aucun skin d'Island dans le Store pour l'instant")}
-            </p>
-          )}
+            {skinItems.map((m) => (
+              <Card key={m.id} item={m} job={jobs.get(m.id)} wear={wearOf(m.id)} onOpen={() => setSheet(m.id)} run={run} open={open} />
+            ))}
+            {localSkins.map((p) => (
+              <SkinCard
+                key={p.id}
+                icon={<ItemIcon src={p.icon} />}
+                name={localText(p.name) || p.id}
+                slot={slotName(p.slot)}
+                detail={`v${p.version} · ${tr("local folder", "dossier local")}`}
+                error={p.error}
+                wear={wearOf(p.id)}
+              />
+            ))}
+            {!skinItems.length && !localSkins.length && (
+              <p class="store-empty">
+                {catalog?.checking
+                  ? tr("Reading the store…", "Lecture du store…")
+                  : catalog?.error
+                    ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
+                    : tr("No style in the Store yet", "Aucun style dans le Store pour l'instant")}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -681,7 +756,7 @@ export function StoreView() {
                 addon={!topPackages.includes(p)}
                 icon={pkgIcon(p)}
                 name={localText(p.name) || p.id}
-                detail={[p.kind === "cosmetic" ? tr("Island skin", "Skin d'Island") : "", `v${p.version}`, p.source === "store" ? tr("from the store", "depuis le store") : tr("local folder", "dossier local")].filter(Boolean).join(" · ")}
+                detail={[p.kind === "cosmetic" ? tr(`Edge Island style · ${slotName(p.slot)}`, `Style d'Edge Island · ${slotName(p.slot)}`) : "", `v${p.version}`, p.source === "store" ? tr("from the store", "depuis le store") : tr("local folder", "dossier local")].filter(Boolean).join(" · ")}
                 error={job?.phase === "error" ? job.message : p.error}
               >
                 {item?.update && !job && (

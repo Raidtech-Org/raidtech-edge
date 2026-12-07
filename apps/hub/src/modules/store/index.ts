@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import {
   MODULE_SDK,
   STORE_ID,
+  STYLE_SLOTS,
   type CatalogItem,
   type ChangelogEntry,
   type LocalText,
@@ -150,9 +151,17 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     if (m.target !== "island") throw bad("target");
     if (m.style === undefined) throw new Error(tr("a cosmetic needs a style", "un cosmétique demande un style"));
     if (m.hub !== undefined || m.view !== undefined || m.addonOf !== undefined)
-      throw new Error(tr("a cosmetic has only a style (no hub, view or addonOf)", "un cosmétique n'a qu'un style (ni hub, ni view, ni addonOf)"));
+      throw new Error(tr("a style package has only a stylesheet (no hub, view or addonOf)", "un style n'a qu'une feuille de style (ni hub, ni view, ni addonOf)"));
+    if (m.slot !== undefined && !(STYLE_SLOTS as readonly unknown[]).includes(m.slot)) throw bad("slot");
+    if (
+      m.conflicts !== undefined &&
+      (!Array.isArray(m.conflicts) || m.conflicts.length > 32 || m.conflicts.some((c) => typeof c !== "string" || !ID_RE.test(c) || c === m.id))
+    )
+      throw bad("conflicts");
   } else {
     if (m.target !== undefined) throw bad("target");
+    if (m.slot !== undefined) throw bad("slot");
+    if (m.conflicts !== undefined) throw bad("conflicts");
     if (m.hub === undefined && m.view === undefined) throw new Error(tr("manifest.json names neither hub nor view", "manifest.json n'indique ni hub ni view"));
   }
   if (m.addonOf !== undefined && (typeof m.addonOf !== "string" || !ID_RE.test(m.addonOf) || m.addonOf === m.id)) throw bad("addonOf");
@@ -174,6 +183,8 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     addonOfMin: m.addonOfMin as string | undefined,
     kind: m.kind as ModuleManifest["kind"],
     target: m.target as ModuleManifest["target"],
+    slot: m.slot as ModuleManifest["slot"],
+    conflicts: m.conflicts as string[] | undefined,
     changelog: parseChangelog(m.changelog),
   };
 }
@@ -306,6 +317,8 @@ export function createStoreModule(options: StoreOptions): StoreModule {
       addonOf: e.manifest.addonOf,
       kind: e.manifest.kind,
       target: e.manifest.target,
+      slot: e.manifest.slot,
+      conflicts: e.manifest.conflicts,
       changelog: e.manifest.changelog,
     };
   };
@@ -390,6 +403,8 @@ export function createStoreModule(options: StoreOptions): StoreModule {
           addonOf: manifest.addonOf,
           kind: manifest.kind,
           target: manifest.target,
+          slot: manifest.slot,
+          conflicts: manifest.conflicts,
         }
       : fallbackInfo(folder);
 

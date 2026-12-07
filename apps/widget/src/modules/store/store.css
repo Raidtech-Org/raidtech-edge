@@ -156,6 +156,46 @@
   color: #f87171;
   font-size: clamp(13px, 2.5cqmin, 16px);
 }
+/* Under a style not worn: what wearing it would take off. */
+.store-card-hint {
+  min-width: 0;
+  color: var(--muted);
+  font-size: clamp(13px, 2.5cqmin, 16px);
+}
+
+/* The Styles tab: what they dress (a segmented choice, as .hub-seg), then the cards. */
+.store-styles {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--store-gap);
+}
+.store-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--store-gap);
+}
+.store-filters button {
+  min-height: var(--store-btn);
+  padding: 0 clamp(16px, 3cqmin, 26px);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: clamp(15px, 3cqmin, 20px);
+  white-space: nowrap;
+}
+.store-filters button.on {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--text);
+  font-weight: 500;
+}
+.store-filters-note {
+  min-width: 0;
+  color: var(--muted);
+  font-size: clamp(13px, 2.5cqmin, 16px);
+}
 
 .store-icon {
   flex: none;

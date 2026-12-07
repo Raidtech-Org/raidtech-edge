@@ -25,7 +25,7 @@ often in the middle of a game. So:
 The rules on this page are for **what ships by default**: the shell, the control panel, the Store, the shared pieces
 and the islands' default look. They keep the base calm and consistent.
 
-**Skins** (island cosmetics from the Store) and **Edges** inside their own views are free to look different, their
+**Skins** (the styles of the Store's Styles tab, `kind: "cosmetic"`) and **Edges** inside their own views are free to look different, their
 own way and as special as they like: glows, glass and blur, gradients, color, looping effects, their own type. The user
 chose them, so they may break the rules here on purpose. Three things still hold, because they are about use, not
 looks:
@@ -34,7 +34,21 @@ looks:
 - **The finger**: touch targets stay as large as the default ones.
 - **Reading**: text that must be read keeps enough contrast.
 
-A skin only styles under its own `[data-skin="<id>"]` and never changes what the islands contain or how they behave.
+A skin only styles under its own `[data-skin~="<id>"]` and never changes what the islands contain or how they behave.
+
+### Wearing several
+
+Since hub 0.16.23 the user wears one skin per **slot** at once, and they must look right together:
+
+| Slot | A skin of this slot sets | Leaves to the others | Example |
+| --- | --- | --- | --- |
+| `shape` | Where the bar sits, its outline, padding, radius | The fill: it paints with `var(--isl-black)` / `var(--isl-surface)` | Notch |
+| `material` | The fill and light: `--isl-black`, `--isl-surface`, `--isl-lift`, `--isl-drop`, rims, text colours | Position and outline | Liquid glass, Edge tint |
+| `effect` | What plays on top (glows, rings, equalizers) for a moment or a state | The rest | Sound aura |
+
+Stylesheets load in that order (shape, material, effect), so on a tie the later slot wins. A material sets the surface
+as variables rather than painting the bar itself, so a shape can carry it. What still cannot go together is declared in
+the manifest (`conflicts`), and wearing one takes the other off.
 
 ### What a skin can hook onto
 
@@ -42,7 +56,8 @@ Skins are CSS only. The islands' host gives them (hub 0.16.20+):
 
 | Hook | On | What |
 | --- | --- | --- |
-| `data-skin="<id>"` | `.hisl-host` | The skin the user wears (the island setting `skin`); absent for the default look |
+| `data-skin="<id> <id>…"` | `.hisl-host` | The skins worn, space-separated (the island setting `skins`; match with `~=`); absent for the default look |
+| `--isl-black`, `--isl-surface` | `.hisl`, `.hisl-bar`, `.hisl-dots` | The surface: as a background (may be a gradient) and as one solid colour (#000 by default) |
 | `.hisl-bar` | the bar | The one bar holding every island |
 | `.hisl-slot[data-view]` | each island's place | `full` or `slim` (compact while it shares the bar) |
 | `.hisl[data-edge]` | each island | The Edge it belongs to (`discord`, `edgeplay`…); also on each `.hisl-dot` |
@@ -68,7 +83,7 @@ Three base colors, all of which iCUE can override (`textColor`, `accentColor`, `
 Rules:
 
 - **Never write the violet by hand.** Use `var(--accent)` or a `color-mix` of it, so the iCUE color wins.
-- **The selection** (dock button, segmented choice, switch on, the skin worn in the Store's Cosmetics) is always the same recipe: the accent at 28 % as the
+- **The selection** (dock button, segmented choice, switch on, the styles worn and the filter in the Store's Styles) is always the same recipe: the accent at 28 % as the
   fill, an inset 1 px hairline of the accent at 60 %, the text in `--text`. Don't invent a second "selected" look.
 - **Solid accent** is for the one primary action of a view (Update, Done, Install) with white text, and for progress.
 - **Accent as text** on gray: lift it toward the text so it reads, `color-mix(in srgb, var(--accent) 65%, var(--text))`.
@@ -164,7 +179,8 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 
 Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), as free as they like
 (see [Defaults, skins and Edges](#defaults-skins-and-edges)). Their islands are drawn by the hub
-([MODULES.md](MODULES.md)), so they wear the default look or the skin the user chose.
+([MODULES.md](MODULES.md)), so they wear the default look or the skins the user chose. A picture behind an island (`backdrop`) fades out to
+transparent, never to black, so it does not hide a skin's surface.
 
 ## Motion
 
