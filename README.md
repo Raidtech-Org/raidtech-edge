@@ -29,7 +29,7 @@ A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in i
 (it can still run as an iCUE widget if you prefer). It is free and open source, with no account to create.
 
 <p align="center">
-  <img src="docs/images/raidtech-edge-demo.gif" alt="Raidtech Edge on the Xeneon Edge: the home screen; Media with synced lyrics, the queue, the volume mixer and the players; Apps rearranged by drag; System; the Edges app and the Store; the dock rearranged; the control panel with a hub update and the language" width="100%">
+  <img src="docs/images/raidtech-edge-demo.gif" alt="Raidtech Edge on the Xeneon Edge: the home screen; Media with synced lyrics, the queue, the volume mixer and the players; Apps rearranged by drag; System; the Edges app and the Store with its Cosmetics tab; the dock rearranged; the control panel with a hub update and the language" width="100%">
 </p>
 
 <p align="center"><sub>Demo with made-up songs, lyrics, PC and update. <a href="docs/images/raidtech-edge-demo.mp4">Full-size video (2560 × 720)</a></sub></p>

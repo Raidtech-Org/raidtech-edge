@@ -13,6 +13,7 @@
     <g id="i-pulse" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></g>
     <g id="i-mic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g>
     <path id="i-hangup" fill="currentColor" d="M2.5 13.2c5.2-4.6 13.8-4.6 19 0 .5.5.6 1.2.2 1.7l-1.4 1.9c-.4.5-1 .6-1.6.4l-2.9-1.1c-.5-.2-.8-.7-.8-1.2v-2c-2-.6-4-.6-6 0v2c0 .5-.3 1-.8 1.2l-2.9 1.1c-.6.2-1.2.1-1.6-.4l-1.4-1.9c-.4-.5-.3-1.2.2-1.7z"/>
+    <g id="i-store" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 10.5v5M9.8 13.4 12 15.6l2.2-2.2"/></g>
     <g id="i-pause" fill="currentColor"><rect x="7" y="5" width="3.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="3.5" height="14" rx="1.2"/></g>
   </defs>
 
@@ -46,44 +47,44 @@
     <circle cx="356" cy="15" r="9" fill="#d9464b"/>
     <use href="#i-hangup" xlink:href="#i-hangup" transform="translate(349.5 8.5) scale(.54)" color="#ffffff"/>
 
-    <!-- dock: 4 slots on a 30 rhythm -->
+    <!-- dock: 6 slots on a 21 rhythm -->
     <rect x="20" y="36" width="44" height="132" rx="10" fill="#171a24"/>
-    <rect x="29" y="44" width="26" height="26" rx="8" fill="#3b2f8f"/>
-    <use href="#i-home" xlink:href="#i-home" transform="translate(34 49) scale(.667)" color="#ffffff"/>
-    <use href="#i-edges" xlink:href="#i-edges" transform="translate(34 79) scale(.667)" color="#6b7187"/>
-    <use href="#i-apps" xlink:href="#i-apps" transform="translate(34 109) scale(.667)" color="#6b7187"/>
-    <use href="#i-pulse" xlink:href="#i-pulse" transform="translate(34 139) scale(.667)" color="#6b7187"/>
+    <rect x="28" y="40" width="28" height="20" rx="7" fill="#3b2f8f"/>
+    <use href="#i-home" xlink:href="#i-home" transform="translate(36 44) scale(.5)" color="#ffffff"/>
+    <use href="#i-edges" xlink:href="#i-edges" transform="translate(36 65) scale(.5)" color="#6b7187"/>
+    <use href="#i-apps" xlink:href="#i-apps" transform="translate(36 86) scale(.5)" color="#6b7187"/>
+    <use href="#i-media" xlink:href="#i-media" transform="translate(36 107) scale(.5)" color="#6b7187"/>
+    <use href="#i-pulse" xlink:href="#i-pulse" transform="translate(36 128) scale(.5)" color="#6b7187"/>
+    <use href="#i-store" xlink:href="#i-store" transform="translate(36 149) scale(.5)" color="#6b7187"/>
 
     <!-- clock, date, stats, now playing -->
-    <text x="78" y="78" font-size="38" font-weight="800" fill="#f2f4fa" letter-spacing="-0.5">10:24</text>
-    <text x="186" y="78" font-size="16" font-weight="700" fill="#f2f4fa">PM</text>
-    <text x="79" y="97" font-size="10.5" fill="#8790a6">Saturday, December 5</text>
-    <rect x="78" y="105" width="50" height="16" rx="8" fill="#1d212d"/>
-    <text x="103" y="116.5" font-size="8.5" font-weight="600" fill="#cbd2e1" text-anchor="middle">CPU 18%</text>
-    <rect x="134" y="105" width="50" height="16" rx="8" fill="#1d212d"/>
-    <text x="159" y="116.5" font-size="8.5" font-weight="600" fill="#cbd2e1" text-anchor="middle">RAM 41%</text>
-    <rect x="78" y="130" width="170" height="38" rx="8" fill="#181c27"/>
-    <rect x="84" y="136" width="26" height="26" rx="5" fill="#2b5d7a"/>
-    <path d="M90 156c4-10 10-14 14-14" fill="none" stroke="#9fd3ee" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="104" cy="142" r="2.5" fill="#ffd27a"/>
-    <text x="117" y="147" font-size="9.5" font-weight="700" fill="#f2f4fa">Night drive</text>
-    <text x="117" y="158" font-size="8.5" fill="#8790a6">Coastal Lights</text>
-    <circle cx="232" cy="149" r="10" fill="#e8ecf4"/>
-    <use href="#i-pause" xlink:href="#i-pause" transform="translate(226.5 143.5) scale(.4583)" color="#10131b"/>
+    <text x="78" y="82" font-size="38" font-weight="800" fill="#f2f4fa" letter-spacing="-0.5">10:24</text>
+    <text x="186" y="82" font-size="16" font-weight="700" fill="#f2f4fa">PM</text>
+    <text x="79" y="100" font-size="10.5" fill="#8790a6">Saturday, December 5</text>
+    <circle cx="81" cy="110" r="2" fill="#2fd07a"/>
+    <text x="87" y="113" font-size="8" font-weight="600" fill="#8790a6">CPU 18%   RAM 41%</text>
+    <rect x="78" y="122" width="170" height="34" rx="8" fill="#181c27"/>
+    <rect x="83" y="127" width="24" height="24" rx="5" fill="#2b5d7a"/>
+    <path d="M88.5 146c4-9 9-13 13-13" fill="none" stroke="#9fd3ee" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="101.5" cy="133" r="2.3" fill="#ffd27a"/>
+    <text x="114" y="137" font-size="9.5" font-weight="700" fill="#f2f4fa">Night drive</text>
+    <text x="114" y="148" font-size="8.5" fill="#8790a6">Coastal Lights</text>
+    <circle cx="219" cy="139" r="9" fill="#e8ecf4"/>
+    <use href="#i-pause" xlink:href="#i-pause" transform="translate(214 134) scale(.4167)" color="#10131b"/>
+    <path d="M233 135v8l5.5-4z M239 135v8" fill="#e8ecf4" stroke="#e8ecf4" stroke-width="1.2" stroke-linejoin="round"/>
 
-    <!-- the Edges and apps on the home screen: 4 cards, 6 apart -->
+    <!-- shortcuts on the home screen: 5 cards, 5 apart -->
     <g fill="#181c27" stroke="#232838">
-      <rect x="262.5" y="52.5" width="69" height="115" rx="8"/><rect x="337.5" y="52.5" width="69" height="115" rx="8"/>
-      <rect x="412.5" y="52.5" width="69" height="115" rx="8"/><rect x="487.5" y="52.5" width="69" height="115" rx="8"/>
+      <rect x="290.5" y="54.5" width="49" height="100" rx="7"/><rect x="344.5" y="54.5" width="49" height="100" rx="7"/>
+      <rect x="398.5" y="54.5" width="49" height="100" rx="7"/><rect x="452.5" y="54.5" width="49" height="100" rx="7"/>
+      <rect x="506.5" y="54.5" width="49" height="100" rx="7"/>
     </g>
-    <!-- EdgeCord's logo -->
-    <svg x="282" y="84" width="30" height="30" viewBox="0 0 120 120"><rect width="120" height="120" rx="26" fill="#3B30A6"/><g transform="translate(0 2)"><circle cx="27" cy="54" r="14" fill="#6A5FD6"/><circle cx="93" cy="54" r="14" fill="#6A5FD6"/><circle cx="60" cy="50" r="29" fill="#3B30A6"/><circle cx="60" cy="50" r="24.5" fill="none" stroke="#2FD07A" stroke-width="5"/><circle cx="60" cy="50" r="19" fill="#ffffff"/><rect x="19" y="86" width="82" height="19" rx="9.5" fill="#0E0B24" stroke="#8F80FF" stroke-opacity=".55" stroke-width="2"/><circle cx="89" cy="95.5" r="4" fill="#2FD07A"/></g></svg>
-    <!-- RaiderFlare's logo -->
-    <svg x="357" y="84" width="30" height="30" viewBox="0 0 120 120"><rect width="120" height="120" rx="26" fill="#16213f" stroke="#2c3b66" stroke-width="2"/><path d="M22 96C28 72 44 52 70 42" fill="none" stroke="#ffd25a" stroke-opacity=".85" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 10"/><circle cx="76" cy="40" r="22" fill="#ff5a1f" fill-opacity=".34"/><circle cx="76" cy="40" r="10" fill="#ffd25a"/><circle cx="76" cy="40" r="4.5" fill="#fff"/></svg>
-    <use href="#i-media" xlink:href="#i-media" transform="translate(431 83) scale(1.333)" color="#8f7dff"/>
-    <use href="#i-pulse" xlink:href="#i-pulse" transform="translate(506 83) scale(1.333)" color="#8f7dff"/>
-    <g font-size="10" font-weight="600" fill="#dfe3ee" text-anchor="middle">
-      <text x="297" y="134">EdgeCord</text><text x="372" y="134">RaiderFlare</text><text x="447" y="134">Media</text><text x="522" y="134">System</text>
-    </g>
-  </svg>
+    <use href="#i-edges" xlink:href="#i-edges" transform="translate(304 88) scale(.917)" color="#8f7dff"/>
+    <use href="#i-apps" xlink:href="#i-apps" transform="translate(358 88) scale(.917)" color="#8f7dff"/>
+    <use href="#i-store" xlink:href="#i-store" transform="translate(412 88) scale(.917)" color="#8f7dff"/>
+    <use href="#i-media" xlink:href="#i-media" transform="translate(466 88) scale(.917)" color="#8f7dff"/>
+    <use href="#i-pulse" xlink:href="#i-pulse" transform="translate(520 88) scale(.917)" color="#8f7dff"/>
+    <g font-size="8.5" font-weight="600" fill="#dfe3ee" text-anchor="middle">
+      <text x="315" y="124">Edges</text><text x="369" y="124">Apps</text><text x="423" y="124">Store</text><text x="477" y="124">Media</text><text x="531" y="124">System</text>
+    </g>  </svg>
 </svg>
