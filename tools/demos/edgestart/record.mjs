@@ -1,5 +1,5 @@
 // Records the EdgeStart README demo and screenshots from headless Edge over the DevTools protocol.
-//   node record.mjs demo    -> frames-demo/ + frames-demo.txt (ffconcat with real durations)
+//   node record.mjs demo    -> frames-edgestart/ + frames-edgestart.txt (ffconcat with real durations)
 //   node record.mjs shots   -> shots/*.png (each view lying, the sheet, Settings, Console keys, standing)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -168,8 +168,8 @@ if (mode === "shots") {
   frames.sort((a, b) => a.t - b.t);
   const end = frames[frames.length - 1].t + 0.5;
   const lines = ["ffconcat version 1.0"];
-  frames.forEach((f, i) => lines.push(`file 'frames-demo/${f.file}'`, `duration ${((frames[i + 1]?.t ?? end) - f.t).toFixed(4)}`));
-  lines.push(`file 'frames-demo/${frames[frames.length - 1].file}'`);
+  frames.forEach((f, i) => lines.push(`file 'frames-edgestart/${f.file}'`, `duration ${((frames[i + 1]?.t ?? end) - f.t).toFixed(4)}`));
+  lines.push(`file 'frames-edgestart/${frames[frames.length - 1].file}'`);
   fs.writeFileSync(path.join(WORK, "frames-edgestart.txt"), lines.join("\n"));
   console.log(`${frames.length} frames over ${(end - frames[0].t).toFixed(1)} s`);
 }
