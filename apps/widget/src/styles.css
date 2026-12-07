@@ -1177,48 +1177,60 @@ code {
 
 .launcher {
   --tile-size: clamp(100px, 30cqh, 240px);
+  /* The shell's padding, on the 4 px grid where the browser can round. */
+  --gap: var(--pad);
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
+  gap: var(--gap);
   min-height: 100%;
+}
+@supports (width: round(1.5px, 1px)) {
+  .launcher {
+    --gap: round(var(--pad), 4px);
+  }
 }
 
 .launcher-bar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   min-height: 52px;
 }
 .launcher-hint {
   margin-right: auto;
   color: var(--muted);
-  font-size: clamp(13px, 3cqh, 17px);
+  font-size: clamp(13px, 2.6cqmin, 17px);
 }
 .launcher-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 52px;
-  padding: 0 18px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: clamp(14px, 3.2cqh, 18px);
-  font-weight: 600;
-  transition: transform 0.1s, background 0.15s;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: clamp(15px, 3cqmin, 20px);
+  font-weight: 500;
+  transition: transform 0.1s, background-color 0.15s;
 }
 .launcher-btn svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 .launcher-btn.primary {
   background: var(--accent);
-  border-color: transparent;
   color: #fff;
+  font-weight: 600;
 }
 .launcher-btn:active {
   transform: scale(0.96);
+}
+.launcher-btn:focus-visible,
+.tile:focus-visible,
+.picker-app:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .launcher-empty {
@@ -1227,23 +1239,25 @@ code {
   gap: 8px;
 }
 
+/* Both groups take the width of the fuller row (--cols, set by the view), centered, so the titles line up
+   over the tiles and the block sits in the middle of the long Xeneon instead of against its left edge. */
 .launcher-group {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  width: min(100%, calc(var(--cols, 1) * var(--tile-size) + (var(--cols, 1) - 1) * var(--gap) + 1px));
+  margin-inline: auto;
 }
 .launcher-group-title {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: clamp(13px, 3cqh, 17px);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  font-weight: 500;
 }
 .launcher-group-title svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: #facc15;
 }
 .launcher-drop {
@@ -1254,14 +1268,14 @@ code {
   border: 2px dashed var(--line);
   border-radius: var(--radius);
   color: var(--muted);
-  font-size: clamp(13px, 3cqh, 17px);
+  font-size: clamp(13px, 2.6cqmin, 17px);
   text-align: center;
 }
 
 .launcher-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--tile-size));
-  gap: var(--pad);
+  gap: var(--gap);
   /* Under their group title. */
   justify-content: start;
 }
@@ -1270,6 +1284,7 @@ code {
   --tile-size: clamp(110px, 38cqh, 300px);
   flex: 1;
   align-content: center;
+  justify-content: center;
 }
 
 .tile {
@@ -1279,13 +1294,14 @@ code {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   aspect-ratio: 1;
   padding: 12px;
   border-radius: var(--radius);
+  /* The app's color lives in the fill (light to dark at 160°); the edge stays a neutral hairline. */
   background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 42%, var(--surface)), color-mix(in srgb, var(--tile) 12%, var(--surface)) 75%);
-  border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent);
-  transition: transform 0.1s, box-shadow 0.2s, background 0.3s;
+  border: 1px solid var(--line);
+  transition: transform 0.1s, box-shadow 0.2s;
   overflow: hidden;
   cursor: pointer;
   -webkit-touch-callout: none;
@@ -1323,12 +1339,12 @@ code {
   z-index: 60;
   pointer-events: none;
   scale: 1.06;
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.55), 0 0 0 2px var(--tile);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5), 0 0 0 1.5px var(--tile);
   transition: none;
 }
 .tile-badge {
   position: absolute;
-  top: 6px;
+  top: 8px;
   display: grid;
   place-items: center;
   width: clamp(40px, 22%, 56px);
@@ -1343,19 +1359,20 @@ code {
   height: 58%;
 }
 .tile-badge.fav {
-  left: 6px;
+  left: 8px;
 }
 .tile-badge.fav.on {
   color: #facc15;
 }
 .tile-badge.remove {
-  right: 6px;
+  right: 8px;
 }
 .tile-badge:active {
-  scale: 0.9;
+  scale: 0.94;
 }
+/* Launched: a still ring in the app's color, lifted with white so it reads on the dark (no halo). */
 .tile.launching {
-  box-shadow: 0 0 0 3px var(--tile), 0 0 30px color-mix(in srgb, var(--tile) 60%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--tile) 55%, #fff);
 }
 .tile-icon {
   display: grid;
@@ -1374,14 +1391,15 @@ code {
   place-items: center;
   width: 100%;
   height: 100%;
-  border-radius: 24%;
+  border-radius: 26%;
   background: var(--tile);
   font-size: clamp(22px, 9cqh, 56px);
   font-weight: 700;
 }
 .tile-label {
   max-width: 100%;
-  font-size: clamp(12px, 3.4cqh, 22px);
+  font-size: clamp(16px, 3.2cqmin, 21px);
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1414,12 +1432,13 @@ code {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 12px 12px 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 .picker-head strong {
-  font-size: clamp(15px, 3.4cqh, 20px);
+  font-size: clamp(16px, 3.2cqmin, 21px);
+  font-weight: 600;
 }
 .picker-search {
   display: flex;
@@ -1427,8 +1446,8 @@ code {
   gap: 8px;
   min-width: 0;
   height: 48px;
-  padding: 0 14px;
-  border-radius: 14px;
+  padding: 0 12px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--muted);
 }
@@ -1452,7 +1471,7 @@ code {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   align-content: start;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -1466,16 +1485,18 @@ code {
   align-content: start;
   gap: 8px;
   min-height: 120px;
-  padding: 12px 6px;
-  border-radius: 16px;
-  transition: background 0.15s, transform 0.1s;
+  padding: 12px 8px;
+  border-radius: 12px;
+  transition: background-color 0.15s, transform 0.1s;
 }
 .picker-app:active {
   transform: scale(0.96);
   background: var(--surface);
 }
+/* Added: the selection recipe (accent 28 % fill, 60 % inset hairline). */
 .picker-app.added {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 .picker-app.busy {
   opacity: 0.5;
@@ -1512,7 +1533,6 @@ code {
 .picker-check svg {
   width: 16px;
   height: 16px;
-  stroke-width: 3;
 }
 .picker-name {
   max-width: 100%;

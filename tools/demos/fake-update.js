@@ -2,8 +2,8 @@
 // hub update (check, release notes, download, restart) without a real release. The version survives
 // the reload in sessionStorage. window.__demoHello() plays the restarted hub's hello.
 (() => {
-  const FROM = "0.16.24";
-  const TO = "0.16.25";
+  const FROM = "0.16.25";
+  const TO = "0.16.26";
   const ver = () => sessionStorage.getItem("demo-ver") || FROM;
   const NOTES = [{ version: TO, en: "### What's new\n- Styles in the Store: a shape, a material and an effect for the Edge Islands\n- Install a style, then tap Activate\n- Small fixes" }];
   let st = { current: ver(), available: false, canInstall: true, phase: "idle" };

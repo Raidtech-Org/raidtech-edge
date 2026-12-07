@@ -540,7 +540,8 @@ export function EdgesView() {
     if (!editing) go(id);
   };
 
-  // An Edge that changes place glides from its old place to the new one (FLIP), with a little spring.
+  // An Edge that changes place glides from its old place to the new one (FLIP), on the islands' glide:
+  // it slows down and stops on its place, never past it (DESIGN.md: no spring on what moves sideways).
   // Not when the icons change size (another count of Edges, a resize): everything would fly.
   const places = useRef<{ size: number; at: Map<string, DOMRect> }>({ size: 0, at: new Map() });
   const orderNow = orderKey(order);
@@ -558,7 +559,7 @@ export function EdgesView() {
         if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
         el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
           duration: 340,
-          easing: "cubic-bezier(0.3, 1.35, 0.5, 1)",
+          easing: "cubic-bezier(0.25, 1, 0.5, 1)",
         });
       }
     }

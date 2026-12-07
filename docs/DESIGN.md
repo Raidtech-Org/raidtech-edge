@@ -121,8 +121,8 @@ Rules:
   - body / buttons `clamp(15px, 3cqmin, 20px)`
   - secondary `clamp(13px, 2.6cqmin, 17px)`
 - Figures that change (time, percentages, counts) use `font-variant-numeric: tabular-nums`.
-- **Sentence case** everywhere ("Turn on Edge Island"). No uppercase tracked labels in new work (the Apps page's
-  group titles are an old exception, not a model).
+- **Sentence case** everywhere ("Turn on Edge Island"). No uppercase tracked labels: section titles are `--muted`,
+  500, at the secondary size (the Apps page's group titles since 0.16.26).
 
 ## Space and shape
 
@@ -168,7 +168,9 @@ Rules:
   detail) and a mono version for the dock (EdgeCord and EdgeStart are the references).
 - **Home cards** show the mono icons in `--accent`.
 - **Apps page tiles** take their color from the app's own icon ([`iconColor.ts`](../apps/widget/src/iconColor.ts)):
-  the most vivid color, lifted if it is too dark to show.
+  the most vivid color, lifted if it is too dark to show. It lives in the fill only; the tile's edge is a `--line`
+  hairline. A launched tile gets a still 1.5 px ring of that color lifted with white, no halo. Both groups
+  (favorites, other apps) share the width of the fuller row and are centered on the stage, titles over the tiles.
 
 ## Components
 
@@ -207,7 +209,8 @@ the island sits), dimmed with the bar's surface rather than black, under the isl
   island's dot) is marked still, not blinking.
 - **Springs** (overshoot curves like `cubic-bezier(0.3, 1.6, 0.6, 1)`) only for something small appearing: an alert
   dot popping in, an island dropping in, a rearrange key. Never on controls (switches, buttons) and never on things
-  that move sideways (islands glide on `cubic-bezier(0.25, 1, 0.5, 1)`).
+  that move sideways (islands glide on `cubic-bezier(0.25, 1, 0.5, 1)`). Tiles that change place while rearranging
+  (Apps, Edges) take the same glide, 340 ms: they stop on their place, never past it.
 - **Lite mode** ([`lite.css`](../apps/widget/src/lite.css)) plays every loop once, drops backdrop blur and Media's
   blurred artwork. What says "still working" keeps looping. New looping or heavy effects must behave under
   `html.lite`.

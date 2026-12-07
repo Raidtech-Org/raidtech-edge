@@ -386,8 +386,8 @@ export function LauncherView() {
     return () => root.removeEventListener("touchmove", block);
   }, [hasRoot]);
 
-  // An app that changes place glides from its old place to the new one (FLIP), with a little spring, as in
-  // the Edges app. Places are kept relative to the launcher (the view scrolls while dragging), and a tile
+  // An app that changes place glides from its old place to the new one (FLIP), on the islands' glide (no
+  // spring: it stops on its place, never past it), as in the Edges app. Places are kept relative to the launcher (the view scrolls while dragging), and a tile
   // that changed size (the favorites zone appearing, a resize) does not fly.
   const places = useRef<{ order: string; at: Map<string, DOMRect> }>({ order: "", at: new Map() });
   const orderNow = orderKey(items);
@@ -413,7 +413,7 @@ export function LauncherView() {
         if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
         el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
           duration: 340,
-          easing: "cubic-bezier(0.3, 1.35, 0.5, 1)",
+          easing: "cubic-bezier(0.25, 1, 0.5, 1)",
         });
       }
     }
@@ -433,6 +433,8 @@ export function LauncherView() {
   const favorites = items.filter((i) => i.favorite);
   const others = items.filter((i) => !i.favorite);
   const showGroups = favorites.length > 0 || editing;
+  /** Both groups share one width, that of the fuller row: the block is centered and the titles line up. */
+  const cols = Math.max(favorites.length, others.length, 1);
 
   const tile = (item: LauncherItem) => (
     <Tile
@@ -450,9 +452,13 @@ export function LauncherView() {
   );
 
   return (
-    <div class={`launcher${editing ? " editing" : ""}`} ref={rootRef}>
+    <div class={`launcher${editing ? " editing" : ""}`} ref={rootRef} style={{ "--cols": cols }}>
       <div class="launcher-bar">
-        {editing && <span class="launcher-hint">{tr("Drag to rearrange · ★ favorite", "Glisse pour réorganiser · ★ favori")}</span>}
+        {editing && (
+          <span class="launcher-hint">
+            {tr("Drag to rearrange, tap the star to add to favorites", "Glisse pour réorganiser, touche l'étoile pour ajouter aux favoris")}
+          </span>
+        )}
         <button class="launcher-btn" onClick={() => setAdding(true)}>
           <PlusIcon />
           <span>{tr("Add", "Ajouter")}</span>
@@ -467,7 +473,7 @@ export function LauncherView() {
 
       {items.length === 0 ? (
         <div class="empty launcher-empty">
-          <p>{tr("No apps yet.", "Aucune application pour l'instant.")}</p>
+          <p>{tr("No apps yet", "Aucune application pour l'instant")}</p>
           <button class="launcher-btn primary" onClick={() => setAdding(true)}>
             <PlusIcon />
             <span>{tr("Add apps", "Ajouter des applications")}</span>
@@ -483,11 +489,11 @@ export function LauncherView() {
             {favorites.length ? (
               <div class="launcher-grid">{favorites.map(tile)}</div>
             ) : (
-              <div class="launcher-drop">{tr("Drag an app here, or tap its ★", "Glisse une application ici, ou touche son ★")}</div>
+              <div class="launcher-drop">{tr("Drag an app here, or tap its star", "Glisse une application ici, ou touche son étoile")}</div>
             )}
           </div>
           <div class="launcher-group" ref={restZone}>
-            <div class="launcher-group-title">{tr("Apps", "Applications")}</div>
+            <div class="launcher-group-title">{tr("Other apps", "Autres applications")}</div>
             {others.length ? (
               <div class="launcher-grid">{others.map(tile)}</div>
             ) : (
@@ -568,7 +574,7 @@ function AddAppsSheet({ onClose, onItems }: { onClose: () => void; onItems: (ite
           ) : !shown ? (
             <div class="empty">{tr("Looking for the PC's apps…", "Recherche des applications du PC…")}</div>
           ) : shown.length === 0 ? (
-            <div class="empty">{tr("No app found.", "Aucune application trouvée.")}</div>
+            <div class="empty">{tr("No app found", "Aucune application trouvée")}</div>
           ) : (
             shown.map((app) => (
               <button
