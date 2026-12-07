@@ -4,20 +4,29 @@
     "en": "Liquid glass",
     "fr": "Verre liquide"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": {
     "en": "The bar becomes frosted glass laid on the view, with a light on its top edge; the speaker's ring shines through. Smoked glass without blur in Lite mode",
     "fr": "La barre devient une lame de verre dépoli posée sur la vue, avec un reflet sur le bord haut ; l'anneau de qui parle brille à travers. Verre fumé sans flou en mode Lite"
   },
   "author": "raidoudou",
   "sdk": 1,
-  "minHub": "0.16.22",
+  "minHub": "0.16.24",
   "kind": "cosmetic",
   "target": "island",
   "slot": "material",
   "style": "skin.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.2.0",
+      "notes": [
+        {
+          "en": "An island's picture (EdgeStart's game art) is frosted by the glass too; the glass gives its edges to the shape worn instead of drawing the bar's",
+          "fr": "L'image d'une Island (l'art du jeu d'EdgeStart) est aussi dépolie par le verre ; le verre laisse les bords de la barre à la forme portée"
+        }
+      ]
+    },
     {
       "version": "1.1.0",
       "notes": [

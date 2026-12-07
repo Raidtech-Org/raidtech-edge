@@ -291,8 +291,7 @@ function Pill({ e, s, morph, from, calm }: { e: IslandEntry; s: IslandSpec; morp
   ]
     .filter(Boolean)
     .join(" ");
-  // For skins (CSS only): someone in the faces speaking, as a level from 0 to 1 (1 or 0 until Edges report volumes).
-  const level = s.leading && "faces" in s.leading && s.leading.faces.some((p) => p.speaking) ? 1 : 0;
+  const level = speakingLevel(s);
   return (
     <div
       ref={el}
@@ -347,7 +346,15 @@ function Pill({ e, s, morph, from, calm }: { e: IslandEntry; s: IslandSpec; morp
   );
 }
 
-/** One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes. */
+/** For styles (CSS only): someone in the faces speaking, as a level from 0 to 1 (1 or 0 until Edges report volumes). */
+function speakingLevel(s: IslandSpec): number {
+  return s.leading && "faces" in s.leading && s.leading.faces.some((p) => p.speaking) ? 1 : 0;
+}
+
+/**
+ * One Edge's place in the host: its pill, morphing (and sliding to its new width) when its key changes, and the layer
+ * that styles of the "effect" slot draw on (.hisl-fx): beside the pill, so a glow is not clipped by it.
+ */
 function Slot({ e, slot, calm, slim }: { e: IslandEntry; slot: string; calm: boolean; slim: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
@@ -367,8 +374,17 @@ function Slot({ e, slot, calm, slim }: { e: IslandEntry; slot: string; calm: boo
     shown.current = (box.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
   });
   return (
-    <div ref={box} class="hisl-slot" data-isl={slot} data-view={slim && e.spec.slim ? "slim" : "full"}>
+    <div
+      ref={box}
+      class="hisl-slot"
+      data-isl={slot}
+      data-view={slim && e.spec.slim ? "slim" : "full"}
+      data-edge={e.module}
+      data-speaking={speakingLevel(s) ? "" : undefined}
+      style={{ ...(e.color ? { "--isl-tint": e.color } : {}), "--isl-level": speakingLevel(s) }}
+    >
       <Pill key={view} e={e} s={s} morph={morph.current} from={from.current} calm={calm} />
+      <span class="hisl-fx" aria-hidden="true" />
     </div>
   );
 }

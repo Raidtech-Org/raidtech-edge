@@ -184,6 +184,10 @@ test("wearing a style replaces the one in its slot and the ones it conflicts wit
   assert.deepEqual(wearStyle(["glass"], "glass", known), ["glass"]);
   assert.deepEqual(stylesReplaced(["notch", "glass", "aura"], "pill", known), ["notch", "aura"]);
   assert.deepEqual(stylesReplaced(["notch"], "aura", known), []);
+  // A whole slot: "slot:<slot>" takes off any style of it, and keeps it off from either side.
+  const wide: StyleInfo[] = [...known, { id: "storm", slot: "effect", conflicts: ["slot:material"] }];
+  assert.deepEqual(wearStyle(["notch", "glass", "aura"], "storm", wide), ["notch", "storm"]);
+  assert.deepEqual(wearStyle(["notch", "storm"], "tint", wide), ["notch", "tint"]);
 });
 
 test("broadcasts 'changed' when the bundle is rebuilt", async () => {

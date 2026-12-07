@@ -102,16 +102,21 @@ An installed module is a folder:
   catalogue's check refuses `@import`, a `url()` outside its own folder (`data:image/…` is fine), `[data-skin="<id>"]`
   and a rule outside that scope.
   - `slot` (hub 0.16.23+): `"shape"`, `"material"` (the default) or `"effect"`. The user wears one style per slot;
-    wearing another one of the same slot replaces it. What each slot may set: [DESIGN.md](DESIGN.md#wearing-several).
-  - `conflicts` (hub 0.16.23+): ids of styles it cannot be worn with, whatever their slot; wearing it takes them off
-    (either side declaring it is enough), and its card says "Replaces …" first.
+    wearing another one of the same slot replaces it. Each slot owns its own elements and properties and hands the
+    rest over through variables, so any shape, material and effect combine (hub 0.16.24+: the island layers
+    `.hisl::after` and `.hisl-fx`, `--isl-bar-radius`, `--isl-part-radius`, `--isl-edge`, `--isl-art-filter`). The
+    catalogue's check refuses a rule that steps on another slot: [DESIGN.md](DESIGN.md#wearing-several).
+  - `conflicts` (hub 0.16.23+): what it cannot be worn with, whatever their slot; wearing it takes them off (either
+    side declaring it is enough), and its card says "Replaces …" first. An id, or (hub 0.16.24+)
+    `"slot:<shape|material|effect>"` for every style of a slot: the way for a style that has to draw where another slot
+    does, which the catalogue's check then allows.
 
   The hooks a style can use are in [DESIGN.md](DESIGN.md#what-a-skin-can-hook-onto); the four published styles, in
   [`cosmetics/`](../cosmetics), are worked examples.
 
   ```json
-  { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.1.0", "author": "you",
-    "sdk": 1, "minHub": "0.16.22", "kind": "cosmetic", "target": "island", "slot": "material", "style": "skin.css",
+  { "id": "liquid-glass", "name": { "en": "Liquid glass", "fr": "Verre liquide" }, "version": "1.2.0", "author": "you",
+    "sdk": 1, "minHub": "0.16.24", "kind": "cosmetic", "target": "island", "slot": "material", "style": "skin.css",
     "icon": "icon.svg" }
   ```
 - `changelog` (hub 0.15+) lists what changed in each version, newest first; the Store shows it with updates (Updates

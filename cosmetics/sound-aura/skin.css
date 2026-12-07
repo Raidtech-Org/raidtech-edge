@@ -1,28 +1,36 @@
 /*
- * Sound aura (slot "effect", worn with any shape and material): the island comes alive. An equalizer next to the faces dances while someone speaks,
- * and the island glows in its Edge's color around it, breathing. Time left fills like a glowing gauge.
+ * Sound aura (slot "effect", worn with any shape and material): the island comes alive. An equalizer next to the
+ * faces dances while someone speaks, and the island glows in its Edge's color around it, breathing. Time left fills
+ * like a glowing gauge.
+ * As an effect it draws on its own layer (.hisl-fx, following the shape's outline) and never on the island's fill or
+ * rim, so the material worn stays whole under it.
  * Lite mode and animations off: the glow stays, nothing moves (lite.css, .hisl-host.calm).
  * Hooks: DESIGN.md "What a skin can hook onto" (--isl-tint, --isl-level, data-speaking).
  */
 
 /* Someone speaks: the aura, as big as the voice (--isl-level, 0 or 1 for now). */
-[data-skin~="sound-aura"] .hisl-bar .hisl[data-speaking]:not(.morph) {
+[data-skin~="sound-aura"] .hisl-bar .hisl-slot[data-speaking]:not(:has(> .hisl.morph)) > .hisl-fx {
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--isl-tint, var(--accent)) 60%, transparent),
     0 0 calc(28px * var(--isl-level, 1)) color-mix(in srgb, var(--isl-tint, var(--accent)) 55%, transparent);
   animation:
-    hisl-in 0.45s cubic-bezier(0.22, 1.3, 0.36, 1) both,
+    sound-aura-in 0.45s ease-out both,
     sound-aura-breathe 2.4s ease-in-out 0.45s infinite;
+}
+@keyframes sound-aura-in {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes sound-aura-breathe {
   50% {
-    filter: brightness(1.18);
+    opacity: 0.6;
   }
 }
 
-/* Who speaks: a ring in the Edge's color. */
+/* Who speaks: a ring in the Edge's color, cut out of the surface worn. */
 [data-skin~="sound-aura"] .hisl-face.speaking {
-  box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--isl-bar);
+  box-shadow: 0 0 0 2px var(--isl-surface, #000), 0 0 0 4px var(--isl-bar);
   animation: hisl-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 

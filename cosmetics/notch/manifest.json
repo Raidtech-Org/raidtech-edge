@@ -4,20 +4,29 @@
     "en": "Notch",
     "fr": "Encoche"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": {
     "en": "The islands come out of the Xeneon's top edge like a notch, with rounded fillets that melt into the frame, as if part of the screen",
     "fr": "Les Islands sortent du bord haut du Xeneon comme une encoche, avec des congés arrondis qui la fondent dans le cadre, comme si elle faisait partie de l'écran"
   },
   "author": "raidoudou",
   "sdk": 1,
-  "minHub": "0.16.22",
+  "minHub": "0.16.24",
   "kind": "cosmetic",
   "target": "island",
   "slot": "shape",
   "style": "skin.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.2.0",
+      "notes": [
+        {
+          "en": "Every island inside follows the notch: flat at the top, rounded below, rings and glows included",
+          "fr": "Chaque Island à l'intérieur suit l'encoche : plate en haut, arrondie en bas, liserés et halos compris"
+        }
+      ]
+    },
     {
       "version": "1.1.0",
       "notes": [

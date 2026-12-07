@@ -1,28 +1,31 @@
 /*
  * Edge tint (slot "material"): the islands stay black, but each one takes the color of its Edge: a halo behind its
  * picture, a thin ring around it, its time bar in the Edge's full color. A waiting dot keeps a ring of its color.
+ * As a material it only sets the surface (variables), the islands' own fill and their rim: worn with a shape, the
+ * shape's outline holds; with an effect, the effect draws on its own layer.
  * Hooks: DESIGN.md "What a skin can hook onto" (--isl-tint, data-edge).
  */
 
 [data-skin~="edge-tint"] :is(.hisl, .hisl-bar, .hisl-dots) {
   --isl-black: #07080c;
   --isl-surface: #07080c;
-}
-[data-skin~="edge-tint"] .hisl-bar {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 12px 32px rgb(0 0 0 / 0.6),
-    0 2px 6px rgb(0 0 0 / 0.5);
+  --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --isl-edge: rgb(255 255 255 / 0.08);
 }
 
 /* The halo: the Edge's color behind the left picture, fading out toward the text. */
 [data-skin~="edge-tint"] .hisl-bar .hisl {
   background: radial-gradient(150px 90px at 0 50%, color-mix(in srgb, var(--isl-tint, var(--accent)) 50%, transparent), transparent 75%);
 }
+/* Over a picture (a game's art), the halo glows on its rim, on top of the picture, so the island keeps its Edge's
+   color. */
+[data-skin~="edge-tint"] .hisl-bar .hisl:has(.hisl-backdrop)::after {
+  background: radial-gradient(150px 90px at 0 50%, color-mix(in srgb, var(--isl-tint, var(--accent)) 35%, transparent), transparent 75%);
+}
 
-/* The ring of its Edge, unless a tone (live, joining, danger, ringing) says something else. */
-[data-skin~="edge-tint"] .hisl-bar .hisl:not(.tone-live, .tone-join, .tone-danger, .tone-ring) {
+/* The ring of its Edge, on its rim (over a picture too), unless a tone (live, joining, danger, ringing) says
+   something else. */
+[data-skin~="edge-tint"] .hisl-bar .hisl:not(.tone-live, .tone-join, .tone-danger, .tone-ring)::after {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-tint, var(--accent)) 55%, transparent);
 }
 

@@ -10,15 +10,19 @@
   --isl-surface: rgb(24 27 36 / 0.45);
   --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 -1px 0 rgb(255 255 255 / 0.06);
   --isl-drop: 0 14px 34px rgb(0 0 0 / 0.42);
+  --isl-edge: rgb(255 255 255 / 0.16);
 }
 [data-skin~="liquid-glass"] .hisl-bar {
   -webkit-backdrop-filter: blur(22px) saturate(1.8);
   backdrop-filter: blur(22px) saturate(1.8);
-  box-shadow: var(--isl-lift), inset 0 0 0 1px rgb(255 255 255 / 0.14), var(--isl-drop);
 }
 html.lite [data-skin~="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
   --isl-black: rgb(20 22 30 / 0.88);
   --isl-surface: rgb(20 22 30 / 0.88);
+}
+/* An Edge's picture behind an island (a game's art) is seen through the frosted glass too. */
+.hisl-host[data-skin~="liquid-glass"] {
+  --isl-art-filter: blur(5px) saturate(1.5);
 }
 [data-skin~="liquid-glass"] .hisl-bar > * + *::before {
   background: rgb(255 255 255 / 0.22);
@@ -55,7 +59,7 @@ html.lite [data-skin~="liquid-glass"] :is(.hisl, .hisl-bar, .hisl-dots) {
 }
 
 /* A call coming in: the glass tints green from inside instead of the spinning edge. */
-[data-skin~="liquid-glass"] .hisl-bar .hisl.tone-ring {
+[data-skin~="liquid-glass"] .hisl-bar .hisl.tone-ring::after {
   box-shadow: inset 0 0 0 1.5px rgb(74 222 128 / 0.7), inset 0 0 22px rgb(74 222 128 / 0.25);
 }
 [data-skin~="liquid-glass"] .hisl-glow {

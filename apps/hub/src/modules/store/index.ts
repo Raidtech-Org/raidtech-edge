@@ -155,7 +155,9 @@ export function parseManifest(raw: unknown, hubVersion: string): ModuleManifest 
     if (m.slot !== undefined && !(STYLE_SLOTS as readonly unknown[]).includes(m.slot)) throw bad("slot");
     if (
       m.conflicts !== undefined &&
-      (!Array.isArray(m.conflicts) || m.conflicts.length > 32 || m.conflicts.some((c) => typeof c !== "string" || !ID_RE.test(c) || c === m.id))
+      (!Array.isArray(m.conflicts) ||
+        m.conflicts.length > 32 ||
+        m.conflicts.some((c) => typeof c !== "string" || !(ID_RE.test(c) || /^slot:(shape|material|effect)$/.test(c)) || c === m.id))
     )
       throw bad("conflicts");
   } else {

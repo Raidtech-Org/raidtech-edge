@@ -91,6 +91,8 @@ test("cosmetic manifests: a style for the islands and nothing that runs", () => 
   const s = parseManifest(skin({ slot: "effect", conflicts: ["notch"] }), "0.10.0");
   assert.deepEqual([s.slot, s.conflicts], ["effect", ["notch"]]);
   assert.equal(parseManifest(skin(), "0.10.0").slot, undefined);
+  assert.deepEqual(parseManifest(skin({ conflicts: ["slot:material"] }), "0.10.0").conflicts, ["slot:material"]);
+  assert.throws(() => parseManifest(skin({ conflicts: ["slot:dock"] }), "0.10.0"), /conflicts/);
   for (const slot of ["Shape", "dock", 3]) assert.throws(() => parseManifest(skin({ slot }), "0.10.0"), /slot/);
   for (const conflicts of ["notch", [3], ["../x"], ["hello"]]) assert.throws(() => parseManifest(skin({ conflicts }), "0.10.0"), /conflicts/); // "hello" = itself
   assert.throws(() => parseManifest(manifest({ slot: "shape" }), "0.10.0"), /slot/); // an Edge has no slot

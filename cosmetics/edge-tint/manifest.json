@@ -4,20 +4,29 @@
     "en": "Edge tint",
     "fr": "Teinte de l'Edge"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": {
     "en": "Each island takes its Edge's color: a halo behind its picture, a thin ring, its time bar in that color. You know where it comes from before reading it",
     "fr": "Chaque Island prend la couleur de son Edge : un halo derrière son image, un fin liseré, sa barre de temps de cette couleur. On sait d'où vient l'info avant de la lire"
   },
   "author": "raidoudou",
   "sdk": 1,
-  "minHub": "0.16.22",
+  "minHub": "0.16.24",
   "kind": "cosmetic",
   "target": "island",
   "slot": "material",
   "style": "skin.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.2.0",
+      "notes": [
+        {
+          "en": "Its ring and halo now show over an island's picture (EdgeStart's game art) and follow the shape worn (Notch)",
+          "fr": "Son liseré et son halo se voient maintenant par-dessus l'image d'une Island (l'art du jeu d'EdgeStart) et suivent la forme portée (Encoche)"
+        }
+      ]
+    },
     {
       "version": "1.1.0",
       "notes": [

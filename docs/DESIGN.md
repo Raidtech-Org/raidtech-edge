@@ -38,17 +38,24 @@ A skin only styles under its own `[data-skin~="<id>"]` and never changes what th
 
 ### Wearing several
 
-Since hub 0.16.23 the user wears one skin per **slot** at once, and they must look right together:
+Since hub 0.16.23 the user wears one skin per **slot** at once, and any shape, material and effect must look right
+together. They do because each slot owns its own elements and properties, and hands the rest to the others through
+variables (hub 0.16.24+):
 
-| Slot | A skin of this slot sets | Leaves to the others | Example |
-| --- | --- | --- | --- |
-| `shape` | Where the bar sits, its outline, padding, radius | The fill: it paints with `var(--isl-black)` / `var(--isl-surface)` | Notch |
-| `material` | The fill and light: `--isl-black`, `--isl-surface`, `--isl-lift`, `--isl-drop`, rims, text colours | Position and outline | Liquid glass, Edge tint |
-| `effect` | What plays on top (glows, rings, equalizers) for a moment or a state | The rest | Sound aura |
+| Slot | Owns | Gives the others | Never touches | Example |
+| --- | --- | --- | --- | --- |
+| `shape` | The host's place (`top`…), the bar's layout, silhouette (`box-shadow`, `filter`) and ornaments (`.hisl-bar::before/::after`) | `--isl-bar-radius`, `--isl-part-radius`: every layer follows them | The fill: it paints with `var(--isl-black)` / `var(--isl-surface)`; the islands and their layers | Notch |
+| `material` | The surface and light as variables (`--isl-black`, `--isl-surface`, `--isl-lift`, `--isl-drop`, `--isl-edge`, `--isl-art-filter`), the bar's `backdrop-filter`, each island's fill (`.hisl` background) and rim (`.hisl::after`), colours inside | The surface, through those variables | The bar's place and outline, `.hisl-fx` | Liquid glass, Edge tint |
+| `effect` | Its own layer, `.hisl-fx` (beside each island, outside its clip, so a glow can spill), and what moves inside (faces, equalizer, rails) | — | The surface, the outlines, the bar's and islands' boxes | Sound aura |
 
-Stylesheets load in that order (shape, material, effect), so on a tie the later slot wins. A material sets the surface
-as variables rather than painting the bar itself, so a shape can carry it. What still cannot go together is declared in
-the manifest (`conflicts`), and wearing one takes the other off.
+Each island stacks, bottom to top: its fill (`.hisl`), the Edge's picture (`.hisl-backdrop`, filtered by
+`--isl-art-filter`, dimmed with `--isl-surface`, faded out on both sides), its rim (`.hisl::after`: tones and a
+material's ring), its content, then the effect layer (`.hisl-fx`). Stylesheets load shape, material, effect: on a tie
+the later slot wins (the speaking face's ring, say).
+
+The catalogue's check enforces this per rule (raidtech-edge-modules `tools/catalog.mjs`). A style that truly cannot keep
+to its slot declares what it breaks: `"conflicts": ["slot:material"]` lets it draw where the material does, and
+wearing it takes the material off. `"conflicts": ["<id>"]` does the same for one style.
 
 ### What a skin can hook onto
 
@@ -58,11 +65,17 @@ Skins are CSS only. The islands' host gives them (hub 0.16.20+):
 | --- | --- | --- |
 | `data-skin="<id> <id>…"` | `.hisl-host` | The skins worn, space-separated (the island setting `skins`; match with `~=`); absent for the default look |
 | `--isl-black`, `--isl-surface` | `.hisl`, `.hisl-bar`, `.hisl-dots` | The surface: as a background (may be a gradient) and as one solid colour (#000 by default) |
+| `--isl-lift`, `--isl-drop`, `--isl-edge` | same | The top light, the shadow, the hairline around the bar |
+| `--isl-bar-radius`, `--isl-part-radius` | `.hisl-host` | The bar's outline and each island's inside it (999px by default) |
+| `--isl-art-filter` | `.hisl-host` | How an Edge's picture shows through the surface (`none` by default) |
 | `.hisl-bar` | the bar | The one bar holding every island |
-| `.hisl-slot[data-view]` | each island's place | `full` or `slim` (compact while it shares the bar) |
+| `.hisl-slot[data-view]` | each island's place | `full` or `slim` (compact while it shares the bar); also carries `data-edge`, `data-speaking`, `--isl-tint`, `--isl-level` |
+| `.hisl-fx` | in each `.hisl-slot` | The effect layer, over the island, unclipped, empty by default |
 | `.hisl[data-edge]` | each island | The Edge it belongs to (`discord`, `edgeplay`…); also on each `.hisl-dot` |
+| `.hisl::after` | each island | Its rim, over its picture |
+| `.hisl-backdrop` | an island with a picture | An Edge's picture behind it (EdgeStart's game art) |
 | `--isl-tint` | each island and dot | The Edge's color |
-| `--isl-level`, `[data-speaking]` | each island | Someone in its faces is speaking: 1 or 0 for now, a level later |
+| `--isl-level`, `[data-speaking]` | each island and its slot | Someone in its faces is speaking: 1 or 0 for now, a level later |
 | `html.lite`, `.hisl-host.calm` | page, host | Lite mode / animations off: calm the skin down |
 
 ## Color
@@ -179,8 +192,9 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 
 Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges), as free as they like
 (see [Defaults, skins and Edges](#defaults-skins-and-edges)). Their islands are drawn by the hub
-([MODULES.md](MODULES.md)), so they wear the default look or the skins the user chose. A picture behind an island (`backdrop`) fades out to
-transparent, never to black, so it does not hide a skin's surface.
+([MODULES.md](MODULES.md)), so they wear the default look or the skins the user chose. A picture behind an island (`backdrop`) is a glow behind
+its picture and title: faded in from the left and out to the right (never a pill of its own inside the bar, wherever
+the island sits), dimmed with the bar's surface rather than black, under the island's rim.
 
 ## Motion
 

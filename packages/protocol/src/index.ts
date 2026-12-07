@@ -237,7 +237,10 @@ export interface ModuleManifest {
   target?: CosmeticTarget;
   /** Where a style sits (hub 0.16.23+): one style per slot is worn at once. Absent: "material". */
   slot?: StyleSlot;
-  /** Styles it cannot be worn with, whatever their slot (hub 0.16.23+): wearing it takes them off. */
+  /**
+   * Styles it cannot be worn with, whatever their slot (hub 0.16.23+): wearing it takes them off. An id, or
+   * "slot:<shape|material|effect>" for every style of that slot (hub 0.16.24+).
+   */
   conflicts?: string[];
   /** What changed in each version (hub 0.15+), newest first: the Store shows it with updates. */
   changelog?: ChangelogEntry[];
@@ -271,10 +274,10 @@ export function wearStyle(worn: readonly string[], id: string, known: readonly S
   const it = by.get(id);
   if (!it) return worn.filter((w) => by.has(w));
   const slot = (s: StyleInfo) => s.slot ?? "material";
+  // A conflict names a style, or "slot:<slot>" for every style of that slot.
+  const against = (a: StyleInfo, b: StyleInfo) => !!a.conflicts?.some((c) => c === b.id || c === `slot:${slot(b)}`);
   const clash = (s: StyleInfo) =>
-    ((s.target ?? "island") === (it.target ?? "island") && slot(s) === slot(it)) ||
-    !!it.conflicts?.includes(s.id) ||
-    !!s.conflicts?.includes(it.id);
+    ((s.target ?? "island") === (it.target ?? "island") && slot(s) === slot(it)) || against(it, s) || against(s, it);
   const kept = worn.filter((w) => w !== id && by.has(w) && !clash(by.get(w)!));
   return [...kept, id];
 }

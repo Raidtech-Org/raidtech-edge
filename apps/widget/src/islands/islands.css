@@ -16,6 +16,11 @@
   translate: var(--isl-dx, 0) 0;
   transform-origin: 50% 0;
   will-change: translate;
+  /* What styles set so they work together (DESIGN.md "Wearing several"): the shape gives the outlines, every layer
+     follows them; a material may change how an Edge's picture shows through it. */
+  --isl-bar-radius: 999px;
+  --isl-part-radius: 999px;
+  --isl-art-filter: none;
   transition:
     translate var(--isl-glide, 0.62s) cubic-bezier(0.25, 1, 0.5, 1),
     opacity 0.3s ease-out,
@@ -50,7 +55,16 @@
   pointer-events: none;
 }
 .hisl-slot {
+  position: relative;
   display: flex;
+}
+/* The layer of the "effect" styles: over the island's place, outside its clip (a glow may spill around it). Empty and
+   bare by default. */
+.hisl-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--isl-part-radius);
+  pointer-events: none;
 }
 /* An old-style Edge with nothing to show leaves an empty box: out of the row, or its gap pushes the islands aside. */
 .hisl-host > :empty {
@@ -73,6 +87,8 @@
   --isl-lift: inset 0 1px 0 rgb(255 255 255 / 0.14);
   --isl-drop: 0 12px 32px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.5);
   --isl-black: linear-gradient(#0c0c0f, #000 55%);
+  /* The hairline around the pill. */
+  --isl-edge: rgb(255 255 255 / 0.07);
   /* The same surface as one solid colour, for what a gradient cannot fill (a style's shapes: a notch's fillets…). */
   --isl-surface: #000;
 }
@@ -102,7 +118,7 @@
   border-radius: 999px;
   background: var(--isl-black);
   color: #fff;
-  box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1px var(--isl-edge), var(--isl-drop);
   pointer-events: auto;
   transform-origin: 50% 0;
   transition: box-shadow 0.4s, opacity 0.25s;
@@ -304,8 +320,10 @@
 .hisl-pic.ringed img {
   border-radius: 50%;
 }
-/* A picture behind the pill, fading from left to right into the bar under it (black by default, the worn style's own
-   surface otherwise): it ends transparent, so a style's fill and rim are never covered. */
+/* A picture behind the pill (a game's art): a glow of it behind the picture and the title, melting into the bar on
+   both sides. No edge of its own: it fades in from the left and out to the right, so it never draws a pill inside the
+   bar, wherever its island sits. It is dimmed with the bar's own surface (--isl-surface: black by default, the worn
+   style's otherwise) rather than plain black, and it ends transparent, so the surface and a style's rims stay seen. */
 .hisl-backdrop {
   position: absolute;
   inset: 0;
@@ -313,15 +331,29 @@
   border-radius: inherit;
   background: center / cover no-repeat;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 78%);
-  mask-image: linear-gradient(90deg, #000 40%, transparent 78%);
+  filter: var(--isl-art-filter);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 42%, transparent 88%);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 42%, transparent 88%);
+}
+/* The rim: an island's ring (its tone, a material's edge), drawn over its picture and under its content. */
+.hisl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
 .hisl-backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.85) 45%);
+  background: color-mix(in srgb, var(--isl-surface, #000) 58%, transparent);
+}
+/* The text stays readable over the picture. */
+.hisl:has(.hisl-backdrop) :is(.hisl-text, .hisl-clock) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
 }
 .hisl:has(.hisl-backdrop) {
   overflow: hidden;
@@ -562,9 +594,9 @@
 .hisl-bar {
   display: flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--isl-bar-radius);
   background: var(--isl-black);
-  box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1px var(--isl-edge), var(--isl-drop);
   pointer-events: auto;
   transform-origin: 50% 0;
   animation: hisl-drop 0.6s cubic-bezier(0.22, 1.3, 0.36, 1) both;
@@ -592,6 +624,7 @@
 }
 .hisl-bar .hisl,
 .hisl-bar .hisl-dots {
+  border-radius: var(--isl-part-radius);
   background: transparent;
   box-shadow: none;
 }
@@ -604,18 +637,15 @@
 .hisl-bar .hisl-dots {
   animation: hisl-in 0.4s ease-out both;
 }
-/* Their tones as an inner edge of their part. */
-.hisl-bar .hisl.tone-live {
+/* Their tones as an inner edge of their part, on its rim (over its picture). */
+.hisl-bar .hisl.tone-live::after {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-green) 55%, transparent);
 }
-.hisl-bar .hisl.tone-join {
+.hisl-bar .hisl.tone-join::after {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--isl-green) 80%, transparent);
 }
-.hisl-bar .hisl.tone-danger {
+.hisl-bar .hisl.tone-danger::after {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--isl-red) 85%, transparent);
-}
-.hisl-bar .hisl.tone-ring {
-  box-shadow: none;
 }
 /* An island leaving the bar closes up. */
 .hisl-bar .hisl.ghost {
@@ -664,7 +694,7 @@
   padding: 0 calc((clamp(52px, 9cqmin, 68px) - 38px) / 2);
   border-radius: 999px;
   background: var(--isl-black);
-  box-shadow: var(--isl-lift), 0 0 0 1px rgb(255 255 255 / 0.07), var(--isl-drop);
+  box-shadow: var(--isl-lift), 0 0 0 1px var(--isl-edge), var(--isl-drop);
   pointer-events: auto;
   animation: hisl-drop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }

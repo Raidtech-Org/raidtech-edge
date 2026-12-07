@@ -85,7 +85,10 @@ of the **Styles** tab; more to come). Install one, then tap **Wear**; tap **Worn
 take them all off. A style is only a stylesheet, nothing in it runs on the PC.
 
 Styles add up: you wear one **shape**, one **material** and one **effect** at once (Notch + Liquid glass + Sound aura,
-say). Wearing another of the same kind replaces the one you had, and the card says which. Four styles to start with:
+say), and any three go together: each kind draws on its own layer of the islands, the Notch's outline carries the
+material, the effect plays on top, and an Edge's picture (EdgeStart's game art) melts into whichever you wear. Wearing
+another of the same kind replaces the one you had, and the card says which; the rare style that cannot go with a
+whole kind says so too. Four styles to start with:
 
 | Style | Kind | Look |
 | --- | --- | --- |
