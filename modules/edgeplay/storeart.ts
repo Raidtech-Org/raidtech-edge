@@ -1,6 +1,7 @@
 // Covers for the games of launchers that keep none on disk (Battle.net, Riot, Ubisoft, GOG, Rockstar): most of them
 // are also sold on Steam, whose public store search gives the app id, and Steam's CDN its library art. Only a game
 // whose name matches exactly gets art (else letter tiles). Lookups are remembered in artDir\store-lookup.json.
+// Games Steam does not sell at all (Star Citizen, Roblox) take fixed art from KNOWN_ART instead.
 import fs from "node:fs";
 import path from "node:path";
 import { cacheArt } from "./epic.ts";
@@ -13,6 +14,34 @@ const RETRY_MS = 7 * 24 * 3600_000;
 const TIMEOUT_MS = 10_000;
 
 type Lookup = Record<string, { appid: number | null; at: number }>;
+type Art = Game["art"];
+
+/**
+ * Launchers whose games Steam does not sell (so its search finds nothing): fixed art, picked by hand from
+ * SteamGridDB's community uploads (static PNG / JPG only). Every channel of a launcher (Star Citizen LIVE, PTU...)
+ * shares it.
+ */
+const SGDB = "https://cdn2.steamgriddb.com";
+export const KNOWN_ART: Partial<Record<Game["source"], Art>> = {
+  rsi: {
+    cover: `${SGDB}/grid/16170aed36104ea489ad3ab4683a8557.png`,
+    hero: `${SGDB}/hero/92a795b46873063e419773b4f310fc29.jpg`,
+    logo: `${SGDB}/logo/0b8becede7a3559aa2deeff99c51d9c6.png`,
+  },
+  roblox: {
+    cover: `${SGDB}/grid/15c08959e5e7b1930cb81c503058b4c4.png`,
+    hero: `${SGDB}/hero/1e3b2280c3c02e5e9a89259bdf6e887c.png`,
+    logo: `${SGDB}/logo/05959582fd11fd858d3280739df2b715.png`,
+  },
+};
+
+async function addKnownArt(g: Game, urls: Art, artDir: string): Promise<void> {
+  const kinds = Object.keys(urls) as (keyof Art)[];
+  const files = await Promise.all(kinds.map((k) => cacheArt(urls[k]!, artDir)));
+  kinds.forEach((k, i) => {
+    if (files[i]) g.art[k] = files[i];
+  });
+}
 
 /** "Tom Clancy's Ghost Recon® Breakpoint" and "Ghost Recon Breakpoint" are the same game. */
 export function normalizeName(name: string): string {
@@ -69,6 +98,11 @@ export async function addStoreArt(games: Game[], artDir: string, now = Date.now(
   let dirty = false;
   // One at a time: a handful of games, scanned rarely, and the store is not hammered.
   for (const g of games) {
+    const known = KNOWN_ART[g.source];
+    if (known) {
+      await addKnownArt(g, known, artDir);
+      continue;
+    }
     const key = normalizeName(g.name);
     if (!key) continue;
     let entry = lookup[key];

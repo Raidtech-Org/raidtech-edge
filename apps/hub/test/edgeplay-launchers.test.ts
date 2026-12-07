@@ -25,7 +25,7 @@ import {
 import { parseCfg, readMinecraft } from "../../../modules/edgeplay/minecraft.ts";
 import { parseAppxJson } from "../../../modules/edgeplay/xbox.ts";
 import { parseRegJson, type RegKey } from "../../../modules/edgeplay/registry.ts";
-import { normalizeName, pickApp } from "../../../modules/edgeplay/storeart.ts";
+import { addStoreArt, KNOWN_ART, normalizeName, pickApp } from "../../../modules/edgeplay/storeart.ts";
 import type { Game } from "../../../modules/edgeplay/types.ts";
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "edgeplay-launchers-"));
@@ -348,4 +348,28 @@ test("store art: names match across trademarks, accents and Tom Clancy's", () =>
   assert.equal(pickApp("VALORANT", []), null);
   assert.equal(pickApp("Overwatch 2 Beta", items), null);
   assert.equal(pickApp("x", "nope"), null);
+});
+
+test("store art: Star Citizen and Roblox, which Steam does not sell, get their fixed art without a Steam search", async () => {
+  const artDir = dir("known-art");
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL) => {
+    asked.push(String(url));
+    return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": String(url).endsWith(".jpg") ? "image/jpeg" : "image/png" } });
+  }) as typeof fetch;
+  try {
+    const sc = { id: "rsi:ptu", source: "rsi", name: "Star Citizen PTU", installDir: "C:\\SC\\PTU", art: {} } as unknown as Game;
+    const rb = { id: "roblox:player", source: "roblox", name: "Roblox", installDir: "C:\\Roblox", art: {} } as unknown as Game;
+    await addStoreArt([sc, rb], artDir);
+    assert.ok(asked.every((u) => u.startsWith("https://cdn2.steamgriddb.com/")), "no Steam search");
+    assert.equal(asked.length, 6);
+    for (const g of [sc, rb]) {
+      for (const k of ["cover", "hero", "logo"] as const) assert.ok(g.art[k] && fs.existsSync(g.art[k]!), `${g.name} ${k}`);
+    }
+    assert.match(sc.art.hero!, /\.jpg$/);
+    assert.deepEqual(Object.keys(KNOWN_ART).sort(), ["roblox", "rsi"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

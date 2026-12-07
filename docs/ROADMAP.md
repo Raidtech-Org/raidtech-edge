@@ -124,6 +124,7 @@
 - [x] Session timer in the Edge, the Island and the Edges tile
 - [x] 0.2.0: eight views, Classic (Featured, Full grid, Shelf, Carousel, List) and Creative (Cartridges, Horizon, Moons), picked on a Settings page (gear in the top bar) with an illustrated card per view
 - [x] 0.2.0: Animations switch in Settings; one-shot animations only, off in Lite mode
+- [x] EdgeStart 1.7.4: Star Citizen and Roblox, which Steam does not sell, get a cover, banner and logo picked from SteamGridDB (`KNOWN_ART` in storeart.ts) instead of letter tiles
 - [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout, the eight views
 - [ ] Publish in the catalogue (raidtech-edge-modules)
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
