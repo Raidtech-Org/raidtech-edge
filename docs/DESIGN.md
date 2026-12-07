@@ -237,8 +237,9 @@ islands there, before and after.
   runs in iCUE slots of many sizes.
 - On the long Xeneon, spread across the width rather than scroll down (the control panel's two columns, home's clock
   next to the apps). Small slots fall back to one column or to the essential (home shows only the clock).
-- A view's top row leaves the islands room where it can: upright, home's clock starts 96 px down (it spans the width,
-  so the islands had nowhere to go and hid until 0.16.27).
+- A view's top row leaves the islands room where it can: upright, home's clock and the Edges app's title and buttons
+  start 96 px down (they span the narrow width, so the islands had nowhere to go and hid: Home until 0.16.27, the Edges
+  app with two Edges or more until 0.16.28).
 - Rows of tiles are balanced (4 + 4, not 7 + 1) and centered.
 - What scrolls has `overscroll-behavior: contain`; nothing rubber-bands.
 

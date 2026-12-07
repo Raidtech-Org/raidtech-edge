@@ -19,6 +19,13 @@
   gap: 8px;
   min-height: 52px;
 }
+/* Upright, the title and the buttons fill the narrow top row: they start under the islands' row, as Home's clock
+   does (styles.css), so the bar keeps the width instead of hiding when several Edges share it. */
+@container (aspect-ratio < 1) {
+  .edges-bar {
+    padding-top: 96px;
+  }
+}
 /* The app's name on the left, like the Store's. */
 .edges-title {
   margin: 0 auto 0 0;
