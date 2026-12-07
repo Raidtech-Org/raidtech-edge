@@ -200,6 +200,10 @@ Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's
 its picture and title: faded in from the left and out to the right (never a pill of its own inside the bar, wherever
 the island sits), dimmed with the bar's surface rather than black, under the island's rim.
 
+Every state of the islands (each Edge, add-on, setting and style, alone and together) is drawn by the real code in
+[`tools/island-lab`](../tools/island-lab/README.md): an interactive page and a contact sheet. Check a change to the
+islands there, before and after.
+
 ## Motion
 
 - Short and soft: 100–200 ms for presses and state changes, 150–250 ms for a view or sheet coming in.

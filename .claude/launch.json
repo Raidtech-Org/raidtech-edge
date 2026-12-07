@@ -9,6 +9,12 @@
       "autoPort": true
     },
     {
+      "name": "island-lab",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/island-lab/serve.mjs"],
+      "port": 5190
+    },
+    {
       "name": "hub-dev",
       "runtimeExecutable": "node",
       "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],

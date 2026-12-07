@@ -49,5 +49,23 @@ change redoes which picture and how): made-up content only, never the real Disco
 Check each take on its contact sheet, copy with `copy-to-repos.ps1`, reread the caption and `alt` of each picture
 redone, and push it with the release. A pure fix with no visible change redoes nothing.
 
+## Inspections cover every case
+
+An inspection, audit or review of a piece of UI (an `/unslop`, a design check, "inspect X") looks at **every state it
+can show**, not one sample: each value of each option, the combinations that change the look, and what every Edge and
+add-on can put in it (the Store Edges' code included, from their own repos). For the Edge Island that means every
+`IslandSpec` field and tone, full and slim views, the bar with several islands, dots and "+N", top and bottom,
+animations on, off and Lite, each style and the styles worn together, and the island of each Edge and add-on in each
+of its states.
+
+List the cases first, then show them in two forms, both drawn by the real code (the real components and CSS, fake
+content only):
+
+- **Interactive**: one page with a control for every parameter, to try any combination live;
+- **Static**: a contact sheet of every case side by side (a page and a PNG), to check at a glance and to compare
+  before and after.
+
+The audit cites the cases where each problem shows. For the islands, both live in `tools/island-lab`.
+
 Docs are written in English. A new UI follows `docs/DESIGN.md`; if it has to break a rule there, change the rule in the
 same commit and say why.

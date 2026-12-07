@@ -1,0 +1,352 @@
+// The island lab's screen: the real interface (shell, dock, views, Edge Islands) and the real Edges (EdgeCord,
+// RaiderFlare, FlareSync, EdgeStart), started like main.tsx does, with the hub replaced by fakeHub.ts answering
+// from a scenario (scenario.ts). The scenario comes in the page's hash, then from the lab page (postMessage):
+// data changes go in live (so islands morph as they would), a new view or orientation reloads.
+import { render } from "preact";
+import { DISCORD_ID, STORE_ID, UI_ID, type DiscordNotification, type DiscordState, type DiscordVoiceUser, type PackageInfo } from "@raidtech/protocol";
+import "../../apps/widget/src/styles.css";
+import "../../apps/widget/src/lite.css";
+import { hub } from "../../apps/widget/src/hub.ts";
+import { syncIslandSettings } from "../../apps/widget/src/islands/store.ts";
+import { syncDockLayout, syncLite } from "../../apps/widget/src/modules/registry.ts";
+import { startPackages } from "../../apps/widget/src/packages.ts";
+import { installSdk } from "../../apps/widget/src/sdk.ts";
+import { App } from "../../apps/widget/src/shell/App.tsx";
+import { dismissPopup } from "../../apps/widget/src/modules/discord/store.ts";
+import { dropPopup, currentPopup } from "../../modules/flaresync/store.ts";
+import type { ArcRaid, ArcState } from "../../modules/arc-raiders/types.ts";
+import type { EdgePlayState } from "../../modules/edgeplay/types.ts";
+import type { FlarePopup } from "../../modules/flaresync/types.ts";
+import { decode, skinList, type Scenario } from "./scenario.ts";
+
+declare global {
+  interface Window {
+    __labHold?: boolean;
+  }
+}
+
+const fake = hub as unknown as {
+  modules: { id: string; name: string; version: string }[];
+  handler: (m: string, a: string, p: unknown) => unknown;
+  emit(m: string, e: string, p: unknown): void;
+  listening(m: string, e: string): boolean;
+};
+
+let s: Scenario = decode(location.hash);
+const T0 = Date.now();
+const fr = () => s.lang === "fr";
+
+// ---------- made-up content ----------
+
+const NAMES = ["Alex", "Maya", "Jules", "Théo", "Sam", "Lou", "Noé", "Zoé"];
+const JOINER = "Inès";
+const av = (name: string) => (s.discord.avatars ? `/lab/av/${name.normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()}.svg` : undefined);
+
+function voiceUser(name: string, i: number, speaking: boolean): DiscordVoiceUser {
+  return { id: `u-${name}`, name, avatar: av(name), speaking, mute: false, deaf: false, volume: 100, localMute: false, self: i === 0, streaming: false, video: false };
+}
+
+function users(withJoiner: boolean): DiscordVoiceUser[] {
+  const d = s.discord;
+  const n = Math.max(1, Math.min(8, d.people));
+  const speakers = new Set<number>(d.speaking === "one" ? [1] : d.speaking === "two" ? [1, 2] : d.speaking === "hidden" ? [n - 1] : []);
+  const list = NAMES.slice(0, n).map((name, i) => voiceUser(name, i, speakers.has(i) && i < n && !(i === 0 && (d.mute || d.deaf))));
+  if (withJoiner) list.push(voiceUser(JOINER, 9, false));
+  return list;
+}
+
+function discordState(withJoiner = s.discord.mode === "leave"): DiscordState {
+  const d = s.discord;
+  const inCall = d.mode === "call" || d.mode === "join" || d.mode === "leave";
+  return {
+    status: "ready",
+    user: { id: "u-Alex", name: "Alex" },
+    mute: d.mute || d.deaf,
+    deaf: d.deaf,
+    inputVolume: 100,
+    outputVolume: 100,
+    mode: "voice",
+    channel: inCall
+      ? { id: "vc-1", name: fr() ? "Escouade du soir" : "Evening squad", guild: "Harbor Lights", since: T0 - 42 * 60_000 - 17_000, users: users(withJoiner) }
+      : null,
+    chat: null,
+    favorites: [],
+    pinnedGuilds: [],
+    recentGuilds: [],
+    video: false,
+    screenshare: false,
+    inputDevices: [],
+    outputDevices: [],
+    noiseSuppression: true,
+    echoCancellation: true,
+    autoGain: true,
+    unread: d.mode === "message" ? d.messages : 0,
+    ringing:
+      d.mode === "ring"
+        ? { id: "ring-1", kind: "call", channelId: "dm-noa", title: "Noa", body: "", icon: av("Noa"), timestamp: T0, direct: true }
+        : null,
+    missingScopes: false,
+  };
+}
+
+const BODIES_EN = ["are we still on for tonight?", "I saved you a seat", "lobby is open, join when ready"];
+const BODIES_FR = ["toujours partant pour ce soir ?", "je t'ai gardé une place", "le salon est ouvert, rejoins quand tu veux"];
+const LONG_EN = "honestly the last round was wild, we need to talk strategy before the next one, call me when you are back";
+const LONG_FR = "franchement la dernière manche était folle, faut qu'on parle stratégie avant la prochaine, appelle-moi quand tu reviens";
+
+function notifications(): DiscordNotification[] {
+  const d = s.discord;
+  const authors = d.long ? ["Maximilienne-Aurore", "Jules", "Théo"] : ["Jules", "Maya", "Théo"];
+  return Array.from({ length: Math.max(1, Math.min(3, d.messages)) }, (_, i) => {
+    const author = authors[i % authors.length]!;
+    const body = d.long ? (fr() ? LONG_FR : LONG_EN) : (fr() ? BODIES_FR : BODIES_EN)[i % 3]!;
+    return {
+      id: `msg-${i + 1}`,
+      kind: d.mention ? "mention" : "dm",
+      channelId: d.mention ? "tc-general" : `dm-${author}`,
+      title: d.mention ? `${author} (#${fr() ? "général" : "general"}, Harbor Lights)` : author,
+      body: d.mention && i === 0 ? "" : body,
+      icon: av(author),
+      timestamp: T0 - (3 - i) * 1000,
+      direct: !d.mention,
+    };
+  });
+}
+
+const AMMO = { ok: [30], low: [30, 25, 20, 15, 10, 6], empty: [30, 25, 20, 15, 10, 5, 0] } as const;
+
+function arcRaid(ammo: number): ArcRaid {
+  const a = s.arc;
+  const live = a.mode === "raid";
+  return {
+    link: "open",
+    stats: live
+      ? {
+          health: a.health,
+          shield: a.downed ? 0 : a.shield,
+          ammo,
+          ammoReserve: 120,
+          inMatch: 1,
+          playerStatus: a.downed ? 2 : 1,
+          partyOpen: a.voice === "party" || a.voice === "both" ? 1 : 0,
+          proximityOpen: a.voice === "proximity" || a.voice === "both" ? 1 : 0,
+        }
+      : { inMatch: 0, playerStatus: 0 },
+    emotes: [],
+  };
+}
+
+const CONDITION_LABEL: Record<Scenario["arc"]["condition"], [string, string]> = {
+  Matriarch: ["Matriarch", "Matriarche"],
+  "Night Raid": ["Night Raid", "Raid nocturne"],
+  "Cold Snap": ["Cold Snap", "Vague de froid"],
+  "Electromagnetic Storm": ["Electromagnetic Storm", "Tempête électromagnétique"],
+  Unknown: ["Supply Rain", "Pluie de ravitaillement"],
+};
+
+function arcState(): ArcState {
+  const a = s.arc;
+  const start = a.started ? T0 - 40_000 : T0 + 3 * 60_000 + 7_000;
+  const [en, frLabel] = CONDITION_LABEL[a.condition];
+  return {
+    region: "europe",
+    favorites: [`event:${a.condition === "Unknown" ? "Supply Rain" : a.condition}`],
+    events:
+      a.mode === "reminder"
+        ? [{ name: a.condition === "Unknown" ? "Supply Rain" : a.condition, label: fr() ? frLabel : en, mapId: "dam-battleground", map: fr() ? "Barrage" : "Dam Battleground", category: "major", icon: "/lab/cond-icon.svg", start, end: start + 3_600_000 }]
+        : [],
+    maps: [],
+    names: [],
+    source: "embark",
+    raid: { autoOpen: false, hidden: [], animations: true, radar: true },
+    fetchedAt: T0,
+    error: null,
+  };
+}
+
+let flareKey = 0;
+const FLARE_TEXT: Record<Exclude<Scenario["flare"]["mode"], "off">, FlarePopup> = {
+  "quest-step": { key: "", kind: "quest-step", text: { en: "Signal Lost: step 2 of 3", fr: "Signal perdu : étape 2 sur 3" } },
+  "quest-ready": { key: "", kind: "quest-ready", text: { en: "Signal Lost", fr: "Signal perdu" } },
+  station: { key: "", kind: "station", text: { en: "Gunsmith level 3", fr: "Armurier niveau 3" } },
+  raid: { key: "", kind: "raid", text: { en: "New raid", fr: "Nouveau raid" }, map: "the-spaceport" },
+};
+
+function flareState(): unknown {
+  const m = s.flare.mode;
+  return { setup: "ok", fetchedAt: Date.now(), popups: m === "off" ? [] : [{ ...FLARE_TEXT[m], key: `lab-${++flareKey}` }], stations: [] };
+}
+
+function playState(): EdgePlayState {
+  const p = s.edgeplay;
+  return {
+    games: [
+      {
+        id: "steam:4242",
+        source: "steam",
+        name: p.long ? "Tidewater: The Lighthouse Keeper's Long Night" : "Tidewater",
+        sizeOnDisk: 12_000_000_000,
+        lastPlayed: T0,
+        playtimeMin: 1200,
+        updatePending: false,
+        favorite: true,
+        hidden: false,
+        cover: p.cover ? "/lab/cover.svg" : undefined,
+        hero: p.hero ? "/lab/hero.svg" : undefined,
+      },
+    ],
+    sort: "recent",
+    view: "featured",
+    animations: true,
+    consoleKeys: false,
+    running: p.mode === "game" ? { id: "steam:4242", since: T0 - 72 * 60_000 - 5_000 } : null,
+    scannedAt: T0,
+  } as EdgePlayState;
+}
+
+const COSMETICS: [string, string, "shape" | "material" | "effect"][] = [
+  ["notch", "Notch", "shape"],
+  ["liquid-glass", "Liquid glass", "material"],
+  ["edge-tint", "Edge tint", "material"],
+  ["sound-aura", "Sound aura", "effect"],
+];
+
+const packages = (): PackageInfo[] => [
+  { id: "discord", name: "EdgeCord", version: "1.4.1", source: "store", icon: "/lab/m/discord/icon.svg" },
+  { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
+  { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
+  { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
+  ...COSMETICS.map(([id, name, slot]): PackageInfo => ({ id, name, version: "1.2.0", source: "store", kind: "cosmetic", target: "island", slot, style: `/cosmetics/${id}/skin.css`, icon: `/cosmetics/${id}/icon.svg` })),
+];
+
+const uiSettings = () => ({
+  blockMouse: false,
+  lite: s.lite,
+  dock: { order: [], hidden: [] },
+  islands: { ...s.islands, avoid: "move", position: "top", max: 3, skins: skinList(s) },
+});
+
+// ---------- the fake hub's answers ----------
+
+fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay"].map((id) => ({ id, name: id, version: "lab" }));
+fake.handler = (module, action) => {
+  if (module === UI_ID && (action === "settings" || action === "set-settings")) return uiSettings();
+  if (module === STORE_ID && action === "list") return { packages: packages() };
+  if (module === DISCORD_ID && action === "state") return discordState();
+  if (module === DISCORD_ID && (action === "messages" || action === "notifications" || action === "dms")) return [];
+  if (module === "arc-raiders" && action === "state") return arcState();
+  if (module === "arc-raiders" && action === "raid") return arcRaid(AMMO[s.arc.ammo].at(-1)!);
+  if (module === "flaresync" && action === "state") return flareState();
+  if (module === "edgeplay" && action === "state") return playState();
+  throw new Error("lab: no data");
+};
+
+// ---------- applying a scenario ----------
+
+function applyDiscord(prev: Scenario | undefined) {
+  for (const n of notifications()) dismissPopup(n.id);
+  try {
+    localStorage.setItem("raidtech:discord.streamer", JSON.stringify(s.discord.streamer));
+  } catch {
+    /* no storage */
+  }
+  const d = s.discord;
+  if (d.mode === "join" || d.mode === "leave") {
+    // The event is someone appearing in / going from the call we are in: the call first, then the change.
+    fake.emit(DISCORD_ID, "state", discordState(d.mode === "leave"));
+    setTimeout(() => fake.emit(DISCORD_ID, "state", discordState(d.mode === "join")), 80);
+    return;
+  }
+  fake.emit(DISCORD_ID, "state", discordState());
+  if (d.mode === "message") for (const n of notifications()) fake.emit(DISCORD_ID, "notification", n);
+  void prev;
+}
+
+function applyArc() {
+  fake.emit("arc-raiders", "state", arcState());
+  for (const ammo of AMMO[s.arc.ammo]) fake.emit("arc-raiders", "raid", arcRaid(ammo));
+}
+
+function applyFlare() {
+  for (let i = 0; i < 6 && currentPopup(); i++) dropPopup();
+  fake.emit("flaresync", "state", flareState());
+}
+
+function apply(next: Scenario, prev?: Scenario) {
+  s = next;
+  window.__labHold = s.hold;
+  const changed = (k: keyof Scenario) => !prev || JSON.stringify(prev[k]) !== JSON.stringify(next[k]);
+  const settingsChanged = changed("islands") || changed("skins") || changed("lite");
+  if (prev && changed("lang")) fake.emit(UI_ID, "lang", { lang: s.lang });
+  if (settingsChanged) fake.emit(UI_ID, "settings", uiSettings());
+  if (changed("discord") || changed("lang")) applyDiscord(prev);
+  if (changed("arc") || changed("lang")) applyArc();
+  if (changed("flare") || changed("lang")) applyFlare();
+  if (changed("edgeplay") || changed("lang")) fake.emit("edgeplay", "changed", playState());
+}
+
+// ---------- start, as main.tsx ----------
+
+function size() {
+  const portrait = s.orientation === "portrait";
+  document.documentElement.style.setProperty("--lab-w", portrait ? "720px" : "2560px");
+  document.documentElement.style.setProperty("--lab-h", portrait ? "2560px" : "720px");
+}
+
+async function main() {
+  try {
+    localStorage.setItem("raidtech:module", JSON.stringify(s.active));
+    localStorage.setItem("raidtech:lang", JSON.stringify(s.lang));
+  } catch {
+    /* no storage */
+  }
+  document.documentElement.lang = s.lang;
+  window.__labHold = s.hold;
+  size();
+  installSdk();
+  syncDockLayout();
+  syncLite();
+  syncIslandSettings();
+  startPackages();
+  // Hello: the language, the modules, online (the stores ask for their state).
+  const { setLang } = await import("../../apps/widget/src/i18n.ts");
+  setLang(s.lang);
+  hub.connect();
+  // The Store's list is in (names for the Edges) before the Edges register, as when their scripts load.
+  await new Promise((r) => setTimeout(r, 20));
+  await import("../../modules/discord/view.ts");
+  await import("../../modules/arc-raiders/view.ts");
+  await import("../../modules/flaresync/view.ts");
+  await import("../../modules/edgeplay/view.ts");
+  render(<App />, document.getElementById("app")!);
+  // Once every Edge's store listens and has its first answer: push the scenario's events (join, messages, magazine…).
+  const stores: [string, string][] = [
+    [DISCORD_ID, "state"],
+    ["arc-raiders", "raid"],
+    ["flaresync", "state"],
+    ["edgeplay", "changed"],
+  ];
+  const t0 = Date.now();
+  await new Promise<void>((done) => {
+    const check = () => (stores.every(([m, e]) => fake.listening(m, e)) || Date.now() - t0 > 5000 ? done() : setTimeout(check, 30));
+    check();
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  apply(s);
+  // For the contact sheet's picture: the scenario is in (a join's second step included).
+  setTimeout(() => ((window as unknown as { __labReady: boolean }).__labReady = true), 400);
+  window.addEventListener("message", (e) => {
+    if (e.data?.type !== "lab-scenario") return;
+    const next = e.data.scenario as Scenario;
+    if (next.active !== s.active || next.orientation !== s.orientation) {
+      location.hash = encodeURIComponent(JSON.stringify(next));
+      location.reload();
+      return;
+    }
+    apply(next, s);
+  });
+  window.addEventListener("message", (e) => e.data?.type === "lab-replay" && apply(s, undefined));
+  parent.postMessage({ type: "lab-ready" }, "*");
+}
+
+void main();
