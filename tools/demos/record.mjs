@@ -129,7 +129,7 @@ const scenarios = {
       await at(30.8); await tap('.dock-btn[aria-label="System"]');
       await at(33.6); await tap('.dock-btn[aria-label="Edges"]');
       await at(36.4); await tap('.dock-btn[aria-label="Store"]');
-      await at(38.6); await tap("button::Cosmetics");
+      await at(38.6); await tap("button::Styles");
       // The dock: long press, move an app, OK
       await at(41.6); await tap('.dock-btn[aria-label="Home"]');
       await at(43.0); await longPress('.dock-btn[aria-label="Store"]');

@@ -60,17 +60,17 @@ function WearButton({ worn, onWear, onTakeOff }: Wear) {
     return (
       <span class="store-btn worn">
         <CheckIcon />
-        {tr("Worn", "Porté")}
+        {tr("Active", "Activé")}
       </span>
     );
   return worn ? (
-    <button class="store-btn worn" onClick={(e) => (e.stopPropagation(), onTakeOff!())} aria-label={tr("Worn: tap to take it off", "Porté : touche pour le retirer")}>
+    <button class="store-btn worn" onClick={(e) => (e.stopPropagation(), onTakeOff!())} aria-label={tr("Active: tap to turn it off", "Activé : touche pour le désactiver")}>
       <CheckIcon />
-      {tr("Worn", "Porté")}
+      {tr("Active", "Activé")}
     </button>
   ) : (
     <button class="store-btn" onClick={(e) => (e.stopPropagation(), onWear())}>
-      {tr("Wear", "Porter")}
+      {tr("Activate", "Activer")}
     </button>
   );
 }
