@@ -68,7 +68,7 @@ Three base colors, all of which iCUE can override (`textColor`, `accentColor`, `
 Rules:
 
 - **Never write the violet by hand.** Use `var(--accent)` or a `color-mix` of it, so the iCUE color wins.
-- **The selection** (dock button, segmented choice, switch on) is always the same recipe: the accent at 28 % as the
+- **The selection** (dock button, segmented choice, switch on, the skin worn in the Store's Cosmetics) is always the same recipe: the accent at 28 % as the
   fill, an inset 1 px hairline of the accent at 60 %, the text in `--text`. Don't invent a second "selected" look.
 - **Solid accent** is for the one primary action of a view (Update, Done, Install) with white text, and for progress.
 - **Accent as text** on gray: lift it toward the text so it reads, `color-mix(in srgb, var(--accent) 65%, var(--text))`.

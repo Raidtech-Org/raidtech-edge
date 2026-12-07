@@ -63,6 +63,15 @@
 .store-status.error {
   color: #f87171;
 }
+/* Narrow: the tabs come first; the time the catalogue was read goes (an error stays) so the row holds on one line. */
+@container (width < 1000px) {
+  .store-status:not(.error) {
+    display: none;
+  }
+  .store-refresh {
+    margin-left: auto;
+  }
+}
 .store-refresh {
   display: grid;
   place-items: center;
@@ -107,6 +116,15 @@
 }
 .store-card:active {
   transform: scale(0.985);
+}
+/* Cosmetics: the skin worn is marked with the selection recipe (DESIGN.md), the card by its hairline only. */
+.store-card.worn {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.store-btn.worn {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--text);
 }
 .store-card-top {
   display: flex;

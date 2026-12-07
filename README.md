@@ -73,12 +73,16 @@ Everything that is not built in comes from the Store, which installs modules fro
 [module catalogue](https://github.com/raidoudou/raidtech-edge-modules), updates them and removes them. It checks each
 file's SHA-256 before installing it. A removed module keeps its settings, so they are back if you reinstall it.
 
-The Store has four tabs: **Discover** (the Edges), **Add-ons**, **Installed** and **Updates**. Each update shows its
+The Store has five tabs: **Discover** (the Edges), **Add-ons**, **Cosmetics**, **Installed** and **Updates**. Each update shows its
 patch notes: the **Updates** tab lists what every new version brings, an Edge's card shows them too, and once an update
 is installed a **What's new** window sums it up.
 
 Add-ons plug into an Edge and show up as a tab inside it, with no dock button of their own. The **Add-ons** tab lists
 them with the Edge they need; they install once that Edge is there, and leave with it when it is uninstalled.
+
+Cosmetics are skins for the Edge Islands: they change how the islands look, never what they show. The **Cosmetics**
+tab lists them next to the default look; install one, then tap **Wear**. A skin is only a stylesheet, nothing in it
+runs on the PC, and uninstalling the one you wear brings the default look back.
 
 Each Edge has its own page:
 

@@ -7,11 +7,37 @@ import { localText, useStoreState } from "../../packages.ts";
 import { notesBetween, storeUpdates, updatableNow } from "../../storeUpdates.ts";
 import { useNav } from "../../shell/nav.ts";
 import { requestAddonTab } from "../../addons.ts";
+import { saveIslandSettings, useIslandStore } from "../../islands/store.ts";
 import { useModules } from "../registry.ts";
 import type { WidgetModule } from "../types.ts";
 import "./store.css";
 
-type Tab = "discover" | "addons" | "installed" | "updates";
+type Tab = "discover" | "addons" | "cosmetics" | "installed" | "updates";
+
+/** The Edge Islands' default look, as a skin's icon: a pill. */
+function IslandIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2.5" y="8" width="19" height="8" rx="4" />
+      <circle cx="7" cy="12" r="1.6" fill="currentColor" stroke="none" />
+      <path d="M11 12h6" />
+    </svg>
+  );
+}
+
+/** Wear a skin, or the mark of the one worn (the selection recipe). */
+function WearButton({ worn, onWear }: { worn: boolean; onWear(): void }) {
+  return worn ? (
+    <span class="store-btn worn">
+      <CheckIcon />
+      {tr("Worn", "Porté")}
+    </span>
+  ) : (
+    <button class="store-btn" onClick={(e) => (e.stopPropagation(), onWear())}>
+      {tr("Wear", "Porter")}
+    </button>
+  );
+}
 type Action = "check" | "install" | "uninstall" | "erase-data";
 
 /** The catalogue is read again when the Store opens if the last read is older than this. */
@@ -147,7 +173,22 @@ function ItemIcon({ src, Fallback }: { src?: string; Fallback?: () => preact.JSX
  * The main button of a catalogue module: install, update, open, or the progress of what is running.
  * quiet: in a grid or a list of several, Install and Update stay neutral (violet only for one action per screen).
  */
-function PrimaryButton({ item, job, quiet, onInstall, onOpen }: { item: CatalogItem; job?: StoreJob; quiet?: boolean; onInstall(): void; onOpen(): void }) {
+function PrimaryButton({
+  item,
+  job,
+  quiet,
+  wear,
+  onInstall,
+  onOpen,
+}: {
+  item: CatalogItem;
+  job?: StoreJob;
+  quiet?: boolean;
+  /** A skin: once installed, worn rather than opened. */
+  wear?: { worn: boolean; onWear(): void };
+  onInstall(): void;
+  onOpen(): void;
+}) {
   const main = quiet ? "store-btn" : "store-btn primary";
   if (job?.phase === "downloading") {
     const pct = Math.round((job.progress ?? 0) * 100);
@@ -167,6 +208,7 @@ function PrimaryButton({ item, job, quiet, onInstall, onOpen }: { item: CatalogI
         {tr("Update", "Mettre à jour")}
       </button>
     );
+  if (item.installed && wear) return <WearButton {...wear} />;
   if (item.installed)
     return (
       <button class="store-btn" onClick={(e) => (e.stopPropagation(), onOpen())}>
@@ -225,12 +267,14 @@ function Sheet({
   addons,
   dataKept,
   parentName,
+  wear,
   onClose,
   run,
   open,
 }: {
   item: CatalogItem;
   job?: StoreJob;
+  wear?: { worn: boolean; onWear(): void };
   jobs: Map<string, StoreJob>;
   addons: CatalogItem[];
   dataKept: boolean;
@@ -272,7 +316,9 @@ function Sheet({
         )}
         {item.installed && (
           <p class="store-note">
-            {item.update
+            {item.update && item.kind === "cosmetic"
+              ? tr(`Version ${item.installed} installed`, `Version ${item.installed} installée`)
+              : item.update
               ? tr(`Version ${item.installed} installed. Your settings are kept by the update.`, `Version ${item.installed} installée. Tes réglages sont gardés par la mise à jour.`)
               : tr(`Installed (version ${item.installed})`, `Installé (version ${item.installed})`)}
           </p>
@@ -283,7 +329,7 @@ function Sheet({
         {!item.compatible && item.reason && <p class="store-note warn">{item.reason}</p>}
         {job?.phase === "error" && <p class="store-note error">{job.message}</p>}
         <div class="store-sheet-actions">
-          <PrimaryButton item={item} job={job} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+          <PrimaryButton item={item} job={job} wear={wear} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
           {item.installed && !busy && (
             <button class={`store-btn${confirm.armed === "uninstall" ? " danger" : ""}`} onClick={() => confirm.tap("uninstall", () => run("uninstall", item.id))}>
               <TrashIcon />
@@ -297,7 +343,7 @@ function Sheet({
             </button>
           )}
         </div>
-        {item.installed && !busy && <p class="store-fine">{tr("Uninstalling keeps its settings on the PC", "Désinstaller garde ses réglages sur le PC")}</p>}
+        {item.installed && !busy && item.kind !== "cosmetic" && <p class="store-fine">{tr("Uninstalling keeps its settings on the PC", "Désinstaller garde ses réglages sur le PC")}</p>}
         {addons.length > 0 && (
           <div class="store-addons">
             <h3>{tr("Add-ons", "Add-ons")}</h3>
@@ -315,6 +361,7 @@ function Card({
   item,
   job,
   parentName,
+  wear,
   onOpen,
   run,
   open,
@@ -323,12 +370,13 @@ function Card({
   job?: StoreJob;
   /** For an add-on: the name of the Edge it plugs into. */
   parentName?: string;
+  wear?: { worn: boolean; onWear(): void };
   onOpen(): void;
   run(a: Action, id: string): void;
   open(id: string): void;
 }) {
   return (
-    <div class="store-card" role="button" tabIndex={0} onClick={onOpen}>
+    <div class={`store-card${wear?.worn ? " worn" : ""}`} role="button" tabIndex={0} onClick={onOpen}>
       <div class="store-card-top">
         <ItemIcon src={item.icon} />
         <div class="store-card-title">
@@ -340,7 +388,26 @@ function Card({
       <p>{parentName && !item.compatible && item.reason ? <span class="store-card-reason">{item.reason}</span> : localText(item.description)}</p>
       <div class="store-card-bottom">
         {job?.phase === "error" ? <span class="store-card-error">{tr("Failed: tap for details", "Échec : touche pour le détail")}</span> : <span />}
-        <PrimaryButton item={item} job={job} quiet onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+        <PrimaryButton item={item} job={job} quiet wear={wear} onInstall={() => run("install", item.id)} onOpen={() => open(item.id)} />
+      </div>
+    </div>
+  );
+}
+
+/** A skin with no catalogue entry: the default look, or one installed from a local folder. */
+function SkinCard({ icon, name, detail, worn, error, onWear }: { icon: preact.ComponentChildren; name: string; detail: string; worn: boolean; error?: string; onWear(): void }) {
+  return (
+    <div class={`store-card${worn ? " worn" : ""}`}>
+      <div class="store-card-top">
+        {icon}
+        <div class="store-card-title">
+          <strong>{name}</strong>
+        </div>
+      </div>
+      <p>{error ? <span class="store-card-reason">{error}</span> : detail}</p>
+      <div class="store-card-bottom">
+        <span />
+        {!error && <WearButton worn={worn} onWear={onWear} />}
       </div>
     </div>
   );
@@ -401,10 +468,23 @@ export function StoreView() {
   const packages = s.packages;
   const addonsOf = (id: string) => packages.filter((p) => p.addonOf === id);
   // An add-on whose parent is not installed (should not happen: it leaves with it) stays visible at the top level.
+  // Skins are listed too (Open leads to the Cosmetics tab), so a local one can be removed here.
   const topPackages = packages.filter((p) => !p.addonOf || !packages.some((x) => x.id === p.addonOf));
   const builtins = ordered.filter((m) => m.source === "builtin");
+  // Skins: the catalogue's, then those installed from a local folder. The one worn counts only while installed.
+  const { settings: islands } = useIslandStore();
+  const skinItems = items.filter((m) => m.kind === "cosmetic");
+  const localSkins = packages.filter((p) => p.kind === "cosmetic" && !skinItems.some((m) => m.id === p.id));
+  const wornId = packages.some((p) => p.id === islands.skin && p.kind === "cosmetic" && !p.error) ? islands.skin : "";
+  const wear = (id: string) => {
+    void saveIslandSettings({ skin: id }).catch((e: Error) => toast(e.message, "error"));
+  };
+  const wearOf = (id: string) => ({ worn: wornId === id, onWear: () => wear(id) });
+  const isSkin = (id: string) => items.some((m) => m.id === id && m.kind === "cosmetic") || packages.some((p) => p.id === id && p.kind === "cosmetic");
   const run = (a: Action, id: string) => {
     const m = items.find((x) => x.id === id);
+    // The skin worn leaves: back to the default look.
+    if (a === "uninstall" && id === islands.skin) wear("");
     // An update: its notes are shown once it is installed.
     if (a === "install" && m?.installed && m.update) {
       updating.set(id, m.installed);
@@ -441,6 +521,12 @@ export function StoreView() {
   };
   /** Opens a module; an add-on opens its parent on the add-on's tab. */
   const open = (id: string) => {
+    // A skin is no Edge to open: its place is the Cosmetics tab.
+    if (isSkin(id)) {
+      setSheet(undefined);
+      setTab("cosmetics");
+      return;
+    }
     const parent = items.find((m) => m.id === id)?.addonOf ?? packages.find((p) => p.id === id)?.addonOf;
     if (parent) requestAddonTab(parent, id);
     go(parent ?? id);
@@ -484,6 +570,9 @@ export function StoreView() {
           </button>
           <button role="tab" aria-selected={tab === "addons"} class={tab === "addons" ? "on" : ""} onClick={() => setTab("addons")}>
             {tr("Add-ons", "Add-ons")}
+          </button>
+          <button role="tab" aria-selected={tab === "cosmetics"} class={tab === "cosmetics" ? "on" : ""} onClick={() => setTab("cosmetics")}>
+            {tr("Cosmetics", "Cosmétiques")}
           </button>
           <button role="tab" aria-selected={tab === "installed"} class={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
             {tr("Installed", "Installés")}
@@ -533,6 +622,44 @@ export function StoreView() {
         </div>
       )}
 
+      {tab === "cosmetics" && (
+        <div class="store-grid">
+          <SkinCard
+            icon={
+              <span class="store-icon">
+                <IslandIcon />
+              </span>
+            }
+            name={tr("Default", "Par défaut")}
+            detail={tr("The Edge Islands' own look: black pill, calm", "L'apparence d'origine des Edge Islands : pilule noire, calme")}
+            worn={!wornId}
+            onWear={() => wear("")}
+          />
+          {skinItems.map((m) => (
+            <Card key={m.id} item={m} job={jobs.get(m.id)} wear={wearOf(m.id)} onOpen={() => setSheet(m.id)} run={run} open={open} />
+          ))}
+          {localSkins.map((p) => (
+            <SkinCard
+              key={p.id}
+              icon={<ItemIcon src={p.icon} />}
+              name={localText(p.name) || p.id}
+              detail={`v${p.version} · ${tr("local folder", "dossier local")}`}
+              error={p.error}
+              {...wearOf(p.id)}
+            />
+          ))}
+          {!skinItems.length && !localSkins.length && (
+            <p class="store-empty">
+              {catalog?.checking
+                ? tr("Reading the store…", "Lecture du store…")
+                : catalog?.error
+                  ? tr("The store cannot be read right now. Check the PC's internet connection.", "Le store ne peut pas être lu pour l'instant. Vérifie la connexion internet du PC.")
+                  : tr("No island skin in the Store yet", "Aucun skin d'Island dans le Store pour l'instant")}
+            </p>
+          )}
+        </div>
+      )}
+
       {tab === "installed" && (
         <div class="store-list">
           {builtins.map((m) => (
@@ -554,7 +681,7 @@ export function StoreView() {
                 addon={!topPackages.includes(p)}
                 icon={pkgIcon(p)}
                 name={localText(p.name) || p.id}
-                detail={`v${p.version} · ${p.source === "store" ? tr("from the store", "depuis le store") : tr("local folder", "dossier local")}`}
+                detail={[p.kind === "cosmetic" ? tr("Island skin", "Skin d'Island") : "", `v${p.version}`, p.source === "store" ? tr("from the store", "depuis le store") : tr("local folder", "dossier local")].filter(Boolean).join(" · ")}
                 error={job?.phase === "error" ? job.message : p.error}
               >
                 {item?.update && !job && (
@@ -648,6 +775,7 @@ export function StoreView() {
           addons={items.filter((m) => m.addonOf === sheetItem.id)}
           dataKept={(s.data ?? []).includes(sheetItem.id)}
           parentName={sheetItem.addonOf ? nameOf(sheetItem.addonOf) : undefined}
+          wear={sheetItem.kind === "cosmetic" ? wearOf(sheetItem.id) : undefined}
           onClose={() => setSheet(undefined)}
           run={run}
           open={(id) => {
