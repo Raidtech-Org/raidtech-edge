@@ -1,0 +1,35 @@
+# Starts the demo hub on port 47830 from .demo/wt with the home .demo/home-<name> (stops the previous one first).
+#   -Game also (re)starts the fake ARC Raiders pipe (fakegame.mjs), fresh: it keeps its state between takes.
+#   -Stop stops the hub and the fake game.
+# Usage: .\tools\demos\hub.ps1 main|edges|flare|start [-Game]    |    .\tools\demos\hub.ps1 -Stop
+param([ValidateSet('main', 'edges', 'flare', 'start')][string]$Name, [switch]$Game, [switch]$Stop)
+$work = Join-Path (Resolve-Path "$PSScriptRoot\..\..").Path '.demo'
+foreach ($f in 'hub.pid', 'game.pid') {
+  $pf = Join-Path $work $f
+  if ((Test-Path $pf) -and ($Stop -or $f -eq 'hub.pid' -or $Game)) {
+    Stop-Process -Id (Get-Content $pf) -Force -ErrorAction SilentlyContinue; Remove-Item $pf
+  }
+}
+if ($Stop) { return }
+if (-not $Name) { throw 'Give a home: main, edges, flare or start' }
+$h = Join-Path $work "home-$Name"
+if (-not (Test-Path $h)) { throw "No ${h}: run setup.ps1 first" }
+
+$env:RAIDTECH_HUB_PORT = '47830'
+$env:RAIDTECH_EDGE_HOME = $h
+$env:RAIDTECH_ARC_PIPE = '\\.\pipe\arc-raiders-demo'
+# Never open the window on the real Xeneon (the hub may have saved settings since setup).
+$sf = Join-Path $h 'settings.json'
+$j = Get-Content $sf -Raw | ConvertFrom-Json
+$j | Add-Member -NotePropertyName edgeScreen -NotePropertyValue $false -Force
+$j | ConvertTo-Json -Depth 10 | Set-Content $sf
+
+if ($Game) {
+  $g = Start-Process node -ArgumentList "`"$PSScriptRoot\fakegame.mjs`"" -WindowStyle Hidden -PassThru
+  $g.Id | Set-Content (Join-Path $work 'game.pid')
+}
+$p = Start-Process node -ArgumentList 'apps/hub/src/main.ts', '--no-tray' -WorkingDirectory (Join-Path $work 'wt') `
+  -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $work 'hub.err')
+$p.Id | Set-Content (Join-Path $work 'hub.pid')
+Start-Sleep 5
+"Demo hub on http://localhost:47830 with home-$Name" + $(if ($Game) { ', fake game on' } else { '' })

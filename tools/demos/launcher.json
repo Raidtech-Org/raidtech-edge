@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": "explorateur-de-fichiers",
+      "label": "File Explorer",
+      "target": "shell:AppsFolder\\Microsoft.Windows.Explorer",
+      "color": "#f5c542",
+      "favorite": true
+    },
+    {
+      "id": "discord",
+      "label": "Discord",
+      "target": "shell:AppsFolder\\com.squirrel.Discord.Discord",
+      "color": "#5865f2",
+      "process": "Discord"
+    },
+    {
+      "id": "steam",
+      "label": "Steam",
+      "target": "shell:AppsFolder\\{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\\Steam\\Steam.exe",
+      "color": "#1b2838",
+      "favorite": true
+    },
+    {
+      "id": "calculatrice",
+      "label": "Calculator",
+      "target": "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+      "color": "#6b7280"
+    },
+    {
+      "id": "parametres",
+      "label": "Settings",
+      "target": "shell:AppsFolder\\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel",
+      "color": "#0ea5e9"
+    }
+  ]
+}

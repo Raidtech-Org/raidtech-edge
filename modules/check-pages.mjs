@@ -4,7 +4,8 @@
 //   - the Edge's presentation repo (edgecord, raiderflare, edgeplay): CHANGELOG.md has a heading with the current
 //     version, and every "X.Y.Z or newer / or later" in the README's Install section is at least the module's minHub;
 //   - the catalogue (raidtech-edge-modules): modules/<id>/README.md exists and its README.md names modules/<id>;
-//   - this repository's README.md names the Edge.
+//   - this repository's README.md names the Edge;
+//   - every local file these READMEs point to (banner, GIF, MP4, screenshots, docs) exists.
 // Prints what is wrong and exits 1, so a release is not called done while a page lags behind. A missing clone is a
 // warning (clone it next to this repository to check it).
 import fs from "node:fs";
@@ -74,6 +75,19 @@ for (const id of fs.readdirSync(modulesDir).sort()) {
   if (!m.addonOf) {
     for (const [, v] of section(readme, "Install").matchAll(/(\d+\.\d+\.\d+) or (?:newer|later)/g))
       if (cmp(v, m.minHub) < 0) errors.push(`${label}: ${page}/README.md Install says ${v}, minHub is ${m.minHub}`);
+  }
+}
+
+// Every picture, video or page a README points to in its own repo exists (a renamed GIF, a still not copied).
+const pagesToCheck = [repo, ...new Set(Object.values(PAGES).map((p) => path.join(dev, p)))];
+for (const dir of pagesToCheck) {
+  const md = read(path.join(dir, "README.md"));
+  if (md === null) continue;
+  const refs = [...md.matchAll(/(?:src|href)="([^"#?]+)"|\]\(([^)#?\s]+)\)/g)].map((x) => x[1] ?? x[2]);
+  for (const ref of new Set(refs)) {
+    if (/^[a-z]+:|^\/\//i.test(ref)) continue; // https:, mailto:, ...
+    if (!fs.existsSync(path.join(dir, decodeURIComponent(ref))))
+      errors.push(`${path.basename(dir)}/README.md points to ${ref}, which does not exist`);
   }
 }
 

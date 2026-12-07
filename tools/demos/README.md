@@ -1,0 +1,66 @@
+# Demos, screenshots and banners
+
+Every picture on the README pages is made here, from made-up content only: fake music, people, games, accounts
+and raids. Never record the real Discord, game, library, music or ArcTracker account.
+
+## When to redo what
+
+A change that alters what a picture shows redoes that picture in the same release (see `CLAUDE.md`).
+
+| What changed | Redo | Where it goes |
+| --- | --- | --- |
+| Home, dock, Media, Apps, System, Edges page, Store, control panel, hub update | `all` demo | `docs/images/raidtech-edge-demo.*` |
+| Home screen look, dock icons, the Edges on the home screen | main banner | `docs/images/banner.svg` |
+| EdgeCord's view or its island | `edgecord` demo | `edgecord/assets/edgecord-demo.*` |
+| RaiderFlare's raid page, map conditions or island | `raiderflare` demo, RaiderFlare stills, banner | `raiderflare/assets/` |
+| FlareSync's pages | `flaresync` demo, FlareSync stills | `raiderflare/assets/` |
+| EdgeStart's views, sheet, settings or island | `edgestart` demo and stills, banner | `edgeplay/assets/` |
+
+A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
+redone: they say what the demo shows.
+
+## Steps
+
+```powershell
+.\tools\demos\setup.ps1                 # clean worktree of HEAD in .demo\wt, built, and the four demo homes
+```
+
+Commit first: the worktree is made from a commit (`-Ref`), not from the checkout's unsaved changes.
+
+| Demo | Hub | Record | Encode |
+| --- | --- | --- | --- |
+| Main (stock features) | `hub.ps1 main` | `node tools\demos\record.mjs all` | `encode.ps1 all` |
+| EdgeCord | `hub.ps1 edges` (no game: its island would show) | `node tools\demos\record.mjs edgecord` | `encode.ps1 edgecord` |
+| RaiderFlare | `hub.ps1 edges -Game` (fresh game each take) | `node tools\demos\record.mjs raiderflare` | `encode.ps1 raiderflare` |
+| FlareSync | `hub.ps1 flare` | `node tools\demos\record.mjs flaresync` | `encode.ps1 flaresync` |
+| EdgeStart | `hub.ps1 start` | `node tools\demos\edgestart\record.mjs demo` | `encode.ps1 edgestart` |
+
+Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hub.ps1 start` then
+`node tools\demos\edgestart\record.mjs shots` (EdgeStart).
+
+Check each take on its contact sheet (`.demo\out\sheet-<name>.png`) before copying, then:
+
+```powershell
+.\tools\demos\copy-to-repos.ps1         # .demo\out -> this repo and the Edge pages next to it
+.\tools\demos\banners.ps1               # renders the banners to .demo\out\banner-*.png to check an edit
+.\tools\demos\hub.ps1 -Stop             # stops the demo hub and the fake game
+git worktree remove --force .demo\wt
+```
+
+## How it works
+
+- **Demo hub**: the real hub from `.demo\wt` on port 47830 (`RAIDTECH_HUB_PORT`) with its own home
+  (`RAIDTECH_EDGE_HOME`), `--no-tray`, and `edgeScreen: false` so it never opens a window on the real Xeneon.
+- **Fakes** (`fakes/`): a `modules/<id>/index.js` in a home replaces a built-in module (`media`: made-up tracks,
+  covers, lyrics, queue, mixer; `system`: the PC XENEON-RIG). EdgeCord gets a scripted `hub.js` (call, chat, DMs;
+  `/m/discord/demo/<step>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
+  "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
+  `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).
+- **Fake game** (`fakegame.mjs`): ARC Raiders' pipe at `\\.\pipe\arc-raiders-demo` (`RAIDTECH_ARC_PIPE`), scripted
+  moments over `http://localhost:47841/<fire|hit|reload|heal|...>`.
+- **Record** (`record.mjs`): headless Edge over the DevTools protocol on port 9333, screencast frames, tap and finger
+  marks; `all` also injects `fake-update.js` (a hub update answered in the page). Selectors are `css::text`: the first
+  visible element matching `css` whose text has `text` (islands: `.hisl::<label>`). Env: `SIZE=WxH`, `OUT`, `PAGE`
+  (dock label), `PROBE` (`sel|sel` tapped in turn) for `page shot`.
+- **Encode**: ffmpeg (`FFMPEG`, else on the PATH, else ShareX's): MP4 2560x720 at 30 fps, GIF 1280 wide at 15 fps.
+- **Banners**: hand-drawn SVGs, 1200x320, the Xeneon drawn from a real screenshot of the current UI.

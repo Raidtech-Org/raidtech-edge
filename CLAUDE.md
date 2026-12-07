@@ -38,8 +38,16 @@ same go, without being asked, and they are pushed with the release:
   `modules/check-pages.mjs` and in the table above.
 
 `pnpm docs:check` must pass before a release (hub or Edge) is called done: it checks the changelog headings, the
-Install hub version, the catalogue READMEs and this README against `modules/*/module.json`. It cannot judge the
-wording, so still reread the pages the change touches.
+Install hub version, the catalogue READMEs and this README against `modules/*/module.json`, and that every picture a
+README points to exists. It cannot judge the wording, so still reread the pages the change touches.
+
+### Pictures: demos, screenshots, banners
+
+A change that alters what a picture on a README shows (a view, a page, the home screen, the dock, an island, a label
+or title in it) redoes that picture in the same release, unasked, with `tools/demos` (its `README.md` lists which
+change redoes which picture and how): made-up content only, never the real Discord, game, library, music or account.
+Check each take on its contact sheet, copy with `copy-to-repos.ps1`, reread the caption and `alt` of each picture
+redone, and push it with the release. A pure fix with no visible change redoes nothing.
 
 Docs are written in English. A new UI follows `docs/DESIGN.md`; if it has to break a rule there, change the rule in the
 same commit and say why.

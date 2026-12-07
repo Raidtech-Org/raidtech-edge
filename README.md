@@ -297,8 +297,11 @@ pnpm typecheck
 pnpm hub:exe  # builds apps/hub/dist/RaidtechEdgeHub.exe (hub + interface + installer, Node embedded)
 pnpm package  # builds apps/widget/dist/raidtech-edge.icuewidget (needs npm install -g icuewidget-cli)
 pnpm hub:bg   # runs the hub in the background, no console (logs: %APPDATA%\RaidtechEdge\hub.log)
-pnpm docs:check  # each Edge's page, changelog and catalogue README follow modules/*/module.json (clones next to this repo)
+pnpm docs:check  # each Edge's page, changelog, catalogue README and pictures follow modules/*/module.json (clones next to this repo)
 ```
+
+The README demos, screenshots and banners are made with made-up content by `tools/demos` (see its
+[README](tools/demos/README.md)).
 
 - The interface (`app.js`, `app.css`) is served by the hub: rebuild it and every screen reloads by itself. Re-import the
   `.icuewidget` only when `apps/widget/static/` changes (manifest, permissions, iCUE settings).
