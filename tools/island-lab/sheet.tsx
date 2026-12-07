@@ -32,6 +32,13 @@ function Cell({ c }: { c: Case }) {
   const band = portrait ? 240 : BAND;
   const frame = useRef<HTMLIFrameElement>(null);
   const [x, setX] = useState((w - cropW) / 2);
+  // Reset: the case starts again from scratch (a new screen), to see its entry and morphs again or bring back a
+  // pop-up that ran out.
+  const [run, setRun] = useState(0);
+  const reset = () => {
+    setX((w - cropW) / 2);
+    setRun((n) => n + 1);
+  };
   // Once the scenario is in, center the crop on the islands; once more after their morphs and, in context, a glide aside.
   const center = () => {
     const mid = frame.current && islandsLeft(frame.current);
@@ -47,6 +54,7 @@ function Cell({ c }: { c: Case }) {
     <figure class={`cell${portrait ? " portrait" : ""}${c.context ? " context" : ""}`}>
       <div class="crop" style={{ width: `${cropW * SCALE}px`, height: `${band * SCALE}px` }}>
         <iframe
+          key={run}
           ref={frame}
           title={c.label}
           src={`screen.html${c.context ? "" : "?strip"}#${encode(c.s)}`}
@@ -59,6 +67,9 @@ function Cell({ c }: { c: Case }) {
       </div>
       <figcaption>
         <a href={`index.html#${encode(c.s)}`}>{c.label}</a>
+        <button class="reset" type="button" onClick={reset} title={`Start "${c.label}" again`}>
+          Reset
+        </button>
       </figcaption>
     </figure>
   );

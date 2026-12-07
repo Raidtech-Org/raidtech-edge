@@ -21,7 +21,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 | Page | What it is |
 | --- | --- |
 | `index.html` | The interactive lab: the screen at the Xeneon Edge's size (2560 × 720 or 720 × 2560), scaled to fit, and a control for every input. Changes go in live, so the islands morph as they do on the Edge. "Load a case" picks any case of the contact sheet. The scenario stays in the URL |
-| `sheet.html` | The contact sheet: every case side by side at 60 %, cropped to the islands. Most cases are the islands alone (`screen.html?strip`); the "In context" group is the whole screen. A caption opens the case in the lab |
+| `sheet.html` | The contact sheet: every case side by side at 60 %, cropped to the islands. Most cases are the islands alone (`screen.html?strip`); the "In context" group is the whole screen. A caption opens the case in the lab; its Reset button starts that case again from scratch (its entry, morphs and pop-ups play again) |
 | `sheet.png` | The contact sheet as a picture (`build.mjs --shot`, headless Microsoft Edge), to keep a before and an after |
 | `screen.html` | One screen, its scenario in the hash. With `?strip`, the islands alone: the same probes, host, Edges and screen size as the interface, without the dock and the views |
 

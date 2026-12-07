@@ -65,6 +65,7 @@ try {
   // The crops follow the islands 1.5 to 6 s after each screen loads.
   await sleep(7000);
   // The sheet's own height (the page is as tall as the viewport set above, which may be taller).
+  await js("document.body.classList.add('shot')");
   const height = await js("Math.ceil(document.querySelector('.sheet').getBoundingClientRect().bottom)");
   await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height, deviceScaleFactor: SCALE, mobile: false });
   await sleep(1500);
