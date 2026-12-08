@@ -179,7 +179,8 @@ export function useArcIsland(): IslandSpec | null {
     tone: e.start - now <= 0 ? "danger" : undefined,
     title: e.label,
     subtitle: e.map,
-    leading: e.icon ? { image: HUB_HTTP + e.icon } : undefined,
+    // Squared by the hub (/icon/sq/): the host crops the picture round to fill.
+    leading: e.icon ? { image: HUB_HTTP + e.icon.replace("/icon/", "/icon/sq/") } : undefined,
     onDismiss: () => dismiss(e),
     Custom: ReminderInside,
     slim: { Custom: ReminderSlim },

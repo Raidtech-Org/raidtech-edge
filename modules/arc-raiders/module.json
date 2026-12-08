@@ -1,7 +1,7 @@
 {
   "id": "arc-raiders",
   "name": "RaiderFlare",
-  "version": "1.13.1",
+  "version": "1.13.2",
   "description": {
     "en": "An unofficial Edge for ARC Raiders on your Xeneon: in a raid, your health, shield, stamina, ammo and carry load, with the flashlight, map, inventory, push-to-talk and emote keys; between raids, the map conditions of your region with a reminder before your favorites, and the 24 ARC met on each map (how tough, how many, weak point, XP). Map conditions from Embark (MetaForge as a backup), ARC data from arctracker.io and RaidTheory's arcraiders-data. Not affiliated with Embark Studios.",
     "fr": "Un Edge non officiel pour ARC Raiders sur ton Xeneon : en raid, ta santé, ton bouclier, ton endurance, tes munitions et ton poids porté, avec les touches lampe, carte, inventaire, push-to-talk et emotes ; entre deux raids, les conditions des cartes de ta région avec un rappel avant tes favoris, et les 24 ARC de chaque carte (résistance, nombre, point faible, XP). Conditions des cartes par Embark (MetaForge en secours), données des ARC par arctracker.io et arcraiders-data de RaidTheory. Sans lien avec Embark Studios."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.14.0",
   "changelog": [
+    {
+      "version": "1.13.2",
+      "notes": [
+        {
+          "en": "In the Edge Island's dots and recent pop-ups, a reminder's condition icon is no longer cut: the new Ceasefire icon, wider than the others, lost both its sides, and the others touched the edge of the circle.",
+          "fr": "Dans les pastilles de l'Edge Island et les pop-ups récentes, l'icône de la condition d'un rappel n'est plus coupée : la nouvelle icône Ceasefire, plus large que les autres, perdait ses deux côtés, et les autres touchaient le bord du rond."
+        }
+      ]
+    },
     {
       "version": "1.13.1",
       "notes": [

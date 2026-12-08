@@ -147,6 +147,23 @@ function writeJson(file: string, value: unknown) {
   fs.renameSync(tmp, file);
 }
 
+/**
+ * The same SVG in a square view box, the drawing centered and taking 72% of it (as in the reminder's ring). The islands
+ * show the picture round and cropped to fill: Embark's icons are cut tight, so a wide one (Ceasefire, 77 × 60) lost its
+ * sides and the others touched the circle. Left as is when its view box cannot be read.
+ */
+export function squareSvg(svg: string): string {
+  const root = /<svg\b[^>]*>/i.exec(svg);
+  const vb = root && /\sviewBox\s*=\s*["']([^"']+)["']/i.exec(root[0]);
+  const n = vb?.[1]!.trim().split(/[\s,]+/).map(Number);
+  if (!root || !vb || n?.length !== 4 || !n.every(Number.isFinite) || n[2]! <= 0 || n[3]! <= 0) return svg;
+  const [x, y, w, h] = n as [number, number, number, number];
+  const side = Math.max(w, h) / 0.72;
+  const box = [x - (side - w) / 2, y - (side - h) / 2, side, side].map((v) => +v.toFixed(3)).join(" ");
+  const tag = root[0].replace(vb[0], ` viewBox="${box}"`).replace(/\s(?:width|height)\s*=\s*["'][^"']*["']/gi, "");
+  return svg.slice(0, root.index) + tag + svg.slice(root.index + root[0].length);
+}
+
 /** The name we serve a picture under, if it comes from one of the two sources (else no picture). */
 function iconFile(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -350,7 +367,8 @@ export default function createArcRaidersModule(): HubModule {
     writeJson(file("settings.json"), settings);
   }
 
-  async function serveIcon(name: string, res: ServerResponse): Promise<boolean> {
+  /** `square`: an SVG centered in a square with a margin, for the islands' round picture (drawn with object-fit: cover). */
+  async function serveIcon(name: string, res: ServerResponse, square = false): Promise<boolean> {
     const url = icons.get(name);
     if (!url) return false;
     const type = name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg";
@@ -368,7 +386,7 @@ export default function createArcRaidersModule(): HubModule {
     }
     // A picture from the internet: never let an SVG run anything if it is opened on its own.
     res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=604800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff" });
-    res.end(body);
+    res.end(square && type === "image/svg+xml" ? squareSvg(body.toString("utf8")) : body);
     return true;
   }
 
@@ -500,9 +518,9 @@ export default function createArcRaidersModule(): HubModule {
         res.end(body);
         return true;
       }
-      const m = /^\/icon\/([^/]+)$/.exec(subPath);
+      const m = /^\/icon\/(sq\/)?([^/]+)$/.exec(subPath);
       if (!m) return false;
-      return serveIcon(decodeURIComponent(m[1]!), res);
+      return serveIcon(decodeURIComponent(m[2]!), res, !!m[1]);
     },
   };
 }
