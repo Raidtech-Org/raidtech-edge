@@ -258,16 +258,32 @@ public class MouseFence {
     return hasArea && p.X >= area.Left && p.X < area.Right && p.Y >= area.Top && p.Y < area.Bottom;
   }
 
-  /// `p` brought back onto the monitor of `from` (a point off the fenced monitor): the cursor slides along the border.
-  static POINT ClampTo(POINT p, POINT from) {
+  static bool OnSomeMonitor(POINT p) { return MonitorFromPoint(p, MONITOR_DEFAULTTONULL) != IntPtr.Zero; }
+
+  static RECT MonitorOf(POINT p) {
     var info = new MONITORINFO();
     info.cbSize = Marshal.SizeOf(info);
-    if (!GetMonitorInfo(MonitorFromPoint(from, MONITOR_DEFAULTTONEAREST), ref info)) return from;
-    var r = info.rcMonitor;
+    GetMonitorInfo(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), ref info);
+    return info.rcMonitor;
+  }
+
+  /// `p` brought back onto the monitor of `from` (a point off the fenced monitor): the cursor slides along the border.
+  static POINT ClampTo(POINT p, POINT from) {
+    var r = MonitorOf(from);
+    if (r.Right <= r.Left) return from;
     var q = new POINT();
     q.X = Math.Max(r.Left, Math.Min(p.X, r.Right - 1));
     q.Y = Math.Max(r.Top, Math.Min(p.Y, r.Bottom - 1));
     return q;
+  }
+
+  /// `p` (on no monitor) leaves `r` through a side the fenced monitor touches. Windows would then put the cursor on
+  /// the fenced monitor ("Ease cursor movement between displays", on by default in Windows 11): with the XENEON EDGE
+  /// narrower than the screen above it, a move down past its ends lands on it, and the cursor got stuck in the corner.
+  bool TowardFence(POINT p, RECT r) {
+    bool alongX = area.Left < r.Right && area.Right > r.Left, alongY = area.Top < r.Bottom && area.Bottom > r.Top;
+    return (p.Y >= r.Bottom && area.Top == r.Bottom && alongX) || (p.Y < r.Top && area.Bottom == r.Top && alongX)
+        || (p.X >= r.Right && area.Left == r.Right && alongY) || (p.X < r.Left && area.Right == r.Left && alongY);
   }
 
   /// Center of the main monitor: where the cursor goes when it is on the fenced one with nowhere known to go back to.
@@ -288,7 +304,20 @@ public class MouseFence {
       bool touch = ((ulong)e.dwExtraInfo & SIGNATURE_MASK) == TOUCH_OR_PEN;
       if (!touch) {
         if (!Inside(e.pt)) {
-          if ((int)wParam == WM_MOUSEMOVE) { lastOutside = e.pt; hasOutside = true; }
+          if ((int)wParam == WM_MOUSEMOVE) {
+            if (!OnSomeMonitor(e.pt)) {
+              // Off every monitor: Windows moves it to a monitor of its choice, maybe the fenced one. Kept on the
+              // cursor's own monitor instead when it heads toward the fenced one.
+              POINT from;
+              GetCursorPos(out from);
+              if (!Inside(from) && TowardFence(e.pt, MonitorOf(from))) {
+                var to = ClampTo(e.pt, from);
+                SetCursorPos(to.X, to.Y);
+                lastOutside = to; hasOutside = true;
+                return (IntPtr)1;
+              }
+            } else { lastOutside = e.pt; hasOutside = true; }
+          }
         } else {
           // A move onto the fenced monitor, or a click / wheel there (cursor left on it by a touch): swallowed.
           POINT from;
