@@ -25,7 +25,7 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
 - **Stepping aside** (hub 0.16.31+): an Edge can make room for another program's own window on the Xeneon
   (`RaidtechEdgeHub.screen.stepAside(id)`, [MODULES.md](MODULES.md#stepping-the-window-aside); CockpitSwap does it for
   Spooner Systems). The hub sends `{"aside":true}` to the helper, which hides the window (and the mouse fence with it)
-  and shows `AsideStrip`: a 24 px topmost strip with a grip on the dock's side, left when the screen is wide, at the
+  and shows `AsideStrip`: a 24 px topmost strip, see-through but for its grip, on the dock's side, left when the screen is wide, at the
   bottom upright. A swipe from it toward the middle (48 px, touch, pen or mouse; a tap does nothing) shows the window
   again and prints `swipe-back`, which the hub passes on to the module (`apps/hub/src/screen/aside.ts`). The module
   can also bring it back (`comeBack`); a restarted helper is stepped aside again, and turning the window off brings it

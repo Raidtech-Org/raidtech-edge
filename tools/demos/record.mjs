@@ -104,7 +104,7 @@ const media = (name) => fetch(`${HUB}/m/media/demo/${name}`);
 const swap = (name) => fetch(`${HUB}/m/cockpitswap/demo/${name}`);
 // What the Xeneon shows while CockpitSwap stepped aside: a plain stand-in for the other app's own window, and the
 // hub's strip (24 px, a grip) on the dock's side, drawn like AsideStrip in EdgeScreen.cs.
-const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px;background:#0b0d12}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
+const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
 const scenarios = {
   all: {
     async setup() {

@@ -194,13 +194,24 @@ public class EdgeScreenForm : Form {
 /// at the bottom when it is upright (where the interface puts its dock). Topmost over the other program's window,
 /// never takes the focus. A swipe from it toward the middle of the screen (touch, pen or mouse) raises Swiped;
 /// a tap does nothing, so a touch on the other program's edge never pulls the hub back by accident.
+/// Only the grip shows: a layered window with its own alpha per pixel, the rest at 1/255, which the eye cannot see
+/// but Windows still counts as the window (at 0, touches would fall through to the program below).
 public class AsideStrip : Form {
-  const int WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+  const int WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
   const int WM_MOUSEACTIVATE = 0x21, WM_POINTERACTIVATE = 0x24B, MA_NOACTIVATE = 3, PA_NOACTIVATE = 3;
   const int WM_POINTERUPDATE = 0x245, WM_POINTERDOWN = 0x246, WM_POINTERUP = 0x247;
   const int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
   /// Thickness of the strip and how far a swipe must go, in pixels of the XENEON EDGE (about 3.5 mm and 7 mm).
   public const int THICK = 24, SWIPE = 48;
+
+  const int ULW_ALPHA = 2;
+  const byte AC_SRC_ALPHA = 1;
+  [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLENDFUNCTION { public byte Op, Flags, Alpha, Format; }
+  [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, IntPtr pos, ref Size size, IntPtr src, ref Point srcPos, int key, ref BLENDFUNCTION blend, int flags);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
 
   public event Action Swiped = delegate { };
   bool upright, down;
@@ -212,8 +223,6 @@ public class AsideStrip : Form {
     StartPosition = FormStartPosition.Manual;
     TopMost = true;
     Text = "Raidtech Edge";
-    BackColor = Color.FromArgb(11, 13, 18);
-    DoubleBuffered = true;
   }
 
   protected override bool ShowWithoutActivation { get { return true; } }
@@ -221,7 +230,7 @@ public class AsideStrip : Form {
   protected override CreateParams CreateParams {
     get {
       var cp = base.CreateParams;
-      cp.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+      cp.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE;
       return cp;
     }
   }
@@ -233,12 +242,32 @@ public class AsideStrip : Form {
       : new Rectangle(screen.Left, screen.Top, THICK, screen.Height);
     if (Bounds != b) Bounds = b;
     if (!Visible) Show();
-    Invalidate();
+    Redraw();
+  }
+
+  /// Hands the picture to Windows, which keeps it: a layered window gets no paint message.
+  void Redraw() {
+    using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb)) {
+      using (var g = Graphics.FromImage(bmp)) {
+        g.Clear(Color.FromArgb(1, 0, 0, 0));
+        DrawGrip(g);
+      }
+      IntPtr dc = CreateCompatibleDC(IntPtr.Zero), picture = bmp.GetHbitmap(Color.FromArgb(0)), before = SelectObject(dc, picture);
+      try {
+        var size = new Size(Width, Height);
+        var origin = Point.Empty;
+        var blend = new BLENDFUNCTION { Alpha = 255, Format = AC_SRC_ALPHA };
+        UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref origin, 0, ref blend, ULW_ALPHA);
+      } finally {
+        SelectObject(dc, before);
+        DeleteObject(picture);
+        DeleteDC(dc);
+      }
+    }
   }
 
   /// A short grip in the middle of the strip, so it reads as something to pull.
-  protected override void OnPaint(PaintEventArgs e) {
-    var g = e.Graphics;
+  void DrawGrip(Graphics g) {
     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
     int len = Math.Min(96, (upright ? Width : Height) / 4), w = 6;
     var r = upright
