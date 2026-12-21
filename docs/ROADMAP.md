@@ -112,6 +112,7 @@
 - [x] 0.16.29: upright, the Edges app's title and buttons start under the islands' row, as Home's clock does: with two Edges or more the bar found no gap beside them and hid (seen in the island lab's new "In context" group; the contact sheet now draws the islands alone, the whole screen only where it counts)
 - [x] RaiderFlare 1.13.2: a reminder's condition icon in the islands' round picture (dots, recent pop-ups) is served squared with a margin (`/icon/sq/`, `squareSvg` in hub.ts), so the wide Ceasefire icon keeps its sides and none touches the circle
 - [x] 0.16.30: with "Keep the mouse off the Xeneon" on, the cursor no longer gets stuck in the corner between the main screen and a narrower Xeneon: a move past the Edge's ends, onto no monitor, was let through and Windows 11's "Ease cursor movement between displays" put it on the Edge, where the fence sent it back again and again; such a move now slides along the main screen's border
+- [x] 0.16.31: the hub's window on the Xeneon can step aside for another program's own window (`RaidtechEdgeHub.screen`, for Edges): it hides and leaves a 24 px strip with a grip on the dock's side (left, at the bottom upright); a swipe from it toward the middle brings the window back
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
 - [x] RaiderFlare 1.9.0 / FlareSync 1.5.0: the 24 ARC from arctracker.io/arc (all maps, official French names, how they move, toughness, spawns per map and the conditions that bring more, detection range)
@@ -131,6 +132,11 @@
 - [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout, the eight views
 - [ ] Publish in the catalogue (raidtech-edge-modules)
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
+
+## CockpitSwap (Star Citizen)
+- [x] 1.0.0: hands the Xeneon to Spooner Systems (CitizenSpooner's free Star Citizen dashboard, installed by the user, not included): finds it in the usual folders or the running copy (or the user picks the exe), starts it, steps the hub's window aside once it runs, comes back on a swipe or when it closes; says when it is set to a floating window, or when the hub runs inside iCUE
+- [ ] Validate on the device: the swipe from the strip with a finger, Spooner Systems' window under ours, the way back when it closes, upright
+- [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
 
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app

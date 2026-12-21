@@ -22,7 +22,8 @@
 your PC, your apps, system stats, and the modules you add from the Store. Those modules are called Edges.
 [EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
 [RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid,
-[EdgeStart](https://github.com/raidoudou/edgestart) launches your PC games, and you can
+[EdgeStart](https://github.com/raidoudou/edgestart) launches your PC games,
+[CockpitSwap](https://github.com/raidoudou/cockpitswap) hands the screen to Spooner Systems for Star Citizen, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -107,9 +108,10 @@ Each Edge has its own page:
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 | [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
+| [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
-Discord, Embark Studios, ArcTracker or the game stores. EdgeCord talks to Discord only through its official local RPC,
+Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems or the game stores. EdgeCord talks to Discord only through its official local RPC,
 with a Discord application you create yourself ([setup](docs/DISCORD.md)): it never reads your token and never runs
 as a self-bot.
 

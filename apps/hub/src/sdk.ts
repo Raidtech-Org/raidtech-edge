@@ -7,6 +7,7 @@ import { MODULE_SDK } from "@raidtech/protocol";
 import { getLang, onLangChange, tr } from "./i18n.ts";
 import { ModuleError } from "./module.ts";
 import { isExe } from "./runtime.ts";
+import type { ScreenAside } from "./screen/aside.ts";
 
 export interface HubSdk {
   sdk: number;
@@ -14,6 +15,8 @@ export interface HubSdk {
   i18n: { tr: typeof tr; getLang: typeof getLang; onLangChange: typeof onLangChange };
   module: { ModuleError: typeof ModuleError };
   runtime: { isExe: typeof isExe };
+  /** Hub 0.16.31+: steps the hub's window on the XENEON EDGE aside for another program's window (see screen/aside.ts). */
+  screen?: ScreenAside;
 }
 
 declare global {
@@ -21,12 +24,13 @@ declare global {
   var RaidtechEdgeHub: HubSdk | undefined;
 }
 
-export function installHubSdk(hubVersion: string) {
+export function installHubSdk(hubVersion: string, screen?: ScreenAside) {
   globalThis.RaidtechEdgeHub = {
     sdk: MODULE_SDK,
     hubVersion,
     i18n: { tr, getLang, onLangChange },
     module: { ModuleError },
     runtime: { isExe },
+    ...(screen ? { screen } : {}),
   };
 }

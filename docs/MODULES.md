@@ -224,7 +224,23 @@ arbitrated).
 `hub` is the interface's own hub connection (`hub.request`, `hub.on`, `HUB_HTTP`), `i18n` its `tr()` and language.
 Use these instead of bundling your own Preact or WebSocket.
 
-**On the PC**, `globalThis.RaidtechEdgeHub`: `{ sdk, hubVersion, i18n: { tr, getLang, onLangChange }, module: { ModuleError }, runtime: { isExe } }`.
+**On the PC**, `globalThis.RaidtechEdgeHub`: `{ sdk, hubVersion, i18n: { tr, getLang, onLangChange }, module: { ModuleError }, runtime: { isExe }, screen }`.
+
+#### Stepping the window aside
+
+`RaidtechEdgeHub.screen` (hub 0.16.31+, `ScreenAside` in `apps/hub/src/screen/aside.ts`) lets an Edge hand the
+Xeneon to another program's own full-screen window, the way CockpitSwap does for Spooner Systems:
+
+```js
+const screen = globalThis.RaidtechEdgeHub.screen;   // undefined on older hubs
+if (screen?.available()) screen.stepAside("cockpitswap"); // the hub's window hides, a strip stays on the dock's side
+screen.onChange((state, reason) => {});               // { aside, owner? }, reason "module" | "swipe" | "screen"
+screen.comeBack("cockpitswap");                       // only the module that asked can bring it back
+```
+
+`available()` is false while the interface runs inside iCUE (the hub cannot hide iCUE's widget). The user brings the
+window back with a swipe from the strip; listen to `onChange` rather than assume it stays aside. Start the other
+program first: until its window is up, the Xeneon shows nothing but the strip.
 
 ### Building one from this repo
 

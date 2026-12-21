@@ -6,7 +6,9 @@
 //   on the main screen keeps it. Exception: while a text field of the page has the focus ("keyboard mode"),
 //   the window becomes active so typing works, then gives the focus back to the previous window.
 // - Optionally keeps the mouse off the XENEON EDGE (MouseFence): the cursor stops at its border, touch still works.
-// - Talks to the hub through stdout (one line per event, "log ..." / "fatal ...").
+// - Can step aside for another program's window on the XENEON EDGE (an Edge asks): the window hides and a thin strip
+//   (AsideStrip) stays on the dock's side; a swipe from it brings the window back ("swipe-back" to the hub).
+// - Talks to the hub through stdout (one line per event, "log ..." / "fatal ..." / "swipe-back").
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -33,7 +35,8 @@ public class EdgeScreenForm : Form {
   readonly string url, dataDir;
   readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer();
   readonly MouseFence fence = new MouseFence();
-  bool wanted = true, keyboard, ready, blockMouse;
+  readonly AsideStrip strip = new AsideStrip();
+  bool wanted = true, keyboard, ready, blockMouse, aside;
   IntPtr previous = IntPtr.Zero;
 
   public Action<string> Send = delegate { };
@@ -55,6 +58,13 @@ public class EdgeScreenForm : Form {
     retry.Interval = 3000;
     retry.Tick += (s, e) => { retry.Stop(); if (view.CoreWebView2 != null) view.CoreWebView2.Navigate(url); };
     SystemEvents.DisplaySettingsChanged += (s, e) => BeginInvoke((Action)Place);
+    strip.Swiped += () => {
+      if (!aside) return;
+      aside = false;
+      Send("log swiped back from the strip");
+      Place();
+      Send("swipe-back");
+    };
   }
 
   protected override bool ShowWithoutActivation { get { return true; } }
@@ -76,9 +86,14 @@ public class EdgeScreenForm : Form {
   /// Puts the window on the XENEON EDGE, or hides it when there is none (or the hub turned it off).
   public void Place() {
     var screen = EdgeMonitor.Find();
-    if (screen == null || !wanted) {
-      if (Visible) { Hide(); Send(screen == null ? "log XENEON EDGE not found, window hidden" : "log window hidden"); }
+    if (screen == null || !wanted || aside) {
+      if (Visible) {
+        Hide();
+        Send(screen == null ? "log XENEON EDGE not found, window hidden" : aside ? "log window stepped aside" : "log window hidden");
+      }
+      if (screen != null && wanted && aside) strip.PlaceOn(screen.Bounds); else strip.Hide();
     } else {
+      strip.Hide();
       if (Bounds != screen.Bounds) Bounds = screen.Bounds;
       if (!Visible) {
         Show();
@@ -90,6 +105,13 @@ public class EdgeScreenForm : Form {
   }
 
   public void SetWanted(bool on) { wanted = on; Place(); }
+
+  /// Steps aside for another program's window (only the strip stays), or back in full.
+  public void SetAside(bool on) {
+    if (on == aside) return;
+    aside = on;
+    Place();
+  }
 
   /// Mouse kept off the XENEON EDGE (touch only) while the window is on it.
   public void SetBlockMouse(bool on) {
@@ -165,6 +187,99 @@ public class EdgeScreenForm : Form {
       if (GetForegroundWindow() == Handle && previous != IntPtr.Zero && IsWindow(previous)) SetForegroundWindow(previous);
       previous = IntPtr.Zero;
     }
+  }
+}
+
+/// The strip left on the dock's side of the XENEON EDGE while the window steps aside: left when the screen is wide,
+/// at the bottom when it is upright (where the interface puts its dock). Topmost over the other program's window,
+/// never takes the focus. A swipe from it toward the middle of the screen (touch, pen or mouse) raises Swiped;
+/// a tap does nothing, so a touch on the other program's edge never pulls the hub back by accident.
+public class AsideStrip : Form {
+  const int WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+  const int WM_MOUSEACTIVATE = 0x21, WM_POINTERACTIVATE = 0x24B, MA_NOACTIVATE = 3, PA_NOACTIVATE = 3;
+  const int WM_POINTERUPDATE = 0x245, WM_POINTERDOWN = 0x246, WM_POINTERUP = 0x247;
+  const int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
+  /// Thickness of the strip and how far a swipe must go, in pixels of the XENEON EDGE (about 3.5 mm and 7 mm).
+  public const int THICK = 24, SWIPE = 48;
+
+  public event Action Swiped = delegate { };
+  bool upright, down;
+  Point start;
+
+  public AsideStrip() {
+    FormBorderStyle = FormBorderStyle.None;
+    ShowInTaskbar = false;
+    StartPosition = FormStartPosition.Manual;
+    TopMost = true;
+    Text = "Raidtech Edge";
+    BackColor = Color.FromArgb(11, 13, 18);
+    DoubleBuffered = true;
+  }
+
+  protected override bool ShowWithoutActivation { get { return true; } }
+
+  protected override CreateParams CreateParams {
+    get {
+      var cp = base.CreateParams;
+      cp.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+      return cp;
+    }
+  }
+
+  public void PlaceOn(Rectangle screen) {
+    upright = screen.Height > screen.Width;
+    var b = upright
+      ? new Rectangle(screen.Left, screen.Bottom - THICK, screen.Width, THICK)
+      : new Rectangle(screen.Left, screen.Top, THICK, screen.Height);
+    if (Bounds != b) Bounds = b;
+    if (!Visible) Show();
+    Invalidate();
+  }
+
+  /// A short grip in the middle of the strip, so it reads as something to pull.
+  protected override void OnPaint(PaintEventArgs e) {
+    var g = e.Graphics;
+    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    int len = Math.Min(96, (upright ? Width : Height) / 4), w = 6;
+    var r = upright
+      ? new Rectangle((Width - len) / 2, (Height - w) / 2, len, w)
+      : new Rectangle((Width - w) / 2, (Height - len) / 2, w, len);
+    using (var path = new System.Drawing.Drawing2D.GraphicsPath()) {
+      path.AddArc(r.Left, r.Top, w, w, upright ? 90 : 180, 180);
+      if (upright) path.AddArc(r.Right - w, r.Top, w, w, 270, 180);
+      else path.AddArc(r.Left, r.Bottom - w, w, w, 0, 180);
+      path.CloseFigure();
+      using (var b = new SolidBrush(Color.FromArgb(150, 236, 238, 243))) g.FillPath(b, path);
+    }
+  }
+
+  static Point PointOf(IntPtr lParam) {
+    long v = lParam.ToInt64();
+    return new Point((short)(v & 0xFFFF), (short)((v >> 16) & 0xFFFF));
+  }
+
+  void Begin(Point p) { down = true; start = p; }
+
+  void Drag(Point p) {
+    if (!down) return;
+    int inward = upright ? start.Y - p.Y : p.X - start.X;
+    if (inward >= SWIPE) { down = false; Swiped(); }
+  }
+
+  protected override void WndProc(ref Message m) {
+    switch (m.Msg) {
+      case WM_MOUSEACTIVATE: m.Result = (IntPtr)MA_NOACTIVATE; return;
+      case WM_POINTERACTIVATE: m.Result = (IntPtr)PA_NOACTIVATE; return;
+      // Touch and pen: screen coordinates; the contact stays captured by this window while the finger moves on.
+      case WM_POINTERDOWN: Begin(PointOf(m.LParam)); break;
+      case WM_POINTERUPDATE: Drag(PointOf(m.LParam)); break;
+      case WM_POINTERUP: down = false; break;
+      // The mouse (client coordinates, captured while the button is held).
+      case WM_LBUTTONDOWN: Capture = true; Begin(PointToScreen(PointOf(m.LParam))); break;
+      case WM_MOUSEMOVE: Drag(PointToScreen(PointOf(m.LParam))); break;
+      case WM_LBUTTONUP: Capture = false; down = false; break;
+    }
+    base.WndProc(ref m);
   }
 }
 

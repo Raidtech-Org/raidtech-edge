@@ -101,6 +101,10 @@ async function drag(fromSel, to, { hold = 0, ms = 900 } = {}) {
 }
 const longPress = (sel, ms = 750) => drag(sel, (a) => a, { hold: ms, ms: 60 });
 const media = (name) => fetch(`${HUB}/m/media/demo/${name}`);
+const swap = (name) => fetch(`${HUB}/m/cockpitswap/demo/${name}`);
+// What the Xeneon shows while CockpitSwap stepped aside: a plain stand-in for the other app's own window, and the
+// hub's strip (24 px, a grip) on the dock's side, drawn like AsideStrip in EdgeScreen.cs.
+const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px;background:#0b0d12}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
 const scenarios = {
   all: {
     async setup() {
@@ -238,6 +242,23 @@ const scenarios = {
       if (process.env.PROBE) for (const s of process.env.PROBE.split("|")) { await tap(s); await sleep(2200); }
     },
     async run() {},
+  },
+  // CockpitSwap: the tap that hands the Xeneon over, a stand-in for the other app's window (never its real look), the
+  // strip on the dock's side and the swipe that brings Raidtech Edge back. Stills: STATE=ready|running|missing|floating.
+  cockpitswap: {
+    async setup() {
+      await swap(process.env.STATE || "ready");
+      await tap('.dock-btn[aria-label="CockpitSwap"]');
+    },
+    async run(at) {
+      await at(1.4); await tap("button::Start Spooner Systems");
+      await at(3.4);
+      await js(`(() => { const o = document.createElement("div"); o.id = "demo-aside"; o.innerHTML = ${JSON.stringify(ASIDE_HTML)}; document.body.appendChild(o); requestAnimationFrame(() => o.classList.add("on")); })()`);
+      await at(6.6); await drag("#demo-aside .strip", (a) => ({ x: a.x + 220, y: a.y }), { ms: 700 });
+      await js(`(() => { const o = document.getElementById("demo-aside"); o.classList.remove("on"); setTimeout(() => o.remove(), 400); })()`);
+      await swap("back");
+      await at(9.6);
+    },
   },
   rfprobe: {
     async setup() {

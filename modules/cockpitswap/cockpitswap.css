@@ -1,0 +1,130 @@
+/* ---------- CockpitSwap: one card, one button that hands the Xeneon over ---------- */
+
+.cs-view {
+  --cs-brand: #2aa7c9;
+  --cs-brand-hi: color-mix(in srgb, var(--cs-brand) 55%, white);
+  --cs-gap: clamp(10px, 2.4cqmin, 22px);
+  --cs-touch: max(64px, 9cqmin);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-gap);
+  padding: clamp(12px, 3cqmin, 28px);
+  container-type: size;
+  overflow: auto;
+  color: var(--text);
+}
+
+.cs-card {
+  width: min(100%, 880px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-gap);
+  padding: clamp(16px, 3.4cqmin, 32px);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.cs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-gap);
+}
+.cs-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(52px, 11cqmin, 76px);
+  aspect-ratio: 1;
+  border-radius: 22%;
+  background: linear-gradient(160deg, var(--cs-brand), color-mix(in srgb, var(--cs-brand) 60%, black));
+  color: #0f1e2b;
+}
+.cs-mark svg {
+  width: 72%;
+  height: 72%;
+}
+.cs-title {
+  margin: 0;
+  font-size: clamp(20px, 5cqmin, 32px);
+  font-weight: 600;
+}
+.cs-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: clamp(14px, 3cqmin, 18px);
+}
+
+.cs-line {
+  margin: 0;
+  font-size: clamp(15px, 3.2cqmin, 19px);
+  line-height: 1.4;
+}
+.cs-muted {
+  color: var(--muted);
+}
+.cs-warn {
+  color: #fcd38d;
+}
+.cs-error {
+  color: #fca5a5;
+}
+.cs-dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--muted);
+  vertical-align: 0.05em;
+}
+.cs-dot.on {
+  background: #22c55e;
+}
+
+.cs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--cs-gap) * 0.6);
+}
+.cs-btn {
+  min-height: var(--cs-touch);
+  padding: 0 clamp(18px, 4cqmin, 30px);
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: clamp(15px, 3.2cqmin, 19px);
+  font-weight: 500;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.cs-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.cs-btn:disabled {
+  opacity: 0.5;
+}
+.cs-primary {
+  background: var(--cs-brand);
+  color: #0f1e2b;
+  font-weight: 600;
+}
+.cs-go {
+  flex: 1 1 280px;
+}
+
+.cs-small {
+  width: min(100%, 880px);
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(12px, 2.4cqmin, 14px);
+  line-height: 1.4;
+}
+
+html.lite .cs-btn {
+  transition: none;
+}

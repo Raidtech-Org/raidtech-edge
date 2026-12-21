@@ -12,11 +12,15 @@ export interface ScreenOptions {
   dataDir: string;
   /** The mouse cannot go onto the XENEON EDGE while the window is on it (touch still works). */
   blockMouse?: boolean;
+  /** The user swiped the strip of a window stepped aside: it is back in full. */
+  onSwipeBack?: () => void;
   log: Logger;
 }
 
 export interface EdgeScreen {
   setBlockMouse(on: boolean): void;
+  /** Steps aside for another program's window (a thin strip stays on the dock's side), or back in full. */
+  setAside(on: boolean): void;
   close(): void;
 }
 
@@ -49,6 +53,7 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
   let closed = false;
   let timer: NodeJS.Timeout | undefined;
   let blockMouse = !!opts.blockMouse;
+  let aside = false;
   const crashes: number[] = [];
   const send = (msg: object) => {
     if (child?.stdin?.writable) child.stdin.write(JSON.stringify(msg) + "\n");
@@ -77,12 +82,17 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
     child = proc;
     proc.stdin?.on("error", () => {}); // helper gone: the exit handler restarts it
     if (blockMouse) send({ blockMouse });
+    if (aside) send({ aside });
     proc.on("error", (err) => log.warn(`screen unavailable: ${err.message}`));
     proc.stderr?.on("data", (d) => log.warn(`screen: ${String(d).trim()}`));
     readline.createInterface({ input: proc.stdout! }).on("line", (line) => {
       const text = line.trim();
       if (text.startsWith("fatal ")) log.error(`screen: ${text.slice(6)}`);
       else if (text.startsWith("log ")) log.info(text.slice(4));
+      else if (text === "swipe-back") {
+        aside = false;
+        opts.onSwipeBack?.();
+      }
     });
     proc.on("exit", (code) => {
       if (child !== proc) return;
@@ -107,6 +117,10 @@ export function startScreen(opts: ScreenOptions): EdgeScreen | undefined {
     setBlockMouse(on) {
       blockMouse = on;
       send({ blockMouse });
+    },
+    setAside(on) {
+      aside = on;
+      send({ aside });
     },
     close() {
       closed = true;

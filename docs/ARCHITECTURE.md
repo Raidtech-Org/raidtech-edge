@@ -22,6 +22,14 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
 - The tray item **Show on the XENEON EDGE** turns it on or off (`"edgeScreen"` in `settings.json`). Until it is used, the
   window is on without iCUE and off when iCUE is installed (`Program Files\Corsair\<…iCUE…>\iCUE.exe`), so iCUE widget
   users are not covered by it after updating. The hub restarts the helper when it crashes (up to 5 times per minute).
+- **Stepping aside** (hub 0.16.31+): an Edge can make room for another program's own window on the Xeneon
+  (`RaidtechEdgeHub.screen.stepAside(id)`, [MODULES.md](MODULES.md#stepping-the-window-aside); CockpitSwap does it for
+  Spooner Systems). The hub sends `{"aside":true}` to the helper, which hides the window (and the mouse fence with it)
+  and shows `AsideStrip`: a 24 px topmost strip with a grip on the dock's side, left when the screen is wide, at the
+  bottom upright. A swipe from it toward the middle (48 px, touch, pen or mouse; a tap does nothing) shows the window
+  again and prints `swipe-back`, which the hub passes on to the module (`apps/hub/src/screen/aside.ts`). The module
+  can also bring it back (`comeBack`); a restarted helper is stepped aside again, and turning the window off brings it
+  back. Not possible with the iCUE widget: `screen.available()` is false then.
 
 ## Why two programs?
 
