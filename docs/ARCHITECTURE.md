@@ -119,6 +119,7 @@ HTTP resources: `GET /health`, and `GET /m/<module>/...` routed to `HubModule.ht
 
 ## Still unknown
 
-- Whether iCUE keeps QtWebEngine's default User-Agent: to check on the device before a release. If its widget stays on
+- Whether iCUE keeps QtWebEngine's default User-Agent (Qt 6.9 puts `QtWebEngine/<version>` in it, a program can change
+  it): not tested, left to users' feedback. If its widget stays on
   "not connected", `hub.log` gives what it sent (`rejected WebSocket from origin null (<User-Agent>)`).
 - Exact pixel size of each of the Edge's 8 layouts (the dev preview uses approximations; the CSS is fully adaptive through container queries).

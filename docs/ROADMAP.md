@@ -115,7 +115,7 @@
 - [x] 0.16.31: the hub's window on the Xeneon can step aside for another program's own window (`RaidtechEdgeHub.screen`, for Edges): it hides and leaves a 24 px strip with a grip on the dock's side (left, at the bottom upright); a swipe from it toward the middle brings the window back
 - [x] 0.16.32: the strip left while the window steps aside is see-through: only its grip shows over the other program, and the whole strip still takes the swipe
 - [x] Next hub version: a web page in a sandboxed frame can no longer drive the hub: it has the same `Origin: null` as the iCUE widget, which is now also told by its engine (`QtWebEngine` in the User-Agent)
-- [ ] Validate on the device, before that release: the iCUE widget still connects
+- [ ] From users' feedback (no iCUE here to test with): the iCUE widget still connects after that version; if not, `hub.log` has the User-Agent it sent
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
 - [x] RaiderFlare 1.9.0 / FlareSync 1.5.0: the 24 ARC from arctracker.io/arc (all maps, official French names, how they move, toughness, spawns per map and the conditions that bring more, detection range)
