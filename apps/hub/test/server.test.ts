@@ -30,8 +30,11 @@ after(async () => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-function connect(origin?: string) {
-  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`, origin ? { origin } : {});
+function connect(origin?: string, userAgent?: string) {
+  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`, {
+    ...(origin ? { origin } : {}),
+    ...(userAgent ? { headers: { "User-Agent": userAgent } } : {}),
+  });
   const queue: HubToWidget[] = [];
   const waiters: ((m: HubToWidget) => void)[] = [];
   ws.on("message", (raw) => {
@@ -49,10 +52,27 @@ function connect(origin?: string) {
   return { ws, next };
 }
 
+// The engine of the iCUE widget (QtWebEngine 6.9, its default User-Agent) and an ordinary browser.
+const ICUE_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) QtWebEngine/6.9.3 Chrome/130.0.0.0 Safari/537.36";
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0";
+
+/** The HTTP status that refused the connection, or undefined when it opened. */
+const refusal = (ws: WebSocket) =>
+  new Promise<number | undefined>((resolve) => {
+    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+    ws.on("open", () => resolve(undefined));
+    ws.on("error", () => {});
+  });
+
 test("origin policy", () => {
   assert.equal(isAllowedOrigin(undefined), true);
-  assert.equal(isAllowedOrigin("null"), true);
-  assert.equal(isAllowedOrigin("file://"), true);
+  for (const opaque of ["null", "file://", "qrc:/widget"]) {
+    assert.equal(isAllowedOrigin(opaque, ICUE_UA), true, `${opaque} from iCUE`);
+    assert.equal(isAllowedOrigin(opaque, BROWSER_UA), false, `${opaque} from a browser`);
+    assert.equal(isAllowedOrigin(opaque), false, `${opaque} without a User-Agent`);
+  }
+  assert.equal(isAllowedOrigin("https://evil.example", ICUE_UA), false);
   assert.equal(isAllowedOrigin("http://localhost:5173"), true);
   assert.equal(isAllowedOrigin("https://evil.example"), false);
   assert.equal(isAllowedOrigin("http://localhost.evil.example"), false);
@@ -77,11 +97,12 @@ test("hello, request/response and errors", async () => {
 });
 
 test("rejects foreign web origins", async () => {
-  const { ws } = connect("https://evil.example");
-  const status = await new Promise<number | undefined>((resolve) => {
-    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
-    ws.on("open", () => resolve(undefined));
-    ws.on("error", () => {});
-  });
-  assert.equal(status, 403);
+  assert.equal(await refusal(connect("https://evil.example").ws), 403);
+});
+
+test("an opaque origin: a sandboxed page is refused, the iCUE widget connects", async () => {
+  assert.equal(await refusal(connect("null", BROWSER_UA).ws), 403);
+  const { ws } = connect("null", ICUE_UA);
+  assert.equal(await refusal(ws), undefined);
+  ws.close();
 });

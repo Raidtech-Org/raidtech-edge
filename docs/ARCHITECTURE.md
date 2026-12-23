@@ -110,10 +110,15 @@ HTTP resources: `GET /health`, and `GET /m/<module>/...` routed to `HubModule.ht
 
 ## Seen on the device
 
-- iCUE connects to the hub with the `Origin: null` header (accepted by `isAllowedOrigin`).
+- iCUE connects to the hub with the `Origin: null` header. A web page can send it too (`<iframe sandbox="allow-scripts">`),
+  and not every browser asks before a site reaches localhost, so `isAllowedOrigin` accepts `null` (and `file:`, `qrc:`)
+  only when the User-Agent names iCUE's engine, `QtWebEngine/`: a page cannot change that header on a WebSocket. The
+  hub's own window is not concerned (its origin is `http://localhost:47821`).
 - iCUE may open **two** instances of the widget at once (preview in the iCUE app + the Edge screen): the hub must support several clients.
 - On import, iCUE shows the `localhost:47821` permission to the user, who can turn it off.
 
 ## Still unknown
 
+- Whether iCUE keeps QtWebEngine's default User-Agent: to check on the device before a release. If its widget stays on
+  "not connected", `hub.log` gives what it sent (`rejected WebSocket from origin null (<User-Agent>)`).
 - Exact pixel size of each of the Edge's 8 layouts (the dev preview uses approximations; the CSS is fully adaptive through container queries).
