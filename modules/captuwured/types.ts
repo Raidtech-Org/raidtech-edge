@@ -1,0 +1,63 @@
+// Shared by the PC side and the Edge. The messages of the pipe are Captuwured's: `messages.json` holds one of each,
+// written by its own tests (app/src-tauri/src/remote/messages.json) and copied here as it is.
+
+export const CAPTUWURED_ID = "captuwured";
+/** The version of the link this Edge speaks. */
+export const PROTOCOL = 1;
+
+/** "unsupported": this Captuwured speaks a newer version of the link. */
+export type LinkState = "closed" | "open" | "unsupported";
+
+export interface Status {
+  /** The engine runs (it may be waiting for a game). */
+  running: boolean;
+  /** Why it does not. */
+  error: string | null;
+  game: string | null;
+  recording: boolean;
+  /** How many seconds are kept while it records. */
+  seconds: number | null;
+}
+
+/** A clip or a screenshot of the library: an id, never a path. */
+export interface Capture {
+  media: number;
+  kind: "clip" | "screenshot";
+  game: string;
+  /** Local time, "YYYY-MM-DD HH:MM:SS". */
+  taken_at: string;
+  duration_ms: number | null;
+  favourite: boolean;
+}
+
+export type Order =
+  | { do: "clip" }
+  | { do: "screenshot" }
+  | { do: "recording"; on: boolean }
+  | { do: "recent"; count: number }
+  | { do: "thumb"; media: number; large: boolean }
+  | { do: "open"; media: number };
+
+export interface Answer {
+  ok: boolean;
+  error?: string;
+  recent?: Capture[];
+  /** Base64. */
+  jpeg?: string;
+}
+
+export type LinkEvent =
+  | ({ event: "status" } & Status)
+  | ({ event: "saved" } & Capture)
+  | { event: "failed"; message: string }
+  | { event: "library" };
+
+/** What the Edge shows. */
+export interface CaptuwuredState {
+  link: LinkState;
+  status: Status | null;
+  /** The latest first. */
+  recent: Capture[];
+  /** Where the pictures are on the hub, secret included: `<pictures>/thumb/<media>`, `<pictures>/large/<media>`. */
+  pictures: string;
+}
