@@ -7,7 +7,7 @@ import net from "node:net";
 import { test, type TestContext } from "node:test";
 import { createCaptuwured, MAX_PICTURES } from "../../../modules/captuwured/hub.ts";
 import { ANSWER_MS, createLink, RETRY_MS } from "../../../modules/captuwured/link.ts";
-import type { Capture, CaptuwuredState, LinkEvent, LinkState } from "../../../modules/captuwured/types.ts";
+import { picturePath, type Capture, type CaptuwuredState, type LinkEvent, type LinkState } from "../../../modules/captuwured/types.ts";
 import { silentLogger } from "../src/log.ts";
 
 type Json = Record<string, any>;
@@ -291,27 +291,56 @@ test("edge: the pictures, for who has the secret", async (t) => {
   await until(() => sent.some(([, s]) => s.status));
   const base = (await state()).pictures.replace("/m/captuwured", "");
 
-  assert.deepEqual(await get(`${base}/thumb/7`), { status: 200, type: "image/jpeg", body: "7 false" });
-  assert.deepEqual(await get(`${base}/large/7`), { status: 200, type: "image/jpeg", body: "7 true" });
+  const at = "/20261223210433";
+  assert.deepEqual(await get(`${base}/thumb/7${at}`), { status: 200, type: "image/jpeg", body: "7 false" });
+  assert.deepEqual(await get(`${base}/large/7${at}`), { status: 200, type: "image/jpeg", body: "7 true" });
   assert.equal(app.count("thumb"), 2);
   // Kept.
-  await get(`${base}/thumb/7`);
+  await get(`${base}/thumb/7${at}`);
   assert.equal(app.count("thumb"), 2);
 
-  for (const path of [`/${"0".repeat(32)}/thumb/7`, "/thumb/7", `${base}/thumb/abc`, `${base}/thumb/-7`, `${base}/thumb/7/..`, `${base}/other/7`, base, "/"])
+  for (const path of [`/${"0".repeat(32)}/thumb/7${at}`, `/thumb/7${at}`, `${base}/thumb/7`, `${base}/thumb/abc${at}`, `${base}/thumb/-7${at}`, `${base}/thumb/7/..`, `${base}/other/7${at}`, base, "/"])
     assert.equal((await get(path)).status, 404, path);
   assert.equal(app.count("thumb"), 2);
 
   // A failure is not kept.
-  assert.equal((await get(`${base}/thumb/404`)).status, 404);
-  assert.equal((await get(`${base}/thumb/404`)).status, 404);
+  assert.equal((await get(`${base}/thumb/404${at}`)).status, 404);
+  assert.equal((await get(`${base}/thumb/404${at}`)).status, 404);
   assert.equal(app.count("thumb"), 4);
 
   // The one used least recently is forgotten.
-  for (let i = 1000; i < 1000 + MAX_PICTURES - 1; i++) await get(`${base}/thumb/${i}`);
+  for (let i = 1000; i < 1000 + MAX_PICTURES - 1; i++) await get(`${base}/thumb/${i}${at}`);
   const asked = app.count("thumb");
-  await get(`${base}/thumb/7`);
+  await get(`${base}/thumb/7${at}`);
   assert.equal(app.count("thumb"), asked);
-  await get(`${base}/large/7`);
+  await get(`${base}/large/7${at}`);
   assert.equal(app.count("thumb"), asked + 1);
+});
+
+test("edge: an id used again (the last capture deleted, then a new one) has its own picture", async (t) => {
+  const pipe = pipeName();
+  let jpeg = "old";
+  const app = await fakeApp(t, pipe, (r) => (r.do === "thumb" ? { ok: true, jpeg: Buffer.from(jpeg).toString("base64") } : { ok: true, recent: [] }));
+  const { sent, state, get } = edgeOn(t, pipe);
+  await until(() => sent.some(([, s]) => s.status));
+  const base = (await state()).pictures.replace("/m/captuwured", "");
+  assert.equal((await get(`${base}${picturePath("thumb", capture(7))}`)).body, "old");
+  jpeg = "new";
+  assert.equal((await get(`${base}${picturePath("thumb", { ...capture(7), taken_at: "2026-12-23 21:09:01" })}`)).body, "new");
+  assert.equal(app.count("thumb"), 2);
+});
+
+test("edge: Captuwured back, its state and captures are read again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pipe = pipeName();
+  const first = await fakeApp(t, pipe, () => ({ ok: true, recent: [capture(7)] }));
+  const { sent, state } = edgeOn(t, pipe);
+  const tick = async (what: () => unknown) => until(() => (t.mock.timers.tick(200), what()));
+  await tick(() => sent.at(-1)?.[1].recent?.length);
+  await first.quit();
+  await until(() => sent.at(-1)![1].link === "closed");
+  await fakeApp(t, pipe, () => ({ ok: true, recent: [capture(8)] }), [HELLO, { ...STATUS, game: "Quake" }]);
+  await tick(() => sent.at(-1)![1].recent?.length);
+  const s = await state();
+  assert.deepEqual([s.link, s.status!.game, s.recent], ["open", "Quake", [capture(8)]]);
 });

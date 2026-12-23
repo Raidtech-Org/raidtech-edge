@@ -30,6 +30,12 @@ export interface Capture {
   favourite: boolean;
 }
 
+/**
+ * Where its picture is, after `CaptuwuredState.pictures`. With when it was taken: the library gives the id of its last
+ * capture again once that one is deleted, and the pictures are kept.
+ */
+export const picturePath = (size: "thumb" | "large", c: Capture) => `/${size}/${c.media}/${c.taken_at.replace(/\D/g, "") || 0}`;
+
 export type Order =
   | { do: "clip" }
   | { do: "screenshot" }
@@ -58,6 +64,6 @@ export interface CaptuwuredState {
   status: Status | null;
   /** The latest first. */
   recent: Capture[];
-  /** Where the pictures are on the hub, secret included: `<pictures>/thumb/<media>`, `<pictures>/large/<media>`. */
+  /** Where the pictures are on the hub, secret included (`picturePath`). */
   pictures: string;
 }

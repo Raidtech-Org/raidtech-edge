@@ -1,7 +1,7 @@
 // Edge side: the state shared by the view and the island (one subscription, whatever the number of components).
 import { useEffect, useReducer } from "preact/hooks";
 import { hub, HUB_HTTP } from "../../apps/widget/src/hub.ts";
-import { CAPTUWURED_ID, type Capture, type CaptuwuredState } from "./types.ts";
+import { CAPTUWURED_ID, picturePath, type Capture, type CaptuwuredState } from "./types.ts";
 import { createNotices, idle, linkLost, press, recordingNow, refused, settle, type Button, type Presses } from "./viewlogic.ts";
 
 let state: CaptuwuredState | undefined;
@@ -88,4 +88,4 @@ export function order(button: Button, on?: boolean) {
 
 export const openOnPc = (media: number) => hub.request(CAPTUWURED_ID, "open", { media }, 20_000);
 
-export const pictureUrl = (size: "thumb" | "large", media: number) => `${HUB_HTTP}${state?.pictures ?? ""}/${size}/${media}`;
+export const pictureUrl = (size: "thumb" | "large", capture: Capture) => `${HUB_HTTP}${state?.pictures ?? ""}${picturePath(size, capture)}`;

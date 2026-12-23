@@ -6,4 +6,4 @@ import { islandFor } from "./viewlogic.ts";
 
 /** For 5 s: a clip or a screenshot saved, with its picture, or why one was not. */
 export const useCaptuwuredIsland = (): IslandSpec | null =>
-  islandFor(useNotice(), { tr, picture: (media) => pictureUrl("thumb", media), icon: AlertIcon });
+  islandFor(useNotice(), { tr, picture: (capture) => pictureUrl("thumb", capture), icon: AlertIcon });

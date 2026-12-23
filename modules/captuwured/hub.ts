@@ -14,7 +14,7 @@ const RECENT = 12;
 /** A capture saved also changes the library: one reading for both. */
 const RECENT_DELAY_MS = 150;
 export const MAX_PICTURES = 48;
-const PICTURE = /^\/([0-9a-f]{32})\/(thumb|large)\/(\d{1,15})$/;
+const PICTURE = /^\/([0-9a-f]{32})\/(thumb|large)\/(\d{1,15})\/(\d{1,20})$/;
 
 const invalid = () => new ModuleError(tr("Invalid request", "Requête invalide"));
 const secret = () => randomBytes(16).toString("hex");
@@ -70,8 +70,8 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
     else readRecent();
   }
 
-  function picture(size: string, media: number): Promise<Buffer> {
-    const key = `${size}/${media}`;
+  function picture(size: string, media: number, taken: string): Promise<Buffer> {
+    const key = `${size}/${media}/${taken}`;
     const known = pictures.get(key);
     if (known) {
       pictures.delete(key);
@@ -132,7 +132,7 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
       if (!m || m[1] !== token) return false;
       let jpeg: Buffer;
       try {
-        jpeg = await picture(m[2]!, Number(m[3]));
+        jpeg = await picture(m[2]!, Number(m[3]), m[4]!);
       } catch {
         return false;
       }

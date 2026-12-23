@@ -12,7 +12,7 @@ const taken = (c: Capture) => when(c.taken_at, new Date(), locale(), tr);
 
 /** Its picture, or its icon while there is none. */
 function Picture({ capture, size }: { capture: Capture; size: "thumb" | "large" }) {
-  const url = pictureUrl(size, capture.media);
+  const url = pictureUrl(size, capture);
   const [failed, setFailed] = useState<string>();
   if (failed === url) return <span class="cu-nopic">{capture.kind === "clip" ? <ClipIcon /> : <ShotIcon />}</span>;
   return <img src={url} alt="" draggable={false} decoding="async" onError={() => setFailed(url)} />;

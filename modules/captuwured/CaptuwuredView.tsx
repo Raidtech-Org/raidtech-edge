@@ -7,7 +7,7 @@ import "./captuwured.css";
 import { CaptureSheet, CaptureTile } from "./Capture.tsx";
 import { AlertIcon, CaptuwuredIcon, ClipIcon, DoneIcon, ShotIcon, StartIcon, StopIcon } from "./icons.tsx";
 import { order, useCaptuwured, useStrays } from "./store.ts";
-import type { LinkState, Status } from "./types.ts";
+import type { Capture, LinkState, Status } from "./types.ts";
 import { buttonState, kept, type Phase, type Presses } from "./viewlogic.ts";
 
 const HOLD_MS = 700;
@@ -144,13 +144,14 @@ export function CaptuwuredView() {
   useLang();
   const { toast } = useNav();
   const { state, presses } = useCaptuwured();
-  const [opened, setOpened] = useState<number>();
+  // The capture itself: it stays on screen when a newer one pushes it out of the latest.
+  const [capture, setCapture] = useState<Capture>();
   useStrays(useCallback((message: string) => toast(message, "error"), []));
   const now = Date.now();
   useClock(Object.values(presses).some((p) => buttonState(p, now).phase !== "idle"));
   const open = state?.link === "open";
   useEffect(() => {
-    if (!open) setOpened(undefined);
+    if (!open) setCapture(undefined);
   }, [open]);
 
   if (!state) return <div class="cu-view" />;
@@ -162,7 +163,6 @@ export function CaptuwuredView() {
     );
 
   const head = headline(state.status);
-  const capture = state.recent.find((c) => c.media === opened);
   return (
     <div class="cu-view">
       <div class="cu-page" inert={!!capture}>
@@ -189,7 +189,7 @@ export function CaptuwuredView() {
           {state.recent.length ? (
             <div class="cu-row">
               {state.recent.map((c) => (
-                <CaptureTile key={c.media} capture={c} onOpen={() => setOpened(c.media)} />
+                <CaptureTile key={c.media} capture={c} onOpen={() => setCapture(c)} />
               ))}
             </div>
           ) : (
@@ -197,7 +197,7 @@ export function CaptuwuredView() {
           )}
         </section>
       </div>
-      {capture ? <CaptureSheet key={capture.media} capture={capture} onClose={() => setOpened(undefined)} /> : null}
+      {capture ? <CaptureSheet key={capture.media} capture={capture} onClose={() => setCapture(undefined)} /> : null}
     </div>
   );
 }

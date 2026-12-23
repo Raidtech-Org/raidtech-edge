@@ -37,12 +37,12 @@ export const refused = (p: Presses, button: Button, message: string, now: number
 
 /**
  * What Captuwured tells: a capture saved (from here or a hotkey: its button says so), or a failure. A failure does not
- * say of what: it goes to the button pressed last among those that wait; none waits, it is not `claimed`.
+ * say of what: it goes to the button pressed last among those that wait; none waits (or for too long), it is not `claimed`.
  */
 export function settle(p: Presses, news: { capture: Capture } | { message: string }, now: number): { presses: Presses; claimed: boolean } {
   if ("capture" in news) return { presses: { ...p, [news.capture.kind]: { end: { at: now } } }, claimed: true };
   let last: Button | undefined;
-  for (const b of Object.keys(p) as Button[]) if (p[b].at !== undefined && (!last || p[b].at! >= p[last].at!)) last = b;
+  for (const b of Object.keys(p) as Button[]) if (buttonState({ at: p[b].at }, now).phase !== "idle" && (!last || p[b].at! >= p[last].at!)) last = b;
   return last ? { presses: refused(p, last, news.message, now), claimed: true } : { presses: p, claimed: false };
 }
 
@@ -95,7 +95,7 @@ export function createNotices(onChange: () => void) {
 
 export function islandFor(
   current: { notice: Notice; key: string } | undefined,
-  { tr, picture, icon }: { tr: Tr; picture(media: number): string; icon: Extract<IslandLeading, { icon: unknown }>["icon"] },
+  { tr, picture, icon }: { tr: Tr; picture(capture: Capture): string; icon: Extract<IslandLeading, { icon: unknown }>["icon"] },
 ): IslandSpec | null {
   if (!current) return null;
   const { notice, key } = current;
@@ -108,7 +108,7 @@ export function islandFor(
   return {
     ...common,
     slim,
-    leading: { image: picture(capture.media) },
+    leading: { image: picture(capture) },
     title: capture.kind === "clip" ? tr("Clip saved", "Clip enregistré") : tr("Screenshot saved", "Capture enregistrée"),
     subtitle: capture.game,
   };

@@ -72,6 +72,10 @@ test("button: a failure goes to the one that waits, with its reason", () => {
   const alone = settle(idle(), { message: "disk full" }, T);
   assert.equal(alone.claimed, false);
   assert.equal(phase(alone.presses, "clip", T + 1), "idle");
+  // One whose answer never came is no longer waiting.
+  const old = settle(press(idle(), "recording", T, true), { message: "disk full" }, T + SILENT_MS + FAILED_MS);
+  assert.equal(old.claimed, false);
+  assert.equal(phase(old.presses, "recording", T + SILENT_MS + FAILED_MS), "idle");
   // Refused at once.
   const no = refused(press(idle(), "recording", T), "recording", "The engine isn't running", T + 1);
   assert.deepEqual(buttonState(no.recording, T + 2), { phase: "failed", message: "The engine isn't running" });
@@ -97,7 +101,7 @@ test("island: 5 s, and a new one for each capture", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let changes = 0;
   const notices = createNotices(() => changes++);
-  const spec = () => islandFor(notices.current, { tr: en, picture: (m) => `pic/${m}`, icon: () => null as never });
+  const spec = () => islandFor(notices.current, { tr: en, picture: (c) => `pic/${c.media}`, icon: () => null as never });
   assert.equal(spec(), null);
   notices.show({ capture: clip });
   const first = spec()!;
