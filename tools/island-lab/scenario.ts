@@ -64,13 +64,14 @@ export type DiscordMode = "off" | "call" | "ring" | "message" | "join" | "leave"
 export type ArcMode = "off" | "raid" | "reminder";
 export type FlareMode = "off" | "quest-step" | "quest-ready" | "station" | "raid";
 export type PlayMode = "off" | "game";
+export type CaptuwuredMode = "off" | "clip" | "screenshot" | "failed";
 
 export interface Scenario {
   lang: "en" | "fr";
   /** The view on screen: its own island is not shown (an add-on's notification still is). */
-  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay";
+  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay" | "captuwured";
   orientation: "landscape" | "portrait";
-  /** Pop-ups and join / leave stay instead of going after 6 s / 3.5 s. */
+  /** Pop-ups, captures and join / leave stay instead of going after 6 s / 5 s / 3.5 s. */
   hold: boolean;
   lite: boolean;
   islands: { enabled: boolean; animations: boolean; quietInGame: boolean; muted: string[] };
@@ -106,6 +107,8 @@ export interface Scenario {
   };
   flare: { mode: FlareMode };
   edgeplay: { mode: PlayMode; cover: boolean; hero: boolean; long: boolean };
+  /** A clip or a screenshot just saved, or the reason why one was not. */
+  captuwured: { mode: CaptuwuredMode; long: boolean };
   test: TestEdge;
   /** A made-up old-style Edge that draws its own pill (`Island`, no `useIsland`): shown after the bar. */
   legacy: boolean;
@@ -123,6 +126,7 @@ export const DEFAULT: Scenario = {
   arc: { mode: "off", health: 82, shield: 60, ammo: "ok", downed: false, voice: "none", started: false, condition: "Matriarch" },
   flare: { mode: "off" },
   edgeplay: { mode: "off", cover: true, hero: true, long: false },
+  captuwured: { mode: "off", long: false },
   test: {
     on: false,
     priority: "info",
@@ -251,6 +255,17 @@ export function cases(): Group[] {
     ],
   });
   g.push({
+    title: "Captuwured alone",
+    note: "What was just saved, with its picture, for 5 s; or why nothing was",
+    cases: [
+      { label: "clip saved", s: make({ ...off, captuwured: { mode: "clip" } }) },
+      { label: "screenshot saved", s: make({ ...off, captuwured: { mode: "screenshot" } }) },
+      { label: "clip saved, long game name", s: make({ ...off, captuwured: { mode: "clip", long: true } }) },
+      { label: "failed (danger)", s: make({ ...off, captuwured: { mode: "failed" } }) },
+      { label: "failed, long reason", s: make({ ...off, captuwured: { mode: "failed", long: true } }) },
+    ],
+  });
+  g.push({
     title: "Sharing the bar (slim views)",
     note: "Several Edges at once: each goes slim, the bar grows; portrait has less room (dots, +N)",
     cases: [
@@ -258,6 +273,9 @@ export function cases(): Group[] {
       { label: "call + game + raid", s: make({ ...call(), ...game, ...raid() }) },
       { label: "ring + game + raid", s: make({ discord: { mode: "ring" }, ...game, ...raid() }) },
       { label: "message + game", s: make({ discord: { mode: "message", messages: 2 }, ...game }) },
+      { label: "clip saved + call + game", s: make({ ...call(), ...game, captuwured: { mode: "clip" } }) },
+      { label: "clip saved + call + game + raid", s: make({ ...call(), ...game, ...raid(), captuwured: { mode: "clip" } }) },
+      { label: "capture failed + call + game + raid", s: make({ ...call(), ...game, ...raid(), captuwured: { mode: "failed" } }) },
       { label: "join + game", s: make({ discord: { mode: "join" }, ...game }) },
       { label: "call + reminder + FlareSync", s: make({ ...call(), arc: { mode: "reminder" }, flare: { mode: "quest-ready" } }) },
       { label: "call deafened + downed raid", s: make({ ...call({ deaf: true, speaking: "none" }), ...raid({ downed: true }) }) },
@@ -269,7 +287,11 @@ export function cases(): Group[] {
       { label: "all four: raid slim (rings)", s: make({ ...call(), ...game, ...raid(), flare: { mode: "station" } }) },
       { label: "all four: downed raid slim", s: make({ ...call(), ...game, ...raid({ downed: true }), flare: { mode: "station" } }) },
       { label: "all four: game without cover slim", s: make({ ...call(), edgeplay: { mode: "game", cover: false }, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
+      { label: "all five: clip saved", s: make({ ...call(), ...game, ...crowd, captuwured: { mode: "clip" } }) },
 
+      { label: "portrait, Edges app: clip saved + call + game", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, captuwured: { mode: "clip" } }) },
+      { label: "portrait, Edges app: all five, the clip saved stays whole", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...crowd, captuwured: { mode: "clip" } }) },
+      { label: "portrait, Edges app: all five, the failure stays whole", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...crowd, captuwured: { mode: "failed" } }) },
       { label: "portrait, Edges app: call alone", s: make({ orientation: "portrait", active: "edges", ...call() }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "portrait, Edges app: all four (dots, +N)", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
@@ -281,6 +303,7 @@ export function cases(): Group[] {
     note: "What the island settings change",
     cases: [
       { label: "quiet while playing: the message waits", s: make({ islands: { quietInGame: true }, discord: { mode: "message" }, ...game }) },
+      { label: "quiet while playing: the clip saved waits", s: make({ islands: { quietInGame: true }, ...off, captuwured: { mode: "clip" }, ...game }) },
       { label: "EdgeCord muted", s: make({ islands: { muted: ["discord"] }, ...call(), ...game }) },
 
       { label: "animations off (no time bar)", s: make({ islands: { animations: false }, discord: { mode: "message" }, ...game }) },
@@ -327,6 +350,7 @@ export function cases(): Group[] {
       { label: "portrait, Home: the island above the clock", s: make({ orientation: "portrait", ...call() }) },
       { label: "EdgeCord on screen: its island hides", s: make({ active: "discord", ...call(), ...game }) },
       { label: "RaiderFlare on screen + FlareSync pop-up", s: make({ ...off, active: "arc-raiders", ...raid(), flare: { mode: "raid" } }) },
+      { label: "Captuwured on screen: its button says it, no island", s: make({ active: "captuwured", ...call(), captuwured: { mode: "clip" } }) },
       { label: "Edges app on screen", s: make({ active: "edges", ...call(), ...game }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "Media on screen", s: make({ active: "media", ...call(), ...game }) },

@@ -120,7 +120,7 @@ function Lab() {
 
       <div class="grid">
         <Section title="Screen">
-          <Seg label="View" value={s.active} set={(v) => up("active", v)} opts={[["home", "Home"], ["edges", "Edges"], ["media", "Media"], ["discord", "EdgeCord"], ["arc-raiders", "RaiderFlare"], ["edgeplay", "EdgeStart"]]} />
+          <Seg label="View" value={s.active} set={(v) => up("active", v)} opts={[["home", "Home"], ["edges", "Edges"], ["media", "Media"], ["discord", "EdgeCord"], ["arc-raiders", "RaiderFlare"], ["edgeplay", "EdgeStart"], ["captuwured", "Captuwured"]]} />
           <Seg label="Orientation" value={s.orientation} set={(v) => up("orientation", v)} opts={[["landscape", "2560 × 720"], ["portrait", "720 × 2560"]]} />
           <Seg label="Language" value={s.lang} set={(v) => up("lang", v)} opts={[["en", "English"], ["fr", "Français"]]} />
           <Seg label="Pop-ups stay" value={s.hold} set={(v) => up("hold", v)} opts={YES} />
@@ -140,6 +140,7 @@ function Lab() {
                   ["arc-raiders", "RaiderFlare"],
                   ["flaresync", "FlareSync"],
                   ["edgeplay", "EdgeStart"],
+                  ["captuwured", "Captuwured"],
                 ] as const
               ).map(([id, n]) => (
                 <button key={id} role="switch" aria-checked={muted(id)} class={muted(id) ? "on" : ""} onClick={() => toggleMute(id)}>
@@ -195,6 +196,11 @@ function Lab() {
           <Seg label="Cover" value={s.edgeplay.cover} set={(v) => up("edgeplay", { cover: v })} opts={[[true, "Yes"], [false, "No (letter)"]]} />
           <Seg label="Art behind" value={s.edgeplay.hero} set={(v) => up("edgeplay", { hero: v })} opts={YES} />
           <Seg label="Long name" value={s.edgeplay.long} set={(v) => up("edgeplay", { long: v })} opts={YES} />
+        </Section>
+
+        <Section title="Captuwured">
+          <Seg label="Shows" value={s.captuwured.mode} set={(v) => up("captuwured", { mode: v })} opts={[["off", "Nothing"], ["clip", "Clip saved"], ["screenshot", "Screenshot saved"], ["failed", "Failed"]]} />
+          <Seg label="Long text" value={s.captuwured.long} set={(v) => up("captuwured", { long: v })} opts={YES} />
         </Section>
 
         <Section title="Test Edge (any third-party Edge)">

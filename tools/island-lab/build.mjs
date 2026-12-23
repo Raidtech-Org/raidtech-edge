@@ -99,11 +99,11 @@ fs.writeFileSync(
     };
     Object.defineProperty(window, "localStorage", { value: store, configurable: true });
   })();
-  // "Pop-ups stay": the 6 s of a pop-up and the 3.5 s of a join / leave do not run out.
+  // "Pop-ups stay": the 6 s of a pop-up, the 5 s of a capture and the 3.5 s of a join / leave do not run out.
   (function () {
     var set = window.setTimeout;
     window.setTimeout = function (fn, ms) {
-      if (window.__labHold && (ms === 6000 || ms === 3500)) return 0;
+      if (window.__labHold && (ms === 6000 || ms === 5000 || ms === 3500)) return 0;
       return set.apply(window, arguments);
     };
   })();
@@ -129,7 +129,7 @@ for (const { id } of STYLES) {
   copy(path.join(repo, "cosmetics", id, "skin.css"), `cosmetics/${id}/skin.css`);
   copy(path.join(repo, "cosmetics", id, "icon.svg"), `cosmetics/${id}/icon.svg`);
 }
-for (const id of ["discord", "arc-raiders", "flaresync", "edgeplay"]) copy(path.join(repo, "modules", id, "icon.svg"), `lab/m/${id}/icon.svg`);
+for (const id of ["discord", "arc-raiders", "flaresync", "edgeplay", "captuwured"]) copy(path.join(repo, "modules", id, "icon.svg"), `lab/m/${id}/icon.svg`);
 // RaiderFlare's own pictures (shipped with the Edge): the conditions' and the maps' art.
 for (const dir of ["cond", "map"]) copy(path.join(repo, "modules", "arc-raiders", "art", dir), `m/arc-raiders/art/${dir}`);
 

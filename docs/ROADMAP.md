@@ -140,6 +140,11 @@
 - [ ] Validate on the device: upright
 - [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
 
+## Captuwured (clips and screenshots)
+- [x] 1.0.0: talks to the Captuwured app on this PC over its named pipe (`\\.\pipe\captuwured`, JSON lines, protocol 1; nothing on the network): Clip, Screenshot, Start, Stop (held), what it does now, the latest captures with their pictures and Open on the PC; an Edge Island for 5 s when a capture is saved (hotkeys included) or fails; says when the app is closed, too old or newer than the Edge. Needs a Captuwured version with **Control from other devices** (Settings > General)
+- [ ] Validate on the device: the buttons in a game, the island, vertical layout
+- [ ] Its own page and public repository, then publish in the catalogue
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)
