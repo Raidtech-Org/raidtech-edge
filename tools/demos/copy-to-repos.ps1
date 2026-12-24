@@ -26,6 +26,9 @@ $map = [ordered]@{
   'captuwured.mp4'          = "$dev\captuwured-edge\assets\captuwured-demo.mp4"
   'captuwured.gif'          = "$dev\captuwured-edge\assets\captuwured-demo.gif"
   'captuwured\*.png'        = "$dev\captuwured-edge\assets"
+  'appswap.mp4'             = "$dev\appswap\assets\appswap-demo.mp4"
+  'appswap.gif'             = "$dev\appswap\assets\appswap-demo.gif"
+  'appswap\*.png'           = "$dev\appswap\assets"
   'raiderflare\*.png'       = "$dev\raiderflare\assets"
   'flaresync\*.png'         = "$dev\raiderflare\assets"
 }

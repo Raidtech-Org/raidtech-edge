@@ -2,8 +2,8 @@
 #   -Game also (re)starts the fake ARC Raiders pipe (fakegame.mjs), fresh: it keeps its state between takes.
 #   fin also starts the fake Jellyfin server and MPV Shim (port 47842), before the hub: it signs the home in.
 #   -Stop stops the hub, the fake game and the fake server.
-# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap|diver|capture|fin [-Game]    |    .\tools\demos\hub.ps1 -Stop
-param([ValidateSet('main', 'edges', 'flare', 'start', 'swap', 'diver', 'capture', 'fin')][string]$Name, [switch]$Game, [switch]$Stop)
+# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap|diver|capture|fin|window [-Game]    |    .\tools\demos\hub.ps1 -Stop
+param([ValidateSet('main', 'edges', 'flare', 'start', 'swap', 'diver', 'capture', 'fin', 'window')][string]$Name, [switch]$Game, [switch]$Stop)
 $work = Join-Path (Resolve-Path "$PSScriptRoot\..\..").Path '.demo'
 foreach ($f in 'hub.pid', 'jellyfin.pid', 'game.pid') {
   $pf = Join-Path $work $f
@@ -12,7 +12,7 @@ foreach ($f in 'hub.pid', 'jellyfin.pid', 'game.pid') {
   }
 }
 if ($Stop) { return }
-if (-not $Name) { throw 'Give a home: main, edges, flare, start, swap, diver, capture or fin' }
+if (-not $Name) { throw 'Give a home: main, edges, flare, start, swap, diver, capture, fin or window' }
 $h = Join-Path $work "home-$Name"
 if (-not (Test-Path $h)) { throw "No ${h}: run setup.ps1 first" }
 

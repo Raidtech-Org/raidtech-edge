@@ -1,6 +1,7 @@
 // PC side of CockpitSwap: finds the Spooner Systems the user installed, starts it, and steps the hub's window on the
 // Xeneon aside so its own window shows there. A swipe from the strip left on the dock's side brings the hub back
-// (the hub does that itself); so does closing Spooner Systems.
+// (the hub does that itself); so does closing Spooner Systems. Set to a floating window, it does not go to the
+// Xeneon by itself: the hub puts that window there and back (RaidtechEdgeHub.windows, hub 0.16.34 or newer).
 //
 // Kept in ctx.dir\cockpitswap.json: the exe's path (found or picked). The Edge only sends action names: the hub only
 // ever runs the SpoonerSystems.exe it found or the user picked in a Windows dialog.
@@ -10,6 +11,7 @@ import path from "node:path";
 import { tr } from "../../apps/hub/src/i18n.ts";
 import { ModuleError, type HubModule, type ModuleContext } from "../../apps/hub/src/module.ts";
 import type { ScreenAside } from "../../apps/hub/src/screen/aside.ts";
+import type { ScreenWindows } from "../../apps/hub/src/screen/windows.ts";
 import { SITE, appRoot, findSpooner, isSpoonerExe, listsSpooner, readWindowMode, searchRoots } from "./spooner.ts";
 import { COCKPITSWAP_ID, type CockpitState } from "./types.ts";
 
@@ -18,10 +20,14 @@ const POLL_MS = 3000;
 const START_WAIT_MS = 30_000;
 /** After its process shows up, the time its window needs to fill the Xeneon. */
 const SETTLE_MS = 1500;
+/** How long its floating window may take to open once it runs. */
+const WINDOW_WAIT_MS = 15_000;
 
 export interface Deps {
   /** The hub's window on the Xeneon (undefined on hubs older than 0.16.31). */
   screen(): ScreenAside | undefined;
+  /** Moves another program's window (undefined on hubs older than 0.16.34). */
+  windows(): ScreenWindows | undefined;
   /** Is SpoonerSystems.exe running? Rejects when it cannot tell. */
   running(): Promise<boolean>;
   /** The path of the running SpoonerSystems.exe, if any. */
@@ -54,6 +60,7 @@ $owner.Close()`;
 
 export const realDeps: Deps = {
   screen: () => globalThis.RaidtechEdgeHub?.screen,
+  windows: () => globalThis.RaidtechEdgeHub?.windows,
   async running() {
     return listsSpooner(await run("tasklist.exe", ["/FI", "IMAGENAME eq SpoonerSystems.exe", "/FO", "CSV", "/NH"]));
   },
@@ -97,7 +104,7 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
   let starting = false;
   let clients = 0;
   let timer: NodeJS.Timeout | undefined;
-  let unsubscribe: (() => void) | undefined;
+  const unsubscribe: (() => void)[] = [];
   let missed = 0;
 
   const file = () => (ctx ? path.join(ctx.dir, "cockpitswap.json") : "");
@@ -119,12 +126,15 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
     const s = deps.screen()?.state();
     return !!s?.aside && s.owner === COCKPITSWAP_ID;
   };
+  const canPlace = () => !!deps.windows()?.available();
   const state = (): CockpitState => ({
     screen: !!deps.screen()?.available(),
     found: !!exe,
     ...(exe ? { folder: path.basename(appRoot(exe)) } : {}),
     running,
     ...(exe ? { mode: deps.readMode(exe) } : {}),
+    canPlace: canPlace(),
+    placed: deps.windows()?.state().owner === COCKPITSWAP_ID,
     aside: aside(),
     starting,
   });
@@ -176,6 +186,19 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
     }
   };
 
+  /** Its floating window, full screen on the Xeneon (still there after a swipe: only shown again). */
+  const placeWindow = async (windows: ScreenWindows, from: string) => {
+    if (windows.show(COCKPITSWAP_ID)) return;
+    const until = deps.now() + WINDOW_WAIT_MS;
+    for (;;) {
+      const mine = (await windows.list()).find((w) => w.exe?.toLowerCase() === from.toLowerCase());
+      if (mine) return void (await windows.send(COCKPITSWAP_ID, mine.id));
+      if (deps.now() >= until)
+        throw new ModuleError(tr("The window of Spooner Systems did not open.", "La fenêtre de Spooner Systems ne s'est pas ouverte."));
+      await deps.wait(500);
+    }
+  };
+
   const swap = async () => {
     const screen = deps.screen();
     if (!screen?.available())
@@ -188,7 +211,9 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
     await locate();
     if (!exe)
       throw new ModuleError(tr("Spooner Systems is not on this PC yet.", "Spooner Systems n'est pas encore sur ce PC."));
-    if (deps.readMode(exe) === "window")
+    const floating = deps.readMode(exe) === "window";
+    const windows = floating && canPlace() ? deps.windows() : undefined;
+    if (floating && !windows)
       throw new ModuleError(
         tr(
           "Spooner Systems is set to a floating window: in its Settings > GENERAL > SCREEN, choose FILL THE SCREEN or AUTOMATIC.",
@@ -218,32 +243,36 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
         }
         if (!running)
           throw new ModuleError(tr("Spooner Systems did not start.", "Spooner Systems ne s'est pas lancé."));
-        await deps.wait(SETTLE_MS);
+        if (!floating) await deps.wait(SETTLE_MS);
       } finally {
         starting = false;
       }
     }
     missed = 0;
-    screen.stepAside(COCKPITSWAP_ID);
+    if (windows) await placeWindow(windows, exe);
+    else screen.stepAside(COCKPITSWAP_ID);
     schedule();
     push();
     return state();
   };
 
   return {
-    info: { id: COCKPITSWAP_ID, name: "CockpitSwap", version: "1.0.0" },
+    info: { id: COCKPITSWAP_ID, name: "CockpitSwap", version: "1.1.0" },
     start(context) {
       ctx = context;
       load();
-      unsubscribe = deps.screen()?.onChange(() => {
+      const changed = () => {
         schedule();
         push();
-      });
+      };
+      const offs = [deps.screen()?.onChange(changed), deps.windows()?.onChange(changed)];
+      for (const off of offs) if (off) unsubscribe.push(off);
     },
-    stop() {
+    async stop() {
       if (timer) clearInterval(timer);
       timer = undefined;
-      unsubscribe?.();
+      for (const off of unsubscribe.splice(0)) off();
+      await deps.windows()?.giveBack(COCKPITSWAP_ID).catch(() => {}); // the hub itself is stopping: it gives it back too
       if (aside()) deps.screen()?.comeBack(COCKPITSWAP_ID);
     },
     onClientsChanged(count) {
@@ -257,6 +286,9 @@ export function createCockpitSwapModule(deps: Deps = realDeps): HubModule {
           return state();
         case "swap":
           return swap();
+        case "back":
+          await deps.windows()?.giveBack(COCKPITSWAP_ID);
+          return state();
         case "site":
           deps.openSite();
           return state();

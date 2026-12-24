@@ -8,7 +8,9 @@
 // - Optionally keeps the mouse off the XENEON EDGE (MouseFence): the cursor stops at its border, touch still works.
 // - Can step aside for another program's window on the XENEON EDGE (an Edge asks): the window hides and a thin strip
 //   (AsideStrip) stays on the dock's side; a swipe from it brings the window back ("swipe-back" to the hub).
-// - Talks to the hub through stdout (one line per event, "log ..." / "fatal ..." / "swipe-back").
+// - Puts another program's window full screen on the XENEON EDGE and back (WindowPlacer.cs), and shows where to drop
+//   one dragged there.
+// - Talks to the hub through stdout (one line per event, "log ..." / "fatal ..." / "swipe-back" / "win {json}").
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -36,14 +38,19 @@ public class EdgeScreenForm : Form {
   readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer();
   readonly MouseFence fence = new MouseFence();
   readonly AsideStrip strip = new AsideStrip();
+  readonly DropZone zone = new DropZone();
+  readonly WindowPlacer windows;
+  readonly System.Windows.Forms.Timer said = new System.Windows.Forms.Timer();
+  string dropWords = "";
   bool wanted = true, keyboard, ready, blockMouse, aside;
   IntPtr previous = IntPtr.Zero;
 
   public Action<string> Send = delegate { };
 
-  public EdgeScreenForm(string url, string dataDir) {
+  public EdgeScreenForm(string url, string dataDir, string journal) {
     this.url = url;
     this.dataDir = dataDir;
+    windows = new WindowPlacer(journal);
     FormBorderStyle = FormBorderStyle.None;
     ShowInTaskbar = false;
     StartPosition = FormStartPosition.Manual;
@@ -65,7 +72,50 @@ public class EdgeScreenForm : Form {
       Place();
       Send("swipe-back");
     };
+    // The placer works on its own thread; the hub's pipe and the forms belong to this one.
+    windows.Send = line => OnUi(() => Send(line));
+    windows.Dragging = on => fence.Open = on;
+    windows.Zone = (visible, hot) => OnUi(() => ShowZone(visible, hot, dropWords));
+    said.Interval = 3500;
+    said.Tick += (s, e) => { said.Stop(); zone.Hide(); };
   }
+
+  void OnUi(Action a) {
+    try { BeginInvoke(a); } catch (InvalidOperationException) { } // closing
+  }
+
+  void ShowZone(bool visible, bool hot, string words) {
+    said.Stop();
+    var screen = visible ? EdgeMonitor.Find() : null;
+    if (screen != null) zone.ShowOn(screen.Bounds, hot, words); else zone.Hide();
+  }
+
+  bool windowsStarted;
+  protected override void OnHandleCreated(EventArgs e) {
+    base.OnHandleCreated(e);
+    if (windowsStarted) return;
+    windowsStarted = true;
+    windows.Start();
+  }
+
+  /// A command about the other programs' windows, answered with a "win {json}" line (see WindowPlacer.Command).
+  public void WindowCommand(int id, string op, string window, string text) {
+    if (op == "drop") dropWords = text ?? "";
+    // Why a window dropped there was not taken, where the user is looking.
+    if (op == "say") {
+      ShowZone(true, false, text ?? "");
+      said.Start();
+      Send("win {\"id\":" + id + ",\"data\":null}");
+      return;
+    }
+    windows.Command(id, op, window ?? "", text ?? "");
+  }
+
+  /// The script that gives a window back if this process is killed (screen.ps1 -Recover -After).
+  public void GuardWith(string script) { windows.GuardScript = script; }
+
+  /// The hub stops: the window it placed goes back first.
+  public void ReleaseWindows() { windows.Stop(); }
 
   protected override bool ShowWithoutActivation { get { return true; } }
 
@@ -102,6 +152,7 @@ public class EdgeScreenForm : Form {
       }
     }
     UpdateFence();
+    windows.SetEdge(screen != null && wanted ? screen.DeviceName : null, !aside);
   }
 
   public void SetWanted(bool on) { wanted = on; Place(); }
@@ -152,6 +203,7 @@ public class EdgeScreenForm : Form {
         Send("log WebView2 process failed: " + e.ProcessFailedKind);
         if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) {
           Send("fatal browser process exited");
+          ReleaseWindows();
           Application.Exit();
         } else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited
                    || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) {
@@ -162,6 +214,7 @@ public class EdgeScreenForm : Form {
       core.Navigate(url);
     } catch (Exception e) {
       Send("fatal WebView2 unavailable: " + e.Message);
+      ReleaseWindows();
       Application.Exit();
     }
   }
@@ -196,44 +249,16 @@ public class EdgeScreenForm : Form {
 /// a tap does nothing, so a touch on the other program's edge never pulls the hub back by accident.
 /// Only the grip shows: a layered window with its own alpha per pixel, the rest at 1/255, which the eye cannot see
 /// but Windows still counts as the window (at 0, touches would fall through to the program below).
-public class AsideStrip : Form {
-  const int WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
+public class AsideStrip : LayeredForm {
   const int WM_MOUSEACTIVATE = 0x21, WM_POINTERACTIVATE = 0x24B, MA_NOACTIVATE = 3, PA_NOACTIVATE = 3;
   const int WM_POINTERUPDATE = 0x245, WM_POINTERDOWN = 0x246, WM_POINTERUP = 0x247;
   const int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
   /// Thickness of the strip and how far a swipe must go, in pixels of the XENEON EDGE (about 3.5 mm and 7 mm).
   public const int THICK = 24, SWIPE = 48;
 
-  const int ULW_ALPHA = 2;
-  const byte AC_SRC_ALPHA = 1;
-  [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLENDFUNCTION { public byte Op, Flags, Alpha, Format; }
-  [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, IntPtr pos, ref Size size, IntPtr src, ref Point srcPos, int key, ref BLENDFUNCTION blend, int flags);
-  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
-  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-  [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
-  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
-
   public event Action Swiped = delegate { };
   bool upright, down;
   Point start;
-
-  public AsideStrip() {
-    FormBorderStyle = FormBorderStyle.None;
-    ShowInTaskbar = false;
-    StartPosition = FormStartPosition.Manual;
-    TopMost = true;
-    Text = "Raidtech Edge";
-  }
-
-  protected override bool ShowWithoutActivation { get { return true; } }
-
-  protected override CreateParams CreateParams {
-    get {
-      var cp = base.CreateParams;
-      cp.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE;
-      return cp;
-    }
-  }
 
   public void PlaceOn(Rectangle screen) {
     upright = screen.Height > screen.Width;
@@ -245,25 +270,9 @@ public class AsideStrip : Form {
     Redraw();
   }
 
-  /// Hands the picture to Windows, which keeps it: a layered window gets no paint message.
-  void Redraw() {
-    using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb)) {
-      using (var g = Graphics.FromImage(bmp)) {
-        g.Clear(Color.FromArgb(1, 0, 0, 0));
-        DrawGrip(g);
-      }
-      IntPtr dc = CreateCompatibleDC(IntPtr.Zero), picture = bmp.GetHbitmap(Color.FromArgb(0)), before = SelectObject(dc, picture);
-      try {
-        var size = new Size(Width, Height);
-        var origin = Point.Empty;
-        var blend = new BLENDFUNCTION { Alpha = 255, Format = AC_SRC_ALPHA };
-        UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref origin, 0, ref blend, ULW_ALPHA);
-      } finally {
-        SelectObject(dc, before);
-        DeleteObject(picture);
-        DeleteDC(dc);
-      }
-    }
+  protected override void Draw(Graphics g) {
+    g.Clear(Color.FromArgb(1, 0, 0, 0));
+    DrawGrip(g);
   }
 
   /// A short grip in the middle of the strip, so it reads as something to pull.
@@ -347,6 +356,8 @@ public class MouseFence {
   Thread thread;
   uint threadId;
   volatile IntPtr target;
+  /// Lets the mouse through for a while: a window is being dragged, maybe onto the XENEON EDGE.
+  public volatile bool Open;
   // Used on the hook thread only.
   RECT area;
   bool hasArea, hasOutside;
@@ -443,7 +454,7 @@ public class MouseFence {
   }
 
   IntPtr OnMouse(int code, IntPtr wParam, IntPtr lParam) {
-    if (code >= 0 && hasArea) {
+    if (code >= 0 && hasArea && !Open) {
       var e = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
       bool touch = ((ulong)e.dwExtraInfo & SIGNATURE_MASK) == TOUCH_OR_PEN;
       if (!touch) {

@@ -1,0 +1,223 @@
+/* ---------- AppSwap: what is on the Xeneon and the option on one side, the open windows on the other ---------- */
+
+.as-view {
+  --cp-ease: cubic-bezier(0.2, 0, 0, 1); /* .cp-switch outside the control panel */
+  --as-gap: clamp(12px, 2.4cqmin, 20px);
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(280px, 30%) minmax(0, 1fr);
+  gap: calc(var(--as-gap) * 1.6);
+  padding: var(--pad);
+  color: var(--text);
+}
+.as-view.as-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.as-center .as-line {
+  max-width: 62ch;
+  text-align: center;
+}
+
+.as-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-gap);
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.as-title {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 6cqmin, 40px);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.as-line {
+  margin: 0;
+  font-size: clamp(15px, 3cqmin, 20px);
+  line-height: 1.4;
+}
+.as-muted {
+  color: var(--muted);
+}
+.as-error {
+  color: #fca5a5;
+}
+
+.as-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.as-text strong {
+  display: block;
+  font-size: clamp(16px, 3.2cqmin, 21px);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-text small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+  line-height: 1.35;
+}
+
+.as-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-gap);
+  padding: clamp(16px, 3cqmin, 24px);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.as-now-head,
+.as-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.as-row {
+  margin-top: auto;
+}
+.as-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.as-btn {
+  flex: 1 1 140px;
+  min-height: clamp(64px, 10cqmin, 72px);
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: clamp(15px, 3cqmin, 20px);
+  font-weight: 500;
+  transition: transform 0.12s var(--cp-ease);
+}
+.as-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.as-btn:active:not(:disabled),
+.as-tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.as-btn:disabled {
+  opacity: 0.5;
+}
+
+.as-list {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  grid-auto-rows: minmax(clamp(84px, 16cqmin, 116px), auto);
+  align-content: start;
+  gap: 12px;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.as-tile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  transition: transform 0.12s var(--cp-ease), opacity 0.16s var(--cp-ease);
+}
+.as-tile small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-tile:disabled:not(.busy, .locked) {
+  opacity: 0.55;
+}
+/* Its reason stays readable. */
+.as-tile.locked :is(.as-icon, strong) {
+  opacity: 0.55;
+}
+.as-tile.busy {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.as-btn:focus-visible,
+.as-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.as-tag {
+  flex: none;
+  color: var(--muted);
+  font-size: clamp(13px, 2.6cqmin, 17px);
+}
+
+.as-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 8cqmin, 56px);
+  aspect-ratio: 1;
+}
+.as-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.as-icon b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 26%;
+  background: var(--surface-2);
+  font-size: clamp(20px, 4cqmin, 28px);
+  font-weight: 700;
+}
+
+/* Where to swipe from, by the shape of the slot. */
+.as-tall {
+  display: none;
+}
+
+/* Upright or a small slot: one column, the list under the rest (and under the islands: 96 px). */
+@container (aspect-ratio < 1) {
+  .as-view:not(.as-center) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-top: 96px;
+  }
+  .as-row {
+    margin-top: 0;
+  }
+  .as-wide {
+    display: none;
+  }
+  .as-tall {
+    display: inline;
+  }
+}
+@container (aspect-ratio >= 1) and (width < 760px) {
+  .as-view:not(.as-center) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .as-side,
+  .as-list {
+    overflow: visible;
+  }
+}
+
+html.lite .as-tile,
+html.lite .as-btn {
+  transition: none;
+}

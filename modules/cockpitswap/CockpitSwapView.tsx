@@ -79,7 +79,8 @@ export function CockpitSwapView() {
       </>
     );
   } else {
-    const floating = state.mode === "window";
+    // Older hubs cannot put a floating window on the Xeneon.
+    const floating = state.mode === "window" && !state.canPlace;
     const label = state.starting || busy === "swap"
       ? tr("Starting Spooner Systems…", "Lancement de Spooner Systems…")
       : state.running
@@ -104,6 +105,11 @@ export function CockpitSwapView() {
           <button class="cs-btn cs-primary cs-go" disabled={!!busy || state.starting || floating} onClick={() => act("swap", 45_000)}>
             {label}
           </button>
+          {state.placed ? (
+            <button class="cs-btn" disabled={!!busy} onClick={() => act("back")}>
+              {tr("Put its window back", "Remettre sa fenêtre")}
+            </button>
+          ) : null}
           <button class="cs-btn" disabled={!!busy} onClick={() => act("browse", 10 * 60_000)}>
             {tr("Another copy", "Autre copie")}
           </button>

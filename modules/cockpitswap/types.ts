@@ -11,8 +11,12 @@ export interface CockpitState {
   /** Its app folder's name, to show where it was found. */
   folder?: string;
   running: boolean;
-  /** Its window setting; "window" means it would not open on the Xeneon. */
+  /** Its window setting; "window" means it does not go to the Xeneon by itself. */
   mode?: WindowMode;
+  /** The hub can put a floating window there (0.16.34 or newer). */
+  canPlace?: boolean;
+  /** Its floating window is on the Xeneon now, maybe under ours: it can be put back. */
+  placed?: boolean;
   /** Our window is stepped aside for it right now. */
   aside: boolean;
   /** Started by a tap, waiting for it to come up. */

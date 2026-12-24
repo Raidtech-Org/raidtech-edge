@@ -30,6 +30,29 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
   again and prints `swipe-back`, which the hub passes on to the module (`apps/hub/src/screen/aside.ts`). The module
   can also bring it back (`comeBack`); a restarted helper is stepped aside again, and turning the window off brings it
   back. Not possible with the iCUE widget: `screen.available()` is false then.
+- **Another program's window, full screen** (hub 0.16.34+): `RaidtechEdgeHub.windows`
+  ([MODULES.md](MODULES.md#sending-a-window-to-the-xeneon)) sends any open window to the Xeneon and back; AppSwap
+  lists them, CockpitSwap uses it for Spooner Systems' floating window. `apps/hub/src/screen/windows.ts` keeps who asked
+  and ties it to the stepping aside; the work is done in the helper by `WindowPlacer.cs`, on a thread of its own so a
+  program that hangs never freezes the hub's window:
+  - Its place, size, maximized or minimized state, topmost and frame are noted first, in memory and in
+    `<dataDir>/placed-window.txt`. Then the frame comes off, and the window covers the screen (a few pixels past it when
+    the program draws an invisible margin, never onto a neighbor screen). A program that limits its size stays at that
+    size: `filled` is false, nothing is forced. A title bar the program draws itself (browsers, Store apps) stays.
+  - It never takes the focus and is not made topmost. While the hub's window covers it (after a swipe), it waits at the
+    bottom of the pile; its taskbar button or Alt+Tab shows it again.
+  - It leaves by itself when it is closed, minimized, hidden or moved away, or when the Xeneon is unplugged: its frame
+    comes back and the hub's window too.
+  - The hub stopping gives it back. If the hub or the helper is killed, a guard does it at once: a second `screen.ps1`
+    (`-Recover -After <pid>`) that the helper starts with the first window it places. Should the
+    guard be killed too, the next helper reads `placed-window.txt` and does it; so does the uninstaller.
+  - Windows does not let a normal program move the window of one that runs as administrator: it is listed, marked, and
+    refused with that reason.
+- **Drag and drop** (hub 0.16.34+, when an Edge asks for it): the helper follows windows being moved with the mouse
+  (`EVENT_SYSTEM_MOVESIZESTART` / `END`, no polling while none is) and shows `DropZone` over the Xeneon once the cursor
+  comes near; the window dropped there fills it, Escape cancels. "Keep the mouse off the Xeneon" lets the mouse through
+  for as long as a window is dragged. A program that locks the mouse to the main screen (Spooner Systems does, while it
+  runs) still stops it at the border: nothing can be dropped there then, the list still works.
 
 ## Why two programs?
 
@@ -80,7 +103,8 @@ apps/
     src/server.ts    HTTP + WebSocket, routing to modules, Origin check
     src/modules/     built-in modules (ui, update, launcher, system, discord)
     src/tray/        tray icon: tray.ps1 (WinForms) driven in JSON over stdin/stdout
-    src/screen/      the window on the XENEON EDGE: screen.ps1 + EdgeScreen.cs (WebView2), webview2/ SDK files
+    src/screen/      the window on the XENEON EDGE: screen.ps1 + EdgeScreen.cs (WebView2), WindowPlacer.cs (other
+                     programs' windows there and back), webview2/ SDK files
     src/autostart.ts "Start with Windows" (HKCU\…\Run key)
     src/i18n.ts      language (tr, settings.json)
 packages/

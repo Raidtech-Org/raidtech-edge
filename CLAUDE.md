@@ -31,6 +31,7 @@ same go, without being asked, and they are pushed with the release:
 | DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
 | EdgeFin (`jellyfin`), MPV Shim (`jellyfin-mpv`) | `edgefin` | `modules/jellyfin`, `modules/jellyfin-mpv` |
 | Captuwured (`captuwured`), not in the Store yet | `captuwured-edge` | `modules/captuwured` (branch `captuwured-1.1.0`) |
+| AppSwap (`appswap`, not published yet) | `appswap` (local only until its release) | made with its release |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
   `## RaiderFlare 1.13.1 and FlareSync 1.8.1 (date)`), from the manifest's `changelog` notes.
@@ -49,6 +50,10 @@ README points to exists. It cannot judge the wording, so still reread the pages 
 
 Before an EdgeCord release, also run `pnpm test:touch` on the built Edge (`tools/touch-test`): it taps the real interface
 with a finger's events. A new button in EdgeCord gets its tap there in the same commit.
+
+After a change to the window placement (`apps/hub/src/screen/WindowPlacer.cs`), run `pnpm test:windows`
+(`tools/window-test`): it sends real windows it opens itself to the Xeneon and checks that each comes back as it was,
+the drag and drop included.
 
 ### Pictures: demos, screenshots, banners
 

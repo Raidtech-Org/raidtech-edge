@@ -1,5 +1,6 @@
 // Demo stand-in for CockpitSwap's hub part: a made-up install of Spooner Systems, nothing started, no window moved.
-// The states are set from the recorder: GET /m/cockpitswap/demo/<ready|running|missing|floating|back>.
+// The states are set from the recorder: GET /m/cockpitswap/demo/<ready|running|missing|floating|back>
+// ("floating": on a hub too old to place its window).
 // "swap" answers like the real one (a short start, then stepped aside) without touching any window.
 "use strict";
 
@@ -8,7 +9,7 @@ const states = {
   ready: base,
   running: { ...base, running: true },
   missing: { screen: true, found: false, running: false, aside: false, starting: false },
-  floating: { ...base, mode: "window" },
+  floating: { ...base, mode: "window", canPlace: false },
   back: { ...base, running: true },
 };
 let state = base;
@@ -19,7 +20,7 @@ const set = (s) => {
 };
 
 module.exports = {
-  info: { id: "cockpitswap", name: "CockpitSwap", version: "1.0.1" },
+  info: { id: "cockpitswap", name: "CockpitSwap", version: "1.1.0" },
   start(c) {
     ctx = c;
   },

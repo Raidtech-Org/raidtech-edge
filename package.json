@@ -20,6 +20,7 @@
     "docs:check": "node modules/check-pages.mjs && node tools/island-lab/check.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:touch": "node tools/touch-test/edgecord.mjs"
+    "test:touch": "node tools/touch-test/edgecord.mjs",
+    "test:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/window-test/run.ps1"
   }
 }

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createScreenAside } from "../src/screen/aside.ts";
+import { createScreenWindows, type OpenWindow, type WindowOp } from "../src/screen/windows.ts";
 import { createCockpitSwapModule, type Deps } from "../../../modules/cockpitswap/hub.ts";
 import { findSpooner, listsSpooner, readWindowMode, type Fs } from "../../../modules/cockpitswap/spooner.ts";
 import type { CockpitState } from "../../../modules/cockpitswap/types.ts";
@@ -52,6 +53,7 @@ function setup(over: Partial<Deps> = {}) {
   let t = 0;
   const deps: Deps = {
     screen: () => aside.api,
+    windows: () => undefined,
     running: async () => running,
     runningPath: async () => undefined,
     find: () => EXE,
@@ -94,7 +96,7 @@ test("cockpitswap: a tap starts Spooner Systems, waits for it, then steps the wi
   }
 });
 
-test("cockpitswap: refuses without the hub's window, without the app, or with a floating window", async () => {
+test("cockpitswap: refuses without the hub's window, without the app, or with a floating window on an older hub", async () => {
   const none = setup({ screen: () => undefined });
   await assert.rejects(Promise.resolve(none.mod.handle("swap", undefined)), /hub's own window/);
   const missing = setup({ find: () => undefined, exists: () => false });
@@ -103,6 +105,54 @@ test("cockpitswap: refuses without the hub's window, without the app, or with a 
   await assert.rejects(Promise.resolve(floating.mod.handle("swap", undefined)), /floating window/);
   assert.deepEqual(floating.launched, []);
   for (const s of [none, missing, floating]) fs.rmSync(s.dir, { recursive: true, force: true });
+});
+
+test("cockpitswap: its floating window goes to the Xeneon through the hub, and back", async () => {
+  const aside = createScreenAside();
+  const windows = createScreenWindows(aside.api);
+  const ops: string[] = [];
+  let looks = 0;
+  const other: OpenWindow = { id: "4", title: "Spooner Systems - Browser", app: "Browser", pid: 4, exe: "C:\\browser.exe" };
+  const mine: OpenWindow = { id: "5", title: "Spooner Systems", app: "Spooner Systems", pid: 5, exe: EXE.toUpperCase() };
+  aside.attach({ setAside() {} });
+  windows.attach({
+    async windowOp(op: WindowOp, arg?: { window?: string }) {
+      if (op !== "list") ops.push(`${op}:${arg?.window ?? ""}`);
+      // Its window opens a moment after its process.
+      return op === "list" ? (++looks < 3 ? [other] : [other, mine]) : op === "place" ? { ...mine, filled: true, width: 2560, height: 720 } : null;
+    },
+  });
+  const s = setup({ screen: () => aside.api, windows: () => windows.api, readMode: () => "window" });
+  try {
+    let st = (await s.mod.handle("swap", undefined)) as CockpitState;
+    assert.deepEqual(s.launched, [EXE]);
+    assert.deepEqual([st.aside, st.placed, st.canPlace], [true, true, true]);
+    aside.swiped();
+    st = (await s.mod.handle("swap", undefined)) as CockpitState;
+    assert.equal(st.aside, true);
+    assert.deepEqual(ops, ["place:5"], "still there after a swipe: shown again, not moved again");
+    st = (await s.mod.handle("back", undefined)) as CockpitState;
+    assert.deepEqual([st.aside, st.placed], [false, false]);
+    assert.deepEqual(ops, ["place:5", "back:"]);
+  } finally {
+    await s.mod.stop!();
+    fs.rmSync(s.dir, { recursive: true, force: true });
+  }
+});
+
+test("cockpitswap: its floating window never opens: says so, the hub's window stays", async () => {
+  const aside = createScreenAside();
+  const windows = createScreenWindows(aside.api);
+  aside.attach({ setAside() {} });
+  windows.attach({ windowOp: async () => [] });
+  const s = setup({ screen: () => aside.api, windows: () => windows.api, readMode: () => "window" });
+  try {
+    await assert.rejects(Promise.resolve(s.mod.handle("swap", undefined)), /did not open/);
+    assert.equal(aside.api.state().aside, false);
+  } finally {
+    await s.mod.stop!();
+    fs.rmSync(s.dir, { recursive: true, force: true });
+  }
 });
 
 test("cockpitswap: gives up when it never starts, and the window stays", async () => {
