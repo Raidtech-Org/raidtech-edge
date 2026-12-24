@@ -195,7 +195,7 @@ const voiceInfo = () => [
 
 module.exports = {
   default: {
-    info: { id: "discord", name: "EdgeCord", version: "1.5.0" },
+    info: { id: "discord", name: "EdgeCord", version: "1.5.1" },
     start(c) {
       ctx = c;
       setTimeout(talk, 600);

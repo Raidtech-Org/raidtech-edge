@@ -64,6 +64,7 @@ export function Person({ u, micMuted, onTap }: { u: DiscordVoiceUser; micMuted: 
   const hold = useHold({
     ms: HOLD_MS,
     slop: 24,
+    tapOnClick: true,
     onTap: () => el.current && onTap(el.current),
     onHoldStart: () => {
       setFired(true);

@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,15 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.5.1",
+      "notes": [
+        {
+          "en": "Tapping someone in the call opens their panel again (volume, mute for me): on the touchscreen it closed as soon as it opened since 1.5.0.",
+          "fr": "Toucher quelqu'un dans l'appel ouvre de nouveau son panneau (volume, couper pour moi) : sur l'écran tactile, il se refermait aussitôt ouvert depuis la 1.5.0."
+        }
+      ]
+    },
     {
       "version": "1.5.0",
       "notes": [

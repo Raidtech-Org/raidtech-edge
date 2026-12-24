@@ -14,15 +14,20 @@ const ignore = () => {};
  * Tap vs press-and-hold on one button (pointer events: works with touch and mouse).
  * `onHoldStart` fires after `ms`; `onHoldEnd` when released after a hold; `onTap` otherwise.
  * `slop`: a finger that slides further than this (px) before the end wants neither.
+ * `tapOnClick`: `onTap` waits for the click. Needed when it opens something over the button: a touch sends its click
+ * after pointerup, to whatever is there by then, and a panel opened on pointerup would be closed by it.
  */
-export function useHold(opts: { ms?: number; slop?: number; onTap(): void; onHoldStart(): void; onHoldEnd?(): void }) {
+export function useHold(opts: { ms?: number; slop?: number; tapOnClick?: boolean; onTap(): void; onHoldStart(): void; onHoldEnd?(): void }) {
   const timer = useRef<number>();
   const held = useRef(false);
   const from = useRef({ x: 0, y: 0 });
+  /** This press was a hold or a slide: its click is not a tap. */
+  const spent = useRef(false);
   const [holding, setHolding] = useState(false);
   const latest = useRef(opts);
   latest.current = opts;
   const end = (cancel: boolean) => {
+    if (cancel) spent.current = true;
     clearTimeout(timer.current);
     if (timer.current === undefined && !held.current) return;
     timer.current = undefined;
@@ -30,7 +35,7 @@ export function useHold(opts: { ms?: number; slop?: number; onTap(): void; onHol
     if (held.current) {
       held.current = false;
       opts.onHoldEnd?.();
-    } else if (!cancel) {
+    } else if (!cancel && !opts.tapOnClick) {
       opts.onTap();
     }
   };
@@ -51,9 +56,11 @@ export function useHold(opts: { ms?: number; slop?: number; onTap(): void; onHol
         from.current = { x: e.clientX, y: e.clientY };
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         held.current = false;
+        spent.current = false;
         setHolding(true);
         timer.current = window.setTimeout(() => {
           held.current = true;
+          spent.current = true;
           timer.current = undefined;
           opts.onHoldStart();
         }, opts.ms ?? 350);
@@ -65,10 +72,19 @@ export function useHold(opts: { ms?: number; slop?: number; onTap(): void; onHol
       }),
       onPointerUp: () => end(false),
       onPointerCancel: () => end(true),
-      // Keyboard / assistive "click" without pointer events.
-      onKeyDown: (e: KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") opts.onTap();
-      },
+      ...(opts.tapOnClick
+        ? {
+            // detail 0: keyboard or assistive click, no press before it.
+            onClick: (e: MouseEvent) => {
+              if (!spent.current || e.detail === 0) opts.onTap();
+            },
+          }
+        : {
+            // Keyboard / assistive "click" without pointer events.
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") opts.onTap();
+            },
+          }),
     },
   };
 }
