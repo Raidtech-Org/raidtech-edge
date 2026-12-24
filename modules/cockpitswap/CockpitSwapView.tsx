@@ -4,7 +4,7 @@ import { useHubStatus } from "../../apps/widget/src/hooks.ts";
 import { hub } from "../../apps/widget/src/hub.ts";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import "./cockpitswap.css";
-import { CockpitSwapIcon } from "./CockpitSwapIcon.tsx";
+import { CockpitSwapLogo } from "./CockpitSwapIcon.tsx";
 import { COCKPITSWAP_ID, type CockpitState } from "./types.ts";
 
 let last: CockpitState | undefined;
@@ -118,7 +118,7 @@ export function CockpitSwapView() {
       <div class="cs-card">
         <div class="cs-head">
           <span class="cs-mark">
-            <CockpitSwapIcon />
+            <CockpitSwapLogo />
           </span>
           <div>
             <h1 class="cs-title">CockpitSwap</h1>

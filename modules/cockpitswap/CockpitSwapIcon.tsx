@@ -1,16 +1,22 @@
 /**
- * CockpitSwap's one-color mark (currentColor), for its dock button and home card: two Xeneon-shaped screens trading
- * places, the second one see-through. The full-color icon (icon.svg) is the one the Edges app and the Store show.
+ * CockpitSwap's one-color mark (currentColor), for its dock button and home card: a cockpit's MFD (the square screen
+ * with keys on its frame) on its ship page, the two arrows under it to swap pages, over its own shadow drawn
+ * see-through. It is the small-size drawing: two keys a side instead of three, a slightly bigger ship.
  */
 export const CockpitSwapIcon = () => (
-  <svg viewBox="0 0 120 120" fill="currentColor" aria-hidden="true">
-    <rect x="22" y="29" width="66" height="22" rx="7" />
-    <rect x="32" y="69" width="66" height="22" rx="7" fill-opacity=".4" />
-    <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">
-      <path d="M94 40Q104 40 104 50V56" />
-      <path d="M26 80Q16 80 16 70V64" />
-    </g>
-    <path d="M97 55H111L104 66Z" />
-    <path d="M9 65H23L16 54Z" />
+  <svg viewBox="13 13.5 94 94" fill="currentColor" aria-hidden="true">
+    <path fill-opacity=".35" d="M19 87Q19 89 20.5 90.5L27.5 97.5Q29 99 31 99H89Q91 99 92.5 97.5L99.5 90.5Q101 89 101 87V92Q101 94 99.5 95.5L92.5 102.5Q91 104 89 104H31Q29 104 27.5 102.5L20.5 95.5Q19 94 19 92Z" />
+    <path fill-rule="evenodd" d="M31 17H89Q91 17 92.5 18.5L99.5 25.5Q101 27 101 29V87Q101 89 99.5 90.5L92.5 97.5Q91 99 89 99H31Q29 99 27.5 97.5L20.5 90.5Q19 89 19 87V29Q19 27 20.5 25.5L27.5 18.5Q29 17 31 17ZM38.5 32h43a4.5 4.5 0 0 1 4.5 4.5v43a4.5 4.5 0 0 1 -4.5 4.5h-43a4.5 4.5 0 0 1 -4.5 -4.5v-43a4.5 4.5 0 0 1 4.5 -4.5zM42.5 21h10a2.5 2.5 0 0 1 2.5 2.5v1.5a2.5 2.5 0 0 1 -2.5 2.5h-10a2.5 2.5 0 0 1 -2.5 -2.5v-1.5a2.5 2.5 0 0 1 2.5 -2.5zM67.5 21h10a2.5 2.5 0 0 1 2.5 2.5v1.5a2.5 2.5 0 0 1 -2.5 2.5h-10a2.5 2.5 0 0 1 -2.5 -2.5v-1.5a2.5 2.5 0 0 1 2.5 -2.5zM25.5 38h1.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1 -2.5 2.5h-1.5a2.5 2.5 0 0 1 -2.5 -2.5v-10a2.5 2.5 0 0 1 2.5 -2.5zM25.5 63h1.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1 -2.5 2.5h-1.5a2.5 2.5 0 0 1 -2.5 -2.5v-10a2.5 2.5 0 0 1 2.5 -2.5zM93 38h1.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1 -2.5 2.5h-1.5a2.5 2.5 0 0 1 -2.5 -2.5v-10a2.5 2.5 0 0 1 2.5 -2.5zM93 63h1.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1 -2.5 2.5h-1.5a2.5 2.5 0 0 1 -2.5 -2.5v-10a2.5 2.5 0 0 1 2.5 -2.5zM42 91.75L51 86.5V97ZM78 91.75L69 86.5V97ZM61.59 34.68L64.77 46.34L66.36 52.7L78.55 65.95L78.55 60.12L81.2 55.35L83.85 60.12L83.85 76.55L67.95 72.84L66.36 80.79L61.59 80.79L60 77.61L58.41 80.79L53.64 80.79L52.05 72.84L36.15 76.55L36.15 60.12L38.8 55.35L41.45 60.12L41.45 65.95L53.64 52.7L55.23 46.34L58.41 34.68Z" />
+  </svg>
+);
+
+/** The full-color logo, the same drawing as icon.svg (which the Edges app and the Store show), for the view's header. */
+export const CockpitSwapLogo = () => (
+  <svg viewBox="0 0 120 120" aria-hidden="true">
+    <rect width="120" height="120" rx="26" fill="#2AA7C9" />
+    <path fill="#186A81" transform="translate(0 5)" d="M31 17H89Q91 17 92.5 18.5L99.5 25.5Q101 27 101 29V87Q101 89 99.5 90.5L92.5 97.5Q91 99 89 99H31Q29 99 27.5 97.5L20.5 90.5Q19 89 19 87V29Q19 27 20.5 25.5L27.5 18.5Q29 17 31 17Z" />
+    <path fill="#151A2C" d="M31 17H89Q91 17 92.5 18.5L99.5 25.5Q101 27 101 29V87Q101 89 99.5 90.5L92.5 97.5Q91 99 89 99H31Q29 99 27.5 97.5L20.5 90.5Q19 89 19 87V29Q19 27 20.5 25.5L27.5 18.5Q29 17 31 17Z" />
+    <path fill="#2AA7C9" fill-opacity=".5" d="M38.5 32h43a4.5 4.5 0 0 1 4.5 4.5v43a4.5 4.5 0 0 1 -4.5 4.5h-43a4.5 4.5 0 0 1 -4.5 -4.5v-43a4.5 4.5 0 0 1 4.5 -4.5zM41 21.5h6a2 2 0 0 1 2 2v1.5a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-1.5a2 2 0 0 1 2 -2zM57 21.5h6a2 2 0 0 1 2 2v1.5a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-1.5a2 2 0 0 1 2 -2zM73 21.5h6a2 2 0 0 1 2 2v1.5a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-1.5a2 2 0 0 1 2 -2zM25.5 37h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM25.5 53h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM25.5 69h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM93 37h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM93 53h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM93 69h1.5a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-1.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM56 89h8a2 2 0 0 1 2 2v1.5a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-1.5a2 2 0 0 1 2 -2zM38 91.75L46 87V96.5ZM82 91.75L74 87V96.5Z" />
+    <path fill="#D4F4FF" fill-rule="evenodd" d="M61.5 36L64.5 47L66 53L77.5 65.5L77.5 60L80 55.5L82.5 60L82.5 75.5L67.5 72L66 79.5L61.5 79.5L60 76.5L58.5 79.5L54 79.5L52.5 72L37.5 75.5L37.5 60L40 55.5L42.5 60L42.5 65.5L54 53L55.5 47L58.5 36ZM60 44L62.4 53L60 58L57.6 53Z" />
   </svg>
 );

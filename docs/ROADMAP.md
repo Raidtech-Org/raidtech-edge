@@ -147,6 +147,7 @@
 ## CockpitSwap (Star Citizen)
 - [x] 1.0.0: hands the Xeneon to Spooner Systems (CitizenSpooner's free Star Citizen dashboard, installed by the user, not included): finds it in the usual folders or the running copy (or the user picks the exe), starts it, steps the hub's window aside once it runs, comes back on a swipe or when it closes; says when it is set to a floating window, or when the hub runs inside iCUE
 - [x] Validated on the device (2026-12-21): switching to Spooner Systems and back
+- [x] 1.0.1: new logo in the Edges' style (cyan tile, an ink MFD with the hard shadow, a bright ship on its screen, two arrows to swap pages), in the view's header too
 - [ ] Validate on the device: upright
 - [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
 

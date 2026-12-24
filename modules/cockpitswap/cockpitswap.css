@@ -35,17 +35,13 @@
 }
 .cs-mark {
   flex: none;
-  display: grid;
-  place-items: center;
   width: clamp(52px, 11cqmin, 76px);
   aspect-ratio: 1;
-  border-radius: 22%;
-  background: linear-gradient(160deg, var(--cs-brand), color-mix(in srgb, var(--cs-brand) 60%, black));
-  color: #0f1e2b;
 }
 .cs-mark svg {
-  width: 72%;
-  height: 72%;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .cs-title {
   margin: 0;

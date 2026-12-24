@@ -19,7 +19,7 @@ const set = (s) => {
 };
 
 module.exports = {
-  info: { id: "cockpitswap", name: "CockpitSwap", version: "1.0.0" },
+  info: { id: "cockpitswap", name: "CockpitSwap", version: "1.0.1" },
   start(c) {
     ctx = c;
   },

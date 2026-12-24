@@ -1,7 +1,7 @@
 {
   "id": "cockpitswap",
   "name": "CockpitSwap",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": {
     "en": "Hands your Xeneon over to Spooner Systems, the free Star Citizen cockpit dashboard, and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back. Works with the copy of Spooner Systems you installed (not included, not affiliated).",
     "fr": "Passe ton Xeneon à Spooner Systems, le tableau de bord de cockpit gratuit pour Star Citizen, et revient : un tap le lance et fait de la place à sa fenêtre, un glissé depuis le bord du dock ramène Raidtech Edge. Marche avec la copie de Spooner Systems que tu as installée (non incluse, sans lien avec ses auteurs)."
@@ -10,6 +10,15 @@
   "sdk": 1,
   "minHub": "0.16.31",
   "changelog": [
+    {
+      "version": "1.0.1",
+      "notes": [
+        {
+          "en": "A new logo, in the same style as the other Edges: a cockpit's MFD showing a ship, with the two arrows that swap its pages.",
+          "fr": "Un nouveau logo, dans le même style que les autres Edges : un MFD de cockpit qui affiche un vaisseau, avec les deux flèches qui changent de page."
+        }
+      ]
+    },
     {
       "version": "1.0.0",
       "notes": [
