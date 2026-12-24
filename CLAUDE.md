@@ -30,7 +30,7 @@ same go, without being asked, and they are pushed with the release:
 | CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
 | DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
 | EdgeFin (`jellyfin`), MPV Shim (`jellyfin-mpv`) | `edgefin` | `modules/jellyfin`, `modules/jellyfin-mpv` |
-| Captuwured (`captuwured`), not in the Store yet | `captuwured-edge` | `modules/captuwured` (branch `captuwured-1.1.0`) |
+| Captuwured (`captuwured`) | `captuwured-edge` | `modules/captuwured` |
 | AppSwap (`appswap`) | `appswap` | `modules/appswap` |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,

@@ -183,9 +183,9 @@
 ## Captuwured (clips and screenshots)
 - [x] 1.0.0: talks to the Captuwured app on this PC over its named pipe (`\\.\pipe\captuwured`, JSON lines, protocol 1; nothing on the network): Clip, Screenshot, Start, Stop (held), what it does now, the latest captures with their pictures and Open on the PC; an Edge Island for 5 s when a capture is saved (hotkeys included) or fails; says when the app is closed, too old or newer than the Edge. Needs a Captuwured version with **Control from other devices** (Settings > General)
 - [x] 1.1.0: enlarged screenshots (hotsampling), ×2, ×3 and ×4: of the game, wherever the focus is. The buttons show when the app says in its `hello` that it has the order (`hotsample`), so from Captuwured 0.1.4; with 0.1.3 they stay hidden and the rest works; off without a game; the card says when the game did not follow and the picture is a normal one
-- [ ] Validate on the device: the buttons in a game, the island, vertical layout
-- [x] Its page and catalogue entry, prepared locally (`X:\Dev\captuwured-edge`, branch `captuwured-1.1.0` of `raidtech-edge-modules`)
-- [ ] Publish, once Captuwured 0.1.4 is released: push both, date the changelog, link it in the README's Edges table
+- [ ] Validate on the device: the buttons in a game (the enlarged ×2, ×3 and ×4 never tried from the Xeneon), the island, vertical layout
+- [x] Its page and catalogue entry
+- [x] 1.1.0 published in the Store, once Captuwured 0.1.4 was released
 
 ## AppSwap
 - [x] 1.0.0: the open windows as a touch list with their icons, one tap sends one full screen to the Xeneon, "Show it" and "Put it back" after a swipe, drag and drop with a switch; says when an app runs as administrator or keeps its own size

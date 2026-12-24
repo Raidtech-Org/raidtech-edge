@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 684" width="1200" height="684" role="img" aria-label="Raidtech Edge architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket; the hub runs the built-in modules and the Edges from the Store, and talks to Windows, your apps and games, and GitHub.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 726" width="1200" height="726" role="img" aria-label="Raidtech Edge architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket; the hub runs the built-in modules and the Edges from the Store, and talks to Windows, your apps and games, and GitHub.">
   <defs>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#7c5cff"/>
@@ -26,8 +26,8 @@
     </style>
   </defs>
 
-  <rect width="1200" height="684" rx="24" fill="#0b0d12"/>
-  <rect x="1" y="1" width="1198" height="682" rx="23" fill="none" stroke="#1d2230"/>
+  <rect width="1200" height="726" rx="24" fill="#0b0d12"/>
+  <rect x="1" y="1" width="1198" height="724" rx="23" fill="none" stroke="#1d2230"/>
 
   <!-- ============ ON THE EDGE ============ -->
   <text x="40" y="46" class="label">ON THE XENEON EDGE</text>
@@ -133,7 +133,7 @@
   <text x="60" y="420" class="body">The same interface, loaded by iCUE 5.47+</text>
 
   <!-- security note -->
-  <g transform="translate(0 42)">
+  <g transform="translate(0 84)">
   <rect x="40" y="516" width="420" height="86" rx="12" fill="#0e1117" stroke="#1f2533"/>
   <path d="M66 536 l14 -5 l14 5 v10 c0 9 -6 15 -14 18 c-8 -3 -14 -9 -14 -18 z" fill="none" stroke="#22c55e" stroke-width="2"/>
   <path d="M74 547 l4 4 l8 -8" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -153,8 +153,8 @@
 
   <!-- ============ ON THE PC ============ -->
   <text x="660" y="46" class="label">ON THE PC</text>
-  <rect x="660" y="62" width="500" height="430" rx="16" fill="#141823"/>
-  <rect x="660" y="62" width="500" height="430" rx="16" fill="none" stroke="url(#accent)" stroke-width="1.5"/>
+  <rect x="660" y="62" width="500" height="472" rx="16" fill="#141823"/>
+  <rect x="660" y="62" width="500" height="472" rx="16" fill="none" stroke="url(#accent)" stroke-width="1.5"/>
   <!-- logo -->
   <svg x="684" y="84" width="40" height="40" viewBox="56 64 384 384">
   <defs>
@@ -216,10 +216,12 @@
   <text x="910" y="442" text-anchor="middle" class="chip" font-size="13">+ MPV Shim</text>
   <rect x="992" y="420" width="144" height="34" rx="9" fill="#1a1f2d" stroke="#b552c4" stroke-opacity=".6"/>
   <text x="1064" y="442" text-anchor="middle" class="chip" font-size="13">AppSwap</text>
-  <text x="684" y="478" class="small">+ your own modules in %APPDATA%\RaidtechEdge\modules</text>
+  <rect x="684" y="462" width="144" height="34" rx="9" fill="#1a1f2d" stroke="#e8818f" stroke-opacity=".6"/>
+  <text x="756" y="484" text-anchor="middle" class="chip" font-size="13">Captuwured</text>
+  <text x="684" y="520" class="small">+ your own modules in %APPDATA%\RaidtechEdge\modules</text>
 
   <!-- externals -->
-  <g transform="translate(0 42)">
+  <g transform="translate(0 84)">
   <line x1="740" y1="450" x2="740" y2="512" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
   <line x1="910" y1="450" x2="910" y2="512" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
   <line x1="1080" y1="450" x2="1080" y2="512" stroke="#8b9bb4" stroke-width="1.6" marker-end="url(#arrow)"/>
