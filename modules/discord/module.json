@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,23 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.6.0",
+      "notes": [
+        {
+          "en": "Hide the chat with the key in its corner: the call takes the whole width, and the chat stays one tap away in its tab. The key comes back at the end of the header.",
+          "fr": "Cache le chat avec la touche dans son coin : l'appel prend toute la largeur, et le chat reste à un toucher dans son onglet. La touche pour le remettre est au bout de l'en-tête."
+        },
+        {
+          "en": "The streams key opens the Discord EdgeCord is connected to, no longer Discord Canary or PTB when Windows gives them Discord's links.",
+          "fr": "La touche des streams ouvre le Discord auquel EdgeCord est connecté, et plus Discord Canary ou PTB quand Windows leur confie les liens de Discord."
+        },
+        {
+          "en": "With several Discord apps open, messages, camera and declined calls also go to the one EdgeCord is connected to.",
+          "fr": "Avec plusieurs Discord ouverts, les messages, la caméra et les appels refusés passent aussi par celui auquel EdgeCord est connecté."
+        }
+      ]
+    },
     {
       "version": "1.5.1",
       "notes": [

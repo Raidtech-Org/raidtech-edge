@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordState } from "@raidtech/protocol";
-import { loadPref, savePref, useCompact } from "../../hooks.ts";
+import { loadPref, savePref, useCompact, useSharedPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
-import { ChannelsIcon, ChatIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
+import { ChannelsIcon, ChatIcon, CompactIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { useIslandDodge } from "./dodge.ts";
@@ -163,7 +163,17 @@ function Ready({ state }: { state: DiscordState }) {
   const showBig = bigChat && hasChat;
   const toggleBig = () => setBigChat((v) => !v);
   // Wide Edge layouts give the chat its own card; smaller ones get a "Chat" tab instead.
-  const chatCard = hasChat && wide;
+  // Hidden by the user, it is that tab too, and the call takes the room.
+  const [chatHidden, setChatHidden] = useSharedPref("discord.chatHidden", false);
+  const chatCard = hasChat && wide && !chatHidden;
+  /** Shown again by hand: the card slides in (not each time the view opens). */
+  const [slideIn, setSlideIn] = useState(false);
+  const toggleCard = () => {
+    setSlideIn(chatHidden);
+    // The tab it was read in goes away with it: back to the call, where the card sits beside.
+    if (chatHidden && tab === "chat") setTab(ch ? "call" : "channels");
+    setChatHidden(!chatHidden);
+  };
   const mainTab: Tab = tab === "chat" && (!hasChat || chatCard) ? (ch ? "call" : "channels") : tab;
 
   // The conversation shown in a chat (card, big chat or tab) is read: clear its notifications,
@@ -249,6 +259,11 @@ function Ready({ state }: { state: DiscordState }) {
           </div>
           {ch && <StreamsButton channelId={ch.id} />}
           <InboxButton unread={state.unread} onClick={() => setSheet({ kind: "inbox" })} />
+          {hasChat && wide && chatHidden && (
+            <button class="dc-head-btn dc-chat-fold" onClick={toggleCard} aria-label={tr("Show the chat", "Afficher le chat")}>
+              <CompactIcon collapsed />
+            </button>
+          )}
         </header>
 
         <div class="dc-main-body">
@@ -275,8 +290,8 @@ function Ready({ state }: { state: DiscordState }) {
       </section>
 
       {chatCard && !showBig && (
-        <section class="dc-card dc-chatcard">
-          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
+        <section class={`dc-card dc-chatcard${slideIn ? " slide-in" : ""}`}>
+          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} onHide={toggleCard} />
         </section>
       )}
 

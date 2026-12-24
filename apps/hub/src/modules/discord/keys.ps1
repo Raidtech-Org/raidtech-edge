@@ -5,6 +5,9 @@
 #                   {"id":2,"focus":true}       (just bring Discord to the front)
 #                   {"id":3,"remember":true}    (note the app the user is in, to give it back after the next message)
 #                   {"id":4,"decline":true}     (decline the incoming call: Esc in Discord)
+#                   {"id":5,"open":"discord://-/channels/1/2"}   (open a link in that same Discord)
+#                   "pipe":0 in each: the discord-ipc-N pipe the hub is on; the Discord that owns it is the
+#                   one we act on (stable, PTB and Canary can be installed, and run, side by side)
 #   helper -> hub : {"id":1,"ok":true} or {"id":1,"ok":false,"error":"..."}
 # Steps: remember the foreground window and clipboard, bring Discord to the front (restoring it if
 # minimized), check it really is in front, take out what the user had started to type there, paste +
@@ -24,6 +27,7 @@ public static class RtWin {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll")] public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint pid);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
@@ -65,9 +69,47 @@ $script:skipApps = @("iCUE", "QtWebEngineProcess", "TextInputHost", "RaidtechEdg
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+$script:pipe = 0
+$script:ownerPipe = -1
+$script:owner = $null
+
+# Name of the Discord the hub talks to (Discord, DiscordPTB or DiscordCanary), from the pipe's owner.
+function Get-DiscordName {
+  if ($script:owner -and $script:ownerPipe -eq $script:pipe -and -not $script:owner.HasExited) { return $script:owner.ProcessName }
+  $script:owner = $null
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream(".", "discord-ipc-$($script:pipe)", [System.IO.Pipes.PipeDirection]::InOut)
+  try {
+    $client.Connect(300)
+    $ownerId = 0
+    if ([RtWin]::GetNamedPipeServerProcessId($client.SafePipeHandle.DangerousGetHandle(), [ref]$ownerId)) {
+      $p = Get-Process -Id $ownerId -ErrorAction Stop
+      if (@("Discord", "DiscordPTB", "DiscordCanary") -contains $p.ProcessName) {
+        $script:owner = $p
+        $script:ownerPipe = $script:pipe
+        return $p.ProcessName
+      }
+    }
+  } catch { } finally { $client.Dispose() }
+  return $null
+}
+
+function Get-DiscordProcesses {
+  $name = Get-DiscordName
+  $names = @("Discord", "DiscordPTB", "DiscordCanary")
+  if ($name) { $names = @($name) }
+  foreach ($n in $names) { Get-Process -Name $n -ErrorAction SilentlyContinue }
+}
+
+# Starting the app again with a link hands it to the one already running.
+function Open-Link([string]$url) {
+  if ($url -notmatch '^discord://-/channels/\d{15,25}/\d{15,25}$') { throw "invalid link" }
+  $exe = Get-DiscordProcesses | ForEach-Object { $_.Path } | Where-Object { $_ } | Select-Object -First 1
+  if (-not $exe) { throw "Discord app not found" }
+  Start-Process -FilePath $exe -ArgumentList @("--url", "--", $url)
+}
+
 function Get-DiscordWindow {
-  $p = Get-Process -Name Discord, DiscordPTB, DiscordCanary -ErrorAction SilentlyContinue |
-    Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+  $p = Get-DiscordProcesses | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
   if ($p) { return $p.MainWindowHandle }
   return [IntPtr]::Zero
 }
@@ -198,6 +240,7 @@ while ($true) {
   try {
     $msg = $line | ConvertFrom-Json
     $id = $msg.id
+    if ($null -ne $msg.pipe) { $script:pipe = [int]$msg.pipe }
     if ($msg.remember) {
       $script:remembered = [RtWin]::LastApp($script:skipApps)
       $d = Get-DiscordWindow
@@ -205,6 +248,7 @@ while ($true) {
     }
     elseif ($msg.focus) { Show-Discord }
     elseif ($msg.decline) { Decline-Call }
+    elseif ($msg.open) { Open-Link ([string]$msg.open) }
     else { Send-Message ([string]$msg.text) }
     $out = @{ id = $id; ok = $true }
   } catch {

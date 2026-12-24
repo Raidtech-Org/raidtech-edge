@@ -13,7 +13,7 @@ import {
 } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
-import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { BackIcon, CloseIcon, CompactIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
 import { formatParts, type Run } from "./format.ts";
 import { useQuickReplies } from "./quick.tsx";
 import { useDms } from "./store.ts";
@@ -517,6 +517,7 @@ export function Chat({
   onBig,
   onMembers,
   onQuick,
+  onHide,
 }: {
   state: DiscordState;
   messages: DiscordMessage[];
@@ -526,6 +527,8 @@ export function Chat({
   onMembers?(channelId: string): void;
   /** Edit the quick replies. */
   onQuick?(): void;
+  /** Hides the chat's own card (wide layouts). */
+  onHide?(): void;
 }) {
   const call = useDiscordCall();
   const { toast } = useNav();
@@ -584,6 +587,11 @@ export function Chat({
         {chat && onBig && (
           <button class="dc-icon-btn" onClick={onBig} aria-label={big ? tr("Shrink the chat", "Réduire le chat") : tr("Enlarge the chat", "Agrandir le chat")} aria-pressed={!!big}>
             {big ? <ShrinkIcon /> : <ExpandIcon />}
+          </button>
+        )}
+        {onHide && (
+          <button class="dc-icon-btn dc-chat-fold" onClick={onHide} aria-label={tr("Hide the chat", "Cacher le chat")}>
+            <CompactIcon />
           </button>
         )}
       </header>

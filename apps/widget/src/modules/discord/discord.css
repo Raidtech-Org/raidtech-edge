@@ -797,6 +797,21 @@
   }
 }
 
+/* ---------- hide the chat ---------- */
+/* The compact keys' icon, turned to the chat's side. */
+.dc-chat-fold svg {
+  transform: scaleX(-1);
+}
+.dc-chatcard.slide-in {
+  animation: dc-chat-in calc(var(--t) * 0.25s) ease-out;
+}
+@keyframes dc-chat-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}
+
 /* ---------- volume profiles ---------- */
 .dc-profiles {
   display: flex;

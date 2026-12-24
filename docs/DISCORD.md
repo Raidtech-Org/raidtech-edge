@@ -19,6 +19,8 @@ From the Edge:
 - **direct messages**: conversation list (bubble button in "Channels"), read and send;
 - **pinned servers**: kept at the top of the servers menu (grid button); the left column shows recent servers;
 - **system messages** in the chat (call started / missed with its length, join, pinned message, boost…);
+- **hide the chat** (key in the chat's corner): the call takes the width, the chat becomes a tab; the key at the end of
+  the header brings it back;
 - **big chat** (⤢ button in the chat) and full images, full screen on tap;
 - **streams**: in a call, the screen button next to the 🔔 opens the call in Discord on the PC, where you click a stream.
 
@@ -51,6 +53,10 @@ Discord does not expose a stream's picture through the RPC: it cannot be watched
 streams: the voice states it sends have no `self_stream` (checked on the current client), so the "LIVE" badge on the
 Edge only shows if a future version sends it. The screen button in the header opens the call in Discord, where you click
 the stream.
+
+With several Discord apps installed (stable, PTB, Canary), Windows gives `discord://` links to one of them, not always
+the one in use. The hub therefore opens the link with the Discord that owns the pipe it is connected to, and falls back
+to Windows only if that app cannot be found. Messages, camera, screen share and Decline use that same app's window.
 
 ### Sending messages
 

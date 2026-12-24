@@ -183,15 +183,17 @@ const scenarios = {
       await at(11.2); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
       await at(13.6); await tap(".dc-profiles .dc-chip::Game");
       await at(15.4); await tap('.dc-key[aria-label="Applause"]');
-      await at(16.6); await demo("msg-kenza");
-      await at(18.0); await tap(".dc-seg button:nth-child(2)");
-      await at(20.4); await tap(".dc-seg button:nth-child(1)");
-      await at(22.0); await tap('.dock-btn[aria-label="Home"]');
-      await at(25.0); await demo("ring");
-      await at(28.6); await demo("ring-stop");
-      await at(30.0); await demo("dm-lina");
-      await at(32.8); await tap(".hisl::Lina");
-      await at(36.5);
+      await at(17.0); await tap('[aria-label="Hide the chat"]');
+      await at(19.4); await tap('[aria-label="Show the chat"]');
+      await at(20.6); await demo("msg-kenza");
+      await at(22.0); await tap(".dc-seg button:nth-child(2)");
+      await at(24.4); await tap(".dc-seg button:nth-child(1)");
+      await at(26.0); await tap('.dock-btn[aria-label="Home"]');
+      await at(29.0); await demo("ring");
+      await at(32.6); await demo("ring-stop");
+      await at(34.0); await demo("dm-lina");
+      await at(36.8); await tap(".hisl::Lina");
+      await at(40.5);
     },
   },
   raiderflare: {

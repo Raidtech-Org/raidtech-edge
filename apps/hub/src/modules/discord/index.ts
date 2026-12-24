@@ -446,6 +446,7 @@ export function createDiscordModule(): HubModule {
     connecting = true;
     try {
       const conn = await DiscordIpc.connect(cfg.clientId);
+      keyboard.pipe = conn.pipe;
       if (stopped || config !== cfg) {
         conn.close();
         return;
@@ -1341,9 +1342,14 @@ export function createDiscordModule(): HubModule {
     return null;
   }
 
-  /** Opens a discord:// link in the desktop app (only links we build ourselves). */
-  function openDiscordLink(url: string) {
+  /** Opens a discord:// link in the Discord we are connected to (only links we build ourselves). */
+  async function openDiscordLink(url: string) {
     if (!/^discord:\/\/-\/channels\/\d{15,25}\/\d{15,25}$/.test(url)) throw new ModuleError(tr("invalid link", "lien invalide"));
+    try {
+      return await keyboard.open(url);
+    } catch (err) {
+      ctx.log.warn(`cannot open the link in the connected Discord, left to Windows: ${(err as Error).message}`);
+    }
     spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
   }
 
@@ -1396,7 +1402,7 @@ export function createDiscordModule(): HubModule {
       if (!/text channel/i.test((err as Error).message)) throw err;
       const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: id }, { timeoutMs: 10_000 });
       if (!isSnowflake(ch?.guild_id)) throw err;
-      openDiscordLink(`discord://-/channels/${ch.guild_id}/${id}`);
+      await openDiscordLink(`discord://-/channels/${ch.guild_id}/${id}`);
       await new Promise((r) => setTimeout(r, 900));
     }
   }

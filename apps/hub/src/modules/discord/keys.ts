@@ -13,6 +13,8 @@ export class DiscordKeyboard {
   private child?: ChildProcess;
   private seq = 0;
   private pending = new Map<number, Pending>();
+  /** Pipe EdgeCord is connected to: its owner is the Discord to act on, when several are installed or running. */
+  pipe = 0;
 
   /** Pastes `text` + Enter into Discord, then gives the focus back to the app the user was in. */
   send(text: string, timeoutMs = 10_000): Promise<void> {
@@ -27,6 +29,11 @@ export class DiscordKeyboard {
   /** Brings the Discord window to the front. */
   focus(timeoutMs = 5000): Promise<void> {
     return this.run({ focus: true }, timeoutMs);
+  }
+
+  /** Opens a discord:// link in the Discord we are connected to (Windows may give those links to another one). */
+  open(url: string, timeoutMs = 5000): Promise<void> {
+    return this.run({ open: url }, timeoutMs);
   }
 
   /** Declines Discord's incoming call (Esc in its window), then gives the focus back. */
@@ -44,7 +51,7 @@ export class DiscordKeyboard {
         reject(new Error(tr("Discord did not answer in time", "Discord n'a pas répondu à temps")));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      child.stdin!.write(JSON.stringify({ id, ...cmd }) + "\n");
+      child.stdin!.write(JSON.stringify({ id, pipe: this.pipe, ...cmd }) + "\n");
     });
   }
 
