@@ -187,6 +187,13 @@ function Ready({ state }: { state: DiscordState }) {
   const openNotification = (n: DiscordNotification) => {
     dismissPopup(n.id);
     setSheet(null);
+    if (n.kind === "voice") {
+      // Who is where, with Join next to them.
+      setBigChat(false);
+      setSelected(FAVORITES);
+      setTab("channels");
+      return;
+    }
     call("chat", { channelId: n.channelId, name: n.direct ? n.title : undefined }, 10_000).then(() => setTab("chat"), () => {});
   };
 

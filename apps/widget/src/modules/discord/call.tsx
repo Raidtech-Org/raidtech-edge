@@ -6,6 +6,7 @@ import { tr } from "../../i18n.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
 import { QuickSounds, useHold } from "./extras.tsx";
+import { FriendButton } from "./friends.tsx";
 import { Avatar, useDiscordCall } from "./parts.tsx";
 import { Person } from "./person.tsx";
 import { ProfileBar } from "./profiles.tsx";
@@ -132,6 +133,7 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
                     : tr("In the channel", "Dans le salon")}
             </small>
           </span>
+          <FriendButton userId={user.id} />
         </div>
         {user.streaming && (
           <button

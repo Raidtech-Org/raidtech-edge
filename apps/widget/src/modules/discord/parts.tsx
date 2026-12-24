@@ -11,12 +11,13 @@ import {
   type DiscordVoiceChannelInfo,
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
+import { useSharedPref } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { locale, tr } from "../../i18n.ts";
 import { BackIcon, CloseIcon, CompactIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
 import { formatParts, type Run } from "./format.ts";
 import { useQuickReplies } from "./quick.tsx";
-import { useDms } from "./store.ts";
+import { VOICE_ALERTS, useDms } from "./store.ts";
 import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
@@ -64,6 +65,8 @@ export function Sheet(props: {
   wide?: boolean;
   /** Whole module (settings laid out in columns). */
   full?: boolean;
+  /** Next to Close. */
+  action?: preact.ComponentChildren;
 }) {
   return (
     <div class="dc-sheet-backdrop" onClick={props.onClose}>
@@ -75,6 +78,7 @@ export function Sheet(props: {
             </button>
           )}
           <strong>{props.title}</strong>
+          {props.action}
           <button class="dc-icon-btn" onClick={props.onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
@@ -171,6 +175,7 @@ export function AudioSheet(props: {
 }) {
   const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
+  const [voiceAlerts, setVoiceAlerts] = useSharedPref(VOICE_ALERTS, true);
   return (
     <Sheet title={tr("Settings", "Réglages")} onClose={onClose} full>
       <div class="dc-settings">
@@ -227,6 +232,12 @@ export function AudioSheet(props: {
       </section>
       <section class="dc-settings-col">
       <h4 class="dc-cat">Options</h4>
+      <Switch
+        label={tr("Voice alerts", "Alertes vocales")}
+        hint={tr("When a favorite friend joins a voice channel, or someone opens a favorite channel.", "Quand un ami favori va en vocal, ou que quelqu'un ouvre un salon favori.")}
+        on={voiceAlerts}
+        onToggle={() => setVoiceAlerts(!voiceAlerts)}
+      />
       <Switch label={tr("Noise suppression", "Suppression du bruit")} on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
       <Switch label={tr("Echo cancellation", "Annulation de l'écho")} on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
       <Switch label={tr("Automatic gain", "Gain automatique")} on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
@@ -257,6 +268,31 @@ export function FavoriteButton({ channelId, favorite }: { channelId: string; fav
       }}
     >
       <StarIcon filled={favorite} />
+    </button>
+  );
+}
+
+const BellToggleIcon = ({ off }: { off: boolean }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15L6 16ZM10 21h4" />
+    {off && <path d="M4 4l16 16" />}
+  </svg>
+);
+
+/** A favorite channel: be told or not when someone opens it. */
+export function ChannelAlertButton({ channelId, on }: { channelId: string; on: boolean }) {
+  const call = useDiscordCall();
+  return (
+    <button
+      class={`dc-star dc-bell${on ? " on" : ""}`}
+      aria-label={on ? tr("Alert on: tell me when someone comes", "Alerte active : me prévenir quand quelqu'un arrive") : tr("Alert off", "Alerte coupée")}
+      aria-pressed={on}
+      onClick={(e) => {
+        e.stopPropagation();
+        call("channel-alert", { channelId, value: !on }).catch(ignore);
+      }}
+    >
+      <BellToggleIcon off={!on} />
     </button>
   );
 }

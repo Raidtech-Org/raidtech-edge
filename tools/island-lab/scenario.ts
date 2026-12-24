@@ -60,7 +60,7 @@ export interface TestEdge {
   notify: boolean;
 }
 
-export type DiscordMode = "off" | "call" | "ring" | "message" | "join" | "leave";
+export type DiscordMode = "off" | "call" | "ring" | "message" | "join" | "leave" | "friend" | "opened";
 export type ArcMode = "off" | "raid" | "reminder";
 export type FlareMode = "off" | "quest-step" | "quest-ready" | "station" | "raid";
 export type PlayMode = "off" | "game";
@@ -221,6 +221,13 @@ export function cases(): Group[] {
       { label: "message, streamer mode (blurred)", s: make({ discord: { mode: "message", streamer: true } }) },
       { label: "someone joins (tone join)", s: make({ discord: { mode: "join" } }) },
       { label: "someone leaves (tone leave)", s: make({ discord: { mode: "leave" } }) },
+      { label: "a favorite friend is in voice (Join)", s: make({ discord: { mode: "friend" } }) },
+      { label: "a favorite channel opens (Join)", s: make({ discord: { mode: "opened" } }) },
+      { label: "friend in voice, long names", s: make({ discord: { mode: "friend", long: true } }) },
+      { label: "friend in voice, no picture (initial)", s: make({ discord: { mode: "friend", avatars: false } }) },
+      { label: "friend in voice, French", s: make({ lang: "fr", discord: { mode: "friend" } }) },
+      { label: "channel opens, French", s: make({ lang: "fr", discord: { mode: "opened" } }) },
+      { label: "friend in voice, streamer mode (blurred)", s: make({ discord: { mode: "friend", streamer: true } }) },
       { label: "incoming call, streamer mode (blurred)", s: make({ discord: { mode: "ring", streamer: true } }) },
       { label: "someone joins, streamer mode (blurred)", s: make({ discord: { mode: "join", streamer: true } }) },
     ],
@@ -260,6 +267,7 @@ export function cases(): Group[] {
       { label: "call + game + raid", s: make({ ...call(), ...game, ...raid() }) },
       { label: "ring + game + raid", s: make({ discord: { mode: "ring" }, ...game, ...raid() }) },
       { label: "message + game", s: make({ discord: { mode: "message", messages: 2 }, ...game }) },
+      { label: "friend in voice + game", s: make({ discord: { mode: "friend" }, ...game }) },
       { label: "join + game", s: make({ discord: { mode: "join" }, ...game }) },
       { label: "call + reminder + FlareSync", s: make({ ...call(), arc: { mode: "reminder" }, flare: { mode: "quest-ready" } }) },
       { label: "call deafened + downed raid", s: make({ ...call({ deaf: true, speaking: "none" }), ...raid({ downed: true }) }) },
@@ -275,6 +283,7 @@ export function cases(): Group[] {
       { label: "portrait, Edges app: call alone", s: make({ orientation: "portrait", active: "edges", ...call() }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "portrait, Edges app: all four (dots, +N)", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
+      { label: "portrait, Edges app: friend in voice + all others (slim: +, ring of time)", s: make({ orientation: "portrait", active: "edges", discord: { mode: "friend" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
       { label: "portrait, Edges app: message + game + raid", s: make({ orientation: "portrait", active: "edges", discord: { mode: "message", messages: 2 }, ...game, ...raid() }) },
     ],
   });

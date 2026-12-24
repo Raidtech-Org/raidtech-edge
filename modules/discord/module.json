@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,27 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.7.0",
+      "notes": [
+        {
+          "en": "Favorite friends: star someone in a call, in a channel or from Choose friends, and see where they are in voice, with Join.",
+          "fr": "Amis favoris : mets une étoile à quelqu'un dans un appel, dans un salon ou depuis Choisir des amis, et vois où il est en vocal, avec Rejoindre."
+        },
+        {
+          "en": "An alert when a favorite friend comes to voice, on any server you share, or when someone opens one of your favorite channels. It shows in EdgeCord and in the island, within about 15 seconds. The bell on a channel's card turns its alerts off, and Voice alerts in the settings turns them all off.",
+          "fr": "Une alerte quand un ami favori va en vocal, sur n'importe quel serveur en commun, ou quand quelqu'un ouvre un de tes salons favoris. Elle s'affiche dans EdgeCord et dans l'Island, en 15 secondes environ. La cloche sur la carte d'un salon coupe ses alertes, et Alertes vocales dans les réglages les coupe toutes."
+        },
+        {
+          "en": "Clear your notifications: all at once or one conversation in the bell, or every direct message above their list. Discord itself still shows them unread.",
+          "fr": "Efface tes notifications : toutes d'un coup ou une conversation dans la cloche, ou tous les messages privés au-dessus de leur liste. Discord, lui, les garde non lus."
+        },
+        {
+          "en": "With the Xeneon upright, the call's keys are on two rows and no longer overlap.",
+          "fr": "Xeneon à la verticale : les touches de l'appel sont sur deux rangées et ne se chevauchent plus."
+        }
+      ]
+    },
     {
       "version": "1.6.1",
       "notes": [

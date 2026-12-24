@@ -119,11 +119,19 @@ export function CallBanner({ state }: { state: DiscordState }) {
   );
 }
 
-/** DMs and mentions popping up for a few seconds; tap to read them. */
+/** What a voice alert says under the name. */
+export const voiceText = (n: DiscordNotification) => {
+  const v = n.voice!;
+  const place = [v.channel, v.guild].filter(Boolean).join(" · ");
+  return v.friend ? tr(`is in voice: ${place}`, `est en vocal : ${place}`) : tr(`opened ${place}`, `a ouvert ${place}`);
+};
+
+/** DMs, mentions and voice alerts popping up for a few seconds; tap to read them, or to join. */
 export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOpen(n: DiscordNotification): void }) {
-  if (!popups.length) return null;
+  const call = useDiscordCall();
   // One popup per conversation / channel: the newest message, with how many arrived.
   const groups = groupNotifications(popups);
+  if (!groups.length) return null;
   return (
     <div class="dc-popups">
       {groups.map((g) => {
@@ -136,9 +144,22 @@ export function Popups({ popups, onOpen }: { popups: DiscordNotification[]; onOp
               {n.title}
               {g.items.length > 1 && <span class="dc-inbox-count">{g.items.length}</span>}
             </strong>
-            <small>{n.body}</small>
+            <small>{n.voice ? voiceText(n) : n.body}</small>
           </span>
-          <span class="dc-popup-open">{tr("Open", "Ouvrir")}</span>
+          {n.voice ? (
+            <button
+              class="dc-popup-open join"
+              onClick={(e) => {
+                e.stopPropagation();
+                g.items.forEach((x) => dismissPopup(x.id));
+                call("join", { channelId: n.channelId }, 20_000).catch(ignore);
+              }}
+            >
+              {tr("Join", "Rejoindre")}
+            </button>
+          ) : (
+            <span class="dc-popup-open">{tr("Open", "Ouvrir")}</span>
+          )}
           <button
             class="dc-icon-btn"
             aria-label={tr("Close", "Fermer")}
@@ -172,8 +193,20 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
     call("notifications-read").catch(ignore);
   }, []);
   const groups = groupNotifications(props.notifications, (id) => dms?.find((d) => d.id === id)?.name);
+  const clear = (channelId?: string) => call("clear-notifications", channelId ? { channelId } : undefined).catch(ignore);
   return (
-    <Sheet title={tr("Mentions and direct messages", "Mentions et messages privés")} onClose={props.onClose} wide>
+    <Sheet
+      title={tr("Mentions and direct messages", "Mentions et messages privés")}
+      onClose={props.onClose}
+      wide
+      action={
+        groups.length > 0 && (
+          <button class="dc-chip" onClick={() => clear()}>
+            {tr("Clear all", "Tout effacer")}
+          </button>
+        )
+      }
+    >
       {groups.length === 0 ? (
         <p class="dc-side-hint">
           {tr(
@@ -187,7 +220,8 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
             const latest = g.items[0]!;
             const showAuthor = !latest.direct || dms?.find((d) => d.id === g.channelId)?.group;
             return (
-              <button key={g.channelId} class="dc-inbox-group" onClick={() => props.onOpen(latest)}>
+              <div key={g.channelId} class="dc-inbox-group">
+              <button class="dc-inbox-main" onClick={() => props.onOpen(latest)}>
                 <NotifIcon n={latest} />
                 <span class="dc-inbox-body">
                   <span class="dc-inbox-head">
@@ -205,6 +239,10 @@ export function InboxSheet(props: { notifications: DiscordNotification[]; onOpen
                   {g.items.length > 3 && <small class="dc-inbox-more">+ {g.items.length - 3} {tr("more", "autres")}</small>}
                 </span>
               </button>
+              <button class="dc-icon-btn" onClick={() => clear(g.channelId)} aria-label={tr("Clear", "Effacer")}>
+                <CloseIcon />
+              </button>
+              </div>
             );
           })}
         </div>

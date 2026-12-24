@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
-import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
+import { DISCORD_ID, type DiscordDm, type DiscordFriend, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
 import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
@@ -13,6 +13,8 @@ import type { ModuleAlert, ModuleGlance } from "../types.ts";
 let state: DiscordState | undefined;
 let messages: DiscordMessage[] = [];
 let notifications: DiscordNotification[] = [];
+/** Favorite people, and the voice channel they are in. */
+let friends: DiscordFriend[] = [];
 /** Notifications that arrived since the page loaded, shown as pop-ups for a few seconds. */
 let popups: DiscordNotification[] = [];
 let started = false;
@@ -34,13 +36,28 @@ function refresh() {
     notifications = n;
     emit();
   }, () => {});
+  hub.request<DiscordFriend[]>(DISCORD_ID, "friends").then((f) => {
+    friends = f ?? [];
+    emit();
+  }, () => {});
 }
 
 /** Streamer mode's preference: no message or name readable on the Xeneon. */
 export const STREAMER = "discord.streamer";
 export const isStreamer = () => loadPref(STREAMER, false);
 
+/** Being told when a friend comes to voice or a favorite channel opens (a setting, on by default). */
+export const VOICE_ALERTS = "discord.voiceAlerts";
+
 export const POPUP_MS = 6000;
+/** An invitation to join: time to decide. */
+const VOICE_POPUP_MS = 10_000;
+export const popupMs = (n: DiscordNotification) => (n.kind === "voice" ? VOICE_POPUP_MS : POPUP_MS);
+
+function pop(n: DiscordNotification) {
+  popups = [...popups.filter((x) => x.id !== n.id), n].slice(-3);
+  setTimeout(() => dismissPopup(n.id), popupMs(n));
+}
 
 export function dismissPopup(id: string) {
   popups = popups.filter((p) => p.id !== id);
@@ -66,7 +83,7 @@ export function takeOpenRequest() {
  * (only asked when there is something to clear).
  */
 export function markSeen(channelId: string) {
-  const has = (n: DiscordNotification) => n.channelId === channelId && n.kind !== "call";
+  const has = (n: DiscordNotification) => n.channelId === channelId && n.kind !== "call" && n.kind !== "voice";
   if (popups.some(has)) {
     popups = popups.filter((n) => !has(n));
     emit();
@@ -94,15 +111,24 @@ function start() {
   hub.on<DiscordNotification>(DISCORD_ID, "notification", (n) => {
     notifications = [n, ...notifications.filter((x) => x.id !== n.id)].slice(0, 50);
     // Calls get their own banner (state.ringing); the rest pop up briefly.
-    if (n.kind !== "call") {
-      popups = [...popups.filter((x) => x.id !== n.id), n].slice(-3);
-      setTimeout(() => dismissPopup(n.id), POPUP_MS);
-    }
+    if (n.kind !== "call") pop(n);
+    emit();
+  });
+  hub.on<DiscordNotification>(DISCORD_ID, "voice-alert", (n) => {
+    // Only a pop-up: not something to read later, the favorites page tells who is there now.
+    if (!loadPref(VOICE_ALERTS, true)) return;
+    pop(n);
+    emit();
+  });
+  hub.on<DiscordFriend[]>(DISCORD_ID, "friends", (f) => {
+    friends = f;
+    // Left before we answered: nothing to join any more.
+    popups = popups.filter((p) => !p.voice?.friend || f.some((x) => x.id === p.voice!.userId && x.voice));
     emit();
   });
   hub.on<DiscordNotification[]>(DISCORD_ID, "notifications", (list) => {
     notifications = list;
-    popups = popups.filter((p) => list.some((n) => n.id === p.id));
+    popups = popups.filter((p) => p.kind === "voice" || list.some((n) => n.id === p.id));
     emit();
   });
   hub.on<{ id: string }>(DISCORD_ID, "message-deleted", ({ id }) => {
@@ -129,7 +155,7 @@ export function useDiscord() {
     cb();
     return () => listeners.delete(cb);
   }, []);
-  return { state, messages, notifications, popups };
+  return { state, messages, notifications, popups, friends };
 }
 
 /**

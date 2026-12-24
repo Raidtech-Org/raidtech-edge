@@ -5,10 +5,10 @@ import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
-import { useHold } from "./extras.tsx";
+import { useHold, voiceText } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { POPUP_MS, dismissPopup, isStreamer, requestOpen, useDiscord } from "./store.ts";
+import { dismissPopup, isStreamer, popupMs, requestOpen, useDiscord } from "./store.ts";
 import { useCalm } from "./themes.ts";
 import "./island.css";
 
@@ -151,13 +151,25 @@ function useIslandView(onOpen: () => void): VNode | null {
               {place && <em> · {place}</em>}
               {popups.length > 1 && <span class="isl-count">{popups.length}</span>}
             </strong>
-            <small>{msg.body || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message"))}</small>
+            <small>{(msg.voice ? voiceText(msg) : msg.body) || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message"))}</small>
           </span>
         </button>
+        {msg.voice && (
+          <button
+            class="isl-btn accept"
+            onClick={() => {
+              popups.forEach((p) => dismissPopup(p.id));
+              call("join", { channelId: msg.channelId }, 20_000).catch(ignore);
+            }}
+            aria-label={tr("Join", "Rejoindre")}
+          >
+            <HeadphonesIcon />
+          </button>
+        )}
         <button class="isl-btn" onClick={() => popups.forEach((p) => dismissPopup(p.id))} aria-label={tr("Close", "Fermer")}>
           <CloseIcon />
         </button>
-        <span class="isl-progress" style={{ animationDuration: `${POPUP_MS}ms` }} aria-hidden="true" />
+        <span class="isl-progress" style={{ animationDuration: `${popupMs(msg)}ms` }} aria-hidden="true" />
       </div>
     );
   }

@@ -19,6 +19,7 @@
     "modules:build": "node modules/build.mjs",
     "docs:check": "node modules/check-pages.mjs && node tools/island-lab/check.mjs",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "test:touch": "node tools/touch-test/edgecord.mjs"
   }
 }

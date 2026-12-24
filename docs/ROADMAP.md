@@ -122,6 +122,7 @@
 - [x] EdgeCord 1.5.1: a tap on someone in the call opens their panel again on the touchscreen (the touch's late click closed it)
 - [x] EdgeCord 1.6.0: hide the chat (the call takes the width, the chat becomes a tab); links, messages, camera and declined calls go to the Discord EdgeCord is connected to, not to Canary or PTB
 - [x] EdgeCord 1.6.1: new logo in the Edges' style (indigo tile, ink avatars with the hard shadow, the speaking ring and the voice in green), the voice in place of the Xeneon bar
+- [x] EdgeCord 1.7.0: favorite friends (where they are in voice, Join) and an alert when one comes to voice on any server or when a favorite channel opens, in EdgeCord and in the island; the bell and the direct messages can be cleared; upright, the call's keys are two rows; `pnpm test:touch` taps EdgeCord with real touch input before each release
 - [x] Next hub version: a web page in a sandboxed frame can no longer drive the hub: it has the same `Origin: null` as the iCUE widget, which is now also told by its engine (`QtWebEngine` in the User-Agent)
 - [ ] From users' feedback (no iCUE here to test with): the iCUE widget still connects after that version; if not, `hub.log` has the User-Agent it sent
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card

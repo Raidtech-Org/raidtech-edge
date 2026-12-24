@@ -43,6 +43,9 @@ same go, without being asked, and they are pushed with the release:
 Install hub version, the catalogue READMEs and this README against `modules/*/module.json`, and that every picture a
 README points to exists. It cannot judge the wording, so still reread the pages the change touches.
 
+Before an EdgeCord release, also run `pnpm test:touch` on the built Edge (`tools/touch-test`): it taps the real interface
+with a finger's events. A new button in EdgeCord gets its tap there in the same commit.
+
 ### Pictures: demos, screenshots, banners
 
 A change that alters what a picture on a README shows (a view, a page, the home screen, the dock, an island, a label

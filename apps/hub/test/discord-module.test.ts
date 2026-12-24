@@ -444,3 +444,96 @@ test("the keyboard helper that could not start is started again next time", { sk
     k.close();
   }
 });
+
+// --- favorite friends, voice alerts, clearing notifications -------------------------------------------------------
+
+test("friends: found by a search over every server, and saved", async () => {
+  const inside = new Map<string, { user: object; nick?: string }[]>([[id(201), []], [id(202), [{ user: user(31, "milo"), nick: "Captain" }]]]);
+  const d = await start({
+    answers: {
+      GET_GUILDS: () => ({ guilds: [{ id: id(100), name: "Owls" }, { id: id(101), name: "Pixels" }] }),
+      GET_CHANNELS: ({ guild_id }) => ({ channels: [{ id: guild_id === id(100) ? id(201) : id(202), name: "voice", type: 2 }, { id: id(300), name: "text", type: 0 }] }),
+      GET_CHANNEL: ({ channel_id }) => ({ id: channel_id, type: 2, voice_states: inside.get(channel_id) ?? [] }),
+    },
+  });
+  await d.status("ready");
+  const ask = (action: string, payload?: unknown) => d.mod.handle(action, payload) as Promise<any>;
+  assert.deepEqual((await ask("people", { query: "capt" })).map((p: any) => [p.id, p.name, p.voice.guild]), [[id(31), "milo", "Pixels"]]);
+  await assert.rejects(ask("friend", { userId: id(99) }), /not found/);
+  await ask("friend", { userId: id(31), value: true });
+  assert.equal((await ask("friends"))[0].voice.channelId, id(202));
+  await until("saved", () => fs.existsSync(d.file("channels.json")) && JSON.parse(fs.readFileSync(d.file("channels.json"), "utf8")).friends[0]?.id === id(31));
+
+  await d.end();
+});
+
+test("a friend coming to voice is told, with the channel to join", async () => {
+  let people: object[] = [];
+  const d = await start({
+    places: { friends: [{ id: id(31), name: "old name" }, { id: "nope", name: "x" }] },
+    answers: {
+      GET_GUILDS: () => ({ guilds: Array.from({ length: 3 }, (_, i) => ({ id: id(100 + i), name: "Owls" })) }),
+      GET_CHANNELS: ({ guild_id }) => ({ channels: guild_id === id(100) ? [{ id: id(201), name: "stage", type: 13 }] : [] }),
+      GET_CHANNEL: ({ channel_id }) => ({ id: channel_id, type: 13, voice_states: people }),
+    },
+  });
+  await d.status("ready");
+  await sleep(200); // the first look is done
+  people = [{ user: user(31, "milo") }];
+  await d.mod.handle("people", undefined); // reads every server now
+  const told = d.casts.filter((c) => c.event === "voice-alert").map((c) => c.data);
+  assert.deepEqual(told.map((n) => [n.kind, n.title, n.voice.channel, n.voice.guild, n.voice.friend]), [["voice", "milo", "stage", "Owls", true]]);
+  assert.deepEqual(d.casts.filter((c) => c.event === "friends").at(-1)!.data.map((f: any) => [f.name, f.voice.channelId]), [["milo", id(201)]]);
+  await d.end();
+});
+
+test("a favorite channel tells when someone opens it, unless its alert is off", async () => {
+  let people: object[] = [];
+  const d = await start({
+    places: { favorites: [{ id: id(201), name: "squad", guildId: id(100) }] },
+    answers: {
+      GET_GUILDS: () => ({ guilds: Array.from({ length: 3 }, (_, i) => ({ id: id(100 + i), name: "g" })) }),
+      GET_CHANNELS: ({ guild_id }) => ({ channels: guild_id === id(100) ? [{ id: id(201), name: "squad", type: 2 }] : [] }),
+      GET_CHANNEL: ({ channel_id }) => ({ id: channel_id, type: 2, voice_states: people }),
+    },
+  });
+  await d.status("ready");
+  await sleep(200); // the first look is done
+  people = [{ user: user(31, "milo") }];
+  await d.mod.handle("people", undefined); // reads every server now
+  const told = d.casts.filter((c) => c.event === "voice-alert");
+  assert.equal(told.length, 1);
+  assert.deepEqual([told[0]!.data.title, told[0]!.data.voice.channel, told[0]!.data.voice.friend], ["milo", "squad", false]);
+  await d.mod.handle("channel-alert", { channelId: id(201), value: false });
+  assert.deepEqual((await d.state()).quietChannels, [id(201)]);
+  await d.end();
+});
+
+test("clearing notifications: one conversation, then everything, but not a call that rings", async () => {
+  const d = await start({ answers: { GET_CHANNEL: ({ channel_id }) => ({ id: channel_id, type: 1, voice_states: [] }) } });
+  await d.status("ready");
+  const notify = (n: number, channel: number, type = 0) =>
+    d.push("NOTIFICATION_CREATE", { channel_id: id(channel), title: "Lina", body: "hey", message: { id: id(n), type, author: user(40, "lina") } });
+  notify(501, 60); notify(502, 60); notify(503, 61); notify(504, 62, 3);
+  d.push("NOTIFICATION_CREATE", { channel_id: id(70), title: "Milo (#lfg, Owls)", body: "hey", message: { id: id(505), type: 0, guild_id: id(100), author: user(31, "milo") } });
+  const list = () => d.mod.handle("notifications", undefined) as Promise<any[]>;
+  const unread = async () => ((await d.mod.handle("dms", undefined)) as DiscordDm[]).reduce((n, x) => n + x.unread, 0);
+  await until("all five", async () => (await list()).length === 5);
+  await d.mod.handle("clear-notifications", { channelId: id(60) });
+  assert.deepEqual([(await list()).length, await unread(), (await d.state()).unread], [3, 2, 3]);
+  await d.mod.handle("clear-notifications", { direct: true });
+  assert.deepEqual([(await list()).map((n) => n.kind), await unread()], [["mention", "call"], 0]);
+  await d.mod.handle("clear-notifications", undefined);
+  assert.deepEqual([(await list()).map((n) => n.kind), await unread()], [["call"], 0]);
+  // Never the real helper: it would press Esc in the Discord of this PC.
+  const decline = DiscordKeyboard.prototype.decline;
+  DiscordKeyboard.prototype.decline = async () => {};
+  try {
+    await d.mod.handle("ignore-call", undefined);
+  } finally {
+    DiscordKeyboard.prototype.decline = decline;
+  }
+  await d.mod.handle("clear-notifications", undefined);
+  assert.deepEqual([(await list()).length, (await d.state()).unread], [0, 0]);
+  await d.end();
+});

@@ -14,7 +14,8 @@ import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, GridIcon, HashIcon, HeadphonesIcon, MessageIcon, PeopleIcon, PinIcon, StarIcon } from "../../icons.tsx";
 import { ago } from "./extras.tsx";
-import { Avatar, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
+import { ChooseFriends, FriendButton, FriendsSection, FriendsSheet } from "./friends.tsx";
+import { Avatar, ChannelAlertButton, FavoriteButton, Sheet, useDiscordCall } from "./parts.tsx";
 import { useDms } from "./store.ts";
 
 const ignore = () => {};
@@ -221,6 +222,7 @@ function VoiceCard(props: {
           {props.showGuild && info.guild && <small>{info.guild}</small>}
         </span>
         {live && <span class="dc-live">{tr("LIVE", "EN DIRECT")}</span>}
+        {drag && <ChannelAlertButton channelId={info.id} on={!state.quietChannels?.includes(info.id)} />}
         <FavoriteButton channelId={info.id} favorite={state.favorites.includes(info.id)} />
       </div>
       <div class="dc-vcard-bottom">
@@ -277,6 +279,7 @@ export function MembersSheet({ channelId, onClose, onJoined }: { channelId: stri
           <HeadphonesIcon /> {tr("In voice", "En vocal")}
         </span>
       )}
+      {!m.self && <FriendButton userId={m.id} />}
     </div>
   );
   return (
@@ -587,6 +590,8 @@ export function ChannelsView(props: {
   const call = useDiscordCall();
   const dms = useDms();
   const [menu, setMenu] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const dmUnread = dms?.reduce((n, d) => n + d.unread, 0) ?? 0;
   const isFav = selected === FAVORITES;
   const isDms = selected === DMS;
   const channels = useGuildChannels(isFav || isDms ? null : selected, state.channel?.id);
@@ -596,18 +601,33 @@ export function ChannelsView(props: {
   let title: preact.ComponentChildren;
   let body: preact.ComponentChildren;
   if (isDms) {
-    title = <h3 class="dc-channels-title">{tr("Direct messages", "Messages privés")}</h3>;
+    title = (
+      <div class="dc-channels-head">
+        <h3 class="dc-channels-title">{tr("Direct messages", "Messages privés")}</h3>
+        {dmUnread > 0 && (
+          <button class="dc-chip" onClick={() => call("clear-notifications", { direct: true }).catch(ignore)}>
+            {tr("Mark all as read", "Tout marquer comme lu")}
+          </button>
+        )}
+      </div>
+    );
     body = <DmList dms={dms} state={state} onRead={props.onReadText} onJoined={props.onJoined} onMembers={props.onMembers} />;
   } else if (isFav) {
-    title = <h3 class="dc-channels-title">{tr("Favorites and recent", "Favoris et récents")}</h3>;
+    title = (
+      <div class="dc-channels-head">
+        <h3 class="dc-channels-title">{tr("Favorites and recent", "Favoris et récents")}</h3>
+        <ChooseFriends onClick={() => setPicking(true)} />
+      </div>
+    );
     const favs = props.places?.favorites ?? [];
     const recents = (props.places?.recents ?? []).filter((r) => !state.favorites.includes(r.id));
     body = !props.places ? (
       <p class="dc-hint">{tr("Loading…", "Chargement…")}</p>
     ) : (
       <>
+        <FriendsSection state={state} onJoined={props.onJoined} />
         <div class="dc-cat-row">
-          <h4 class="dc-cat">{tr("Favorites", "Favoris")}</h4>
+          <h4 class="dc-cat">{tr("Channels", "Salons")}</h4>
           {favs.length > 1 && <span class="dc-cat-hint">{tr("Press and hold a favorite to move it", "Reste appuyé sur un favori pour le déplacer")}</span>}
         </div>
         {favs.length === 0 ? (
@@ -666,7 +686,7 @@ export function ChannelsView(props: {
         recent={state.recentGuilds ?? []}
         selected={selected}
         currentGuildId={state.channel?.guildId}
-        dmUnread={dms?.reduce((n, d) => n + d.unread, 0) ?? 0}
+        dmUnread={dmUnread}
         onSelect={props.onSelect}
         onMenu={() => setMenu(true)}
       />
@@ -674,6 +694,7 @@ export function ChannelsView(props: {
         {title}
         {body}
       </div>
+      {picking && <FriendsSheet onClose={() => setPicking(false)} />}
       {menu && (
         <ServersMenu
           guilds={props.guilds}

@@ -99,11 +99,11 @@ fs.writeFileSync(
     };
     Object.defineProperty(window, "localStorage", { value: store, configurable: true });
   })();
-  // "Pop-ups stay": the 6 s of a pop-up and the 3.5 s of a join / leave do not run out.
+  // "Pop-ups stay": the 6 s of a pop-up, the 10 s of a voice alert and the 3.5 s of a join / leave do not run out.
   (function () {
     var set = window.setTimeout;
     window.setTimeout = function (fn, ms) {
-      if (window.__labHold && (ms === 6000 || ms === 3500)) return 0;
+      if (window.__labHold && (ms === 6000 || ms === 3500 || ms === 10000)) return 0;
       return set.apply(window, arguments);
     };
   })();

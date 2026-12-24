@@ -332,7 +332,7 @@ test("places: parsing, dedupe and recents", () => {
   assert.deepEqual(parsed.favorites.map((f) => f.id), [ids[0]]);
   assert.equal(parsed.recents.length, 3);
   assert.equal(parsed.chat?.id, ids[1]);
-  assert.deepEqual(parsePlaces(null), { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [] });
+  assert.deepEqual(parsePlaces(null), { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [], friends: [], quietChannels: [] });
   const recents = pushRecent(parsed.recents, p(ids[2]!));
   assert.deepEqual(recents.map((r) => r.id), [ids[2], ids[0], ids[1]]);
   let many = parsed.recents;

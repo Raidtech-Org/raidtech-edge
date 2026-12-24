@@ -12,6 +12,9 @@ From the Edge:
 - **volume profiles**: everyone's volume saved under a name, put back with one tap under the call;
 - your **favorite** and **recent** channels (default page when not in a channel), all your servers and their channels, with who is inside;
 - the voice channel's **chat**, or a text channel you pick, with Discord's formatting (bold, italic, code…), ||spoilers|| hidden until tapped, images, GIFs, links (opened on the PC), replies and reactions;
+- **favorite friends**: star someone (their panel in a call, the list of a channel, or Channels → ★ → **Choose friends**) to
+  see where they are in voice, join them, and be told when they come to voice on any server you share;
+- **voice alerts**: also when someone opens one of your favorite channels (the bell on its card turns it off);
 - camera, screen share, **soundboard** (star a sound: the first 4 favorites get a key under the big keys); microphone and output choice, noise suppression, echo cancellation, gain;
 - **notifications**: DMs and mentions as pop-ups, 🔔 tab, **incoming call** banner (Answer / Decline), also in the island on the other modules;
 - **send** a message (input bar + quick replies, edited with the pencil next to them);
@@ -24,7 +27,7 @@ From the Edge:
 - **big chat** (⤢ button in the chat) and full images, full screen on tap;
 - **streams**: in a call, the screen button next to the 🔔 opens the call in Discord on the PC, where you click a stream.
 
-Favorites, recents, picked text channel, pinned servers and known DMs are kept in
+Favorites, favorite friends, recents, picked text channel, pinned servers and known DMs are kept in
 `channels.json` (same folder as `discord.json`). If that file cannot be read, it is kept as `channels.json.broken`.
 
 ### Direct messages
@@ -33,6 +36,22 @@ Discord's RPC **does not list direct conversations**. The hub therefore remember
 DM or call notification (Discord window not in front), private call joined, conversation opened from the Edge.
 The name comes from the notification or the other person's last message. A conversation can be removed from the
 list (✕) without changing anything in Discord.
+
+### Favorite friends and voice alerts
+
+Discord tells an app nothing about the voice channels you are not in, and does not give it your friends list. The hub
+therefore looks by itself: one server at a time (`GET_CHANNELS`, then `GET_CHANNEL` for each voice channel), all of them
+in about 15 s, so an alert comes within some 15 s. It only looks while a Xeneon screen is connected and you have a favorite
+friend or a favorite channel with its bell on. Only servers you share and channels you can see count.
+
+- **A friend** alerts when they come to voice. Moving to another channel, or coming back within 2 minutes, does not.
+- **A favorite channel** alerts when it was empty and someone opens it, not for each person after them.
+- Nothing for the channel you are in, for yourself, or for who was already there when EdgeCord starts.
+
+The alert stays 10 s, in EdgeCord or in the island, with **Join**. Settings → Options → **Voice alerts** turns them all off.
+
+**Choose friends** lists the people from your calls, your conversations and your channels; its search also covers
+everyone in voice right now on your servers. 100 friends at most.
 
 ### Per-person volume
 
@@ -83,12 +102,15 @@ start, it stops after 45 s as before.
 A conversation counts as read while its chat is on screen on the Edge, or once you answer: its notifications leave the 🔔 list. Discord itself
 still shows it unread (RPC cannot mark messages as read).
 
+**Clear all** in the 🔔 list empties it, the ✕ of a conversation clears only that one, and **Mark all as read** above the
+direct messages clears theirs and leaves the mentions. Same limit: Discord keeps them unread until you open them there.
+
 ### Island
 
 While you are in a voice channel and another module is on screen, a small black pill at the top shows the faces of the
 people in the call (green ring: speaking), a mic key and hang up (hold). Tap the faces to open Discord. An incoming call
 shows there too, with Answer / Decline. It grows for a moment when someone joins or leaves the channel (their face,
-"joined" / "left"), and shows DMs and mentions for a few seconds (tap: the conversation opens in the Discord module;
+"joined" / "left"), tells when a favorite friend is in voice or a favorite channel opens (with Join), and shows DMs and mentions for a few seconds (tap: the conversation opens in the Discord module;
 streamer mode hides who wrote and the text, and blurs a caller's name). With Raidtech Edge Hub 0.16 or later the hub draws it with the other Edges' islands: its
 place, its motion and whether it shows at all follow the **Edge Islands** card of the control panel (tap the time at the
 bottom of the dock).

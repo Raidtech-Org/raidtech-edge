@@ -15,8 +15,12 @@ import {
   type DiscordChannelsPayload,
   type DiscordChatChannel,
   type DiscordChatPayload,
+  type DiscordClearPayload,
   type DiscordDm,
   type DiscordFavoritePayload,
+  type DiscordFriend,
+  type DiscordFriendPayload,
+  type DiscordPeoplePayload,
   type DiscordPinGuildPayload,
   type DiscordMoveFavoritePayload,
   type DiscordDmInfo,
@@ -42,6 +46,7 @@ import { tr } from "../../i18n.ts";
 import { DiscordIpc, RpcError } from "./ipc.ts";
 import { DiscordKeyboard } from "./keys.ts";
 import { createSaver, writeWhole } from "./files.ts";
+import { VoiceWatch, matchRank, type Room, type SeenPerson } from "./voicewatch.ts";
 import { MAX_PROFILES, cleanProfileName, mergePeople, parseProfiles, peopleOf } from "./profiles.ts";
 import {
   cleanOutgoing,
@@ -68,6 +73,7 @@ import {
   messagePreview,
   maskSpoilers,
   upsertDm,
+  MAX_FRIENDS,
   MAX_PINNED_GUILDS,
   guildIconPath,
   isSnowflake,
@@ -105,6 +111,7 @@ const MESSAGE_EVENTS = ["MESSAGE_CREATE", "MESSAGE_UPDATE", "MESSAGE_DELETE"];
 const GUILD_TEXT = 0;
 const GUILD_VOICE = 2;
 const GUILD_ANNOUNCEMENT = 5;
+const GUILD_STAGE = 13;
 const DM = 1;
 const GROUP_DM = 3;
 
@@ -161,6 +168,16 @@ interface RpcVoiceSettings {
   automatic_gain_control?: boolean;
 }
 
+/** One round of every server to see who is in voice: about this long, whatever their number. */
+const WATCH_ROUND_MS = 15_000;
+const WATCH_STEP_MIN_MS = 60;
+const WATCH_STEP_MAX_MS = 5000;
+/** Nobody watched for this long: what changed meanwhile is not news. */
+const WATCH_STALE_MS = 60_000;
+/** A search reads every server again unless it was just done. */
+const SCAN_FRESH_MS = 10_000;
+const MAX_PEOPLE = 60;
+
 const MAX_NOTIFICATIONS = 50;
 const RING_MS = 45_000;
 /** While it rings: how often we look whether the caller is still there. */
@@ -204,7 +221,7 @@ export function createDiscordModule(): HubModule {
   let broadcastTimer: NodeJS.Timeout | undefined;
   let watcher: fs.FSWatcher | undefined;
 
-  let state: Omit<DiscordState, "channel" | "chat" | "favorites" | "pinnedGuilds" | "recentGuilds"> = {
+  let state: Omit<DiscordState, "channel" | "chat" | "favorites" | "quietChannels" | "pinnedGuilds" | "recentGuilds"> = {
     status: "unconfigured",
     mute: false,
     deaf: false,
@@ -245,7 +262,15 @@ export function createDiscordModule(): HubModule {
 
   /** Saves `places` (set once the folder is known). */
   let writePlaces: () => Promise<void> = async () => {};
-  let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [] };
+  let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [], friends: [], quietChannels: [] };
+  const watch = new VoiceWatch();
+  let watchTimer: NodeJS.Timeout | undefined;
+  /** Servers left to read in this round. */
+  let watchQueue: RpcGuild[] = [];
+  let watchStep = WATCH_STEP_MIN_MS;
+  let watchedAt = 0;
+  let scannedAt = 0;
+  let scanning: Promise<void> | undefined;
   let chat: DiscordChatChannel | null = null;
   let chatSubscribed: string | undefined;
   let chatSeq = 0;
@@ -273,6 +298,7 @@ export function createDiscordModule(): HubModule {
       },
       chat,
       favorites: places.favorites.map((p) => p.id),
+      quietChannels: places.quietChannels,
       pinnedGuilds: places.pinnedGuilds,
       recentGuilds: places.recentGuilds,
     };
@@ -313,6 +339,7 @@ export function createDiscordModule(): HubModule {
 
   /** Forgets everything the connection told us (Discord closed, or we reconnect). */
   function resetVoice() {
+    stopWatch();
     clearTimeout(ringTimer);
     clearTimeout(ringCheck);
     volumeDone.clear();
@@ -572,6 +599,7 @@ export function createDiscordModule(): HubModule {
     // A channel joined while we were asking is newer than the answer.
     if (seq === channelSeq) await showChannel(conn, selected);
     setupFailures = 0;
+    startWatch();
   }
 
   /**
@@ -648,6 +676,220 @@ export function createDiscordModule(): HubModule {
       ctx.broadcast("dms-changed", null);
       void writePlaces();
     }
+    return null;
+  }
+
+  /** Empties the bell, or only one conversation: gone from the list, its DM no longer unread. A call still ringing stays. */
+  function clearNotifications(payload: unknown) {
+    const { channelId: id, direct } = (payload ?? {}) as DiscordClearPayload;
+    if (id !== undefined && !isSnowflake(id)) throw new ModuleError(tr("invalid conversation", "conversation invalide"));
+    const mine = (channelId: string) => id === undefined || channelId === id;
+    const next = notifications.filter((n) => !mine(n.channelId) || (direct === true && !n.direct) || n.id === state.ringing?.id);
+    if (next.length !== notifications.length) {
+      notifications = next;
+      syncUnread();
+      ctx.broadcast("notifications", notifications);
+    }
+    if (places.dms.some((d) => d.unread && mine(d.id))) {
+      places.dms = places.dms.map((d) => (d.unread && mine(d.id) ? { ...d, unread: 0 } : d));
+      ctx.broadcast("dms-changed", null);
+      void writePlaces();
+    }
+    return null;
+  }
+
+  // --- who is in voice -------------------------------------------------------
+
+  const friendIds = () => new Set(places.friends.map((f) => f.id));
+  const alertChannels = () => new Set(places.favorites.map((p) => p.id).filter((id) => !places.quietChannels.includes(id)));
+
+  function friendList(): DiscordFriend[] {
+    return places.friends.map((f) => ({ ...f, voice: watch.where(f.id) }));
+  }
+
+  function stopWatch() {
+    clearTimeout(watchTimer);
+    watchTimer = undefined;
+    watchQueue = [];
+    scannedAt = 0;
+    const had = places.friends.some((f) => watch.where(f.id));
+    watch.reset();
+    if (had) ctx.broadcast("friends", friendList());
+  }
+
+  /** Goes round the servers for as long as there is someone, or a channel, to watch. */
+  function startWatch() {
+    if (watchTimer || stopped) return;
+    if (!places.friends.length && !alertChannels().size) return;
+    const conn = ipc;
+    const step = async () => {
+      if (!conn || ipc !== conn || state.status !== "ready") return void (watchTimer = undefined);
+      if (!places.friends.length && !alertChannels().size) return stopWatch();
+      try {
+        if (ctx.clientCount() > 0) {
+          if (watchedAt && Date.now() - watchedAt > WATCH_STALE_MS) watch.reset();
+          watchedAt = Date.now();
+          if (!watchQueue.length) await newRound(conn);
+          const g = watchQueue.shift();
+          if (g) await readGuild(conn, g);
+        }
+      } catch {
+        /* a server we just left, or Discord closing: the next one */
+      }
+      if (ipc === conn && watchTimer) watchTimer = setTimeout(step, watchStep);
+    };
+    watchTimer = setTimeout(step, 0);
+  }
+
+  async function newRound(conn: DiscordIpc) {
+    const res = await conn.request<{ guilds?: RpcGuild[] }>("GET_GUILDS");
+    watchQueue = (res?.guilds ?? []).filter((g) => isSnowflake(g.id));
+    watchStep = Math.max(WATCH_STEP_MIN_MS, Math.min(WATCH_STEP_MAX_MS, WATCH_ROUND_MS / Math.max(1, watchQueue.length)));
+    if (watch.keepOnly(new Set(watchQueue.map((g) => g.id!)), friendIds()).length) ctx.broadcast("friends", friendList());
+  }
+
+  /** Reads who is in the voice channels of one server, and tells what is new. */
+  async function readGuild(conn: DiscordIpc, g: RpcGuild) {
+    const guildId = g.id!;
+    const guildIcon = guildIconPath(guildId, g.icon_url);
+    const res = await conn.request<{ channels?: { id: string; name: string; type: number }[] }>("GET_CHANNELS", { guild_id: guildId });
+    const rooms: Room[] = await Promise.all(
+      (res?.channels ?? [])
+        .filter((c) => c.type === GUILD_VOICE || c.type === GUILD_STAGE)
+        .map(async (c) => {
+          const spot = { channelId: c.id, channel: c.name, guildId, guild: g.name, guildIcon };
+          try {
+            const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: c.id });
+            return { spot, people: (ch?.voice_states ?? []).map(seenPerson).filter((p) => p !== undefined) };
+          } catch {
+            return { spot };
+          }
+        }),
+    );
+    if (ipc !== conn) return;
+    const { alerts, changed } = watch.update(guildId, rooms, {
+      friends: friendIds(),
+      channels: alertChannels(),
+      selfId: state.user?.id,
+      myChannel: channel?.id,
+    });
+    if (changed.length) {
+      refreshFriends(changed);
+      ctx.broadcast("friends", friendList());
+    }
+    for (const { kind, person, spot } of alerts) {
+      const n: DiscordNotification = {
+        id: `voice-${person.id}-${Date.now()}`,
+        kind: "voice",
+        channelId: spot.channelId,
+        title: person.name,
+        body: "",
+        icon: person.avatar,
+        timestamp: Date.now(),
+        direct: false,
+        voice: { ...spot, userId: person.id, friend: kind === "friend" },
+      };
+      ctx.broadcast("voice-alert", n);
+    }
+  }
+
+  function seenPerson(vs: RpcVoiceState): SeenPerson | undefined {
+    const u = vs.user;
+    if (!u?.id || u.bot) return undefined;
+    const names = [vs.nick, u.global_name, u.username].filter((x): x is string => !!x);
+    return { id: u.id, name: displayName(u), avatar: avatarPath(u.id, u.avatar), names };
+  }
+
+  /** Friends seen with a new name or picture. */
+  function refreshFriends(ids: string[]) {
+    let any = false;
+    places.friends = places.friends.map((f) => {
+      const p = ids.includes(f.id) ? watch.person(f.id) : undefined;
+      if (!p || (p.name === f.name && (!p.avatar || p.avatar === f.avatar))) return f;
+      any = true;
+      return { id: f.id, name: p.name.slice(0, 80), avatar: p.avatar ?? f.avatar };
+    });
+    if (any) void writePlaces();
+  }
+
+  /** People we met: in the call, in our conversations, in the favorite and recent channels. */
+  function knownPeople(): SeenPerson[] {
+    const out = new Map<string, SeenPerson>();
+    const add = (p: { id: string; name: string; avatar?: string; names?: string[] } | undefined) => {
+      if (p && p.id !== state.user?.id && !out.has(p.id)) out.set(p.id, { ...p, names: p.names ?? [p.name] });
+    };
+    for (const vs of voiceStates.values()) add(seenPerson(vs));
+    for (const d of places.dms) {
+      d.members?.forEach(add);
+      // A 1:1 conversation known only by its notifications: its picture tells whose it is.
+      const id = d.group ? undefined : /\/avatars\/(\d+)\//.exec(d.icon ?? "")?.[1];
+      if (isSnowflake(id)) add({ id, name: d.name, avatar: d.icon });
+    }
+    for (const p of [...places.favorites, ...places.recents]) watch.inChannel(p.id).forEach(add);
+    return [...out.values()];
+  }
+
+  /** Reads every server at once (a search, or the first friend picked). */
+  function scanAll(): Promise<void> {
+    if (Date.now() - scannedAt < SCAN_FRESH_MS) return Promise.resolve();
+    return (scanning ??= (async () => {
+      const conn = readyConnection();
+      const res = await conn.request<{ guilds?: RpcGuild[] }>("GET_GUILDS");
+      for (const g of res?.guilds ?? []) {
+        if (ipc !== conn) return;
+        if (isSnowflake(g.id)) await readGuild(conn, g).catch(() => {});
+      }
+      scannedAt = watchedAt = Date.now();
+    })().finally(() => (scanning = undefined)));
+  }
+
+  async function listPeople(payload: unknown): Promise<DiscordFriend[]> {
+    const raw = (payload as DiscordPeoplePayload | undefined)?.query;
+    const query = typeof raw === "string" ? raw.trim().slice(0, 40) : "";
+    await scanAll();
+    const known = knownPeople();
+    const list = query ? new Map([...watch.everyone().map((x) => x.person), ...known].map((p) => [p.id, p])) : undefined;
+    const found = list
+      ? [...list.values()]
+          .filter((p) => p.id !== state.user?.id)
+          .map((p) => ({ p, r: matchRank(p.names, query) + (known.some((k) => k.id === p.id) ? 0.5 : 0) }))
+          .filter((x) => x.r >= 1)
+          .sort((a, b) => b.r - a.r || a.p.name.localeCompare(b.p.name))
+          .map((x) => x.p)
+      : known;
+    return found.slice(0, MAX_PEOPLE).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, voice: watch.where(p.id) }));
+  }
+
+  async function setFriend(payload: unknown) {
+    const p = (payload ?? {}) as DiscordFriendPayload;
+    if (!isSnowflake(p.userId) || p.userId === state.user?.id) throw new ModuleError(tr("invalid person", "personne invalide"));
+    const has = places.friends.some((f) => f.id === p.userId);
+    const value = typeof p.value === "boolean" ? p.value : !has;
+    if (value === has) return null;
+    if (value) {
+      if (places.friends.length >= MAX_FRIENDS) throw new ModuleError(tr("too many favorite friends", "trop d'amis favoris"));
+      // Only someone the hub saw: the widget never gives the name or the picture.
+      const who = watch.person(p.userId) ?? knownPeople().find((k) => k.id === p.userId);
+      if (!who) throw new ModuleError(tr("person not found", "personne introuvable"));
+      places.friends = [...places.friends, { id: who.id, name: who.name.slice(0, 80), avatar: who.avatar }];
+    } else {
+      places.friends = places.friends.filter((f) => f.id !== p.userId);
+    }
+    await writePlaces();
+    ctx.broadcast("friends", friendList());
+    startWatch();
+    return null;
+  }
+
+  async function setChannelAlert(payload: unknown) {
+    const p = (payload ?? {}) as DiscordFavoritePayload;
+    if (!isSnowflake(p.channelId) || !places.favorites.some((f) => f.id === p.channelId)) throw new ModuleError(tr("invalid channel", "salon invalide"));
+    const on = typeof p.value === "boolean" ? p.value : places.quietChannels.includes(p.channelId);
+    const others = places.quietChannels.filter((id) => id !== p.channelId);
+    places.quietChannels = on ? others : [...others, p.channelId];
+    await writePlaces();
+    scheduleBroadcast();
+    startWatch();
     return null;
   }
 
@@ -1161,8 +1403,10 @@ export function createDiscordModule(): HubModule {
       places.favorites = [...places.favorites, place];
     } else {
       places.favorites = places.favorites.filter((f) => f.id !== p.channelId);
+      places.quietChannels = places.quietChannels.filter((id) => id !== p.channelId);
     }
     await savePlaces();
+    startWatch();
     return null;
   }
 
@@ -1509,6 +1753,7 @@ export function createDiscordModule(): HubModule {
       clearTimeout(broadcastTimer);
       clearTimeout(ringTimer);
       clearTimeout(ringCheck);
+      clearTimeout(watchTimer);
       keyboard.close();
       disconnect();
     },
@@ -1594,6 +1839,16 @@ export function createDiscordModule(): HubModule {
           return null;
         case "seen":
           return markSeen(payload);
+        case "clear-notifications":
+          return clearNotifications(payload);
+        case "friends":
+          return friendList();
+        case "friend":
+          return setFriend(payload);
+        case "people":
+          return listPeople(payload);
+        case "channel-alert":
+          return setChannelAlert(payload);
         case "answer":
           return answer(payload);
         case "ignore-call":

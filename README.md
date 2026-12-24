@@ -104,7 +104,7 @@ Each Edge has its own page:
 
 | Edge | For | What it does |
 |---|---|---|
-| [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, channels, chat, DMs, soundboard and the Edge Island |
+| [**EdgeCord**](https://github.com/raidoudou/edgecord) | Discord | Voice, favorite friends, channels, chat, DMs, soundboard and the Edge Island |
 | [**RaiderFlare**](https://github.com/raidoudou/raiderflare) | ARC Raiders | In a raid: health, shield, stamina, ammo, quick keys and emotes. Between raids: map conditions with a reminder before your favorites |
 | [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
@@ -123,7 +123,7 @@ button or text: it slides to a free spot, or shrinks away while there is none.
 
 | Edge | Its island |
 |---|---|
-| EdgeCord | The voice call, an incoming call, DMs and mentions, someone joining or leaving |
+| EdgeCord | The voice call, an incoming call, DMs and mentions, someone joining or leaving, a favorite friend in voice |
 | RaiderFlare | In a raid, shield, health, voice and ammo (an alert when you are downed); a reminder before a favorite map condition |
 | FlareSync | A pop-up when a sync brings progress (quest, workshop, new raid) |
 | EdgeStart | The game you are playing and its timer |

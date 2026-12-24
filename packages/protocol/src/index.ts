@@ -753,6 +753,11 @@ export interface MediaLyrics {
 // action "notifications" -> DiscordNotification[]   (newest first)
 // action "notifications-read" -> null
 // action "seen"        (DiscordChannelRef) -> null        (that conversation was read on the Edge: its notifications go away)
+// action "clear-notifications" (DiscordClearPayload) -> null (empties the bell, or one conversation: DM counts too)
+// action "friends"     -> DiscordFriend[]                 (favorite people, and the voice channel they are in)
+// action "friend"      (DiscordFriendPayload) -> null     (adds or removes a favorite person)
+// action "people"      (DiscordPeoplePayload) -> DiscordFriend[] (people to pick from: known ones, or a search)
+// action "channel-alert" (DiscordFavoritePayload) -> null (a favorite channel: tell when someone opens it, on by default)
 // action "answer"      (DiscordAnswerPayload) -> null     (joins the call of a DM / group DM)
 // action "ignore-call" -> null        (declines the incoming call: Esc in the Discord app, which rings until then)
 // action "open-in-discord" (DiscordChannelRef) -> null   (shows that channel in the Discord app)
@@ -769,6 +774,8 @@ export interface MediaLyrics {
 // event  "volume-profiles-changed" -> null   (request "volume-profiles" again)
 // event  "dms-changed" -> null       (request "dms" again)
 // event  "notification" -> DiscordNotification
+// event  "voice-alert" -> DiscordNotification (kind "voice": a favorite person came to voice, or a favorite channel opened)
+// event  "friends"     -> DiscordFriend[]    (they changed, or one of them came, moved or left)
 // event  "notifications" -> DiscordNotification[]   (the whole list, after some were cleared)
 // event  "state"       -> DiscordState
 // event  "places-changed" -> null    (favorites/recents changed: request "places" again)
@@ -855,6 +862,8 @@ export interface DiscordState {
   chat: DiscordChatChannel | null;
   /** Ids of favorite voice channels. */
   favorites: string[];
+  /** Favorite channels that do not tell when someone opens them. */
+  quietChannels?: string[];
   /** Ids of the pinned servers, in order: listed first in the servers menu. */
   pinnedGuilds: string[];
   /** Servers recently visited (voice or text channel), most recent first: the server column. */
@@ -950,7 +959,7 @@ export interface DiscordPlaySoundPayload {
 
 export interface DiscordNotification {
   id: string;
-  kind: "dm" | "mention" | "call" | "other";
+  kind: "dm" | "mention" | "call" | "voice" | "other";
   channelId: string;
   title: string;
   body: string;
@@ -960,6 +969,43 @@ export interface DiscordNotification {
   timestamp: number;
   /** Direct message / group DM (no server). */
   direct: boolean;
+  /** kind "voice": the channel to join; `friend`: a favorite person (else a favorite channel someone opened). */
+  voice?: DiscordFriendVoice & { userId: string; friend: boolean };
+}
+
+/** The voice channel a favorite person is in. */
+export interface DiscordFriendVoice {
+  channelId: string;
+  channel: string;
+  guildId: string;
+  guild?: string;
+  guildIcon?: string;
+}
+
+export interface DiscordFriend {
+  id: string;
+  name: string;
+  avatar?: string;
+  /** In voice right now, on a server we share. */
+  voice?: DiscordFriendVoice;
+}
+
+export interface DiscordFriendPayload {
+  userId: string;
+  /** Omit to toggle. */
+  value?: boolean;
+}
+
+export interface DiscordPeoplePayload {
+  /** Part of a name: searches everyone in voice on every server, and the people already known. */
+  query?: string;
+}
+
+export interface DiscordClearPayload {
+  /** Only this conversation or channel. */
+  channelId?: string;
+  /** Only the direct messages (mentions stay). */
+  direct?: boolean;
 }
 
 export interface DiscordAnswerPayload {

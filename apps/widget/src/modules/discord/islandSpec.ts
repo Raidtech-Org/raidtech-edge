@@ -8,9 +8,10 @@ import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import type { IslandAction, IslandPerson, IslandSpec } from "../types.ts";
 import { isSpeaking, useVoiceEvent } from "./island.tsx";
+import { voiceText } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { POPUP_MS, dismissPopup, isStreamer, requestOpen, useDiscord } from "./store.ts";
+import { dismissPopup, isStreamer, popupMs, requestOpen, useDiscord } from "./store.ts";
 
 const ignore = () => {};
 const pic = (src?: string) => (src ? HUB_HTTP + src : undefined);
@@ -60,6 +61,38 @@ export function useDiscordIsland(): IslandSpec | null {
   if (msg) {
     const { author, place } = splitTitle(msg.title);
     const dismiss = () => popups.forEach((p) => dismissPopup(p.id));
+    const close: IslandAction = { id: "close", icon: CloseIcon, label: tr("Close", "Fermer"), onTap: dismiss };
+    if (msg.voice) {
+      const { channelId } = msg.voice;
+      return {
+        key: `voice-${msg.id}`,
+        priority: "info",
+        size: "wide",
+        notify: true,
+        tone: "join",
+        leading: { faces: [{ id: msg.id, name: msg.title, avatar: pic(msg.icon) }] },
+        title: streamer ? tr("Voice", "Vocal") : msg.title,
+        subtitle: streamer ? tr("Someone is in voice", "Quelqu'un est en vocal") : voiceText(msg),
+        progress: popupMs(msg),
+        blur: streamer,
+        onOpen: () => requestOpen(msg),
+        onDismiss: dismiss,
+        actions: [
+          {
+            id: "join",
+            icon: () => HeadphonesIcon({}),
+            label: tr("Join", "Rejoindre"),
+            tone: "accept",
+            onTap: () => {
+              dismiss();
+              call("join", { channelId }, 20_000).catch(ignore);
+            },
+          },
+          close,
+        ],
+        slim: { size: undefined, title: undefined, subtitle: undefined, actions: undefined },
+      };
+    }
     return {
       key: `msg-${msg.id}`,
       priority: "info",
@@ -70,11 +103,11 @@ export function useDiscordIsland(): IslandSpec | null {
       title: streamer ? (msg.kind === "mention" ? tr("Mention", "Mention") : tr("Direct message", "Message privé")) : place ? `${author} · ${place}` : author,
       subtitle: (!streamer && msg.body) || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message")),
       badge: popups.length,
-      progress: POPUP_MS,
+      progress: popupMs(msg),
       blur: streamer,
       onOpen: () => requestOpen(msg),
       onDismiss: dismiss,
-      actions: [{ id: "close", icon: CloseIcon, label: tr("Close", "Fermer"), onTap: dismiss }],
+      actions: [close],
       // Next to other islands: the round avatar, the count on it, the time left as a ring around it.
       slim: { size: undefined, title: undefined, subtitle: undefined, actions: undefined },
     };

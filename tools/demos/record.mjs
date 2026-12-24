@@ -184,17 +184,23 @@ const scenarios = {
       await at(11.2); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
       await at(13.6); await tap(".dc-profiles .dc-chip::Game");
       await at(15.4); await tap('.dc-key[aria-label="Applause"]');
-      await at(17.0); await tap('[aria-label="Hide the chat"]');
-      await at(19.4); await tap('[aria-label="Show the chat"]');
-      await at(20.6); await demo("msg-kenza");
-      await at(22.0); await tap(".dc-seg button:nth-child(2)");
-      await at(24.4); await tap(".dc-seg button:nth-child(1)");
-      await at(26.0); await tap('.dock-btn[aria-label="Home"]');
-      await at(29.0); await demo("ring");
-      await at(32.6); await demo("ring-stop");
-      await at(34.0); await demo("dm-lina");
-      await at(36.8); await tap(".hisl::Lina");
-      await at(40.5);
+      // Favorite friends: where they are, one comes to voice; then the bell, cleared.
+      await at(17.0); await tap(".dc-seg button:nth-child(2)");
+      await at(18.2); await tap(".dc-server");
+      await at(20.2); await demo("friend-ines");
+      await at(22.8); await tap(".dc-popup .dc-icon-btn");
+      await at(23.2); await demo("dm-lina");
+      await at(24.6); await tap("button:has(.dc-badge-count)");
+      await at(26.6); await tap(".dc-sheet button::Clear all");
+      await at(28.2); await tap(".dc-seg button:nth-child(1)");
+      await at(29.4); await tap('.dock-btn[aria-label="Home"]');
+      await at(31.2); await demo("channel-open");
+      await at(34.6); await tap("button[aria-label='Close']:not([inert] *):not([aria-hidden=true] *)");
+      await at(35.6); await demo("ring");
+      await at(38.6); await demo("ring-stop");
+      await at(39.8); await demo("dm-lina");
+      await at(42.0); await tap(".hisl::Lina");
+      await at(45.0);
     },
   },
   raiderflare: {

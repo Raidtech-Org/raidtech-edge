@@ -164,7 +164,7 @@ function Lab() {
         </Section>
 
         <Section title="EdgeCord">
-          <Seg label="Shows" value={d.mode} set={(v) => up("discord", { mode: v })} opts={[["off", "Nothing"], ["call", "Call"], ["ring", "Incoming call"], ["message", "Message"], ["join", "Someone joins"], ["leave", "Someone leaves"]]} />
+          <Seg label="Shows" value={d.mode} set={(v) => up("discord", { mode: v })} opts={[["off", "Nothing"], ["call", "Call"], ["ring", "Incoming call"], ["message", "Message"], ["join", "Someone joins"], ["leave", "Someone leaves"], ["friend", "Friend in voice"], ["opened", "Favorite channel opens"]]} />
           <Num label="People in the call" value={d.people} min={1} max={8} set={(v) => up("discord", { people: v })} />
           <Seg label="Speaking" value={d.speaking} set={(v) => up("discord", { speaking: v })} opts={[["none", "Nobody"], ["one", "One"], ["two", "Two"], ["hidden", "Someone behind +N"]]} />
           <Seg label="Avatars" value={d.avatars} set={(v) => up("discord", { avatars: v })} opts={[[true, "Pictures"], [false, "Initials"]]} />

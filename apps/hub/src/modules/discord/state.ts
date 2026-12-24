@@ -593,7 +593,13 @@ export interface PlacesFile {
   recentGuilds: string[];
   /** Known DMs, most recent first. */
   dms: DmPlace[];
+  /** Favorite people: we are told when they come to voice. */
+  friends: DmMember[];
+  /** Favorite channels whose alert is off. */
+  quietChannels: string[];
 }
+
+export const MAX_FRIENDS = 100;
 
 export const MAX_RECENTS = 8;
 export const MAX_RECENT_GUILDS = 8;
@@ -703,6 +709,18 @@ function parsePlace(v: unknown, allowDirect = false): Place | undefined {
   };
 }
 
+function parseFriends(raw: unknown): DmMember[] {
+  const seen = new Set<string>();
+  const out: DmMember[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const p = (x ?? {}) as Record<string, unknown>;
+    if (!isSnowflake(p.id) || typeof p.name !== "string" || !p.name || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push({ id: p.id, name: p.name.slice(0, 80), avatar: isAvatarPath(p.avatar) ? p.avatar : undefined });
+  }
+  return out.slice(0, MAX_FRIENDS);
+}
+
 export function parsePlaces(raw: unknown): PlacesFile {
   const v = (raw ?? {}) as Record<string, unknown>;
   const list = (x: unknown) => {
@@ -728,6 +746,8 @@ export function parsePlaces(raw: unknown): PlacesFile {
     pinnedGuilds: pinned,
     recentGuilds,
     dms,
+    friends: parseFriends(v.friends),
+    quietChannels: Array.isArray(v.quietChannels) ? [...new Set(v.quietChannels.filter(isSnowflake))] : [],
   };
 }
 

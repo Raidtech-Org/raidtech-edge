@@ -1267,6 +1267,7 @@
   text-overflow: ellipsis;
 }
 .dc-vcard-bottom {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2113,8 +2114,27 @@
   background: var(--dc-bg1);
   text-align: left;
 }
-.dc-inbox-group:active {
+.dc-inbox-group {
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 0;
+}
+.dc-inbox-main {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 8px 14px 16px;
+  border-radius: 18px;
+  text-align: left;
+}
+.dc-inbox-main:active {
   background: var(--dc-active);
+}
+.dc-popup-open.join {
+  background: var(--dc-green);
+  color: #fff;
 }
 .dc-inbox-body {
   display: grid;
@@ -2524,16 +2544,149 @@
   opacity: 0.5;
 }
 
+/* ---------- favorite friends ---------- */
+
+.dc-friends-section {
+  display: grid;
+  gap: 10px;
+}
+.dc-choose {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-choose svg {
+  width: 20px;
+  height: 20px;
+}
+.dc-friends {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 10px;
+}
+.dc-friend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 10px 14px;
+  border: 1px solid var(--dc-line);
+  border-radius: 18px;
+  background: var(--dc-bg2);
+  cursor: pointer;
+}
+.dc-friend:active {
+  background: var(--dc-active);
+}
+.dc-friend > .dc-avatar {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  font-size: 22px;
+  box-shadow: 0 0 0 3px var(--dc-green);
+}
+.dc-friend .dc-join {
+  flex: none;
+  margin-left: 0;
+}
+.dc-friend-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.dc-friend-text strong,
+.dc-friend-text small,
+.dc-friend-text small span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dc-friend-text strong {
+  color: var(--dc-head);
+  font-size: 19px;
+  font-weight: 600;
+}
+.dc-friend-text small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dc-muted);
+  font-size: 15px;
+}
+.dc-friend-text small svg {
+  width: 18px;
+  flex: none;
+}
+.dc-friend .dc-friend-text small svg,
+.dc-friend-row.in-call small {
+  color: var(--dc-green);
+}
+.dc-friend-row {
+  padding-right: 6px;
+}
+.dc-friends-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  color: var(--dc-muted);
+  font-size: 15px;
+}
+.dc-friend-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-friend-off b {
+  color: var(--dc-text);
+  font-weight: 500;
+}
+.dc-friend-off .dc-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  opacity: 0.6;
+}
+/* Two keys on a favorite's card: narrower, or the channel's name has no room. */
+.dc-vcard-top .dc-star {
+  width: 46px;
+}
+.dc-bell.on {
+  color: var(--dc-text);
+}
+.dc-pop-head > span {
+  flex: 1;
+}
+.dc-search {
+  width: 100%;
+  min-height: 60px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--dc-bg1);
+  color: var(--dc-head);
+  font: inherit;
+  font-size: 18px;
+}
+.dc-search:focus-visible {
+  outline: 2px solid var(--dc-blurple);
+}
+.dc-search::placeholder {
+  color: var(--dc-muted);
+}
+
 /* streamer mode: nothing readable on a stream capture of the Edge */
 .discord.streamer .dc-chat-list,
 .discord.streamer .dc-popup-text,
 .discord.streamer .dc-dm-text,
+.discord.streamer .dc-friend-text,
+.discord.streamer .dc-friend-off b,
 .discord.streamer .dc-ring-text,
 .discord.streamer .dc-inbox-body,
 .discord.streamer .dc-person-name,
 .discord.streamer .dc-pop-head strong,
 .discord.streamer .dc-member strong,
-.discord.streamer .dc-sheet:has(.dc-member) .dc-sheet-head strong,
+.discord.streamer .dc-sheet:has(.dc-member):not(:has(.dc-friend-row)) .dc-sheet-head strong,
 .discord.streamer .dc-main[data-private] .dc-head-title strong,
 .discord.streamer .dc-chat.dm .dc-chat-head strong {
   filter: blur(7px);
@@ -2600,6 +2753,22 @@
 @container (aspect-ratio < 1) {
   .dc-quick-sounds {
     display: none;
+  }
+  /* In a call, 8 keys: two rows of 4, a single one leaves no room for their names. */
+  .discord:not(.compact) .dc-keys.in-call {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, clamp(80px, 12cqw, 108px));
+    height: auto;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-keys-foot {
+    display: contents;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-key.small {
+    width: auto;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-key svg {
+    width: clamp(28px, 5cqw, 40px);
   }
   /* Compact, upright: the keys are a row, not a column. */
   .discord.compact .dc-keys,
@@ -3143,6 +3312,7 @@
 .dc-vcard,
 .dc-tcard,
 .dc-dm,
+.dc-friend,
 .dc-stile,
 .dc-member,
 .dc-sound,
