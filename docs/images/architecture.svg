@@ -214,6 +214,8 @@
   <text x="756" y="442" text-anchor="middle" class="chip" font-size="13">EdgeFin</text>
   <rect x="838" y="420" width="144" height="34" rx="9" fill="#1a1f2d" stroke="#aa5cc3" stroke-opacity=".35" stroke-dasharray="4 3"/>
   <text x="910" y="442" text-anchor="middle" class="chip" font-size="13">+ MPV Shim</text>
+  <rect x="992" y="420" width="144" height="34" rx="9" fill="#1a1f2d" stroke="#b552c4" stroke-opacity=".6"/>
+  <text x="1064" y="442" text-anchor="middle" class="chip" font-size="13">AppSwap</text>
   <text x="684" y="478" class="small">+ your own modules in %APPDATA%\RaidtechEdge\modules</text>
 
   <!-- externals -->

@@ -189,8 +189,8 @@
 
 ## AppSwap
 - [x] 1.0.0: the open windows as a touch list with their icons, one tap sends one full screen to the Xeneon, "Show it" and "Put it back" after a swipe, drag and drop with a switch; says when an app runs as administrator or keeps its own size
-- [x] Its name, its logo (the arrows that send a window down and back), its page and demo, ready locally
-- [ ] Publish: hub 0.16.34, the page's repo, the catalogue page, the Store release
+- [x] Its name, its logo (the arrows that send a window down and back), its page and demo
+- [x] Published in the Store, with hub 0.16.34
 - [ ] Validate on the device: the swipe by finger, a real mouse with "Keep the mouse off the Xeneon" on, upright, screens with different scaling, unplugging, a game
 - [ ] Maybe: favorite apps sent there in one tap, or by themselves when they open
 

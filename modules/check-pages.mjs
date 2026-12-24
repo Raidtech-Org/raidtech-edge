@@ -22,7 +22,7 @@ const PAGES = { discord: "edgecord", "arc-raiders": "raiderflare", flaresync: "r
  * Edges prepared here but not in the Store yet: the catalogue has no page for them, the rest is checked. Remove the id
  * when its catalogue entry is merged (the check asks for it then).
  */
-const UNPUBLISHED = new Set(["captuwured", "appswap"]);
+const UNPUBLISHED = new Set(["captuwured"]);
 const CATALOGUE = path.join(dev, "raidtech-edge-modules");
 
 const errors = [];

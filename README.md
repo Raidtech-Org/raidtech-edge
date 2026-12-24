@@ -25,7 +25,8 @@ your PC, your apps, system stats, and the modules you add from the Store. Those 
 [EdgeStart](https://github.com/raidoudou/edgestart) launches your PC games,
 [CockpitSwap](https://github.com/raidoudou/cockpitswap) hands the screen to Spooner Systems for Star Citizen,
 [DiverLink](https://github.com/raidoudou/diverlink) follows the Galactic War of Helldivers 2,
-[EdgeFin](https://github.com/raidoudou/edgefin) plays your Jellyfin library, and you can
+[EdgeFin](https://github.com/raidoudou/edgefin) plays your Jellyfin library,
+[AppSwap](https://github.com/raidoudou/appswap) puts any window of your PC full screen there, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -120,7 +121,7 @@ Each Edge has its own page:
 | [**EdgeFin**](https://github.com/raidoudou/edgefin) | Jellyfin | Your Jellyfin library on the Xeneon: play a film or an episode there or on another screen, with the remote, tracks and skip buttons |
 | [**MPV Shim**](https://github.com/raidoudou/edgefin#add-on-mpv-shim) (add-on of EdgeFin) | Jellyfin MPV Shim | Starts and drives Jellyfin MPV Shim on this PC: a remote pad, and speed, delays and chapters with a direct link to mpv |
 | **Captuwured** (not in the Store yet) | [Captuwured](https://github.com/raidoudou/captuwured) | Save a clip of what just happened or take a screenshot from the Xeneon, enlarged up to 4 times if you want (hotsampling), start and stop the recording, see your latest captures and open one on the PC |
-| **AppSwap** (not in the Store yet) | Any app | Any open window full screen on the Xeneon: tap it in the list or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one tap puts the window exactly where it was |
+| [**AppSwap**](https://github.com/raidoudou/appswap) | Any app | Any open window full screen on the Xeneon: tap it in the list or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one tap puts the window exactly where it was |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
 Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems, Arrowhead Game Studios, Sony Interactive
@@ -161,7 +162,7 @@ other islands, each one goes compact (a face, a ring, a clock) so that up to thr
 ## How it works
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart, CockpitSwap, DiverLink, EdgeFin and its add-on MPV Shim), and talks to Windows, Discord and games, and GitHub." width="100%">
+  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart, CockpitSwap, DiverLink, EdgeFin and its add-on MPV Shim, AppSwap), and talks to Windows, Discord and games, and GitHub." width="100%">
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on
