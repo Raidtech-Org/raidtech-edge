@@ -27,7 +27,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet (110 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
+`scenario.ts` lists the inputs and the cases of the contact sheet (150 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
   an incoming call, a DM or a mention (1 to 3 waiting, long text), someone joining or leaving, a favorite
