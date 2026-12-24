@@ -350,6 +350,7 @@ const capture = (): Capture => ({
 const captuwuredState = (): CaptuwuredState => ({
   link: "open",
   status: { running: true, error: null, game: "Tidewater", recording: true, seconds: 60 },
+  factors: [2, 3, 4],
   recent: [capture()],
   pictures: "/lab/hero.svg?",
 });
@@ -371,7 +372,7 @@ const packages = (): PackageInfo[] => [
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
   { id: "helldivers", name: "DiverLink", version: "1.0.0", source: "store", icon: "/lab/m/helldivers/icon.svg" },
   { id: "jellyfin", name: "EdgeFin", version: "1.0.0", source: "store", icon: "/lab/m/jellyfin/icon.svg" },
-  { id: "captuwured", name: "Captuwured", version: "1.0.0", source: "local", icon: "/lab/m/captuwured/icon.svg" },
+  { id: "captuwured", name: "Captuwured", version: "1.1.0", source: "local", icon: "/lab/m/captuwured/icon.svg" },
   ...(made() ? [
     { id: TEST_ID, name: "Test Edge", version: "1.0.0", source: "local", icon: "/lab/m/discord/icon.svg" },
     { id: LEGACY_ID, name: "Old-style Edge", version: "0.9.0", source: "local", icon: "/lab/m/edgeplay/icon.svg" },

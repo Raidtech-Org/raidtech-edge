@@ -1,11 +1,11 @@
-// Edge side of Captuwured: what it does now, the three buttons, and the latest captures.
+// Edge side of Captuwured: what it does now, its buttons, and the latest captures.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useReducer, useRef, useState } from "preact/hooks";
 import { tr, useLang } from "../../apps/widget/src/i18n.ts";
 import { useNav } from "../../apps/widget/src/shell/nav.ts";
 import "./captuwured.css";
 import { CaptureSheet, CaptureTile } from "./Capture.tsx";
-import { AlertIcon, CaptuwuredIcon, ClipIcon, DoneIcon, ShotIcon, StartIcon, StopIcon } from "./icons.tsx";
+import { AlertIcon, CaptuwuredIcon, ClipIcon, DoneIcon, EnlargeIcon, ShotIcon, StartIcon, StopIcon } from "./icons.tsx";
 import { order, useCaptuwured, useStrays } from "./store.ts";
 import type { Capture, LinkState, Status } from "./types.ts";
 import { buttonState, kept, type Phase, type Presses } from "./viewlogic.ts";
@@ -64,12 +64,42 @@ function Action({ presses, button, icon, label, class: cls = "" }: { presses: Pr
   );
 }
 
+/** The enlarged screenshots (hotsampling): the game's window grows for a moment, so there is nothing to enlarge without a game. */
+function Enlarged({ presses, factors, game }: { presses: Presses; factors: number[]; game: boolean }) {
+  const { factor, plain } = presses.hotsample;
+  const { phase, message } = buttonState(presses.hotsample, Date.now());
+  const line =
+    phase === "saved" && plain
+      ? tr("Saved, but the game stayed at its size", "Enregistrée, mais le jeu est resté à sa taille")
+      : phaseLine(phase, message, tr("Saving…", "Enregistrement…"), game ? tr("Larger than the screen", "Plus grande que l'écran") : tr("Needs a game running", "Il faut un jeu lancé"));
+  return (
+    <div class="cu-act cu-enlarged" role="group" aria-label={tr("Enlarged screenshot", "Capture agrandie")} data-phase={phase}>
+      <div class="cu-enlarged-head">
+        <Face phase={plain && phase === "saved" ? "idle" : phase} icon={<EnlargeIcon />} label={tr("Enlarged", "Agrandie")} line={line} />
+      </div>
+      <div class="cu-factors">
+        {factors.map((f) => (
+          <button
+            key={f}
+            class={`cu-factor${phase !== "idle" && f === factor ? " on" : ""}`}
+            disabled={!game || phase === "working"}
+            aria-label={tr(`Enlarged screenshot, ${f} times`, `Capture agrandie ${f} fois`)}
+            onClick={() => order("hotsample", { factor: f })}
+          >
+            ×{f}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Stopping loses what is kept: it takes a hold, which shows. From the keyboard, a key press, as the islands' buttons. */
 function Stop({ phase, message }: { phase: Phase; message?: string }) {
   const timer = useRef<number>();
   const [holding, setHolding] = useState(false);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const stop = () => phase !== "working" && order("recording", false);
+  const stop = () => phase !== "working" && order("recording", { on: false });
   const end = () => {
     clearTimeout(timer.current);
     setHolding(false);
@@ -108,7 +138,7 @@ function Recording({ presses, on }: { presses: Presses; on: boolean }) {
   const { phase, message } = buttonState(presses.recording, Date.now());
   if (on) return <Stop key="stop" phase={phase} message={message} />;
   return (
-    <button key="start" class="cu-act" data-phase={phase} disabled={phase === "working"} onClick={() => order("recording", true)}>
+    <button key="start" class="cu-act" data-phase={phase} disabled={phase === "working"} onClick={() => order("recording", { on: true })}>
       <Face phase={phase} icon={<StartIcon />} label={tr("Start", "Lancer")} line={phaseLine(phase, message, tr("Starting…", "Lancement…"), tr("Recording", "L'enregistrement"))} />
     </button>
   );
@@ -180,9 +210,10 @@ export function CaptuwuredView() {
             ) : null}
           </div>
         </header>
-        <div class="cu-acts">
+        <div class={`cu-acts${state.factors.length ? " cu-acts-4" : ""}`}>
           <Action presses={presses} button="clip" icon={<ClipIcon />} label={tr("Clip", "Clip")} class="cu-main" />
           <Action presses={presses} button="screenshot" icon={<ShotIcon />} label={tr("Screenshot", "Capture")} />
+          {state.factors.length ? <Enlarged presses={presses} factors={state.factors} game={!!state.status?.game} /> : null}
           <Recording presses={presses} on={!!state.status?.recording} />
         </div>
         <section class="cu-latest" aria-label={tr("Latest captures", "Dernières captures")}>

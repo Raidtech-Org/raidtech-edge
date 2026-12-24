@@ -11,11 +11,13 @@ import {
   kept,
   length,
   linkLost,
+  notEnlarged,
   press,
   recordingNow,
   refused,
   SAVED_MS,
   settle,
+  SILENT_ENLARGED_MS,
   SILENT_MS,
   when,
   type Presses,
@@ -73,7 +75,7 @@ test("button: a failure goes to the one that waits, with its reason", () => {
   assert.equal(alone.claimed, false);
   assert.equal(phase(alone.presses, "clip", T + 1), "idle");
   // One whose answer never came is no longer waiting.
-  const old = settle(press(idle(), "recording", T, true), { message: "disk full" }, T + SILENT_MS + FAILED_MS);
+  const old = settle(press(idle(), "recording", T, { on: true }), { message: "disk full" }, T + SILENT_MS + FAILED_MS);
   assert.equal(old.claimed, false);
   assert.equal(phase(old.presses, "recording", T + SILENT_MS + FAILED_MS), "idle");
   // Refused at once.
@@ -81,8 +83,29 @@ test("button: a failure goes to the one that waits, with its reason", () => {
   assert.deepEqual(buttonState(no.recording, T + 2), { phase: "failed", message: "The engine isn't running" });
 });
 
+test("button: an enlarged screenshot has its own button, more time, and says when it is a normal one", () => {
+  const p = press(idle(), "hotsample", T, { factor: 3 });
+  assert.equal(phase(p, "hotsample", T + SILENT_MS + 1), "working");
+  assert.equal(phase(p, "hotsample", T + SILENT_ENLARGED_MS), "silent");
+  const saved = settle(p, { capture: shot }, T + 100).presses;
+  assert.equal(phase(saved, "hotsample", T + 101), "saved");
+  assert.equal(phase(saved, "screenshot", T + 101), "idle");
+  assert.deepEqual([saved.hotsample.factor, saved.hotsample.plain], [3, undefined]);
+  // A clip saved meanwhile is not it.
+  assert.equal(phase(settle(p, { capture: clip }, T + 50).presses, "hotsample", T + 51), "working");
+  // The game did not follow: said for longer.
+  const plain = settle(notEnlarged(p, T + 50), { capture: shot }, T + 100).presses;
+  assert.equal(plain.hotsample.plain, true);
+  assert.equal(phase(plain, "hotsample", T + 100 + SAVED_MS), "saved");
+  assert.equal(phase(plain, "hotsample", T + 100 + FAILED_MS), "idle");
+  // A hotkey's: nothing waits here.
+  assert.deepEqual(notEnlarged(idle(), T), idle());
+  // The factor of a failure is kept, for its button.
+  assert.equal(settle(p, { message: "busy" }, T + 9).presses.hotsample.factor, 3);
+});
+
 test("button: the recording, done once the state says so", () => {
-  const p = press(idle(), "recording", T, true);
+  const p = press(idle(), "recording", T, { on: true });
   assert.equal(phase(recordingNow(p, false), "recording", T + 10), "working");
   assert.equal(phase(recordingNow(p, true), "recording", T + 10), "idle");
   // It fails to start: the reason stays although the state did not change.
@@ -91,7 +114,7 @@ test("button: the recording, done once the state says so", () => {
 });
 
 test("button: a lost link ends what was waiting", () => {
-  let p = press(press(idle(), "clip", T), "recording", T, false);
+  let p = press(press(idle(), "clip", T), "recording", T, { on: false });
   p = linkLost(p);
   assert.equal(phase(p, "clip", T + 1), "idle");
   assert.equal(phase(p, "recording", T + 1), "idle");

@@ -2,7 +2,7 @@
 import { useEffect, useReducer } from "preact/hooks";
 import { hub, HUB_HTTP } from "../../apps/widget/src/hub.ts";
 import { CAPTUWURED_ID, picturePath, type Capture, type CaptuwuredState } from "./types.ts";
-import { createNotices, idle, linkLost, press, recordingNow, refused, settle, type Button, type Presses } from "./viewlogic.ts";
+import { createNotices, idle, linkLost, notEnlarged, press, recordingNow, refused, settle, type Button, type Presses } from "./viewlogic.ts";
 
 let state: CaptuwuredState | undefined;
 let presses: Presses = idle();
@@ -37,6 +37,10 @@ function start() {
     presses = next;
     if (!claimed) strays.forEach((tell) => tell(message));
     notices.show({ message });
+  });
+  hub.on(CAPTUWURED_ID, "not-enlarged", () => {
+    presses = notEnlarged(presses, Date.now());
+    emit();
   });
   hub.onStatus(() => {
     if (hub.status === "online") return refresh();
@@ -77,10 +81,10 @@ export function useStrays(tell: (message: string) => void) {
 }
 
 /** Sends an order; how it ends shows on its button. */
-export function order(button: Button, on?: boolean) {
-  presses = press(presses, button, Date.now(), on);
+export function order(button: Button, what?: { on?: boolean; factor?: number }) {
+  presses = press(presses, button, Date.now(), what);
   emit();
-  hub.request(CAPTUWURED_ID, button, button === "recording" ? { on } : undefined, 20_000).catch((err: Error) => {
+  hub.request(CAPTUWURED_ID, button, what, 20_000).catch((err: Error) => {
     presses = refused(presses, button, err.message, Date.now());
     emit();
   });

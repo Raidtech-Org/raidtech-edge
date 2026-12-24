@@ -65,6 +65,17 @@
       },
       "port": 47824,
       "url": "http://localhost:47824"
+    },
+    {
+      "name": "hub-dev-captuwured",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],
+      "env": {
+        "RAIDTECH_HUB_PORT": "47825",
+        "RAIDTECH_EDGE_HOME": ".dev-home-cu"
+      },
+      "port": 47825,
+      "url": "http://localhost:47825"
     }
   ]
 }

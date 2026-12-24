@@ -39,6 +39,7 @@ export const picturePath = (size: "thumb" | "large", c: Capture) => `/${size}/${
 export type Order =
   | { do: "clip" }
   | { do: "screenshot" }
+  | { do: "hotsample"; factor: number }
   | { do: "recording"; on: boolean }
   | { do: "recent"; count: number }
   | { do: "thumb"; media: number; large: boolean }
@@ -56,12 +57,16 @@ export type LinkEvent =
   | ({ event: "status" } & Status)
   | ({ event: "saved" } & Capture)
   | { event: "failed"; message: string }
+  /** The enlarged screenshot asked will be a normal one: the game did not follow. "saved" comes next. */
+  | { event: "not_enlarged" }
   | { event: "library" };
 
 /** What the Edge shows. */
 export interface CaptuwuredState {
   link: LinkState;
   status: Status | null;
+  /** How many times larger it can take a screenshot. None: a Captuwured from before that order. */
+  factors: number[];
   /** The latest first. */
   recent: Capture[];
   /** Where the pictures are on the hub, secret included (`picturePath`). */

@@ -28,6 +28,14 @@ export const ShotIcon = () => (
     <circle cx="12" cy="13" r="3.4" />
   </Svg>
 );
+/** A picture that grows past its frame. */
+export const EnlargeIcon = () => (
+  <Svg>
+    <rect x="3.5" y="12" width="8.5" height="8.5" rx="1.5" fill="currentColor" />
+    <path d="M3.5 8V5a1.5 1.5 0 0 1 1.5-1.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5h-3" />
+    <path d="M13 11l3.5-3.5M13.2 7.5h3.3v3.3" />
+  </Svg>
+);
 export const StartIcon = () => (
   <Svg>
     <circle cx="12" cy="12" r="8.5" />

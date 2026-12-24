@@ -109,7 +109,7 @@ Each Edge has its own page:
 | [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 | [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back |
-| **Captuwured** (not in the Store yet) | [Captuwured](https://github.com/raidoudou/captuwured) | Save a clip of what just happened or take a screenshot from the Xeneon, start and stop the recording, see your latest captures and open one on the PC |
+| **Captuwured** (not in the Store yet) | [Captuwured](https://github.com/raidoudou/captuwured) | Save a clip of what just happened or take a screenshot from the Xeneon, enlarged up to 4 times if you want (hotsampling), start and stop the recording, see your latest captures and open one on the PC |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
 Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems or the game stores. EdgeCord talks to Discord only through its official local RPC,

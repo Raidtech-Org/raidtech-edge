@@ -28,7 +28,7 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
   let ctx: ModuleContext;
   let link: Link;
   let token = secret();
-  let state: Omit<CaptuwuredState, "pictures"> = { link: "closed", status: null, recent: [] };
+  let state: Omit<CaptuwuredState, "pictures"> = { link: "closed", status: null, factors: [], recent: [] };
   let recentTimer: NodeJS.Timeout | undefined;
   /** The last ones asked, the oldest first. A failure is not kept. */
   const pictures = new Map<string, Promise<Buffer>>();
@@ -54,7 +54,7 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
     clearTimeout(recentTimer);
     pictures.clear();
     token = secret();
-    set({ link: next, status: null, recent: [] });
+    set({ link: next, status: null, factors: next === "open" ? link.factors : [], recent: [] });
     if (next === "open") readRecent(0);
   }
 
@@ -67,6 +67,7 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
       ctx.broadcast("saved", { media, kind, game, taken_at, duration_ms, favourite });
       readRecent();
     } else if (e.event === "failed") ctx.broadcast("failed", { message: e.message });
+    else if (e.event === "not_enlarged") ctx.broadcast("not-enlarged", null);
     else readRecent();
   }
 
@@ -91,7 +92,7 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
   }
 
   return {
-    info: { id: CAPTUWURED_ID, name: "Captuwured", version: "1.0.0" },
+    info: { id: CAPTUWURED_ID, name: "Captuwured", version: "1.1.0" },
 
     start(context) {
       ctx = context;
@@ -106,13 +107,17 @@ export function createCaptuwured({ pipe = process.env.CAPTUWURED_REMOTE_PIPE || 
     },
 
     async handle(action, payload) {
-      const p = (payload ?? {}) as { on?: unknown; media?: unknown };
+      const p = (payload ?? {}) as { on?: unknown; media?: unknown; factor?: unknown };
       switch (action) {
         case "state":
           return snapshot();
         case "clip":
         case "screenshot":
           await link.request({ do: action });
+          return null;
+        case "hotsample":
+          if (!state.factors.includes(p.factor as number)) throw invalid();
+          await link.request({ do: "hotsample", factor: p.factor as number });
           return null;
         case "recording":
           if (typeof p.on !== "boolean") throw invalid();

@@ -15,7 +15,7 @@ const messages = JSON.parse(
   fs.readFileSync(new URL("../../../modules/captuwured/messages.json", import.meta.url), "utf8"),
 ) as { requests: Json[]; answers: Json[]; events: Json[] };
 
-const HELLO = { event: "hello", protocol: 1, version: "0.1.3" };
+const HELLO = { event: "hello", protocol: 1, version: "0.1.3", hotsample: [2, 3, 4] };
 const STATUS = { event: "status", running: true, error: null, game: "Doom", recording: true, seconds: 60 };
 const capture = (media: number): Capture => ({
   media,
@@ -233,6 +233,7 @@ test("edge: what it shows, and what it asks", async (t) => {
   assert.deepEqual({ ...s, pictures: "" }, {
     link: "open",
     status: { running: true, error: null, game: "Doom", recording: true, seconds: 60 },
+    factors: [2, 3, 4],
     recent: [capture(7)],
     pictures: "",
   });
@@ -242,16 +243,31 @@ test("edge: what it shows, and what it asks", async (t) => {
   await edge.handle("screenshot", undefined);
   await edge.handle("recording", { on: false });
   await edge.handle("open", { media: 7 });
+  await edge.handle("hotsample", { factor: 3 });
   assert.deepEqual(app.asked.slice(1).map(({ id: _, ...r }) => r), [
     { do: "clip" },
     { do: "screenshot" },
     { do: "recording", on: false },
     { do: "open", media: 7 },
+    { do: "hotsample", factor: 3 },
   ]);
   const before = app.asked.length;
-  for (const [action, payload] of [["recording", {}], ["recording", { on: "yes" }], ["open", { media: "7" }], ["open", { media: 1.5 }], ["open", null], ["delete", { media: 7 }]] as const)
+  for (const [action, payload] of [["recording", {}], ["recording", { on: "yes" }], ["open", { media: "7" }], ["open", { media: 1.5 }], ["open", null], ["hotsample", null], ["hotsample", { factor: 5 }], ["hotsample", { factor: "2" }], ["delete", { media: 7 }]] as const)
     await assert.rejects(async () => edge.handle(action, payload), `${action} ${JSON.stringify(payload)}`);
   assert.equal(app.asked.length, before);
+});
+
+test("edge: a Captuwured from before the enlarged screenshots has none, and one that stays normal is told", async (t) => {
+  const pipe = pipeName();
+  const { hotsample: _, ...old } = HELLO;
+  const app = await fakeApp(t, pipe, () => ({ ok: true, recent: [] }), [old, STATUS]);
+  const { edge, sent, state } = edgeOn(t, pipe);
+  await until(() => sent.some(([, s]) => s?.status));
+  assert.deepEqual((await state()).factors, []);
+  await assert.rejects(async () => edge.handle("hotsample", { factor: 2 }));
+  assert.equal(app.count("hotsample"), 0);
+  app.tell({ event: "not_enlarged" });
+  await until(() => sent.some(([e]) => e === "not-enlarged"));
 });
 
 test("edge: a capture is told at once, the latest are read once for a burst", async (t) => {

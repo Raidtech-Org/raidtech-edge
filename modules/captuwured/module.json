@@ -1,15 +1,24 @@
 {
   "id": "captuwured",
   "name": "Captuwured",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": {
-    "en": "Save a clip or take a screenshot from your Xeneon, start and stop the recording, and see your latest captures. Needs Captuwured on this PC.",
-    "fr": "Enregistre un clip ou prends une capture depuis ton Xeneon, lance et arrête l'enregistrement, et vois tes dernières captures. Il faut Captuwured sur ce PC."
+    "en": "Save a clip or take a screenshot from your Xeneon, up to 4 times larger than the screen, start and stop the recording, and see your latest captures. Needs Captuwured on this PC.",
+    "fr": "Enregistre un clip ou prends une capture depuis ton Xeneon, jusqu'à 4 fois plus grande que l'écran, lance et arrête l'enregistrement, et vois tes dernières captures. Il faut Captuwured sur ce PC."
   },
   "author": "raidoudou",
   "sdk": 1,
   "minHub": "0.16.0",
   "changelog": [
+    {
+      "version": "1.1.0",
+      "notes": [
+        {
+          "en": "Enlarged screenshots (hotsampling): ×2, ×3 and ×4 buttons take the game 2 to 4 times larger than the screen, in a windowed or borderless game. Needs the next version of Captuwured, after 0.1.3; the buttons show once it is there.",
+          "fr": "Captures agrandies (hotsampling) : les boutons ×2, ×3 et ×4 prennent le jeu 2 à 4 fois plus grand que l'écran, pour un jeu en fenêtre ou en plein écran sans bordure. Il faut la prochaine version de Captuwured, après la 0.1.3 ; les boutons s'affichent dès qu'elle est là."
+        }
+      ]
+    },
     {
       "version": "1.0.0",
       "notes": [

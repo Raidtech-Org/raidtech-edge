@@ -1,4 +1,4 @@
-/* ---------- Captuwured: three buttons to press in the middle of a game, and what they made ----------
+/* ---------- Captuwured: a few buttons to press in the middle of a game, and what they made ----------
    Its own colors, those of the app's dark theme: a warm dark ground, cream and rose. */
 
 .cu-view {
@@ -171,6 +171,67 @@
 .cu-act[data-phase="failed"]:not(.cu-main) small,
 .cu-act[data-phase="silent"]:not(.cu-main) small {
   color: var(--cu-bad);
+}
+
+/* The enlarged screenshots: one card, a button per factor. */
+.cu-acts-4 {
+  grid-template-columns: 1.35fr 1fr 1.35fr 1fr;
+}
+.cu-enlarged {
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(6px, 1.8cqmin, 14px);
+  padding: clamp(6px, 1.8cqmin, 14px);
+}
+.cu-enlarged:active:not(:disabled) {
+  transform: none;
+}
+.cu-enlarged-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2cqmin, 16px);
+  min-width: 0;
+  padding: 0 6px;
+}
+.cu-enlarged .cu-act-icon {
+  width: clamp(24px, 6.4cqmin, 46px);
+}
+.cu-enlarged b {
+  font-size: clamp(16px, 4.2cqmin, 30px);
+}
+.cu-enlarged small {
+  font-size: clamp(13px, 3cqmin, 22px);
+}
+.cu-factors {
+  display: flex;
+  flex: 1;
+  gap: clamp(6px, 1.4cqmin, 10px);
+  min-height: 44px;
+}
+.cu-factor {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cu-card-2);
+  color: var(--cu-cream);
+  font: inherit;
+  font-size: clamp(18px, 5.4cqmin, 38px);
+  font-weight: 600;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background-color 0.16s ease;
+}
+.cu-factor:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.cu-factor:disabled:not(.on) {
+  opacity: 0.45;
+}
+.cu-factor.on {
+  background: var(--cu-rose);
+  color: var(--cu-ground);
 }
 
 /* The hold fills the button. */
@@ -390,10 +451,15 @@
   }
   .cu-acts {
     grid-template-columns: 1fr 1fr;
-    grid-auto-rows: clamp(96px, 11cqh, 240px);
+    grid-auto-rows: minmax(min-content, clamp(96px, 11cqh, 240px));
   }
-  .cu-act.cu-main {
+  .cu-act.cu-main,
+  .cu-enlarged {
     grid-column: 1 / -1;
+  }
+  /* Under the two it goes with, not between them. */
+  .cu-enlarged {
+    order: 1;
   }
   .cu-row {
     display: grid;
@@ -423,6 +489,25 @@
     display: none;
   }
 }
+/* Half the screen or less: four in a row are narrow, so each has its icon over its name. */
+@container (width < 1400px) and (aspect-ratio >= 1) {
+  .cu-acts-4 > .cu-act:not(.cu-enlarged) {
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .cu-acts-4 > .cu-act:not(.cu-enlarged) .cu-act-text {
+    justify-items: center;
+    max-width: 100%;
+  }
+  .cu-acts-4 b {
+    font-size: clamp(16px, 4.2cqmin, 30px);
+  }
+  .cu-enlarged .cu-act-icon {
+    display: none;
+  }
+}
 @container (width < 640px) {
   .cu-act {
     flex-direction: column;
@@ -438,6 +523,7 @@
 
 html.lite .cu-act,
 html.lite .cu-btn,
+html.lite .cu-factor,
 html.lite .cu-tile {
   transition: none;
 }

@@ -11,7 +11,7 @@ export const RETRY_MS = 5000;
 export const ANSWER_MS = 15_000;
 /** A line longer than this is not one of Captuwured's (its largest picture is far below). */
 const MAX_LINE = 16 * 1024 * 1024;
-const EVENTS = new Set(["status", "saved", "failed", "library"]);
+const EVENTS = new Set(["status", "saved", "failed", "not_enlarged", "library"]);
 
 export interface LinkOptions {
   pipe: string;
@@ -36,6 +36,7 @@ export function createLink({ pipe, onState, onEvent, log }: LinkOptions) {
   let retry: NodeJS.Timeout | undefined;
   let stopped = true;
   let lastId = 0;
+  let factors: number[] = [];
   const waiting = new Map<number, Waiting>();
 
   function setState(next: LinkState) {
@@ -64,6 +65,7 @@ export function createLink({ pipe, onState, onEvent, log }: LinkOptions) {
       const known = msg.protocol === PROTOCOL;
       if (known) log.info(`connected to Captuwured ${String(msg.version)}`);
       else log.warn(`Captuwured ${String(msg.version)} speaks version ${String(msg.protocol)} of the link, this Edge ${PROTOCOL}`);
+      factors = known && Array.isArray(msg.hotsample) ? msg.hotsample.filter((f): f is number => Number.isSafeInteger(f)) : [];
       setState(known ? "open" : "unsupported");
       return;
     }
@@ -109,6 +111,10 @@ export function createLink({ pipe, onState, onEvent, log }: LinkOptions) {
   return {
     get state() {
       return state;
+    },
+    /** The factors of the enlarged screenshots, as told when the link opened. */
+    get factors() {
+      return factors;
     },
     start() {
       if (!stopped) return;
