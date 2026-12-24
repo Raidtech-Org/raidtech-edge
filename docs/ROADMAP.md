@@ -150,8 +150,7 @@
 - [x] 1.0.0: planet names in both languages from helldivers-2/json, shipped (`modules/tools/hd2-planets.mjs`) and updated once a day
 - [x] 1.0.0: Edge Island pop-ups when the war moves (new Major Order, a defense starting, a planet held, lost or liberated), each kind switchable, optionally only for the Major Order's planets; a red dot on its icon until a new order is seen
 - [x] 1.0.0: dressed like the game's own menus, with no game art or font: near-black panels with thin hard edges, Windows' Bahnschrift in capitals, planet names in hazard yellow, blue labels, each planet framed in its enemy's color with the faction in a band, striped bars (blue what we hold, the enemy's color what is left), hatched tabs, a square switch
-- [x] Its presentation repo and catalogue page, prepared locally (`X:\Dev\diverlink`, branch `diverlink-edgefin` of `raidtech-edge-modules`)
-- [ ] Publish: push both, date the changelog, link it in the README's Edges table
+- [x] 1.0.0 in the Store (2026-12-24), with its presentation repo and catalogue page
 - [ ] v2: planet regions (cities) and their liberation, active effects (the game's galactic effects), the Major Order's planets on a small map
 - [ ] Stratagem pad (a tap types the stratagem's code into the game): only if sending keys to the game proves safe with its anti-cheat (GameGuard), off by default
 
