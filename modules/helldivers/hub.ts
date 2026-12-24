@@ -63,6 +63,8 @@ export default function createDiverLinkModule(): HubModule {
   let timer: NodeJS.Timeout | undefined;
   let busy: Promise<void> | undefined;
   let offLang: (() => void) | undefined;
+  /** Stopped (updated, uninstalled): a round still on its way ends there, it tells no one and plans no other. */
+  let stopped = true;
 
   const file = (name: string) => path.join(ctx.dir, name);
   const readJson = <T>(f: string): T | undefined => {
@@ -186,13 +188,15 @@ export default function createDiverLinkModule(): HubModule {
   function tick(full = false): Promise<void> {
     if (busy) return busy;
     clearTimeout(timer);
+    if (stopped) return Promise.resolve();
     busy = fetchWar(full)
       .catch((e: Error) => {
         error = e.message;
-        ctx.log.warn(e.message);
+        if (!stopped) ctx.log.warn(e.message);
       })
       .finally(() => {
         busy = undefined;
+        if (stopped) return;
         push();
         schedule(error ? RETRY_MS : STATUS_MS);
       });
@@ -201,7 +205,7 @@ export default function createDiverLinkModule(): HubModule {
 
   function schedule(ms: number) {
     clearTimeout(timer);
-    if (ctx.clientCount() > 0) timer = setTimeout(() => void tick(), ms);
+    if (!stopped && ctx.clientCount() > 0) timer = setTimeout(() => void tick(), ms);
   }
 
   return {
@@ -209,6 +213,7 @@ export default function createDiverLinkModule(): HubModule {
 
     start(context) {
       ctx = context;
+      stopped = false;
       const saved = readJson<Partial<HdSettings>>(file("settings.json"));
       if (saved) for (const k of Object.keys(DEFAULTS) as (keyof HdSettings)[]) if (typeof saved[k] === "boolean") settings[k] = saved[k]!;
       const c = readJson<Cache>(file("war.json"));
@@ -231,11 +236,13 @@ export default function createDiverLinkModule(): HubModule {
     },
 
     stop() {
+      stopped = true;
       clearTimeout(timer);
       offLang?.();
     },
 
     onClientsChanged(count) {
+      if (stopped) return;
       if (count <= 0) clearTimeout(timer);
       // Someone looks again: a fresh war if the last one is old, else the next round on time.
       else if (!busy && (!cache || Date.now() - cache.fetchedAt > STATUS_MS)) void tick();

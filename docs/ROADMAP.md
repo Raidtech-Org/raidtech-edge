@@ -68,7 +68,7 @@
 - [x] Edges app in the dock: every Edge as a tile with a line of live state (`useGlance`), (0.12.4: big app icons sized to fill the screen, the Store's Edges included, drag to sort and favorites like the Applications page, Discord shows the server and who is in voice)
 - [x] Pin an Edge to the dock (long press or ⋯: pin, update, see in the Store, uninstall); the others stay in the app
 - [x] An Edge outside the dock: its alert lights the Edges button, its island still shows
-- [ ] Discord with `useGlance` published in the catalogue (raidtech-edge-modules)
+- [x] Discord with `useGlance` published in the catalogue (raidtech-edge-modules): in EdgeCord since 1.1.0
 - [ ] Validate on the device: long press, tiles, pinning
 
 ## v0.12 — A dock like the Windows taskbar
@@ -124,6 +124,9 @@
 - [x] EdgeCord 1.6.1: new logo in the Edges' style (indigo tile, ink avatars with the hard shadow, the speaking ring and the voice in green), the voice in place of the Xeneon bar
 - [x] EdgeCord 1.7.0: favorite friends (where they are in voice, Join) and an alert when one comes to voice on any server or when a favorite channel opens, in EdgeCord and in the island; the bell and the direct messages can be cleared; upright, the call's keys are two rows; `pnpm test:touch` taps EdgeCord with real touch input before each release
 - [x] Next hub version: a web page in a sandboxed frame can no longer drive the hub: it has the same `Origin: null` as the iCUE widget, which is now also told by its engine (`QtWebEngine` in the User-Agent)
+- [x] Next hub version: a site that points its own name at 127.0.0.1 (DNS rebinding) can no longer read the hub's pages: only requests whose `Host` is `localhost`, `127.0.0.1` or `[::1]` are served; a path with a broken escape gets 400 instead of an error in `hub.log`
+- [x] Next hub version: the installers downloaded for earlier updates are removed from `%TEMP%\RaidtechEdgeHub-update` (one stayed per update, the size of the hub each): when a new one downloads, and shortly after the updated hub starts
+- [x] Next DiverLink and RaiderFlare versions: an Edge updated or uninstalled while it was asking its servers no longer goes on asking them in the background until the hub restarts (the round on its way planned the next one after `stop()`)
 - [ ] From users' feedback (no iCUE here to test with): the iCUE widget still connects after that version; if not, `hub.log` has the User-Agent it sent
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
@@ -143,7 +146,7 @@
 - [x] 0.2.0: Animations switch in Settings; one-shot animations only, off in Lite mode
 - [x] EdgeStart 1.7.4: Star Citizen and Roblox, which Steam does not sell, get a cover, banner and logo picked from SteamGridDB (`KNOWN_ART` in storeart.ts) instead of letter tiles
 - [ ] Validate on the device: Play, a game started from Steam, Bring to front, the Island, vertical layout, the eight views
-- [ ] Publish in the catalogue (raidtech-edge-modules)
+- [x] Published in the catalogue (raidtech-edge-modules) since 1.0.0
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
 
 ## DiverLink (Helldivers 2)

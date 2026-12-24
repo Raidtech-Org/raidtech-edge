@@ -114,6 +114,9 @@ HTTP resources: `GET /health`, and `GET /m/<module>/...` routed to `HubModule.ht
   and not every browser asks before a site reaches localhost, so `isAllowedOrigin` accepts `null` (and `file:`, `qrc:`)
   only when the User-Agent names iCUE's engine, `QtWebEngine/`: a page cannot change that header on a WebSocket. The
   hub's own window is not concerned (its origin is `http://localhost:47821`).
+- A site can also point its own name at 127.0.0.1 (DNS rebinding) and read the hub's HTTP pages as its own: the hub
+  answers 403 to any request, HTTP or WebSocket, whose `Host` is not `localhost`, `127.0.0.1` or `[::1]`
+  (`isLoopbackHost`). A path with a broken escape (`%zz`) gets 400 before any module sees it.
 - iCUE may open **two** instances of the widget at once (preview in the iCUE app + the Edge screen): the hub must support several clients.
 - On import, iCUE shows the `localhost:47821` permission to the user, who can turn it off.
 
@@ -121,5 +124,5 @@ HTTP resources: `GET /health`, and `GET /m/<module>/...` routed to `HubModule.ht
 
 - Whether iCUE keeps QtWebEngine's default User-Agent (Qt 6.9 puts `QtWebEngine/<version>` in it, a program can change
   it): not tested, left to users' feedback. If its widget stays on
-  "not connected", `hub.log` gives what it sent (`rejected WebSocket from origin null (<User-Agent>)`).
+  "not connected", `hub.log` gives what it sent (`rejected WebSocket from origin null, host localhost:47821 (<User-Agent>)`).
 - Exact pixel size of each of the Edge's 8 layouts (the dev preview uses approximations; the CSS is fully adaptive through container queries).

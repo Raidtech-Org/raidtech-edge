@@ -89,6 +89,27 @@ export function isTrustedAssetUrl(url: string): boolean {
   }
 }
 
+/**
+ * Removes the installers downloaded for earlier updates (one folder per version, the size of the hub each), all but
+ * `keep`. One that is still in use (the installer that just started this hub) stays until the next time.
+ */
+export function cleanDownloads(dir: string, keep?: string) {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return; // never downloaded anything
+  }
+  for (const name of names) {
+    if (name === keep) continue;
+    try {
+      fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    } catch {
+      /* in use: next time */
+    }
+  }
+}
+
 export function createUpdateModule(opts: UpdateOptions): HubModule {
   const doFetch = opts.fetch ?? fetch;
   const dir = opts.downloadDir ?? path.join(os.tmpdir(), "RaidtechEdgeHub-update");
@@ -194,8 +215,9 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     if (!res.ok || !res.body) throw new Error(tr(`download refused (${res.status})`, `téléchargement refusé (${res.status})`));
     const total = asset.size || Number(res.headers.get("content-length")) || 0;
 
-    fs.mkdirSync(dir, { recursive: true });
-    const versionDir = path.join(dir, version.replace(/[^\w.-]/g, "_"));
+    const folder = version.replace(/[^\w.-]/g, "_");
+    const versionDir = path.join(dir, folder);
+    cleanDownloads(dir, folder);
     fs.mkdirSync(versionDir, { recursive: true });
     const file = path.join(versionDir, "RaidtechEdgeHub.exe");
     const part = `${file}.part`;
@@ -275,7 +297,11 @@ export function createUpdateModule(opts: UpdateOptions): HubModule {
     start(context) {
       ctx = context;
       if (opts.autoCheck === false) return;
-      const auto = () => void check(false);
+      // The installed copy is the one that downloads: what is left there is from the update that brought this version.
+      const auto = () => {
+        if (opts.canInstall && !busy && state.phase === "idle") cleanDownloads(dir);
+        void check(false);
+      };
       timers.push(setTimeout(auto, FIRST_CHECK_MS), setInterval(auto, CHECK_EVERY_MS));
     },
 

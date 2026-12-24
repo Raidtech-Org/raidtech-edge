@@ -7,7 +7,8 @@
 //   - this repository's README.md names the Edge;
 //   - every local file these READMEs point to (banner, GIF, MP4, screenshots, docs) exists.
 // Prints what is wrong and exits 1, so a release is not called done while a page lags behind. A missing clone is a
-// warning (clone it next to this repository to check it).
+// warning (clone it next to this repository to check it), and so is an Edge listed in UNPUBLISHED (prepared, not in
+// the Store yet: its catalogue page cannot exist).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,11 @@ const dev = path.dirname(repo);
 
 /** Module id -> local clone of its presentation repo. Add a line when an Edge gets its own repo. */
 const PAGES = { discord: "edgecord", "arc-raiders": "raiderflare", flaresync: "raiderflare", edgeplay: "edgeplay", cockpitswap: "cockpitswap", helldivers: "diverlink", jellyfin: "edgefin", "jellyfin-mpv": "edgefin", captuwured: "captuwured-edge" };
+/**
+ * Edges prepared here but not in the Store yet: the catalogue has no page for them, the rest is checked. Remove the id
+ * when its catalogue entry is merged (the check asks for it then).
+ */
+const UNPUBLISHED = new Set(["captuwured"]);
 const CATALOGUE = path.join(dev, "raidtech-edge-modules");
 
 const errors = [];
@@ -48,7 +54,11 @@ for (const id of fs.readdirSync(modulesDir).sort()) {
 
   if (!mainReadme.includes(name(m.name))) errors.push(`${label}: README.md (this repo) never names it`);
 
-  if (catalogueReadme !== null) {
+  const inCatalogue = fs.existsSync(path.join(CATALOGUE, "modules", id));
+  if (UNPUBLISHED.has(id) && catalogueReadme !== null) {
+    if (inCatalogue) errors.push(`${label}: it is in the catalogue now, remove "${id}" from UNPUBLISHED (modules/check-pages.mjs)`);
+    else warnings.push(`${label}: not in the Store yet, its catalogue page is not checked`);
+  } else if (catalogueReadme !== null) {
     if (!catalogueReadme.includes(`modules/${id}`)) errors.push(`${label}: raidtech-edge-modules README.md has no modules/${id}`);
     if (!fs.existsSync(path.join(CATALOGUE, "modules", id, "README.md")))
       errors.push(`${label}: raidtech-edge-modules/modules/${id}/README.md is missing`);
