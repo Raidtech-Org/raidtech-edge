@@ -19,7 +19,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | CockpitSwap's view, or the aside strip | `cockpitswap` demo and stills, banner | `cockpitswap/assets/` |
 | DiverLink's view or island | `diverlink` demo and stills, banner | `diverlink/assets/` |
 | EdgeFin's or MPV Shim's view, or the island | `edgefin` demo and stills, banner | `edgefin/assets/` |
-| Captuwured's view or island | `captuwured` demo and stills (its page does not exist yet) | |
+| Captuwured's view or island | `captuwured` demo and stills (`ready`, `capture`, `app-0.1.3`, `closed`; open a capture once first, so the pictures are loaded), banner | `captuwured-edge/assets/` |
 
 A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
 redone: they say what the demo shows.

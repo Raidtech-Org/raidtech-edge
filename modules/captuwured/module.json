@@ -14,8 +14,8 @@
       "version": "1.1.0",
       "notes": [
         {
-          "en": "Enlarged screenshots (hotsampling): ×2, ×3 and ×4 buttons take the game 2 to 4 times larger than the screen, in a windowed or borderless game. Needs the next version of Captuwured, after 0.1.3; the buttons show once it is there.",
-          "fr": "Captures agrandies (hotsampling) : les boutons ×2, ×3 et ×4 prennent le jeu 2 à 4 fois plus grand que l'écran, pour un jeu en fenêtre ou en plein écran sans bordure. Il faut la prochaine version de Captuwured, après la 0.1.3 ; les boutons s'affichent dès qu'elle est là."
+          "en": "Enlarged screenshots (hotsampling): ×2, ×3 and ×4 buttons take the game 2 to 4 times larger than the screen, in a windowed or borderless game. Needs Captuwured 0.1.4 or newer; with 0.1.3 the buttons stay hidden and the rest works.",
+          "fr": "Captures agrandies (hotsampling) : les boutons ×2, ×3 et ×4 prennent le jeu 2 à 4 fois plus grand que l'écran, pour un jeu en fenêtre ou en plein écran sans bordure. Il faut Captuwured 0.1.4 ou plus récent ; avec la 0.1.3, les boutons restent cachés et le reste marche."
         }
       ]
     },

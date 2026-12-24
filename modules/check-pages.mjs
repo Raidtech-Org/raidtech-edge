@@ -16,7 +16,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dev = path.dirname(repo);
 
 /** Module id -> local clone of its presentation repo. Add a line when an Edge gets its own repo. */
-const PAGES = { discord: "edgecord", "arc-raiders": "raiderflare", flaresync: "raiderflare", edgeplay: "edgeplay", cockpitswap: "cockpitswap", helldivers: "diverlink", jellyfin: "edgefin", "jellyfin-mpv": "edgefin" };
+const PAGES = { discord: "edgecord", "arc-raiders": "raiderflare", flaresync: "raiderflare", edgeplay: "edgeplay", cockpitswap: "cockpitswap", helldivers: "diverlink", jellyfin: "edgefin", "jellyfin-mpv": "edgefin", captuwured: "captuwured-edge" };
 const CATALOGUE = path.join(dev, "raidtech-edge-modules");
 
 const errors = [];
