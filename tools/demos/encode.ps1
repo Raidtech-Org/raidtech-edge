@@ -1,6 +1,6 @@
 # Encodes .demo/out/frames-<name>.txt into <name>.mp4 (2560x720, 30 fps), <name>.gif (1280 wide, 15 fps) and
 # sheet-<name>.png (a contact sheet of 24 frames, to check the take without watching it).
-# Usage: .\tools\demos\encode.ps1 all|edgecord|raiderflare|flaresync|edgestart
+# Usage: .\tools\demos\encode.ps1 all|edgecord|raiderflare|flaresync|edgestart|cockpitswap
 param([string]$Name, [int]$Cols = 2, [int]$Rows = 12)
 $ff = if ($env:FFMPEG) { $env:FFMPEG } elseif (Get-Command ffmpeg -ErrorAction SilentlyContinue) { 'ffmpeg' } else { 'C:\Program Files\ShareX\ffmpeg.exe' }
 Set-Location (Join-Path (Resolve-Path "$PSScriptRoot\..\..").Path '.demo\out')

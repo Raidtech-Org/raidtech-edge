@@ -12,6 +12,8 @@ const people = {
   jules: { name: "Jules", c1: "#D9A43B", c2: "#9A6A16" },
   sasha: { name: "Sasha", c1: "#3DBE8B", c2: "#1E7A57" },
   noor: { name: "Noor", c1: "#E07A5F", c2: "#A4442C" },
+  ines: { name: "Ines", c1: "#E58FB4", c2: "#A34C78" },
+  theo: { name: "Theo", c1: "#7FC8C2", c2: "#2F7F7A" },
   lina: { name: "Lina", c1: "#8FA6FF", c2: "#4C62C9" },
 };
 
@@ -68,6 +70,21 @@ const state = {
   missingScopes: false,
 };
 
+// Volume profiles and soundboard, made up too.
+const profiles = [
+  { id: "p-game", name: "Game", people: [{ id: "milo", volume: 120 }, { id: "kenza", volume: 90 }, { id: "jules", volume: 60 }, { id: "sasha", volume: 100 }, { id: "noor", volume: 110 }] },
+  { id: "p-evening", name: "Evening", people: [{ id: "milo", volume: 100 }, { id: "kenza", volume: 100 }, { id: "jules", volume: 80 }, { id: "sasha", volume: 100 }, { id: "noor", volume: 100 }] },
+];
+for (const p of profiles) for (const x of p.people) Object.assign(x, { name: people[x.id].name, avatar: P(x.id), localMute: false });
+const sounds = [
+  ["1", "Airhorn", "📯"],
+  ["2", "Applause", "👏"],
+  ["3", "Drum roll", "🥁"],
+  ["4", "Sad trombone", "🎺"],
+  ["5", "Crickets", "🦗"],
+  ["6", "Level up", "🎮"],
+].map(([id, name, emoji]) => ({ id, name, emoji, guildId: GUILD.id, guild: GUILD.name }));
+
 let seq = 0;
 const msg = (who, text, ago, extra = {}) => ({
   id: `m${++seq}`,
@@ -101,6 +118,18 @@ let messages = voiceChat;
 
 const notifications = [];
 let ctx;
+
+// Favorite friends: Lina in voice on this server, Noor on none until "friend-noor".
+let friends = ["lina", "noor", "ines"];
+const voiceOf = { lina: { channelId: "vc2", channel: "Chill lounge", guildId: GUILD.id, guild: GUILD.name, guildIcon: GUILD.icon } };
+const friend = (id) => ({ id, name: people[id].name, avatar: P(id), voice: voiceOf[id] || (state.channel && state.channel.users.some((u) => u.id === id) ? { channelId: "vc1", channel: "Squad night", guildId: GUILD.id, guild: GUILD.name, guildIcon: GUILD.icon } : undefined) });
+const tellFriends = () => ctx.broadcast("friends", friends.map(friend));
+let dmUnread = 0;
+function comes(id) {
+  voiceOf[id] = { channelId: "vc5", channel: "Late night", guildId: GUILD2.id, guild: GUILD2.name, guildIcon: GUILD2.icon };
+  tellFriends();
+  ctx.broadcast("voice-alert", { id: `v${++seq}`, kind: "voice", channelId: "vc5", title: people[id].name, body: "", icon: P(id), timestamp: Date.now(), direct: false, voice: { ...voiceOf[id], userId: id, friend: true } });
+}
 
 const push = () => ctx && ctx.broadcast("state", state);
 
@@ -141,6 +170,11 @@ const scripted = {
     state.channel.users.push(voiceUser("noor"));
     push();
   },
+  "friend-noor": () => comes("noor"),
+  "friend-ines": () => comes("ines"),
+  "channel-open"() {
+    ctx.broadcast("voice-alert", { id: `v${++seq}`, kind: "voice", channelId: "vc3", title: "Theo", body: "", icon: P("theo"), timestamp: Date.now(), direct: false, voice: { channelId: "vc3", channel: "Ranked 5v5", guildId: GUILD.id, guild: GUILD.name, guildIcon: GUILD.icon, userId: "theo", friend: false } });
+  },
   ring() {
     state.ringing = { channelId: "dm-noor", title: "Noor", icon: P("noor") };
     push();
@@ -150,11 +184,13 @@ const scripted = {
     push();
   },
   "dm-lina"() {
-    const m = msg("lina", "saw your clip, that was insane 🔥", 0);
+    const m = msg("lina", dmChat.some((x) => x.content.startsWith("saw")) ? "joining you in a minute" : "saw your clip, that was insane 🔥", 0);
     dmChat.push(m);
     const n = { id: `n${++seq}`, kind: "dm", channelId: "dm-lina", title: "Lina", body: m.content, icon: P("lina"), timestamp: Date.now(), direct: true };
     notifications.unshift(n);
-    state.unread = 1;
+    state.unread++;
+    dmUnread++;
+    ctx.broadcast("dms-changed", null);
     ctx.broadcast("notification", n);
     push();
   },
@@ -180,7 +216,7 @@ const voiceInfo = () => [
 
 module.exports = {
   default: {
-    info: { id: "discord", name: "EdgeCord", version: "1.4.1" },
+    info: { id: "discord", name: "EdgeCord", version: "1.7.0" },
     start(c) {
       ctx = c;
       setTimeout(talk, 600);
@@ -220,7 +256,7 @@ module.exports = {
             ? { voice: voiceInfo(), text: [{ id: "t1", name: "general" }, { id: "t2", name: "clips" }, { id: "t3", name: "lfg" }] }
             : { voice: [], text: [{ id: "t4", name: "general" }] };
         case "dms":
-          return [{ id: "dm-lina", name: "Lina", icon: P("lina"), lastAt: Date.now(), preview: dmChat[dmChat.length - 1].content, unread: state.unread }];
+          return [{ id: "dm-lina", name: "Lina", icon: P("lina"), lastAt: Date.now(), preview: dmChat[dmChat.length - 1].content, unread: dmUnread }];
         case "chat":
           if (payload.channelId === "dm-lina") {
             state.chat = { id: "dm-lina", name: "Lina", kind: "dm" };
@@ -237,14 +273,76 @@ module.exports = {
           state.ringing = null;
           push();
           return null;
+        case "friends":
+          return friends.map(friend);
+        case "people": {
+          const q = (payload.query || "").toLowerCase();
+          return Object.keys(people).filter((id) => id !== "raid" && people[id].name.toLowerCase().includes(q)).map(friend);
+        }
+        case "friend":
+          friends = friends.filter((id) => id !== payload.userId);
+          if (payload.value) friends.push(payload.userId);
+          tellFriends();
+          return null;
+        case "channel-alert":
+          state.quietChannels = (state.quietChannels || []).filter((id) => id !== payload.channelId);
+          if (!payload.value) state.quietChannels.push(payload.channelId);
+          push();
+          return null;
+        case "notifications-read":
+          state.unread = 0;
+          push();
+          return null;
+        case "clear-notifications":
         case "seen":
+          dmUnread = 0;
+          ctx.broadcast("dms-changed", null);
           state.unread = 0;
           notifications.length = 0;
           ctx.broadcast("notifications", notifications);
           push();
           return null;
         case "sounds":
-          return [];
+          return sounds;
+        case "user": {
+          const u = state.channel && state.channel.users.find((x) => x.id === payload.userId);
+          if (u) {
+            if (typeof payload.volume === "number") u.volume = payload.volume;
+            if (typeof payload.localMute === "boolean") u.localMute = payload.localMute;
+            push();
+          }
+          return null;
+        }
+        case "volume-profiles":
+          return profiles;
+        case "apply-volume-profile": {
+          const p = profiles.find((x) => x.id === payload.id);
+          state.volumeProfile = p.id;
+          for (const x of p.people) {
+            const u = state.channel && state.channel.users.find((y) => y.id === x.id);
+            if (u) Object.assign(u, { volume: x.volume, localMute: x.localMute });
+          }
+          push();
+          return null;
+        }
+        case "save-volume-profile": {
+          let p = profiles.find((x) => x.id === payload.id);
+          if (!p) profiles.push((p = { id: `p${++seq}`, people: [] }));
+          if (payload.name) p.name = payload.name;
+          if (!payload.id || payload.capture) {
+            p.people = state.channel.users.filter((u) => !u.self).map((u) => ({ id: u.id, name: u.name, avatar: u.avatar, volume: u.volume, localMute: u.localMute }));
+            state.volumeProfile = p.id;
+          }
+          ctx.broadcast("volume-profiles-changed", null);
+          push();
+          return p;
+        }
+        case "delete-volume-profile":
+          profiles.splice(profiles.findIndex((x) => x.id === payload.id), 1);
+          ctx.broadcast("volume-profiles-changed", null);
+          return null;
+        case "dm-calls":
+          return {};
         case "dm-info":
           return { id: "dm-lina", name: "Lina", group: false, members: [{ ...mini("lina"), inCall: false }], inCall: 0 };
         default:

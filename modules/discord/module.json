@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.4.1",
+  "version": "1.7.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,140 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.7.0",
+      "notes": [
+        {
+          "en": "Favorite friends: star someone in a call, in a channel or from Choose friends, and see where they are in voice, with Join.",
+          "fr": "Amis favoris : mets une étoile à quelqu'un dans un appel, dans un salon ou depuis Choisir des amis, et vois où il est en vocal, avec Rejoindre."
+        },
+        {
+          "en": "An alert when a favorite friend comes to voice, on any server you share, or when someone opens one of your favorite channels. It shows in EdgeCord and in the island, within about 15 seconds. The bell on a channel's card turns its alerts off, and Voice alerts in the settings turns them all off.",
+          "fr": "Une alerte quand un ami favori va en vocal, sur n'importe quel serveur en commun, ou quand quelqu'un ouvre un de tes salons favoris. Elle s'affiche dans EdgeCord et dans l'Island, en 15 secondes environ. La cloche sur la carte d'un salon coupe ses alertes, et Alertes vocales dans les réglages les coupe toutes."
+        },
+        {
+          "en": "Clear your notifications: all at once or one conversation in the bell, or every direct message above their list. Discord itself still shows them unread.",
+          "fr": "Efface tes notifications : toutes d'un coup ou une conversation dans la cloche, ou tous les messages privés au-dessus de leur liste. Discord, lui, les garde non lus."
+        },
+        {
+          "en": "With the Xeneon upright, the call's keys are on two rows and no longer overlap.",
+          "fr": "Xeneon à la verticale : les touches de l'appel sont sur deux rangées et ne se chevauchent plus."
+        }
+      ]
+    },
+    {
+      "version": "1.6.1",
+      "notes": [
+        {
+          "en": "A new logo, in the same style as the other Edges: you in the green ring, your friends on each side, your voice under you.",
+          "fr": "Un nouveau logo, dans le même style que les autres Edges : toi dans l'anneau vert, tes amis de chaque côté, ta voix en dessous."
+        }
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "notes": [
+        {
+          "en": "Hide the chat with the key in its corner: the call takes the whole width, and the chat stays one tap away in its tab. The key comes back at the end of the header.",
+          "fr": "Cache le chat avec la touche dans son coin : l'appel prend toute la largeur, et le chat reste à un toucher dans son onglet. La touche pour le remettre est au bout de l'en-tête."
+        },
+        {
+          "en": "The streams key opens the Discord EdgeCord is connected to, no longer Discord Canary or PTB when Windows gives them Discord's links.",
+          "fr": "La touche des streams ouvre le Discord auquel EdgeCord est connecté, et plus Discord Canary ou PTB quand Windows leur confie les liens de Discord."
+        },
+        {
+          "en": "With several Discord apps open, messages, camera and declined calls also go to the one EdgeCord is connected to.",
+          "fr": "Avec plusieurs Discord ouverts, les messages, la caméra et les appels refusés passent aussi par celui auquel EdgeCord est connecté."
+        }
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "notes": [
+        {
+          "en": "Tapping someone in the call opens their panel again (volume, mute for me): on the touchscreen it closed as soon as it opened since 1.5.0.",
+          "fr": "Toucher quelqu'un dans l'appel ouvre de nouveau son panneau (volume, couper pour moi) : sur l'écran tactile, il se refermait aussitôt ouvert depuis la 1.5.0."
+        }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "notes": [
+        {
+          "en": "Hold someone's picture in a call to mute them for you, hold again to hear them: a ring fills around the picture, then the badge flies to its corner. Hold your own picture for your mic.",
+          "fr": "Maintiens la photo de quelqu'un dans un appel pour le couper pour toi, maintiens encore pour l'entendre : un anneau se remplit autour de la photo, puis le badge file dans son coin. Maintiens ta propre photo pour ton micro."
+        },
+        {
+          "en": "Volume profiles: save everyone's volume under a name (Game, Evening…) and put it all back with one tap under the call, also for those who join later.",
+          "fr": "Profils de volume : enregistre le volume de chacun sous un nom (Jeu, Soirée…) et remets tout d'un toucher sous l'appel, aussi pour ceux qui arrivent ensuite."
+        },
+        {
+          "en": "Your first 4 favorite sounds get their own key under the big keys.",
+          "fr": "Tes 4 premiers sons favoris ont leur propre touche sous les grandes touches."
+        },
+        {
+          "en": "Quick replies are yours: the pencil next to them adds, changes, sorts and removes them.",
+          "fr": "Les réponses rapides sont à toi : le crayon à côté permet d'en ajouter, de les changer, de les trier et d'en enlever."
+        },
+        {
+          "en": "An incoming call stops ringing on the Xeneon when the caller hangs up, if Discord says who is in the call.",
+          "fr": "Un appel entrant arrête de sonner sur le Xeneon quand la personne raccroche, si Discord indique qui est dans l'appel."
+        },
+        {
+          "en": "Channels named in a message show their real name instead of #channel.",
+          "fr": "Les salons cités dans un message affichent leur vrai nom au lieu de #salon."
+        },
+        {
+          "en": "A wrong Client ID, Client Secret or redirect says which one it is and where to fix it.",
+          "fr": "Un Client ID, un Client Secret ou une redirection incorrects : EdgeCord dit lequel et où le corriger."
+        },
+        {
+          "en": "Compact mode: the keys no longer pile up when the Xeneon is upright.",
+          "fr": "Mode compact : les touches ne s'empilent plus quand le Xeneon est à la verticale."
+        }
+      ]
+    },
+    {
+      "version": "1.4.2",
+      "notes": [
+        {
+          "en": "No network when the PC starts, or Discord slow to answer: EdgeCord keeps its authorization and tries again by itself.",
+          "fr": "Pas de réseau au démarrage du PC, ou Discord lent à répondre : EdgeCord garde son autorisation et réessaie tout seul."
+        },
+        {
+          "en": "Sending a message puts back your clipboard whatever it held (pictures and files too), and the message you had started to type in Discord.",
+          "fr": "Envoyer un message remet ton presse-papiers quel que soit son contenu (images et fichiers aussi), et le message que tu avais commencé à taper dans Discord."
+        },
+        {
+          "en": "What you type stays with its conversation: it can no longer be sent to another one.",
+          "fr": "Ce que tu écris reste dans sa conversation : ça ne peut plus partir dans une autre."
+        },
+        {
+          "en": "Hold Mic to talk: the mic closes if the view goes away while you hold.",
+          "fr": "Maintenir Micro pour parler : le micro se coupe si la vue disparaît pendant l'appui."
+        },
+        {
+          "en": "Changing voice channel quickly no longer shows people from the previous one.",
+          "fr": "Changer vite de salon vocal ne montre plus les gens du salon précédent."
+        },
+        {
+          "en": "Chat: Discord's formatting (bold, italic, code…) and spoilers hidden until you tap; reading older messages is no longer interrupted by new ones; switching chats no longer leaves the old messages; an edited old message no longer comes back as new.",
+          "fr": "Chat : la mise en forme de Discord (gras, italique, code…) et les spoilers masqués jusqu'au toucher ; lire d'anciens messages n'est plus interrompu par les nouveaux ; changer de chat ne laisse plus les anciens messages ; un vieux message modifié ne revient plus comme nouveau."
+        },
+        {
+          "en": "Unread DMs are counted even when their conversation is the one picked for the chat.",
+          "fr": "Les MP non lus sont comptés même si leur conversation est celle choisie pour le chat."
+        },
+        {
+          "en": "Streamer mode also hides names in DMs, calls, notifications and the island.",
+          "fr": "Le mode streamer masque aussi les noms dans les MP, les appels, les notifications et l'Island."
+        },
+        {
+          "en": "An incoming call can be declined from the compact island, and stops ringing when Discord closes.",
+          "fr": "Un appel entrant peut être refusé depuis l'Island compacte, et arrête de sonner quand Discord se ferme."
+        }
+      ]
+    },
     {
       "version": "1.4.1",
       "notes": [

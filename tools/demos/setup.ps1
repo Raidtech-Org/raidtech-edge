@@ -3,7 +3,7 @@
 #   .demo/home-<name>   one hub home per demo: fake media and system, the Edges it shows, a dock, edgeScreen off
 #   .demo/edgestart     EdgeStart's made-up game art
 # Usage: .\tools\demos\setup.ps1 [-Ref HEAD] [-Homes main,edges,flare,start]
-param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start'))
+param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start', 'swap'))
 $ErrorActionPreference = 'Stop'
 $D = $PSScriptRoot
 $repo = (Resolve-Path "$D\..\..").Path
@@ -18,7 +18,7 @@ Push-Location $wt
 try {
   Invoke-Step { pnpm install --frozen-lockfile }
   Invoke-Step { pnpm build }                              # the hub serves apps/widget/dist/ui
-  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay') { Invoke-Step { node modules/build.mjs $id } }
+  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap') { Invoke-Step { node modules/build.mjs $id } }
 } finally { Pop-Location }
 
 function New-DemoHome([string]$Name, [string[]]$Dock, [string[]]$Edges) {
@@ -54,4 +54,8 @@ if ($Homes -contains 'start') {
   if (-not (Test-Path "$work\edgestart\art\tiny-logo.png")) { Invoke-Step { node "$D\edgestart\gen-art.mjs" } }
   Invoke-Step { node "$D\edgestart\build-demo.mjs" "$h\modules\edgeplay\hub.js" }  # real hub code, made-up library
 }
-"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start>"
+if ($Homes -contains 'swap') {
+  $h = New-DemoHome swap @('cockpitswap', 'store') @('cockpitswap')
+  Copy-Item "$D\fakes\cockpitswap-hub.js" "$h\modules\cockpitswap\hub.js" -Force   # made-up states, no window moved
+}
+"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap>"

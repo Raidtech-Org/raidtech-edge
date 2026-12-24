@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiscordNotification, DiscordState } from "@raidtech/protocol";
-import { loadPref, savePref, useCompact } from "../../hooks.ts";
+import { loadPref, savePref, useCompact, useSharedPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
-import { ChannelsIcon, ChatIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
+import { ChannelsIcon, ChatIcon, CompactIcon, DiscordIcon, HeadphonesIcon, PeopleIcon } from "../../icons.tsx";
 import { CallTimer, CallView, ControlColumn } from "./call.tsx";
 import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx";
 import { useIslandDodge } from "./dodge.ts";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
+import { ProfilesSheet } from "./profiles.tsx";
+import { QuickSheet } from "./quick.tsx";
 import { StreamsButton } from "./streams.tsx";
-import { dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
+import { STREAMER, dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useCalm, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
@@ -113,10 +115,9 @@ function useWide(min: number, scale: number) {
   return [ref, wide] as const;
 }
 
-type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "members"; channelId: string } | null;
+type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "quick" } | { kind: "profiles" } | { kind: "members"; channelId: string } | null;
 type Tab = "call" | "channels" | "chat";
 
-export const STREAMER = "discord.streamer";
 const SCALE = "discord.scale";
 const DEFAULT_SCALE = 1.25;
 
@@ -153,6 +154,8 @@ function Ready({ state }: { state: DiscordState }) {
   useIslandDodge(root);
   const close = () => setSheet(null);
   const openAudio = () => setSheet({ kind: "audio" });
+  const openQuick = () => setSheet({ kind: "quick" });
+  const openProfiles = () => setSheet({ kind: "profiles" });
   const openMembers = (channelId: string) => setSheet({ kind: "members", channelId });
   const hasChat = !!state.chat;
   /** Chat taking the whole module (next to the keys). */
@@ -160,7 +163,17 @@ function Ready({ state }: { state: DiscordState }) {
   const showBig = bigChat && hasChat;
   const toggleBig = () => setBigChat((v) => !v);
   // Wide Edge layouts give the chat its own card; smaller ones get a "Chat" tab instead.
-  const chatCard = hasChat && wide;
+  // Hidden by the user, it is that tab too, and the call takes the room.
+  const [chatHidden, setChatHidden] = useSharedPref("discord.chatHidden", false);
+  const chatCard = hasChat && wide && !chatHidden;
+  /** Shown again by hand: the card slides in (not each time the view opens). */
+  const [slideIn, setSlideIn] = useState(false);
+  const toggleCard = () => {
+    setSlideIn(chatHidden);
+    // The tab it was read in goes away with it: back to the call, where the card sits beside.
+    if (chatHidden && tab === "chat") setTab(ch ? "call" : "channels");
+    setChatHidden(!chatHidden);
+  };
   const mainTab: Tab = tab === "chat" && (!hasChat || chatCard) ? (ch ? "call" : "channels") : tab;
 
   // The conversation shown in a chat (card, big chat or tab) is read: clear its notifications,
@@ -174,6 +187,13 @@ function Ready({ state }: { state: DiscordState }) {
   const openNotification = (n: DiscordNotification) => {
     dismissPopup(n.id);
     setSheet(null);
+    if (n.kind === "voice") {
+      // Who is where, with Join next to them.
+      setBigChat(false);
+      setSelected(FAVORITES);
+      setTab("channels");
+      return;
+    }
     call("chat", { channelId: n.channelId, name: n.direct ? n.title : undefined }, 10_000).then(() => setTab("chat"), () => {});
   };
 
@@ -195,13 +215,14 @@ function Ready({ state }: { state: DiscordState }) {
 
       {showBig && (
         <section class="dc-card dc-chatcard big">
-          <Chat state={state} messages={messages} big onBig={toggleBig} onMembers={openMembers} />
+          <Chat state={state} messages={messages} big onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
           <CallBanner state={state} />
           <Popups popups={popups} onOpen={openNotification} />
         </section>
       )}
 
-      <section class="dc-card dc-main" hidden={showBig}>
+      {/* A private call is named after its people: streamer mode blurs that title too. */}
+      <section class="dc-card dc-main" hidden={showBig} data-private={ch && !ch.guildId ? "" : undefined}>
         {state.missingScopes && <MissingScopesBar />}
         <header class="dc-head">
           {ch ? (
@@ -245,6 +266,11 @@ function Ready({ state }: { state: DiscordState }) {
           </div>
           {ch && <StreamsButton channelId={ch.id} />}
           <InboxButton unread={state.unread} onClick={() => setSheet({ kind: "inbox" })} />
+          {hasChat && wide && chatHidden && (
+            <button class="dc-head-btn dc-chat-fold" onClick={toggleCard} aria-label={tr("Show the chat", "Afficher le chat")}>
+              <CompactIcon collapsed />
+            </button>
+          )}
         </header>
 
         <div class="dc-main-body">
@@ -260,9 +286,9 @@ function Ready({ state }: { state: DiscordState }) {
               onMembers={openMembers}
             />
           ) : mainTab === "call" ? (
-            <CallView state={state} onSelf={openAudio} />
+            <CallView state={state} onSelf={openAudio} onProfiles={openProfiles} />
           ) : (
-            <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
+            <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
           )}
         </div>
 
@@ -271,8 +297,8 @@ function Ready({ state }: { state: DiscordState }) {
       </section>
 
       {chatCard && !showBig && (
-        <section class="dc-card dc-chatcard">
-          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
+        <section class={`dc-card dc-chatcard${slideIn ? " slide-in" : ""}`}>
+          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} onHide={toggleCard} />
         </section>
       )}
 
@@ -290,10 +316,14 @@ function Ready({ state }: { state: DiscordState }) {
             setScale(v);
             savePref(SCALE, v);
           }}
+          onProfiles={openProfiles}
         />
       )}
       {sheet?.kind === "inbox" && <InboxSheet notifications={notifications} onOpen={openNotification} onClose={close} />}
-      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
+      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}
+      {sheet?.kind === "quick" && <QuickSheet onClose={close} />}
+      {sheet?.kind === "profiles" && <ProfilesSheet state={state} onClose={close} />}
+      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
     </div>
   );
 }

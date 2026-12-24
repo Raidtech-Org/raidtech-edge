@@ -3,16 +3,15 @@
 // joining / leaving the call, else the call itself.
 import { useRef } from "preact/hooks";
 import type { DiscordVoiceUser } from "@raidtech/protocol";
-import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import type { IslandAction, IslandPerson, IslandSpec } from "../types.ts";
-import { STREAMER } from "./DiscordView.tsx";
 import { isSpeaking, useVoiceEvent } from "./island.tsx";
+import { voiceText } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { POPUP_MS, dismissPopup, requestOpen, useDiscord } from "./store.ts";
+import { dismissPopup, isStreamer, popupMs, requestOpen, useDiscord } from "./store.ts";
 
 const ignore = () => {};
 const pic = (src?: string) => (src ? HUB_HTTP + src : undefined);
@@ -25,6 +24,7 @@ export function useDiscordIsland(): IslandSpec | null {
   /** Who spoke last: the slim call shows them while nobody speaks. */
   const lastSpeaker = useRef<string>();
   if (state?.status !== "ready") return null;
+  const streamer = isStreamer();
 
   const ring = state.ringing;
   if (ring) {
@@ -36,6 +36,13 @@ export function useDiscordIsland(): IslandSpec | null {
       pulse: true,
       onTap: () => call("answer", { channelId: ring.channelId }, 20_000).catch(ignore),
     };
+    const decline: IslandAction = {
+      id: "decline",
+      icon: HangUpIcon,
+      label: tr("Decline", "Refuser"),
+      tone: "leave",
+      onTap: () => call("ignore-call", undefined, 8000).catch(ignore),
+    };
     return {
       key: "ring",
       priority: "call",
@@ -43,12 +50,10 @@ export function useDiscordIsland(): IslandSpec | null {
       leading: { faces: [{ id: "caller", name: ring.title, avatar: pic(ring.icon) }] },
       title: ring.title,
       subtitle: tr("is calling you", "t'appelle"),
-      actions: [
-        answer,
-        { id: "decline", icon: HangUpIcon, label: tr("Decline", "Refuser"), tone: "leave", onTap: () => call("ignore-call", undefined, 8000).catch(ignore) },
-      ],
-      // Next to other islands: the caller and Answer (a swipe up still declines).
-      slim: { title: undefined, subtitle: undefined, actions: [answer] },
+      blur: streamer,
+      actions: [answer, decline],
+      // Next to other islands: the caller, Answer and Decline.
+      slim: { title: undefined, subtitle: undefined, actions: [answer, decline] },
     };
   }
 
@@ -56,20 +61,53 @@ export function useDiscordIsland(): IslandSpec | null {
   if (msg) {
     const { author, place } = splitTitle(msg.title);
     const dismiss = () => popups.forEach((p) => dismissPopup(p.id));
+    const close: IslandAction = { id: "close", icon: CloseIcon, label: tr("Close", "Fermer"), onTap: dismiss };
+    if (msg.voice) {
+      const { channelId } = msg.voice;
+      return {
+        key: `voice-${msg.id}`,
+        priority: "info",
+        size: "wide",
+        notify: true,
+        tone: "join",
+        leading: { faces: [{ id: msg.id, name: msg.title, avatar: pic(msg.icon) }] },
+        title: streamer ? tr("Voice", "Vocal") : msg.title,
+        subtitle: streamer ? tr("Someone is in voice", "Quelqu'un est en vocal") : voiceText(msg),
+        progress: popupMs(msg),
+        blur: streamer,
+        onOpen: () => requestOpen(msg),
+        onDismiss: dismiss,
+        actions: [
+          {
+            id: "join",
+            icon: () => HeadphonesIcon({}),
+            label: tr("Join", "Rejoindre"),
+            tone: "accept",
+            onTap: () => {
+              dismiss();
+              call("join", { channelId }, 20_000).catch(ignore);
+            },
+          },
+          close,
+        ],
+        slim: { size: undefined, title: undefined, subtitle: undefined, actions: undefined },
+      };
+    }
     return {
       key: `msg-${msg.id}`,
       priority: "info",
       size: "wide",
       notify: true,
       leading: { faces: [{ id: msg.id, name: msg.title, avatar: pic(msg.icon) }] },
-      title: place ? `${author} · ${place}` : author,
-      subtitle: msg.body || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message")),
+      // Streamer mode: not the real text under the blur, the control panel's recent pop-ups show it as it is.
+      title: streamer ? (msg.kind === "mention" ? tr("Mention", "Mention") : tr("Direct message", "Message privé")) : place ? `${author} · ${place}` : author,
+      subtitle: (!streamer && msg.body) || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message")),
       badge: popups.length,
-      progress: POPUP_MS,
-      blur: loadPref(STREAMER, false),
+      progress: popupMs(msg),
+      blur: streamer,
       onOpen: () => requestOpen(msg),
       onDismiss: dismiss,
-      actions: [{ id: "close", icon: CloseIcon, label: tr("Close", "Fermer"), onTap: dismiss }],
+      actions: [close],
       // Next to other islands: the round avatar, the count on it, the time left as a ring around it.
       slim: { size: undefined, title: undefined, subtitle: undefined, actions: undefined },
     };
@@ -87,6 +125,7 @@ export function useDiscordIsland(): IslandSpec | null {
       leading: { faces: [person(evt.user)] },
       title: evt.user.name,
       subtitle: evt.kind === "join" ? tr("joined the call", "a rejoint l'appel") : tr("left the call", "a quitté l'appel"),
+      blur: streamer,
       // Next to other islands: the round avatar with a small + or −.
       slim: { size: undefined, title: undefined, subtitle: undefined },
     };

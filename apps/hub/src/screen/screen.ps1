@@ -2,8 +2,9 @@
 # Started by the hub:  screen.ps1 -Url <page> -Data <WebView2 profile folder>
 # Driven through stdin/stdout, one line per message:
 #   hub    -> screen : {"blockMouse":true|false} (mouse kept off the XENEON EDGE, touch only),
+#                      {"aside":true|false} (steps aside for another program's window, a strip stays),
 #                      {"visible":true|false}, {"reload":true} (these two are not sent by the hub today)
-#   screen -> hub    : "log <text>", "fatal <text>"
+#   screen -> hub    : "log <text>", "fatal <text>", "swipe-back" (the strip was swiped: the window is back)
 # Exits by itself when stdin closes (hub stopped). The window code is in EdgeScreen.cs.
 param([Parameter(Mandatory = $true)][string]$Url, [Parameter(Mandatory = $true)][string]$Data)
 
@@ -44,6 +45,7 @@ $timer.add_Tick({
       $msg = $line | ConvertFrom-Json
       if ($null -ne $msg.visible) { $form.SetWanted([bool]$msg.visible) }
       if ($null -ne $msg.blockMouse) { $form.SetBlockMouse([bool]$msg.blockMouse) }
+      if ($null -ne $msg.aside) { $form.SetAside([bool]$msg.aside) }
       if ($msg.reload) { $form.Reload() }
     } catch { }
     $script:pending = $stdin.ReadLineAsync()

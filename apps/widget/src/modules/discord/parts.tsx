@@ -11,11 +11,13 @@ import {
   type DiscordVoiceChannelInfo,
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
+import { useSharedPref } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
-import { loadPref } from "../../hooks.ts";
 import { locale, tr } from "../../i18n.ts";
-import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
-import { useDms } from "./store.ts";
+import { BackIcon, CloseIcon, CompactIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { formatParts, type Run } from "./format.ts";
+import { useQuickReplies } from "./quick.tsx";
+import { VOICE_ALERTS, useDms } from "./store.ts";
 import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
@@ -63,6 +65,8 @@ export function Sheet(props: {
   wide?: boolean;
   /** Whole module (settings laid out in columns). */
   full?: boolean;
+  /** Next to Close. */
+  action?: preact.ComponentChildren;
 }) {
   return (
     <div class="dc-sheet-backdrop" onClick={props.onClose}>
@@ -74,6 +78,7 @@ export function Sheet(props: {
             </button>
           )}
           <strong>{props.title}</strong>
+          {props.action}
           <button class="dc-icon-btn" onClick={props.onClose} aria-label={tr("Close", "Fermer")}>
             <CloseIcon />
           </button>
@@ -166,9 +171,11 @@ export function AudioSheet(props: {
   onStreamer(v: boolean): void;
   scale: number;
   onScale(v: number): void;
+  onProfiles(): void;
 }) {
   const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
+  const [voiceAlerts, setVoiceAlerts] = useSharedPref(VOICE_ALERTS, true);
   return (
     <Sheet title={tr("Settings", "Réglages")} onClose={onClose} full>
       <div class="dc-settings">
@@ -212,6 +219,9 @@ export function AudioSheet(props: {
           </button>
         ))}
       </div>
+      <button class="dc-chip" onClick={props.onProfiles}>
+        {tr("Volume profiles…", "Profils de volume…")}
+      </button>
       </section>
       <AppearanceColumn scale={props.scale} onScale={props.onScale} />
       <section class="dc-settings-col">
@@ -222,6 +232,12 @@ export function AudioSheet(props: {
       </section>
       <section class="dc-settings-col">
       <h4 class="dc-cat">Options</h4>
+      <Switch
+        label={tr("Voice alerts", "Alertes vocales")}
+        hint={tr("When a favorite friend joins a voice channel, or someone opens a favorite channel.", "Quand un ami favori va en vocal, ou que quelqu'un ouvre un salon favori.")}
+        on={voiceAlerts}
+        onToggle={() => setVoiceAlerts(!voiceAlerts)}
+      />
       <Switch label={tr("Noise suppression", "Suppression du bruit")} on={state.noiseSuppression} onToggle={() => call("audio", { noiseSuppression: !state.noiseSuppression }).catch(ignore)} />
       <Switch label={tr("Echo cancellation", "Annulation de l'écho")} on={state.echoCancellation} onToggle={() => call("audio", { echoCancellation: !state.echoCancellation }).catch(ignore)} />
       <Switch label={tr("Automatic gain", "Gain automatique")} on={state.autoGain} onToggle={() => call("audio", { autoGain: !state.autoGain }).catch(ignore)} />
@@ -256,6 +272,31 @@ export function FavoriteButton({ channelId, favorite }: { channelId: string; fav
   );
 }
 
+const BellToggleIcon = ({ off }: { off: boolean }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15L6 16ZM10 21h4" />
+    {off && <path d="M4 4l16 16" />}
+  </svg>
+);
+
+/** A favorite channel: be told or not when someone opens it. */
+export function ChannelAlertButton({ channelId, on }: { channelId: string; on: boolean }) {
+  const call = useDiscordCall();
+  return (
+    <button
+      class={`dc-star dc-bell${on ? " on" : ""}`}
+      aria-label={on ? tr("Alert on: tell me when someone comes", "Alerte active : me prévenir quand quelqu'un arrive") : tr("Alert off", "Alerte coupée")}
+      aria-pressed={on}
+      onClick={(e) => {
+        e.stopPropagation();
+        call("channel-alert", { channelId, value: !on }).catch(ignore);
+      }}
+    >
+      <BellToggleIcon off={!on} />
+    </button>
+  );
+}
+
 // --- chat ------------------------------------------------------------------------
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
@@ -269,35 +310,70 @@ function sizeText(bytes: number) {
 function Text({ parts, onLink }: { parts: DiscordTextPart[]; onLink(url: string): void }) {
   // A message made only of custom emojis shows them big, like Discord.
   const jumbo = parts.length <= 27 && parts.every((p) => p.t === "emoji" || (p.t === "text" && !p.v.trim()));
-  return (
-    <p class={jumbo ? "jumbo" : ""}>
-      {parts.map((p, i) => {
-        switch (p.t) {
-          case "link":
-            return (
-              <a key={i} class="dc-link" onClick={() => onLink(p.v)}>
-                {p.v.replace(/^https?:\/\/(www\.)?/, "")}
-              </a>
-            );
-          case "mention":
-            return (
-              <span key={i} class="dc-mention">
-                {p.v}
-              </span>
-            );
-          case "emoji":
-            return <img key={i} class="dc-emoji" src={HUB_HTTP + p.src} alt={`:${p.name}:`} title={`:${p.name}:`} draggable={false} />;
-          default:
-            return p.v;
-        }
-      })}
-    </p>
-  );
+  /** Spoilers tapped open. */
+  const [shown, setShown] = useState<number[]>([]);
+  const piece = (p: DiscordTextPart) => {
+    switch (p.t) {
+      case "link":
+        return (
+          <a class="dc-link" onClick={() => onLink(p.v)}>
+            {p.v.replace(/^https?:\/\/(www\.)?/, "")}
+          </a>
+        );
+      case "mention":
+        return <span class="dc-mention">{p.v}</span>;
+      case "emoji":
+        return <img class="dc-emoji" src={HUB_HTTP + p.src} alt={`:${p.name}:`} title={`:${p.name}:`} draggable={false} />;
+      default:
+        return p.v;
+    }
+  };
+  const styled = (r: Run, i: number) => {
+    const cls = [r.bold && "b", r.italic && "i", r.underline && "u", r.strike && "s", r.code && "code"].filter(Boolean).join(" ");
+    return (
+      <span key={i} class={cls || undefined}>
+        {piece(r.part)}
+      </span>
+    );
+  };
+  // The runs of one spoiler share one cover: a tap shows it whole, and only that (not the link under it).
+  const out: preact.ComponentChildren[] = [];
+  const runs = formatParts(parts);
+  for (let i = 0; i < runs.length; i++) {
+    const id = runs[i]!.spoiler;
+    if (id === undefined) {
+      out.push(styled(runs[i]!, i));
+      continue;
+    }
+    const from = i;
+    while (runs[i + 1]?.spoiler === id) i++;
+    const inside = runs.slice(from, i + 1).map((r, j) => styled(r, from + j));
+    out.push(
+      shown.includes(id) ? (
+        <span key={`s${id}`} class="dc-spoiler shown">
+          {inside}
+        </span>
+      ) : (
+        <span key={`s${id}`} class="dc-spoiler" role="button" aria-label={tr("Spoiler: tap to show", "Spoiler : touche pour afficher")} onClick={() => setShown((s) => [...s, id])}>
+          <span aria-hidden="true">{inside}</span>
+        </span>
+      ),
+    );
+  }
+  return <p class={jumbo ? "jumbo" : ""}>{out}</p>;
 }
 
 function Attachment({ a, onImage, onLink }: { a: DiscordAttachment; onImage(src: string): void; onLink(url: string): void }) {
+  // Discord marks a picture sent as a spoiler in its file name.
+  const [covered, setCovered] = useState(a.name.startsWith("SPOILER_"));
   if (a.kind === "image" && a.src) {
     const ratio = a.width && a.height ? `${a.width} / ${a.height}` : undefined;
+    if (covered)
+      return (
+        <button class="dc-att-spoiler" style={ratio ? { aspectRatio: ratio } : undefined} onClick={() => setCovered(false)}>
+          {tr("Spoiler: tap to show", "Spoiler : touche pour afficher")}
+        </button>
+      );
     return (
       <img
         class="dc-att-img"
@@ -376,19 +452,31 @@ function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: 
   );
 }
 
-const QUICK = "discord.quickReplies";
-const defaultQuick = () => tr("On my way!|2 min|gg|brb|👍", "J'arrive !|2 min|gg|Je reviens|👍").split("|");
+/** What is being typed, per conversation: never carried over to another one, and found again when coming back. */
+const drafts = new Map<string, string>();
 
 /**
  * Message bar. Discord has no API to send: the hub types the text into the Discord app on the
  * PC (it comes to the front for a moment). Quick replies avoid needing a keyboard on the Edge.
  */
-function Composer({ chatId, label }: { chatId: string; label: string }) {
+/** Edit: a pencil. Drawn here: icons.tsx is the hub's, and an older hub would not have it. */
+export const PencilIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 20l1-4.5L16.2 4.3a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20ZM14 6.5l3.5 3.5" />
+  </svg>
+);
+
+function Composer({ chatId, label, onQuick }: { chatId: string; label: string; onQuick?(): void }) {
   const call = useDiscordCall();
   const { toast } = useNav();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => drafts.get(chatId) ?? "");
+  const type = (v: string) => {
+    if (v) drafts.set(chatId, v);
+    else drafts.delete(chatId);
+    setText(v);
+  };
   const [busy, setBusy] = useState(false);
-  const [quick] = useState<string[]>(() => loadPref(QUICK, defaultQuick()));
+  const quick = useQuickReplies();
 
   const send = (value: string) => {
     const v = value.trim();
@@ -396,7 +484,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
     setBusy(true);
     call("send", { channelId: chatId, text: v }, 20_000)
       .then(() => {
-        if (v === text.trim()) setText("");
+        if (v === drafts.get(chatId)?.trim()) type("");
         toast(tr("Sent through Discord", "Envoyé via Discord"));
       }, ignore)
       .finally(() => setBusy(false));
@@ -410,6 +498,11 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
             {q}
           </button>
         ))}
+        {onQuick && (
+          <button class="dc-quick-chip edit" onClick={onQuick} aria-label={tr("Edit the quick replies", "Modifier les réponses rapides")}>
+            <PencilIcon />
+          </button>
+        )}
       </div>
       <form
         class="dc-composer"
@@ -422,7 +515,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
           value={text}
           maxLength={2000}
           placeholder={tr(`Message ${label}`, `Envoyer un message dans ${label}`)}
-          onInput={(e) => setText(e.currentTarget.value)}
+          onInput={(e) => type(e.currentTarget.value)}
           enterKeyHint="send"
         />
         <button type="submit" class="dc-send" disabled={busy || !text.trim()} aria-label={tr("Send", "Envoyer")}>
@@ -459,6 +552,8 @@ export function Chat({
   big,
   onBig,
   onMembers,
+  onQuick,
+  onHide,
 }: {
   state: DiscordState;
   messages: DiscordMessage[];
@@ -466,6 +561,10 @@ export function Chat({
   onBig?(): void;
   /** DM / group: show its members. */
   onMembers?(channelId: string): void;
+  /** Edit the quick replies. */
+  onQuick?(): void;
+  /** Hides the chat's own card (wide layouts). */
+  onHide?(): void;
 }) {
   const call = useDiscordCall();
   const { toast } = useNav();
@@ -476,16 +575,35 @@ export function Chat({
   const dms = useDms();
   const group = chat?.kind === "dm" && !!dms?.find((d) => d.id === chat.id)?.group;
 
-  useEffect(() => {
+  /** At the bottom: follows new messages. Scrolled up to read: stays there, a button tells what arrived. */
+  const follow = useRef(true);
+  const seenLast = useRef(last);
+  const [fresh, setFresh] = useState(false);
+  const toBottom = () => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [last, chat?.id]);
+    follow.current = true;
+    setFresh(false);
+  };
+  useEffect(toBottom, [chat?.id]);
+  useEffect(() => {
+    const added = !!last && last !== seenLast.current && messages.some((m) => m.id === last);
+    seenLast.current = last;
+    if (follow.current || messages[messages.length - 1]?.authorId === state.user?.id) toBottom();
+    else if (added) setFresh(true);
+  }, [last]);
+  const onScroll = () => {
+    const el = list.current;
+    if (!el) return;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (follow.current) setFresh(false);
+  };
 
   const openLink = (messageId: string) => (url: string) =>
     call("open-link", { messageId, url }).then(() => toast(tr("Opened on the PC", "Ouvert sur le PC")), ignore);
 
   return (
-    <div class="dc-chat">
+    <div class={`dc-chat${chat?.kind === "dm" ? " dm" : ""}`}>
       <header class="dc-chat-head">
         {chat?.kind === "text" ? <HashIcon /> : group ? <PeopleIcon /> : chat?.kind === "dm" ? <span class="dc-at">@</span> : <HeadphonesIcon />}
         <span>
@@ -507,14 +625,20 @@ export function Chat({
             {big ? <ShrinkIcon /> : <ExpandIcon />}
           </button>
         )}
+        {onHide && (
+          <button class="dc-icon-btn dc-chat-fold" onClick={onHide} aria-label={tr("Hide the chat", "Cacher le chat")}>
+            <CompactIcon />
+          </button>
+        )}
       </header>
-      <div class="dc-chat-list" ref={list}>
+      {/* A picture that loads makes the list taller: stay at the bottom ("load" does not bubble, hence the capture). */}
+      <div class="dc-chat-list" ref={list} onScroll={onScroll} onLoadCapture={() => follow.current && toBottom()}>
         {!chat ? (
           <div class="empty">
             {tr("Join a voice channel or pick a text channel in the channel list.", "Rejoins un salon vocal ou choisis un salon textuel dans la liste des salons.")}
           </div>
         ) : messages.length === 0 ? (
-          <div class="empty">{tr("No messages.", "Aucun message.")}</div>
+          <div class="empty">{chat.loading ? tr("Loading messages…", "Chargement des messages…") : tr("No messages.", "Aucun message.")}</div>
         ) : (
           messages.map((m, i) => {
             if (m.system) return <SystemLine key={m.id} m={m} />;
@@ -524,9 +648,18 @@ export function Chat({
           })
         )}
       </div>
+      {fresh && (
+        <div class="dc-fresh">
+          <button class="dc-chip strong" onClick={toBottom}>
+            {tr("New messages", "Nouveaux messages")}
+          </button>
+        </div>
+      )}
       {chat && (
         <Composer
+          key={chat.id}
           chatId={chat.id}
+          onQuick={onQuick}
           label={chat.kind === "voice" ? tr("the channel chat", "le chat du salon") : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
         />
       )}

@@ -22,6 +22,14 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
 - The tray item **Show on the XENEON EDGE** turns it on or off (`"edgeScreen"` in `settings.json`). Until it is used, the
   window is on without iCUE and off when iCUE is installed (`Program Files\Corsair\<…iCUE…>\iCUE.exe`), so iCUE widget
   users are not covered by it after updating. The hub restarts the helper when it crashes (up to 5 times per minute).
+- **Stepping aside** (hub 0.16.31+): an Edge can make room for another program's own window on the Xeneon
+  (`RaidtechEdgeHub.screen.stepAside(id)`, [MODULES.md](MODULES.md#stepping-the-window-aside); CockpitSwap does it for
+  Spooner Systems). The hub sends `{"aside":true}` to the helper, which hides the window (and the mouse fence with it)
+  and shows `AsideStrip`: a 24 px topmost strip, see-through but for its grip, on the dock's side, left when the screen is wide, at the
+  bottom upright. A swipe from it toward the middle (48 px, touch, pen or mouse; a tap does nothing) shows the window
+  again and prints `swipe-back`, which the hub passes on to the module (`apps/hub/src/screen/aside.ts`). The module
+  can also bring it back (`comeBack`); a restarted helper is stepped aside again, and turning the window off brings it
+  back. Not possible with the iCUE widget: `screen.available()` is false then.
 
 ## Why two programs?
 
@@ -102,10 +110,16 @@ HTTP resources: `GET /health`, and `GET /m/<module>/...` routed to `HubModule.ht
 
 ## Seen on the device
 
-- iCUE connects to the hub with the `Origin: null` header (accepted by `isAllowedOrigin`).
+- iCUE connects to the hub with the `Origin: null` header. A web page can send it too (`<iframe sandbox="allow-scripts">`),
+  and not every browser asks before a site reaches localhost, so `isAllowedOrigin` accepts `null` (and `file:`, `qrc:`)
+  only when the User-Agent names iCUE's engine, `QtWebEngine/`: a page cannot change that header on a WebSocket. The
+  hub's own window is not concerned (its origin is `http://localhost:47821`).
 - iCUE may open **two** instances of the widget at once (preview in the iCUE app + the Edge screen): the hub must support several clients.
 - On import, iCUE shows the `localhost:47821` permission to the user, who can turn it off.
 
 ## Still unknown
 
+- Whether iCUE keeps QtWebEngine's default User-Agent (Qt 6.9 puts `QtWebEngine/<version>` in it, a program can change
+  it): not tested, left to users' feedback. If its widget stays on
+  "not connected", `hub.log` gives what it sent (`rejected WebSocket from origin null (<User-Agent>)`).
 - Exact pixel size of each of the Edge's 8 layouts (the dev preview uses approximations; the CSS is fully adaptive through container queries).

@@ -15,6 +15,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | RaiderFlare's raid page, map conditions or island | `raiderflare` demo, RaiderFlare stills, banner | `raiderflare/assets/` |
 | FlareSync's pages | `flaresync` demo, FlareSync stills | `raiderflare/assets/` |
 | EdgeStart's views, sheet, settings or island | `edgestart` demo and stills, banner | `edgeplay/assets/` |
+| CockpitSwap's view, or the aside strip | `cockpitswap` demo and stills, banner | `cockpitswap/assets/` |
 
 A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
 redone: they say what the demo shows.
@@ -34,9 +35,18 @@ Commit first: the worktree is made from a commit (`-Ref`), not from the checkout
 | RaiderFlare | `hub.ps1 edges -Game` (fresh game each take) | `node tools\demos\record.mjs raiderflare` | `encode.ps1 raiderflare` |
 | FlareSync | `hub.ps1 flare` | `node tools\demos\record.mjs flaresync` | `encode.ps1 flaresync` |
 | EdgeStart | `hub.ps1 start` | `node tools\demos\edgestart\record.mjs demo` | `encode.ps1 edgestart` |
+| CockpitSwap | `hub.ps1 swap` | `node tools\demos\record.mjs cockpitswap` | `encode.ps1 cockpitswap` |
 
 Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hub.ps1 start` then
-`node tools\demos\edgestart\record.mjs shots` (EdgeStart).
+`node tools\demos\edgestart\record.mjs shots` (EdgeStart); `hub.ps1 swap` then, for each of `ready`, `running`,
+`missing` and `floating`, `$env:STATE='<state>'; $env:OUT='cockpitswap\<state>.png'; node tools\demos\record.mjs cockpitswap shot`
+(CockpitSwap; make `.demo\out\cockpitswap` first).
+
+Another session recording at the same time? Two takes on the same ports break each other: set `$env:DEMO_PORT` (hub, 47830
+by default) and `$env:DEMO_CDP_PORT` (browser, 9333 by default) to free ports before `hub.ps1` and `record.mjs`.
+
+A second `all` take needs a fresh home (`setup.ps1 -Homes main`): the first one leaves its favorites and dock order in
+it. The Store it shows is the live catalogue, which GitHub serves up to five minutes late after a merge.
 
 Check each take on its contact sheet (`.demo\out\sheet-<name>.png`) before copying, then:
 
@@ -53,7 +63,8 @@ git worktree remove --force .demo\wt
   (`RAIDTECH_EDGE_HOME`), `--no-tray`, and `edgeScreen: false` so it never opens a window on the real Xeneon.
 - **Fakes** (`fakes/`): a `modules/<id>/index.js` in a home replaces a built-in module (`media`: made-up tracks,
   covers, lyrics, queue, mixer; `system`: the PC XENEON-RIG). EdgeCord gets a scripted `hub.js` (call, chat, DMs;
-  `/m/discord/demo/<step>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
+  `/m/discord/demo/<step>`). CockpitSwap gets made-up states (`/m/cockpitswap/demo/<state>`) and a `swap` that moves
+  no window; its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
   "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
   `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).
 - **Fake Jellyfin server** (`fakes/jellyfin-server.mjs`): made-up films, series, albums and players for EdgeFin, and a

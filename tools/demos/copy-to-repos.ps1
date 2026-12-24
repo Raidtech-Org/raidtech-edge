@@ -14,6 +14,9 @@ $map = [ordered]@{
   'flaresync.gif'           = "$dev\raiderflare\assets\flaresync-demo.gif"
   'edgestart.mp4'           = "$dev\edgeplay\assets\edgestart-demo.mp4"
   'edgestart.gif'           = "$dev\edgeplay\assets\edgestart-demo.gif"
+  'cockpitswap.mp4'         = "$dev\cockpitswap\assets\cockpitswap-demo.mp4"
+  'cockpitswap.gif'         = "$dev\cockpitswap\assets\cockpitswap-demo.gif"
+  'cockpitswap\*.png'       = "$dev\cockpitswap\assets"
   'raiderflare\*.png'       = "$dev\raiderflare\assets"
   'flaresync\*.png'         = "$dev\raiderflare\assets"
 }

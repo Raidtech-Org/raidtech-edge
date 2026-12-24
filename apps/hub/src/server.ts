@@ -40,10 +40,12 @@ export interface Hub {
  * Browsers always send an Origin header on WebSocket upgrades. We only accept
  * the iCUE widget runtime (local file / Qt resource / opaque origin) and local
  * dev servers, so a random website open in the user's browser cannot drive the hub.
+ * A website can have an opaque origin too (<iframe sandbox>), so iCUE is told apart by
+ * its engine in the User-Agent, which a page cannot change on a WebSocket.
  */
-export function isAllowedOrigin(origin: string | undefined): boolean {
-  if (origin === undefined || origin === "" || origin === "null") return true;
-  if (/^(file|qrc):/i.test(origin)) return true;
+export function isAllowedOrigin(origin: string | undefined, userAgent = ""): boolean {
+  if (origin === undefined || origin === "") return true;
+  if (origin === "null" || /^(file|qrc):/i.test(origin)) return /\bQtWebEngine\//.test(userAgent);
   try {
     const url = new URL(origin);
     return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
@@ -153,8 +155,9 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
 
   server.on("upgrade", (req, socket, head) => {
     const origin = req.headers.origin;
-    if (!isAllowedOrigin(origin)) {
-      log.warn(`rejected WebSocket from origin ${origin}`);
+    const userAgent = req.headers["user-agent"];
+    if (!isAllowedOrigin(origin, userAgent)) {
+      log.warn(`rejected WebSocket from origin ${origin} (${userAgent ?? "no User-Agent"})`);
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;

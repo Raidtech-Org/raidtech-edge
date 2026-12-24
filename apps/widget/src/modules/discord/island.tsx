@@ -1,16 +1,14 @@
 import { cloneElement, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordChannel, DiscordVoiceUser } from "@raidtech/protocol";
-import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
-import { STREAMER } from "./DiscordView.tsx";
-import { useHold } from "./extras.tsx";
+import { useHold, voiceText } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { POPUP_MS, dismissPopup, requestOpen, useDiscord } from "./store.ts";
+import { dismissPopup, isStreamer, popupMs, requestOpen, useDiscord } from "./store.ts";
 import { useCalm } from "./themes.ts";
 import "./island.css";
 
@@ -138,7 +136,7 @@ function useIslandView(onOpen: () => void): VNode | null {
   if (msg) {
     const { author, place } = splitTitle(msg.title);
     return (
-      <div key={`msg-${msg.id}`} class={`island wide message${loadPref(STREAMER, false) ? " streamer" : ""}`} role="status">
+      <div key={`msg-${msg.id}`} class={`island wide message${isStreamer() ? " streamer" : ""}`} role="status">
         <button
           class="isl-msg"
           onClick={() => {
@@ -153,13 +151,25 @@ function useIslandView(onOpen: () => void): VNode | null {
               {place && <em> · {place}</em>}
               {popups.length > 1 && <span class="isl-count">{popups.length}</span>}
             </strong>
-            <small>{msg.body || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message"))}</small>
+            <small>{(msg.voice ? voiceText(msg) : msg.body) || (msg.kind === "mention" ? tr("mentioned you", "t'a mentionné") : tr("New message", "Nouveau message"))}</small>
           </span>
         </button>
+        {msg.voice && (
+          <button
+            class="isl-btn accept"
+            onClick={() => {
+              popups.forEach((p) => dismissPopup(p.id));
+              call("join", { channelId: msg.channelId }, 20_000).catch(ignore);
+            }}
+            aria-label={tr("Join", "Rejoindre")}
+          >
+            <HeadphonesIcon />
+          </button>
+        )}
         <button class="isl-btn" onClick={() => popups.forEach((p) => dismissPopup(p.id))} aria-label={tr("Close", "Fermer")}>
           <CloseIcon />
         </button>
-        <span class="isl-progress" style={{ animationDuration: `${POPUP_MS}ms` }} aria-hidden="true" />
+        <span class="isl-progress" style={{ animationDuration: `${popupMs(msg)}ms` }} aria-hidden="true" />
       </div>
     );
   }
@@ -169,7 +179,7 @@ function useIslandView(onOpen: () => void): VNode | null {
 
   if (evt) {
     return (
-      <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}`} onClick={onOpen} role="status">
+      <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}${isStreamer() ? " streamer" : ""}`} onClick={onOpen} role="status">
         <span class="isl-faces">
           <Face src={evt.user.avatar} name={evt.user.name} />
           <span class="isl-burst" aria-hidden="true" />

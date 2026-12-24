@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordState, DiscordVoiceUser } from "@raidtech/protocol";
-import { useCompact, useNow } from "../../hooks.ts";
+import { loadPref, savePref, useCompact, useNow } from "../../hooks.ts";
 import { CameraIcon, CompactIcon, HangUpIcon, HeadphonesIcon, LiveIcon, MicIcon, ScreenIcon, SlidersIcon, SoundboardIcon } from "../../icons.tsx";
 import { tr } from "../../i18n.ts";
 import { useNav } from "../../shell/nav.ts";
 import { Slider } from "../../shell/Slider.tsx";
-import { useHold } from "./extras.tsx";
+import { QuickSounds, useHold } from "./extras.tsx";
+import { FriendButton } from "./friends.tsx";
 import { Avatar, useDiscordCall } from "./parts.tsx";
+import { Person } from "./person.tsx";
+import { ProfileBar } from "./profiles.tsx";
 
 const ignore = () => {};
 
@@ -89,6 +92,8 @@ export function placePopover(a: Anchor, w: number, h: number, W: number, H: numb
   return { left: clamp(left, W - w), top: clamp(top, H - h) };
 }
 
+const HOLD_TIP = "discord.tip.holdMute";
+
 /** Tap a person: a small panel next to them, like Flow/Sidekick (not a full-screen sheet). */
 function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor: Anchor; onClose(): void }) {
   const { user } = props;
@@ -128,6 +133,7 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
                     : tr("In the channel", "Dans le salon")}
             </small>
           </span>
+          <FriendButton userId={user.id} />
         </div>
         {user.streaming && (
           <button
@@ -155,7 +161,15 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
           onChange={(v) => call("user", { userId: user.id, volume: v }).catch(ignore)}
         />
         <div class="dc-pop-actions">
-          <button class={user.localMute ? "on" : ""} onClick={() => call("user", { userId: user.id, localMute: !user.localMute }).catch(ignore)}>
+          <button class={user.localMute ? "on" : ""} onClick={() =>
+              call("user", { userId: user.id, localMute: !user.localMute }).then(() => {
+                // Told once, when it is useful: they just took the long way.
+                if (user.localMute || loadPref(HOLD_TIP, false)) return;
+                savePref(HOLD_TIP, true);
+                toast(tr("Faster: hold someone's picture to mute them", "Plus rapide : maintiens la photo de quelqu'un pour le couper"));
+              }, ignore)
+            }
+          >
             <MicIcon off={!user.localMute} />
             {user.localMute ? tr("Unmute", "Réactiver") : tr("Mute for me", "Couper pour moi")}
           </button>
@@ -169,21 +183,21 @@ function UserPopover(props: { user: DiscordVoiceUser; channelId: string; anchor:
 }
 
 /** The people in the call: big round avatars, green ring when they speak. */
-export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): void }) {
+export function CallView({ state, onSelf, onProfiles }: { state: DiscordState; onSelf(): void; onProfiles(): void }) {
   const ch = state.channel!;
   const [box, size] = useBoxSize();
   const d = fitAvatars(ch.users.length, size.w, size.h);
   const [open, setOpen] = useState<{ id: string; anchor: Anchor } | null>(null);
   const openUser = open ? ch.users.find((u) => u.id === open.id) : undefined;
 
-  const onTap = (u: DiscordVoiceUser, e: MouseEvent) => {
+  const onTap = (u: DiscordVoiceUser, person: HTMLElement) => {
     if (u.self) return onSelf();
     const el = box.current!;
     const host = el.getBoundingClientRect();
     // Rects are in screen pixels; the module may be zoomed: convert to the view's CSS pixels.
     const k = host.width / (el.offsetWidth || host.width || 1) || 1;
     // Anchor on the picture, not the whole button (the name under it is not where the eye is).
-    const target = (e.currentTarget as HTMLElement).querySelector(".dc-person-pic") ?? (e.currentTarget as HTMLElement);
+    const target = person.querySelector(".dc-person-pic") ?? person;
     const r = target.getBoundingClientRect();
     setOpen({
       id: u.id,
@@ -192,34 +206,17 @@ export function CallView({ state, onSelf }: { state: DiscordState; onSelf(): voi
   };
 
   return (
+    <>
     <div class="dc-callview" ref={box}>
       <div class={`dc-people${d <= MIN_D ? " crowded" : ""}`} style={{ "--d": `${d}px` }}>
         {ch.users.map((u) => (
-          <button
-            key={u.id}
-            class={`dc-person${u.speaking && !u.mute && !u.deaf ? " speaking" : ""}${u.deaf ? " deaf" : u.mute ? " mute" : ""}${u.localMute ? " local-mute" : ""}${u.streaming ? " streaming" : ""}`}
-            onClick={(e) => onTap(u, e as unknown as MouseEvent)}
-          >
-            <span class="dc-person-pic">
-              <Avatar src={u.avatar} name={u.name} />
-              {(u.streaming || u.video) && <span class="dc-person-live">{u.streaming ? tr("LIVE", "EN DIRECT") : tr("CAMERA", "CAMÉRA")}</span>}
-              {(u.mute || u.deaf) && <span class="dc-person-flag">{u.deaf ? <HeadphonesIcon off /> : <MicIcon off />}</span>}
-              {u.localMute && !u.mute && !u.deaf && (
-                <span class="dc-person-flag local">
-                  <HeadphonesIcon off />
-                </span>
-              )}
-            </span>
-            <span class="dc-person-name">
-              {u.name}
-              {u.self && <em> {tr("(you)", "(toi)")}</em>}
-            </span>
-            {!u.self && u.volume !== 100 && <span class="dc-person-vol">{u.volume} %</span>}
-          </button>
+          <Person key={u.id} u={u} micMuted={state.mute} onTap={(el) => onTap(u, el)} />
         ))}
       </div>
       {open && openUser && <UserPopover user={openUser} channelId={ch.id} anchor={open.anchor} onClose={() => setOpen(null)} />}
     </div>
+    <ProfileBar state={state} onEdit={onProfiles} />
+    </>
   );
 }
 
@@ -305,6 +302,7 @@ export function ControlColumn(props: { state: DiscordState; onSettings(): void; 
           <Key label={tr("Leave", "Quitter")} tone="leave" holding={leave.holding} handlers={leave.handlers}>
             <HangUpIcon />
           </Key>
+          {!compact && <QuickSounds channelId={state.channel!.id} />}
         </>
       )}
       <span class="dc-keys-spacer" />

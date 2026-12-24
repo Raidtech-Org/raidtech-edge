@@ -13,6 +13,8 @@ export class DiscordKeyboard {
   private child?: ChildProcess;
   private seq = 0;
   private pending = new Map<number, Pending>();
+  /** Pipe EdgeCord is connected to: its owner is the Discord to act on, when several are installed or running. */
+  pipe = 0;
 
   /** Pastes `text` + Enter into Discord, then gives the focus back to the app the user was in. */
   send(text: string, timeoutMs = 10_000): Promise<void> {
@@ -27,6 +29,11 @@ export class DiscordKeyboard {
   /** Brings the Discord window to the front. */
   focus(timeoutMs = 5000): Promise<void> {
     return this.run({ focus: true }, timeoutMs);
+  }
+
+  /** Opens a discord:// link in the Discord we are connected to (Windows may give those links to another one). */
+  open(url: string, timeoutMs = 5000): Promise<void> {
+    return this.run({ open: url }, timeoutMs);
   }
 
   /** Declines Discord's incoming call (Esc in its window), then gives the focus back. */
@@ -44,7 +51,7 @@ export class DiscordKeyboard {
         reject(new Error(tr("Discord did not answer in time", "Discord n'a pas répondu à temps")));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      child.stdin!.write(JSON.stringify({ id, ...cmd }) + "\n");
+      child.stdin!.write(JSON.stringify({ id, pipe: this.pipe, ...cmd }) + "\n");
     });
   }
 
@@ -71,7 +78,13 @@ export class DiscordKeyboard {
       }
       this.pending.clear();
     };
-    child.on("error", (err) => failAll(err));
+    // Could not start (or be stopped): the next message starts a new one.
+    child.on("error", (err) => {
+      if (this.child === child) this.child = undefined;
+      failAll(err);
+    });
+    // Writing to a helper that just died: its "exit" already fails what waits.
+    child.stdin!.on("error", () => {});
     child.on("exit", () => {
       if (this.child === child) this.child = undefined;
       failAll(new Error(tr("keyboard helper stopped", "assistant clavier arrêté")));
@@ -95,6 +108,7 @@ export class DiscordKeyboard {
 }
 
 function friendly(error = ""): string {
+  if (/draft/i.test(error)) return tr("Your unfinished message in Discord could not be put back: it is in the clipboard, paste it (Ctrl+V)", "Ton message en cours dans Discord n'a pas pu être remis : il est dans le presse-papiers, colle-le (Ctrl+V)");
   if (/not found/i.test(error)) return tr("Discord window not found: open Discord on the PC", "Fenêtre Discord introuvable : ouvre Discord sur le PC");
   if (/front|focus/i.test(error)) return tr("Cannot bring Discord to the front (game running as administrator?)", "Impossible de passer Discord au premier plan (jeu en administrateur ?)");
   return error || tr("cannot send", "envoi impossible");

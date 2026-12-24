@@ -88,24 +88,29 @@ export class DiscordIpc extends EventEmitter {
   private pending = new Map<string, Pending>();
   private closed = false;
   private socket: net.Socket;
+  /** Number of the pipe we are on: tells which Discord (stable, PTB, Canary) answered. */
+  readonly pipe: number;
 
-  private constructor(socket: net.Socket) {
+  private constructor(socket: net.Socket, pipe: number) {
     super();
     this.socket = socket;
+    this.pipe = pipe;
   }
 
   /** Finds a running Discord client (pipes 0..9), performs the handshake and waits for READY. */
   static async connect(clientId: string, timeoutMs = 5000): Promise<DiscordIpc> {
     let socket: net.Socket | undefined;
+    let pipe = 0;
     for (let i = 0; i < 10 && !socket; i++) {
       try {
         socket = await openSocket(pipePath(i));
+        pipe = i;
       } catch {
         /* try the next pipe */
       }
     }
     if (!socket) throw new RpcError(-1, "Discord is not running");
-    const ipc = new DiscordIpc(socket);
+    const ipc = new DiscordIpc(socket, pipe);
     return ipc.handshake(clientId, timeoutMs);
   }
 

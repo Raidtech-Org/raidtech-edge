@@ -11,7 +11,7 @@ import {
   type DiscordTextPart,
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
-import { tr } from "../../i18n.ts";
+import { getLang, tr } from "../../i18n.ts";
 
 export interface DiscordConfig {
   clientId: string;
@@ -68,10 +68,19 @@ export function parseDiscordConfig(raw: unknown): { config?: DiscordConfig; warn
   const redirectUri = typeof v.redirectUri === "string" && v.redirectUri.trim() ? v.redirectUri.trim() : "http://localhost";
   if (!clientId && !clientSecret) return { warnings: [] }; // not set up yet: not an error
   const warnings: string[] = [];
-  if (!SNOWFLAKE_RE.test(clientId)) warnings.push('"clientId" must be the numeric Application ID');
-  if (!clientSecret) warnings.push('"clientSecret" is required');
+  if (!SNOWFLAKE_RE.test(clientId)) warnings.push(tr("The Client ID must be the long number shown as “Application ID” on the Discord developer page", "Le Client ID doit être le long nombre affiché comme « Application ID » sur la page développeur de Discord"));
+  if (!clientSecret) warnings.push(tr("The Client Secret is missing", "Le Client Secret manque"));
   if (warnings.length) return { warnings };
   return { config: { clientId, clientSecret, redirectUri }, warnings };
+}
+
+/** What to fix in discord.json when Discord refuses it, in plain words; undefined when it is something else. */
+export function configProblem(oauthError: string, message: string): string | undefined {
+  const where = tr(" Fix it in “Discord settings…” (right-click the hub's icon).", " Corrige-le dans « Configurer Discord… » (clic droit sur l'icône du hub).");
+  if (/redirect/i.test(message)) return tr("Add http://localhost in OAuth2 › Redirects of your Discord application, then try again.", "Ajoute http://localhost dans OAuth2 › Redirects de ton application Discord, puis réessaie.");
+  if (oauthError === "invalid_client") return tr("Discord refuses the Client Secret: it is wrong, or was reset.", "Discord refuse le Client Secret : il est faux, ou a été réinitialisé.") + where;
+  if (/client.?id/i.test(message)) return tr("Discord does not know this Client ID.", "Discord ne connaît pas ce Client ID.") + where;
+  return undefined;
 }
 
 export interface StoredTokens {
@@ -333,10 +342,10 @@ export function emojiPath(id: unknown): string | undefined {
 }
 
 const TOKEN_RE =
-  /<@!?(\d+)>|<@&\d+>|<#\d+>|<(a?):(\w+):(\d+)>|<t:(\d+)(?::\w)?>|<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])>?/g;
+  /<@!?(\d+)>|<@&\d+>|<#\d+>|<(a?):(\w+):(\d+)>|<t:(\d+)(?::\w)?>|<?(https?:\/\/(?:(?!\|\|)[^\s<>])*[^\s<>.,;:!?)\]'"|*~])>?/g;
 
 /** Splits Discord markup into text, links, mentions and custom emojis. */
-export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTextPart[] {
+export function parseParts(content: string, mentions: RpcUser[] = [], channelName: (id: string) => string | undefined = () => undefined): DiscordTextPart[] {
   const names = new Map(mentions.map((u) => [u.id, displayName(u)]));
   const parts: DiscordTextPart[] = [];
   const text = (v: string) => {
@@ -352,15 +361,20 @@ export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTe
     const [whole, userId, , emojiName, emojiId, unix, url] = m;
     if (userId) parts.push({ t: "mention", v: `@${names.get(userId) ?? tr("user", "utilisateur")}` });
     else if (whole.startsWith("<@&")) parts.push({ t: "mention", v: tr("@role", "@rôle") });
-    else if (whole.startsWith("<#")) parts.push({ t: "mention", v: tr("#channel", "#salon") });
+    else if (whole.startsWith("<#")) parts.push({ t: "mention", v: `#${channelName(whole.slice(2, -1)) ?? tr("channel", "salon")}` });
     else if (emojiId && emojiName) parts.push({ t: "emoji", name: emojiName, src: emojiPath(emojiId)! });
     else if (unix)
-      text(new Date(Number(unix) * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
+      text(new Date(Number(unix) * 1000).toLocaleString(getLang() === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
     else if (url) parts.push({ t: "link", v: url });
     else text(whole);
   }
   text(content.slice(at));
   return parts;
+}
+
+/** Previews (replies, DM list, notifications) never give a ||spoiler|| away. */
+export function maskSpoilers(text: string): string {
+  return text.replace(/\|\|([\s\S]+?)\|\|/g, "▒▒▒▒");
 }
 
 export function partsToText(parts: DiscordTextPart[]): string {
@@ -411,19 +425,20 @@ export function toMessage(
   media: MediaRegistry = new MediaRegistry(),
   findReply: (id: string) => DiscordMessage | undefined = () => undefined,
   selfId?: string,
+  channelName?: (id: string) => string | undefined,
 ): ParsedMessage | undefined {
   const author = m.author;
   if (typeof m.id !== "string" || !author || typeof author.id !== "string") return undefined;
   const ts = Date.parse(m.timestamp ?? "");
   const links = new Set<string>();
-  const parts = parseParts(m.content ?? "", m.mentions);
+  const parts = parseParts(m.content ?? "", m.mentions, channelName);
   for (const p of parts) if (p.t === "link") links.add(p.v);
 
   const attachments: DiscordAttachment[] = (m.attachments ?? []).map((a) => {
     const kind = attachmentKind(a);
     if (a.url) links.add(a.url);
     return {
-      name: a.filename ?? "fichier",
+      name: a.filename ?? tr("file", "fichier"),
       size: a.size ?? 0,
       kind,
       url: a.url,
@@ -478,7 +493,7 @@ export function toMessage(
       attachments,
       embeds,
       reactions,
-      reply: ref ? { author: ref.author, text: clip(ref.content || (ref.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : ""), 120) ?? "" } : undefined,
+      reply: ref ? { author: ref.author, text: clip(maskSpoilers(ref.content) || (ref.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : ""), 120) ?? "" } : undefined,
       timestamp: Number.isFinite(ts) ? ts : Date.now(),
       edited: !!m.edited_timestamp,
       bot: !!author.bot,
@@ -578,7 +593,13 @@ export interface PlacesFile {
   recentGuilds: string[];
   /** Known DMs, most recent first. */
   dms: DmPlace[];
+  /** Favorite people: we are told when they come to voice. */
+  friends: DmMember[];
+  /** Favorite channels whose alert is off. */
+  quietChannels: string[];
 }
+
+export const MAX_FRIENDS = 100;
 
 export const MAX_RECENTS = 8;
 export const MAX_RECENT_GUILDS = 8;
@@ -591,7 +612,7 @@ export function pushRecentGuild(recent: string[], guildId: string | undefined): 
 export const MAX_DMS = 40;
 export const MAX_PINNED_GUILDS = 100;
 
-const isAvatarPath = (v: unknown): v is string => typeof v === "string" && v.startsWith(`/m/${DISCORD_ID}/avatars/`);
+export const isAvatarPath = (v: unknown): v is string => typeof v === "string" && v.startsWith(`/m/${DISCORD_ID}/avatars/`);
 
 function parseDm(v: unknown): DmPlace | undefined {
   const p = (v ?? {}) as Record<string, unknown>;
@@ -672,7 +693,7 @@ export function dmPeer(messages: DiscordMessage[], selfId?: string): { name: str
 
 /** One-line preview of a message for the DM list. */
 export function messagePreview(m: DiscordMessage): string {
-  return clip(m.content.replace(/\s+/g, " ").trim() || (m.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : m.embeds.length ? tr("🔗 link", "🔗 lien") : ""), 200) ?? "";
+  return clip(maskSpoilers(m.content).replace(/\s+/g, " ").trim() || (m.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : m.embeds.length ? tr("🔗 link", "🔗 lien") : ""), 200) ?? "";
 }
 
 function parsePlace(v: unknown, allowDirect = false): Place | undefined {
@@ -686,6 +707,18 @@ function parsePlace(v: unknown, allowDirect = false): Place | undefined {
     guild: typeof p.guild === "string" ? p.guild : undefined,
     guildIcon: typeof p.guildIcon === "string" && p.guildIcon.startsWith(`/m/${DISCORD_ID}/icons/`) ? p.guildIcon : undefined,
   };
+}
+
+function parseFriends(raw: unknown): DmMember[] {
+  const seen = new Set<string>();
+  const out: DmMember[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const p = (x ?? {}) as Record<string, unknown>;
+    if (!isSnowflake(p.id) || typeof p.name !== "string" || !p.name || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push({ id: p.id, name: p.name.slice(0, 80), avatar: isAvatarPath(p.avatar) ? p.avatar : undefined });
+  }
+  return out.slice(0, MAX_FRIENDS);
 }
 
 export function parsePlaces(raw: unknown): PlacesFile {
@@ -713,6 +746,8 @@ export function parsePlaces(raw: unknown): PlacesFile {
     pinnedGuilds: pinned,
     recentGuilds,
     dms,
+    friends: parseFriends(v.friends),
+    quietChannels: Array.isArray(v.quietChannels) ? [...new Set(v.quietChannels.filter(isSnowflake))] : [],
   };
 }
 
@@ -772,7 +807,7 @@ export function toNotification(raw: unknown, media: MediaRegistry, now = Date.no
     kind,
     channelId,
     title: clip(typeof v.title === "string" ? v.title : author ? displayName(author) : "Discord", 80) ?? "Discord",
-    body: clip(typeof v.body === "string" ? v.body : "", 200) ?? "",
+    body: clip(typeof v.body === "string" ? maskSpoilers(v.body) : "", 200) ?? "",
     icon,
     timestamp: Number.isFinite(ts) ? ts : now,
     direct,

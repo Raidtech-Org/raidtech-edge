@@ -27,6 +27,7 @@ same go, without being asked, and they are pushed with the release:
 | EdgeCord (`discord`) | `edgecord` | `raidtech-edge-modules/modules/discord/README.md` |
 | RaiderFlare (`arc-raiders`), FlareSync (`flaresync`) | `raiderflare` | `modules/arc-raiders`, `modules/flaresync` |
 | EdgeStart (`edgeplay`) | `edgeplay` (GitHub: `raidoudou/edgestart`) | `modules/edgeplay` |
+| CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
   `## RaiderFlare 1.13.1 and FlareSync 1.8.1 (date)`), from the manifest's `changelog` notes.
@@ -41,6 +42,9 @@ same go, without being asked, and they are pushed with the release:
 `pnpm docs:check` must pass before a release (hub or Edge) is called done: it checks the changelog headings, the
 Install hub version, the catalogue READMEs and this README against `modules/*/module.json`, and that every picture a
 README points to exists. It cannot judge the wording, so still reread the pages the change touches.
+
+Before an EdgeCord release, also run `pnpm test:touch` on the built Edge (`tools/touch-test`): it taps the real interface
+with a finger's events. A new button in EdgeCord gets its tap there in the same commit.
 
 ### Pictures: demos, screenshots, banners
 

@@ -240,6 +240,29 @@
   color: var(--dc-muted);
 }
 
+/* Favorite sounds: a row of small keys under the big ones. */
+.dc-quick-sounds {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(var(--gap) * 0.6);
+}
+.dc-keys.in-call .dc-key.sound {
+  min-height: clamp(56px, 9cqh, 68px);
+  padding: 0;
+  border-radius: 18px;
+}
+.dc-keys.in-call:has(.dc-quick-sounds) {
+  grid-template-rows: repeat(3, minmax(0, 1fr)) auto auto;
+}
+.dc-key.sound.played {
+  box-shadow: inset 0 0 0 2px var(--dc-green);
+}
+.dc-key.sound.played .dc-sound-emoji {
+  animation: dc-icon-pop calc(var(--t) * 0.4s) ease-out;
+}
+
 /* Settings + compact toggle, side by side at the bottom of the column. */
 .dc-keys-foot {
   display: flex;
@@ -556,6 +579,13 @@
 }
 .dc-person-flag.local {
   background: #6d6f78;
+  /* It has its own entrance (.fx-mute); flag-in would play again once that one is over. */
+  animation: none;
+}
+/* Small pictures: the badge must not hide the face one aims at. */
+.dc-people.crowded .dc-person-flag {
+  width: max(20px, 27%);
+  box-shadow: 0 0 0 2px var(--dc-bg1);
 }
 .dc-person-flag svg {
   width: 100%;
@@ -598,6 +628,278 @@
   color: var(--dc-muted);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- hold a picture: mute for me ---------- */
+/* The ring fills while the finger is down (person.tsx HOLD_MS = 130 + 420 ms: a tap shows nothing), then:
+   muted: a red ring closes in, the picture dims under a badge that flies from its middle to the corner;
+   heard again: the badge goes and two green waves leave. */
+.dc-person {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dc-people.crowded .dc-person {
+  touch-action: pan-y;
+}
+.dc-hold {
+  position: absolute;
+  inset: calc(var(--d) * -0.07);
+  rotate: -90deg;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dc-hold circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.14);
+  stroke-width: 4.5;
+}
+.dc-hold circle + circle {
+  stroke: var(--dc-red);
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 0.2s ease-out;
+}
+.dc-hold.back circle + circle {
+  stroke: var(--dc-green);
+}
+.dc-person.holding .dc-hold {
+  opacity: 1;
+  transition: opacity 0.1s 0.13s;
+}
+.dc-person.holding .dc-hold circle + circle {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.42s linear 0.13s;
+}
+.dc-person.holding .dc-person-pic::before {
+  animation: none;
+}
+.dc-person.holding .dc-avatar {
+  transform: scale(0.92);
+  transition: transform 0.42s ease-out 0.13s, box-shadow 0.15s, filter 0.25s, opacity 0.25s;
+}
+/* Grey at once, even with the finger still down (the pressed look would keep the colors). */
+.dc-person.local-mute:active .dc-avatar {
+  filter: grayscale(1);
+}
+.discord.calm .dc-person.holding .dc-avatar {
+  transform: none;
+}
+.dc-mute-wave,
+.dc-mute-wave::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: max(3px, calc(var(--d) * 0.035)) solid var(--dc-red);
+  opacity: 0;
+  pointer-events: none;
+}
+.fx-mute .dc-mute-wave {
+  animation: dc-mute-in calc(var(--t) * 0.45s) cubic-bezier(0.4, 0, 0.6, 1);
+}
+.fx-unmute .dc-mute-wave,
+.fx-unmute .dc-mute-wave::after {
+  border-color: var(--dc-green);
+  animation: dc-mute-out calc(var(--t) * 0.6s) cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+.fx-unmute .dc-mute-wave {
+  border-color: transparent;
+}
+.fx-unmute .dc-mute-wave::before {
+  content: "";
+  position: absolute;
+  inset: calc(max(3px, var(--d) * 0.035) * -1);
+  border-radius: 50%;
+  border: inherit;
+  border-color: var(--dc-green);
+}
+.fx-unmute .dc-mute-wave::after {
+  content: "";
+  inset: calc(max(3px, var(--d) * 0.035) * -1);
+  animation-delay: calc(var(--t) * 0.12s);
+}
+@keyframes dc-mute-in {
+  from {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+}
+@keyframes dc-mute-out {
+  from {
+    transform: scale(0.88);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+.fx-mute .dc-avatar {
+  animation: dc-mute-hit calc(var(--t) * 0.5s) ease-out;
+}
+.fx-unmute .dc-avatar {
+  animation: dc-unmute-hit calc(var(--t) * 0.5s) ease-out;
+}
+@keyframes dc-mute-hit {
+  0% {
+    transform: scale(0.92);
+  }
+  30% {
+    transform: scale(0.84);
+  }
+  65% {
+    transform: scale(1.03);
+  }
+}
+@keyframes dc-unmute-hit {
+  0% {
+    transform: scale(0.92);
+  }
+  40% {
+    transform: scale(1.07);
+  }
+}
+/* Muted for me on someone whose own mic is cut: both show, one on each side. */
+.dc-person-flag.local.left {
+  --side: -1;
+  right: auto;
+  left: 2%;
+}
+.fx-mute .dc-person-flag.local {
+  animation: dc-flag-fly calc(var(--t) * 0.65s) cubic-bezier(0.5, 0, 0.2, 1) backwards;
+}
+@keyframes dc-flag-fly {
+  0% {
+    transform: translate(calc(var(--d) * -0.345 * var(--side, 1)), calc(var(--d) * -0.345)) scale(0.6);
+    opacity: 0;
+  }
+  28%,
+  52% {
+    transform: translate(calc(var(--d) * -0.345 * var(--side, 1)), calc(var(--d) * -0.345)) scale(1.9);
+    opacity: 1;
+  }
+}
+.dc-person-flag.local.leaving {
+  animation: dc-flag-out calc(var(--t) * 0.25s) ease-in forwards;
+}
+@keyframes dc-flag-out {
+  to {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+/* ---------- hide the chat ---------- */
+/* The compact keys' icon, turned to the chat's side. */
+.dc-chat-fold svg {
+  transform: scaleX(-1);
+}
+.dc-chatcard.slide-in {
+  animation: dc-chat-in calc(var(--t) * 0.25s) ease-out;
+}
+@keyframes dc-chat-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}
+
+/* ---------- volume profiles ---------- */
+.dc-profiles {
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  flex: none;
+  margin: -4px 16px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dc-profiles .dc-chip.on {
+  background: var(--dc-blurple);
+  color: #fff;
+}
+.dc-profiles .dc-icon-btn {
+  width: 56px;
+  height: 56px;
+}
+.dc-profiles .dc-icon-btn svg {
+  width: 24px;
+}
+.dc-profile-people {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  color: var(--dc-muted);
+}
+.dc-profile-people small {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* ---------- lists edited on the Xeneon (quick replies, profiles) ---------- */
+.dc-edit-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dc-edit-list.two {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+}
+.dc-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.dc-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dc-bg0);
+  color: var(--dc-head);
+  font: inherit;
+  font-size: 18px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.dc-input:focus {
+  outline: 2px solid var(--dc-blurple);
+  outline-offset: -2px;
+}
+.dc-edit-row .dc-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-height: 60px;
+}
+.dc-edit-row .dc-chip svg {
+  width: 24px;
+}
+.dc-chip.square {
+  width: 60px;
+  padding: 0;
+}
+.dc-chip.danger {
+  background: var(--dc-red);
+  color: #fff;
 }
 
 /* person popover */
@@ -965,6 +1267,7 @@
   text-overflow: ellipsis;
 }
 .dc-vcard-bottom {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1325,6 +1628,66 @@
   color: var(--dc-faint);
   font-size: 12px;
 }
+/* Discord's formatting */
+.dc-msg-body .b {
+  font-weight: 700;
+}
+.dc-msg-body .i {
+  font-style: italic;
+}
+.dc-msg-body .u {
+  text-decoration: underline;
+}
+.dc-msg-body .s {
+  text-decoration: line-through;
+}
+.dc-msg-body .u.s {
+  text-decoration: underline line-through;
+}
+.dc-msg-body .code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--dc-bg1);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 0.92em;
+  white-space: pre-wrap;
+}
+.dc-spoiler {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--dc-bg3);
+}
+.dc-spoiler:not(.shown) {
+  cursor: pointer;
+}
+.dc-spoiler:not(.shown) > span {
+  visibility: hidden;
+}
+.dc-att-spoiler {
+  display: grid;
+  place-items: center;
+  width: min(100%, 320px);
+  min-height: var(--tap);
+  max-height: 240px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dc-bg3);
+  color: var(--dc-text);
+  font-size: 16px;
+}
+/* New messages while reading older ones: over the bottom of the list. */
+.dc-fresh {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-content: center;
+  height: 0;
+}
+.dc-fresh .dc-chip {
+  align-self: end;
+  margin-bottom: 12px;
+}
 .dc-link {
   color: var(--dc-link);
   cursor: pointer;
@@ -1545,6 +1908,14 @@
   background: var(--dc-bg3);
   font-size: 16px;
 }
+.dc-quick-chip.edit {
+  padding: 0 16px;
+  background: none;
+  color: var(--dc-muted);
+}
+.dc-quick-chip.edit svg {
+  width: 24px;
+}
 .dc-quick-chip:active {
   background: var(--dc-active);
 }
@@ -1743,8 +2114,27 @@
   background: var(--dc-bg1);
   text-align: left;
 }
-.dc-inbox-group:active {
+.dc-inbox-group {
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 0;
+}
+.dc-inbox-main {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 8px 14px 16px;
+  border-radius: 18px;
+  text-align: left;
+}
+.dc-inbox-main:active {
   background: var(--dc-active);
+}
+.dc-popup-open.join {
+  background: var(--dc-green);
+  color: #fff;
 }
 .dc-inbox-body {
   display: grid;
@@ -2154,12 +2544,156 @@
   opacity: 0.5;
 }
 
+/* ---------- favorite friends ---------- */
+
+.dc-friends-section {
+  display: grid;
+  gap: 10px;
+}
+.dc-choose {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-choose svg {
+  width: 20px;
+  height: 20px;
+}
+.dc-friends {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 10px;
+}
+.dc-friend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 10px 14px;
+  border: 1px solid var(--dc-line);
+  border-radius: 18px;
+  background: var(--dc-bg2);
+  cursor: pointer;
+}
+.dc-friend:active {
+  background: var(--dc-active);
+}
+.dc-friend > .dc-avatar {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  font-size: 22px;
+  box-shadow: 0 0 0 3px var(--dc-green);
+}
+.dc-friend .dc-join {
+  flex: none;
+  margin-left: 0;
+}
+.dc-friend-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.dc-friend-text strong,
+.dc-friend-text small,
+.dc-friend-text small span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dc-friend-text strong {
+  color: var(--dc-head);
+  font-size: 19px;
+  font-weight: 600;
+}
+.dc-friend-text small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dc-muted);
+  font-size: 15px;
+}
+.dc-friend-text small svg {
+  width: 18px;
+  flex: none;
+}
+.dc-friend .dc-friend-text small svg,
+.dc-friend-row.in-call small {
+  color: var(--dc-green);
+}
+.dc-friend-row {
+  padding-right: 6px;
+}
+.dc-friends-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  color: var(--dc-muted);
+  font-size: 15px;
+}
+.dc-friend-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-friend-off b {
+  color: var(--dc-text);
+  font-weight: 500;
+}
+.dc-friend-off .dc-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  opacity: 0.6;
+}
+/* Two keys on a favorite's card: narrower, or the channel's name has no room. */
+.dc-vcard-top .dc-star {
+  width: 46px;
+}
+.dc-bell.on {
+  color: var(--dc-text);
+}
+.dc-pop-head > span {
+  flex: 1;
+}
+.dc-search {
+  width: 100%;
+  min-height: 60px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--dc-bg1);
+  color: var(--dc-head);
+  font: inherit;
+  font-size: 18px;
+}
+.dc-search:focus-visible {
+  outline: 2px solid var(--dc-blurple);
+}
+.dc-search::placeholder {
+  color: var(--dc-muted);
+}
+
 /* streamer mode: nothing readable on a stream capture of the Edge */
 .discord.streamer .dc-chat-list,
 .discord.streamer .dc-popup-text,
 .discord.streamer .dc-dm-text,
-.discord.streamer .dc-ring-text small {
+.discord.streamer .dc-friend-text,
+.discord.streamer .dc-friend-off b,
+.discord.streamer .dc-ring-text,
+.discord.streamer .dc-inbox-body,
+.discord.streamer .dc-person-name,
+.discord.streamer .dc-pop-head strong,
+.discord.streamer .dc-member strong,
+.discord.streamer .dc-sheet:has(.dc-member):not(:has(.dc-friend-row)) .dc-sheet-head strong,
+.discord.streamer .dc-main[data-private] .dc-head-title strong,
+.discord.streamer .dc-chat.dm .dc-chat-head strong {
   filter: blur(7px);
+}
+/* "Message @name" */
+.discord.streamer .dc-chat.dm .dc-composer input::placeholder {
+  color: transparent;
 }
 
 /* ---------- responsive ---------- */
@@ -2216,8 +2750,43 @@
   }
 }
 
+@container (aspect-ratio < 1) {
+  .dc-quick-sounds {
+    display: none;
+  }
+  /* In a call, 8 keys: two rows of 4, a single one leaves no room for their names. */
+  .discord:not(.compact) .dc-keys.in-call {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, clamp(80px, 12cqw, 108px));
+    height: auto;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-keys-foot {
+    display: contents;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-key.small {
+    width: auto;
+  }
+  .discord:not(.compact) .dc-keys.in-call .dc-key svg {
+    width: clamp(28px, 5cqw, 40px);
+  }
+  /* Compact, upright: the keys are a row, not a column. */
+  .discord.compact .dc-keys,
+  .discord.compact .dc-keys.in-call {
+    flex-direction: row;
+    width: auto;
+  }
+}
+
 /* Small slots: compact, but still finger-sized. */
 @container (height < 420px) {
+  .dc-quick-sounds,
+  .dc-profiles {
+    display: none;
+  }
+  .dc-keys.in-call:has(.dc-quick-sounds) {
+    grid-template-rows: repeat(3, minmax(0, 1fr)) auto;
+  }
   .discord {
     --tap: 56px;
   }
@@ -2743,6 +3312,7 @@
 .dc-vcard,
 .dc-tcard,
 .dc-dm,
+.dc-friend,
 .dc-stile,
 .dc-member,
 .dc-sound,

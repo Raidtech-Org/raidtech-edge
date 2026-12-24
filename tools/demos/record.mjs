@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORK = path.join(HERE, "..", "..", ".demo", "out"); // frames, shots and videos land here (git-ignored)
 fs.mkdirSync(WORK, { recursive: true });
-const HUB = "http://localhost:47830";
+const HUB = `http://localhost:${process.env.DEMO_PORT || 47830}`; // another session may be recording: give both ports
+const CDP = process.env.DEMO_CDP_PORT || 9333;
 const [W, H] = (process.env.SIZE || "2560x720").split("x").map(Number);
 const scenario = process.argv[2] ?? "edgecord";
 const mode = process.argv[3] ?? "record";
@@ -18,13 +19,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = path.join(WORK, "profile");
 fs.rmSync(profile, { recursive: true, force: true });
 const edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
-  "--headless=new", "--remote-debugging-port=9333", `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
+  "--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
   "--hide-scrollbars", "--force-device-scale-factor=1", "--no-first-run", "--mute-audio", "about:blank",
 ], { stdio: "ignore" });
 
 let targets;
 for (let i = 0; i < 50; i++) {
-  try { targets = await (await fetch("http://127.0.0.1:9333/json/list")).json(); if (targets.some((t) => t.type === "page")) break; } catch {}
+  try { targets = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (targets.some((t) => t.type === "page")) break; } catch {}
   await sleep(200);
 }
 const page = targets.find((t) => t.type === "page");
@@ -101,6 +102,10 @@ async function drag(fromSel, to, { hold = 0, ms = 900 } = {}) {
 }
 const longPress = (sel, ms = 750) => drag(sel, (a) => a, { hold: ms, ms: 60 });
 const media = (name) => fetch(`${HUB}/m/media/demo/${name}`);
+const swap = (name) => fetch(`${HUB}/m/cockpitswap/demo/${name}`);
+// What the Xeneon shows while CockpitSwap stepped aside: a plain stand-in for the other app's own window, and the
+// hub's strip (24 px, a grip) on the dock's side, drawn like AsideStrip in EdgeScreen.cs.
+const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
 const scenarios = {
   all: {
     async setup() {
@@ -165,6 +170,7 @@ const scenarios = {
   },
   edgecord: {
     async setup() {
+      await js(`localStorage.setItem("raidtech:discord.soundFavorites", JSON.stringify(["g1:1", "g1:2", "g1:3", "g1:4"]))`);
       await tap('.dock-btn[aria-label="EdgeCord"]');
       await waitFor(".dc-person");
     },
@@ -173,15 +179,28 @@ const scenarios = {
       await at(4.0); await tap('.dc-keys .dc-key[aria-label="Mic"]');
       await at(5.6); await tap('.dc-keys .dc-key[aria-label="Muted"]');
       await at(7.0); await demo("join-noor");
-      await at(8.2); await demo("msg-kenza");
-      await at(9.6); await tap(".dc-seg button:nth-child(2)");
-      await at(12.0); await tap(".dc-seg button:nth-child(1)");
-      await at(13.6); await tap('.dock-btn[aria-label="Home"]');
-      await at(17.0); await demo("ring");
-      await at(21.0); await demo("ring-stop");
-      await at(22.4); await demo("dm-lina");
-      await at(25.4); await tap(".hisl::Lina");
-      await at(29.5);
+      // Hold a picture: muted for us, then heard again; a volume profile; a favorite sound.
+      await at(8.4); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
+      await at(11.2); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
+      await at(13.6); await tap(".dc-profiles .dc-chip::Game");
+      await at(15.4); await tap('.dc-key[aria-label="Applause"]');
+      // Favorite friends: where they are, one comes to voice; then the bell, cleared.
+      await at(17.0); await tap(".dc-seg button:nth-child(2)");
+      await at(18.2); await tap(".dc-server");
+      await at(20.2); await demo("friend-ines");
+      await at(22.8); await tap(".dc-popup .dc-icon-btn");
+      await at(23.2); await demo("dm-lina");
+      await at(24.6); await tap("button:has(.dc-badge-count)");
+      await at(26.6); await tap(".dc-sheet button::Clear all");
+      await at(28.2); await tap(".dc-seg button:nth-child(1)");
+      await at(29.4); await tap('.dock-btn[aria-label="Home"]');
+      await at(31.2); await demo("channel-open");
+      await at(34.6); await tap("button[aria-label='Close']:not([inert] *):not([aria-hidden=true] *)");
+      await at(35.6); await demo("ring");
+      await at(38.6); await demo("ring-stop");
+      await at(39.8); await demo("dm-lina");
+      await at(42.0); await tap(".hisl::Lina");
+      await at(45.0);
     },
   },
   raiderflare: {
@@ -238,6 +257,23 @@ const scenarios = {
       if (process.env.PROBE) for (const s of process.env.PROBE.split("|")) { await tap(s); await sleep(2200); }
     },
     async run() {},
+  },
+  // CockpitSwap: the tap that hands the Xeneon over, a stand-in for the other app's window (never its real look), the
+  // strip on the dock's side and the swipe that brings Raidtech Edge back. Stills: STATE=ready|running|missing|floating.
+  cockpitswap: {
+    async setup() {
+      await swap(process.env.STATE || "ready");
+      await tap('.dock-btn[aria-label="CockpitSwap"]');
+    },
+    async run(at) {
+      await at(1.4); await tap("button::Start Spooner Systems");
+      await at(3.4);
+      await js(`(() => { const o = document.createElement("div"); o.id = "demo-aside"; o.innerHTML = ${JSON.stringify(ASIDE_HTML)}; document.body.appendChild(o); requestAnimationFrame(() => o.classList.add("on")); })()`);
+      await at(6.6); await drag("#demo-aside .strip", (a) => ({ x: a.x + 220, y: a.y }), { ms: 700 });
+      await js(`(() => { const o = document.getElementById("demo-aside"); o.classList.remove("on"); setTimeout(() => o.remove(), 400); })()`);
+      await swap("back");
+      await at(9.6);
+    },
   },
   rfprobe: {
     async setup() {

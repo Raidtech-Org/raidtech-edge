@@ -122,6 +122,14 @@ function notifications(): DiscordNotification[] {
   });
 }
 
+/** A favorite friend in voice, or someone who opens a favorite channel. */
+function voiceAlert(): DiscordNotification {
+  const { long, mode } = s.discord;
+  const name = long ? "Maximilienne-Aurore" : "Maya";
+  const channel = long ? (fr() ? "Salon des longues soirées stratégie" : "The very long strategy evenings") : fr() ? "Détente" : "Chill lounge";
+  return { id: "voice-1", kind: "voice", channelId: "vc-2", title: name, body: "", icon: av(name), timestamp: T0, direct: false, voice: { channelId: "vc-2", channel, guildId: "g-1", guild: "Harbor Lights", userId: `u-${name}`, friend: mode === "friend" } };
+}
+
 const AMMO = { ok: [30], low: [30, 25, 20, 15, 10, 6], empty: [30, 25, 20, 15, 10, 5, 0] } as const;
 
 function arcRaid(ammo: number): ArcRaid {
@@ -328,7 +336,7 @@ function finState(): JfState {
 }
 
 const packages = (): PackageInfo[] => [
-  { id: "discord", name: "EdgeCord", version: "1.4.1", source: "store", icon: "/lab/m/discord/icon.svg" },
+  { id: "discord", name: "EdgeCord", version: "1.7.0", source: "store", icon: "/lab/m/discord/icon.svg" },
   { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
   { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
@@ -360,7 +368,7 @@ fake.handler = (module, action) => {
   if (module === UI_ID && (action === "settings" || action === "set-settings")) return uiSettings();
   if (module === STORE_ID && action === "list") return { packages: packages() };
   if (module === DISCORD_ID && action === "state") return discordState();
-  if (module === DISCORD_ID && (action === "messages" || action === "notifications" || action === "dms")) return [];
+  if (module === DISCORD_ID && (action === "messages" || action === "notifications" || action === "dms" || action === "friends")) return [];
   if (module === "arc-raiders" && action === "state") return arcState();
   if (module === "arc-raiders" && action === "raid") return arcRaid(AMMO[s.arc.ammo].at(-1)!);
   if (module === "flaresync" && action === "state") return flareState();
@@ -374,6 +382,7 @@ fake.handler = (module, action) => {
 
 function applyDiscord(prev: Scenario | undefined) {
   for (const n of notifications()) dismissPopup(n.id);
+  dismissPopup("voice-1");
   try {
     localStorage.setItem("raidtech:discord.streamer", JSON.stringify(s.discord.streamer));
   } catch {
@@ -387,6 +396,7 @@ function applyDiscord(prev: Scenario | undefined) {
     return;
   }
   fake.emit(DISCORD_ID, "state", discordState());
+  if (d.mode === "friend" || d.mode === "opened") fake.emit(DISCORD_ID, "voice-alert", voiceAlert());
   if (d.mode === "message") for (const n of notifications()) fake.emit(DISCORD_ID, "notification", n);
   void prev;
 }

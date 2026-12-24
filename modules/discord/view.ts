@@ -17,5 +17,5 @@ window.RaidtechEdge!.register({
   useGlance: useDiscordGlance,
   // One color for the dock and the home card; the Edges app and the Store show the manifest's icon.svg.
   icon: EdgeCordIcon,
-  color: "#3b30a6",
+  color: "#5b50dc",
 });
