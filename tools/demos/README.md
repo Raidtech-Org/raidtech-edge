@@ -42,6 +42,9 @@ Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hu
 `missing` and `floating`, `$env:STATE='<state>'; $env:OUT='cockpitswap\<state>.png'; node tools\demos\record.mjs cockpitswap shot`
 (CockpitSwap; make `.demo\out\cockpitswap` first).
 
+Another session recording at the same time? Two takes on the same ports break each other: set `$env:DEMO_PORT` (hub, 47830
+by default) and `$env:DEMO_CDP_PORT` (browser, 9333 by default) to free ports before `hub.ps1` and `record.mjs`.
+
 Check each take on its contact sheet (`.demo\out\sheet-<name>.png`) before copying, then:
 
 ```powershell

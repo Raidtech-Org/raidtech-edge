@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORK = path.join(HERE, "..", "..", ".demo", "out"); // frames, shots and videos land here (git-ignored)
 fs.mkdirSync(WORK, { recursive: true });
-const HUB = "http://localhost:47830";
+const HUB = `http://localhost:${process.env.DEMO_PORT || 47830}`; // another session may be recording: give both ports
+const CDP = process.env.DEMO_CDP_PORT || 9333;
 const [W, H] = (process.env.SIZE || "2560x720").split("x").map(Number);
 const scenario = process.argv[2] ?? "edgecord";
 const mode = process.argv[3] ?? "record";
@@ -18,13 +19,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = path.join(WORK, "profile");
 fs.rmSync(profile, { recursive: true, force: true });
 const edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
-  "--headless=new", "--remote-debugging-port=9333", `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
+  "--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
   "--hide-scrollbars", "--force-device-scale-factor=1", "--no-first-run", "--mute-audio", "about:blank",
 ], { stdio: "ignore" });
 
 let targets;
 for (let i = 0; i < 50; i++) {
-  try { targets = await (await fetch("http://127.0.0.1:9333/json/list")).json(); if (targets.some((t) => t.type === "page")) break; } catch {}
+  try { targets = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (targets.some((t) => t.type === "page")) break; } catch {}
   await sleep(200);
 }
 const page = targets.find((t) => t.type === "page");
