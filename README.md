@@ -109,10 +109,14 @@ Each Edge has its own page:
 | [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 | [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back |
+| **DiverLink** (not in the Store yet) | Helldivers 2 | The Galactic War at a glance: the Major Order and its objectives, the planets fought over with their progress, the dispatches from Super Earth |
+| **EdgeFin** (not in the Store yet) | Jellyfin | Your Jellyfin library on the Xeneon: play a film or an episode there or on another screen, with the remote, tracks and skip buttons |
+| **MPV Shim** (add-on of EdgeFin, not in the Store yet) | Jellyfin MPV Shim | Starts and drives Jellyfin MPV Shim on this PC: a remote pad, and speed, delays and chapters with a direct link to mpv |
 | **Captuwured** (not in the Store yet) | [Captuwured](https://github.com/raidoudou/captuwured) | Save a clip of what just happened or take a screenshot from the Xeneon, enlarged up to 4 times if you want (hotsampling), start and stop the recording, see your latest captures and open one on the PC |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
-Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems or the game stores. EdgeCord talks to Discord only through its official local RPC,
+Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems, Arrowhead Game Studios, Sony Interactive
+Entertainment, the Jellyfin project, mpv or the game stores. EdgeCord talks to Discord only through its official local RPC,
 with a Discord application you create yourself ([setup](docs/DISCORD.md)): it never reads your token and never runs
 as a self-bot.
 
@@ -128,6 +132,8 @@ button or text: it slides to a free spot, or shrinks away while there is none.
 | RaiderFlare | In a raid, shield, health, voice and ammo (an alert when you are downed); a reminder before a favorite map condition |
 | FlareSync | A pop-up when a sync brings progress (quest, workshop, new raid) |
 | EdgeStart | The game you are playing and its timer |
+| DiverLink | A new Major Order, a defense starting, a planet liberated, held or lost |
+| EdgeFin | What is playing, with pause and the skip button during an opening |
 | Captuwured | A clip or a screenshot just saved, with its picture, or why one was not |
 
 When several Edges have something to show, the most important goes first: an incoming call, then alerts, then what is

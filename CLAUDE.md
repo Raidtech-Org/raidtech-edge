@@ -28,6 +28,8 @@ same go, without being asked, and they are pushed with the release:
 | RaiderFlare (`arc-raiders`), FlareSync (`flaresync`) | `raiderflare` | `modules/arc-raiders`, `modules/flaresync` |
 | EdgeStart (`edgeplay`) | `edgeplay` (GitHub: `raidoudou/edgestart`) | `modules/edgeplay` |
 | CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
+| DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
+| EdgeFin (`jellyfin`), MPV Shim (`jellyfin-mpv`) | `edgefin` | `modules/jellyfin`, `modules/jellyfin-mpv` |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
   `## RaiderFlare 1.13.1 and FlareSync 1.8.1 (date)`), from the manifest's `changelog` notes.

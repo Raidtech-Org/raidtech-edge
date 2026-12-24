@@ -103,9 +103,15 @@ async function drag(fromSel, to, { hold = 0, ms = 900 } = {}) {
 const longPress = (sel, ms = 750) => drag(sel, (a) => a, { hold: ms, ms: 60 });
 const media = (name) => fetch(`${HUB}/m/media/demo/${name}`);
 const swap = (name) => fetch(`${HUB}/m/cockpitswap/demo/${name}`);
+const step = (id, name) => fetch(`${HUB}/m/${id}/demo/${name}`); // an Edge's fake hub part
 // What the Xeneon shows while CockpitSwap stepped aside: a plain stand-in for the other app's own window, and the
 // hub's strip (24 px, a grip) on the dock's side, drawn like AsideStrip in EdgeScreen.cs.
 const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
+async function still(file) {
+  const { data } = await send("Page.captureScreenshot", { format: "png" });
+  fs.mkdirSync(path.dirname(path.join(WORK, file)), { recursive: true });
+  fs.writeFileSync(path.join(WORK, file), Buffer.from(data, "base64"));
+}
 const scenarios = {
   all: {
     async setup() {
@@ -250,11 +256,17 @@ const scenarios = {
     },
   },
   page: {
-    // Stills: PAGE = dock label to open, PROBE = taps after it (sel|sel).
+    // Stills: PAGE = dock label to open, PROBE = what follows, "|" between: a selector to tap, ">dir/name.png" a picture
+    // taken now, "@<edge id>/<step>" a step of its fake hub part.
     async setup() {
       if (process.env.PAGE) await tap(`.dock-btn[aria-label="${process.env.PAGE}"]`);
       await sleep(2500);
-      if (process.env.PROBE) for (const s of process.env.PROBE.split("|")) { await tap(s); await sleep(2200); }
+      if (process.env.PROBE) for (const s of process.env.PROBE.split("|")) {
+        if (s.startsWith(">")) await still(s.slice(1));
+        else if (s.startsWith("@")) await step(...s.slice(1).split("/"));
+        else await tap(s);
+        await sleep(s.startsWith(">") ? 100 : 2200);
+      }
     },
     async run() {},
   },
@@ -273,6 +285,62 @@ const scenarios = {
       await js(`(() => { const o = document.getElementById("demo-aside"); o.classList.remove("on"); setTimeout(() => o.remove(), 400); })()`);
       await swap("back");
       await at(9.6);
+    },
+  },
+  // DiverLink: a made-up war. The fronts, the dispatches, the settings, then its pop-ups over the home screen.
+  diverlink: {
+    async setup() {
+      await tap('.dock-btn[aria-label="DiverLink"]');
+      await waitFor(".dl-front");
+    },
+    async run(at) {
+      await at(3.0); await tap(".dl-tabs button::Dispatches");
+      await at(6.0); await tap('.dl-icon-btn[aria-label="Settings"]');
+      await at(8.4); await tap(".dl-tabs button::War");
+      await at(10.0); await tap('.dock-btn[aria-label="Home"]');
+      await at(11.2); await step("helldivers", "defense");
+      await at(14.8); await step("helldivers", "liberated");
+      await at(18.4);
+    },
+  },
+  // Captuwured: a clip, an enlarged screenshot, a capture opened, then a clip saved by a hotkey while another view is shown.
+  captuwured: {
+    async setup() {
+      await tap('.dock-btn[aria-label="Captuwured"]');
+      await waitFor(".cu-tile");
+    },
+    async run(at) {
+      await at(1.6); await tap(".cu-act::Clip");
+      await at(5.0); await tap(".cu-factor::×2");
+      await at(8.4); await tap(".cu-tile:nth-child(3)");
+      await at(11.0); await tap(".cu-btn::Close");
+      await at(12.4); await tap('.dock-btn[aria-label="Home"]');
+      await at(13.8); await step("captuwured", "clip");
+      await at(17.6);
+    },
+  },
+  // EdgeFin: the home page, the library, a film played on the Xeneon itself, then the TV's remote and its island.
+  edgefin: {
+    async setup() {
+      await tap('.dock-btn[aria-label="EdgeFin"]');
+      await tap('.jf-seg button::Home');
+      await waitFor(".jf-card-pic img");
+    },
+    async run(at) {
+      await at(2.4); await tap(".jf-seg button::Library");
+      await at(4.8); await tap(".jf-card-open::Salt and Thunder");
+      await at(7.0); await tap(".jf-player");
+      await at(8.4); await tap(".jf-server::This screen");
+      await at(9.6); await tap(".jf-actions .jf-btn.primary");
+      await at(12.6); await tap(".jf-film-tap");
+      await at(16.0); await tap('.jf-key[aria-label="Leave full screen"]');
+      await at(17.6); await tap('.jf-key[aria-label="Stop"]');
+      await at(18.6); await tap(".jf-player");
+      await at(19.8); await tap(".jf-server::Living room TV");
+      await at(21.2); await tap(".jf-seg button::Now playing");
+      await at(23.4); await tap(".jf-skip");
+      await at(25.6); await tap('.dock-btn[aria-label="Home"]');
+      await at(29.4);
     },
   },
   rfprobe: {

@@ -150,7 +150,8 @@
 - [x] 1.0.0: planet names in both languages from helldivers-2/json, shipped (`modules/tools/hd2-planets.mjs`) and updated once a day
 - [x] 1.0.0: Edge Island pop-ups when the war moves (new Major Order, a defense starting, a planet held, lost or liberated), each kind switchable, optionally only for the Major Order's planets; a red dot on its icon until a new order is seen
 - [x] 1.0.0: dressed like the game's own menus, with no game art or font: near-black panels with thin hard edges, Windows' Bahnschrift in capitals, planet names in hazard yellow, blue labels, each planet framed in its enemy's color with the faction in a band, striped bars (blue what we hold, the enemy's color what is left), hatched tabs, a square switch
-- [ ] Publish: its presentation repo (banner, logo, GIF + MP4, screenshots, CHANGELOG, LICENSE), the catalogue page, the README's Edges and islands tables
+- [x] Its presentation repo and catalogue page, prepared locally (`X:\Dev\diverlink`, branch `diverlink-edgefin` of `raidtech-edge-modules`)
+- [ ] Publish: push both, date the changelog, link it in the README's Edges table
 - [ ] v2: planet regions (cities) and their liberation, active effects (the game's galactic effects), the Major Order's planets on a small map
 - [ ] Stratagem pad (a tap types the stratagem's code into the game): only if sending keys to the game proves safe with its anti-cheat (GameGuard), off by default
 
@@ -163,7 +164,8 @@
 - [x] MPV Shim 1.0.0: optional direct link with its mpv (one line added first in its `mpv.conf`, a copy kept, removed in one tap): speed, subtitle and audio delay, subtitle size, chapters, frame by frame, stats
 - [x] A made-up Jellyfin server for the tests and to look at it without anyone's library (`tools/demos/fakes/jellyfin-server.mjs`; `jellyfin-fake` then `hub-dev-jellyfin` in `.claude/launch.json`)
 - [ ] Validate on a real server: films played on the Xeneon (direct, converted, full screen, 4K / HDR), a TV and MPV Shim as players, tracks, media segments, the direct link after MPV Shim restarts
-- [ ] Publish: presentation repo (banner, logo, GIF + MP4, screenshots, CHANGELOG, LICENSE), the catalogue pages, `PAGES` in `modules/check-pages.mjs`, the README's Edges and islands tables
+- [x] Its presentation repo and catalogue pages, prepared locally (`X:\Dev\edgefin`, branch `diverlink-edgefin` of `raidtech-edge-modules`)
+- [ ] Publish, once films played on the Xeneon are validated on a real server: push both, date the changelog, link it in the README's Edges table
 - [ ] With MPV Shim or the Xeneon playing, Windows' media session shows the same film in Media: one island for both
 
 ## CockpitSwap (Star Citizen)

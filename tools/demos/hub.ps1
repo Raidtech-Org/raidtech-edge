@@ -1,17 +1,18 @@
-# Starts the demo hub on port 47830 from .demo/wt with the home .demo/home-<name> (stops the previous one first).
+# Starts the demo hub on port 47830 from the tree setup.ps1 chose (.demo/tree.txt) with the home .demo/home-<name> (stops the previous one first).
 #   -Game also (re)starts the fake ARC Raiders pipe (fakegame.mjs), fresh: it keeps its state between takes.
-#   -Stop stops the hub and the fake game.
-# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap [-Game]    |    .\tools\demos\hub.ps1 -Stop
-param([ValidateSet('main', 'edges', 'flare', 'start', 'swap')][string]$Name, [switch]$Game, [switch]$Stop)
+#   fin also starts the fake Jellyfin server and MPV Shim (port 47842), before the hub: it signs the home in.
+#   -Stop stops the hub, the fake game and the fake server.
+# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap|diver|capture|fin [-Game]    |    .\tools\demos\hub.ps1 -Stop
+param([ValidateSet('main', 'edges', 'flare', 'start', 'swap', 'diver', 'capture', 'fin')][string]$Name, [switch]$Game, [switch]$Stop)
 $work = Join-Path (Resolve-Path "$PSScriptRoot\..\..").Path '.demo'
-foreach ($f in 'hub.pid', 'game.pid') {
+foreach ($f in 'hub.pid', 'jellyfin.pid', 'game.pid') {
   $pf = Join-Path $work $f
-  if ((Test-Path $pf) -and ($Stop -or $f -eq 'hub.pid' -or $Game)) {
+  if ((Test-Path $pf) -and ($Stop -or $f -ne 'game.pid' -or $Game)) {
     Stop-Process -Id (Get-Content $pf) -Force -ErrorAction SilentlyContinue; Remove-Item $pf
   }
 }
 if ($Stop) { return }
-if (-not $Name) { throw 'Give a home: main, edges, flare, start or swap' }
+if (-not $Name) { throw 'Give a home: main, edges, flare, start, swap, diver, capture or fin' }
 $h = Join-Path $work "home-$Name"
 if (-not (Test-Path $h)) { throw "No ${h}: run setup.ps1 first" }
 
@@ -28,7 +29,17 @@ if ($Game) {
   $g = Start-Process node -ArgumentList "`"$PSScriptRoot\fakegame.mjs`"" -WindowStyle Hidden -PassThru
   $g.Id | Set-Content (Join-Path $work 'game.pid')
 }
-$p = Start-Process node -ArgumentList 'apps/hub/src/main.ts', '--no-tray' -WorkingDirectory (Join-Path $work 'wt') `
+if ($Name -eq 'fin') {
+  $env:RAIDTECH_SHIM_DIR = Join-Path $h 'shim'   # never the real MPV Shim of this PC
+  $media = Join-Path $work 'jellyfin-media'
+  New-Item -ItemType Directory -Force $media | Out-Null
+  $j = Start-Process node -ArgumentList "`"$PSScriptRoot\fakes\jellyfin-server.mjs`" --port 47842 --signed-in `"$h`" --shim `"$h\shim`" --media `"$media`"" `
+    -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $work 'jellyfin.out')
+  $j.Id | Set-Content (Join-Path $work 'jellyfin.pid')
+  for ($i = 0; $i -lt 120 -and -not (Select-String 'Fake Jellyfin' (Join-Path $work 'jellyfin.out') -Quiet); $i++) { Start-Sleep -Milliseconds 500 }
+}
+$tree = Get-Content (Join-Path $work 'tree.txt') -ErrorAction SilentlyContinue
+$p = Start-Process node -ArgumentList 'apps/hub/src/main.ts', '--no-tray' -WorkingDirectory ($tree ? $tree : (Join-Path $work 'wt')) `
   -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $work 'hub.err')
 $p.Id | Set-Content (Join-Path $work 'hub.pid')
 Start-Sleep 5
