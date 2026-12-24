@@ -136,7 +136,7 @@
 - [x] RaiderFlare 1.13.3 / FlareSync 1.8.2: new logos in the Edges' style: the flare, its trail, its halo and its light on the ground, on copper (`#BE7B4F`, its islands' tint too), with a dock mark from the same shapes (three bigger dots); a raider's backpack with the sync arrows around a check, on steel gray (`#8593AD`)
 - [ ] Validate on the device: FlareSync pages on the Xeneon, side by side with the ArcTracker app (room per page, text size, image scrolling in iCUE)
 
-## v0.14 — EdgePlay
+## v0.14 — EdgeStart (first named EdgePlay)
 - [x] Installed Steam and Epic games as covers
 - [x] Game sheet: hero, logo, Play, playtime, last played, size, update pending
 - [x] Steam favorites and hidden list, with overrides on the Edge
