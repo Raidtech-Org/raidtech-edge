@@ -47,6 +47,24 @@
       },
       "port": 47823,
       "url": "http://localhost:47823"
+    },
+    {
+      "name": "jellyfin-fake",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/demos/fakes/jellyfin-server.mjs", "--port", "8097", "--signed-in", ".dev-home-jf", "--shim", ".dev-home-jf/shim", "--media", ".dev-home-jf/media"],
+      "port": 8097
+    },
+    {
+      "name": "hub-dev-jellyfin",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/hub/src/main.ts", "--no-tray"],
+      "env": {
+        "RAIDTECH_HUB_PORT": "47824",
+        "RAIDTECH_EDGE_HOME": ".dev-home-jf",
+        "RAIDTECH_SHIM_DIR": ".dev-home-jf/shim"
+      },
+      "port": 47824,
+      "url": "http://localhost:47824"
     }
   ]
 }

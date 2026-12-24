@@ -1,0 +1,36 @@
+{
+  "id": "jellyfin-mpv",
+  "name": "MPV Shim",
+  "version": "1.0.0",
+  "description": {
+    "en": "An unofficial add-on to EdgeFin for Jellyfin MPV Shim on this PC: start it, show or close its window, move in its library with a remote pad, full screen and screenshots. With an optional direct link to mpv: speed, subtitle and audio delay, subtitle size, chapters, frame by frame and stats. Needs Jellyfin MPV Shim 3 or newer. Not affiliated with Jellyfin or mpv.",
+    "fr": "Un module complémentaire non officiel d'EdgeFin pour Jellyfin MPV Shim sur ce PC : démarre-le, affiche ou ferme sa fenêtre, parcours sa bibliothèque avec une télécommande, plein écran et captures. Avec une liaison directe à mpv, facultative : vitesse, décalage des sous-titres et du son, taille des sous-titres, chapitres, image par image et statistiques. Nécessite Jellyfin MPV Shim 3 ou plus récent. Sans lien avec Jellyfin ni mpv."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.5",
+  "addonOf": "jellyfin",
+  "addonOfMin": "1.0.0",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version: MPV Shim's state, start and close, a remote pad, and an optional direct link to mpv for speed, delays and chapters.",
+          "fr": "Première version : l'état de MPV Shim, démarrage et fermeture, une télécommande, et une liaison directe à mpv, facultative, pour la vitesse, les décalages et les chapitres."
+        }
+      ]
+    }
+  ],
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg"
+    }
+  }
+}

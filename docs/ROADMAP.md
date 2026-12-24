@@ -132,6 +132,27 @@
 - [ ] Publish in the catalogue (raidtech-edge-modules)
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
 
+## DiverLink (Helldivers 2)
+- [x] 1.0.0: the Galactic War from the game's own servers (`api.live.prod.thehelldiversgame.com`, the community mirror `api.helldivers2.dev` as a backup), read every minute while a screen is connected: the Major Order (objectives worded per task type, progress, time left, medals), the planets fought over (liberation or defense, progress, enemy regeneration, Helldivers there, time before a defense is lost), the dispatches of the last two weeks, in English or French (Accept-Language)
+- [x] 1.0.0: planet names in both languages from helldivers-2/json, shipped (`modules/tools/hd2-planets.mjs`) and updated once a day
+- [x] 1.0.0: Edge Island pop-ups when the war moves (new Major Order, a defense starting, a planet held, lost or liberated), each kind switchable, optionally only for the Major Order's planets; a red dot on its icon until a new order is seen
+- [x] 1.0.0: dressed like the game's own menus, with no game art or font: near-black panels with thin hard edges, Windows' Bahnschrift in capitals, planet names in hazard yellow, blue labels, each planet framed in its enemy's color with the faction in a band, striped bars (blue what we hold, the enemy's color what is left), hatched tabs, a square switch
+- [ ] Publish: its presentation repo (banner, logo, GIF + MP4, screenshots, CHANGELOG, LICENSE), the catalogue page, the README's Edges and islands tables
+- [ ] v2: planet regions (cities) and their liberation, active effects (the game's galactic effects), the Major Order's planets on a small map
+- [ ] Stratagem pad (a tap types the stratagem's code into the game): only if sending keys to the game proves safe with its anti-cheat (GameGuard), off by default
+
+## EdgeFin (Jellyfin) and its add-on MPV Shim
+- [x] EdgeFin 1.0.0: signs in to the user's own Jellyfin server (10.9 or newer) with Quick Connect (servers found on the network, or an address typed; no password on the Xeneon, the token stays on the PC); any Jellyfin app that takes remote control can be chosen as the player
+- [x] EdgeFin 1.0.0: Now playing (timeline with chapters, ±10 / 30 s, volume, audio and subtitles in one tap, skip the intro, recap and credits when the server has media segments), home (continue watching, next up, latest per library), library with order, not watched and search, a page per film, series, album or collection (resume, from the start, shuffle, queue, watched, favorite)
+- [x] EdgeFin 1.0.0: plays on the Xeneon itself ("This screen" among the players): films, series (the next episode by itself) and music, the file as it is when this screen can read it, else converted by the server (HLS, `hls.js`); text subtitles over the picture, the others drawn by the server; full screen on a tap; a film waits while another view is shown, music goes on; where it was left is told to the server
+- [x] EdgeFin 1.0.0: Edge Island while something plays (poster, pause, skip button during an opening), a ring of the time when compact
+- [x] MPV Shim 1.0.0 (add-on, a tab in EdgeFin): Jellyfin MPV Shim on this PC: running or not, start, show its window, close, a remote pad for its library, full screen, screenshot
+- [x] MPV Shim 1.0.0: optional direct link with its mpv (one line added first in its `mpv.conf`, a copy kept, removed in one tap): speed, subtitle and audio delay, subtitle size, chapters, frame by frame, stats
+- [x] A made-up Jellyfin server for the tests and to look at it without anyone's library (`tools/demos/fakes/jellyfin-server.mjs`; `jellyfin-fake` then `hub-dev-jellyfin` in `.claude/launch.json`)
+- [ ] Validate on a real server: films played on the Xeneon (direct, converted, full screen, 4K / HDR), a TV and MPV Shim as players, tracks, media segments, the direct link after MPV Shim restarts
+- [ ] Publish: presentation repo (banner, logo, GIF + MP4, screenshots, CHANGELOG, LICENSE), the catalogue pages, `PAGES` in `modules/check-pages.mjs`, the README's Edges and islands tables
+- [ ] With MPV Shim or the Xeneon playing, Windows' media session shows the same film in Media: one island for both
+
 ## Later (ideas)
 - Spotify account features (like a track, queue, playlists): needs each user's own Spotify developer app
 - CPU/GPU temperatures (iCUE sensors or LibreHardwareMonitor)

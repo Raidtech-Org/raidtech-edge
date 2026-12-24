@@ -56,6 +56,9 @@ git worktree remove --force .demo\wt
   `/m/discord/demo/<step>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
   "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
   `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).
+- **Fake Jellyfin server** (`fakes/jellyfin-server.mjs`): made-up films, series, albums and players for EdgeFin, and a
+  made-up MPV Shim folder for its add-on. Used by their tests, and by hand with `jellyfin-fake` then `hub-dev-jellyfin`
+  in `.claude/launch.json` (which also draws a 3 min film with ffmpeg, for EdgeFin's own player); `/demo/<step>` drives it (`approve`, `play`, `stop`, `players`, `down`, `revoke`, `quick`).
 - **Fake game** (`fakegame.mjs`): ARC Raiders' pipe at `\\.\pipe\arc-raiders-demo` (`RAIDTECH_ARC_PIPE`), scripted
   moments over `http://localhost:47841/<fire|hit|reload|heal|...>`.
 - **Record** (`record.mjs`): headless Edge over the DevTools protocol on port 9333, screencast frames, tap and finger

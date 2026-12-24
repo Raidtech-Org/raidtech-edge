@@ -45,6 +45,9 @@ importers:
       esbuild:
         specifier: ^0.25.12
         version: 0.25.12
+      hls.js:
+        specifier: 1.7.5
+        version: 1.7.5
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -224,6 +227,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
+
   pe-library@2.0.3:
     resolution: {integrity: sha512-+iR+uRyBpBfhnxgP2ia1hh1rQ2Gu+TzCV75E0nSql/pWGQw/BwY2QUaOWX8/qIsrQiqVdYaOIIYRfrBuRu4PXw==}
     engines: {node: '>=20'}
@@ -376,6 +382,8 @@ snapshots:
       '@esbuild/win32-arm64': 0.25.12
       '@esbuild/win32-ia32': 0.25.12
       '@esbuild/win32-x64': 0.25.12
+
+  hls.js@1.7.5: {}
 
   pe-library@2.0.3: {}
 

@@ -129,7 +129,7 @@ for (const { id } of STYLES) {
   copy(path.join(repo, "cosmetics", id, "skin.css"), `cosmetics/${id}/skin.css`);
   copy(path.join(repo, "cosmetics", id, "icon.svg"), `cosmetics/${id}/icon.svg`);
 }
-for (const id of ["discord", "arc-raiders", "flaresync", "edgeplay"]) copy(path.join(repo, "modules", id, "icon.svg"), `lab/m/${id}/icon.svg`);
+for (const id of ["discord", "arc-raiders", "flaresync", "edgeplay", "helldivers", "jellyfin"]) copy(path.join(repo, "modules", id, "icon.svg"), `lab/m/${id}/icon.svg`);
 // RaiderFlare's own pictures (shipped with the Edge): the conditions' and the maps' art.
 for (const dir of ["cond", "map"]) copy(path.join(repo, "modules", "arc-raiders", "art", dir), `m/arc-raiders/art/${dir}`);
 
