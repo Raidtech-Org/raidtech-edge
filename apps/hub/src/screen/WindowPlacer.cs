@@ -71,6 +71,8 @@ public class WindowPlacer {
   [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, int flags, UIntPtr extra);
   [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
@@ -276,6 +278,16 @@ public class WindowPlacer {
     return error;
   }
 
+  /// A program opened a moment ago may still take the focus as its window leaves its minimized state: back to the game
+  /// or app that had it. Windows refuses that to a program in the background, until a key: Alt, which only the window
+  /// being placed gets (as in EdgeScreen.cs for text fields).
+  static void GiveFocus(IntPtr to) {
+    if (SetForegroundWindow(to)) return;
+    keybd_event(0x12, 0, 0, UIntPtr.Zero);
+    keybd_event(0x12, 0, 0x2, UIntPtr.Zero);
+    SetForegroundWindow(to);
+  }
+
   /// Set by the helper: screen.ps1, started once to give the window back if this process is killed.
   public string GuardScript;
   System.Diagnostics.Process guard;
@@ -304,7 +316,9 @@ public class WindowPlacer {
       p.showCmd = SW_SHOWNOACTIVATE;
       p.flags = 0;
       p.normal = edge;
+      var front = GetForegroundWindow();
       SetWindowPlacement(h, ref p);
+      if (front != IntPtr.Zero && front != h && GetForegroundWindow() == h) GiveFocus(front);
     }
     if (s.Topmost) SetWindowPos(h, NOTOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE);
     if (s.Style != 0) SetWindowLong(h, GWL_STYLE, GetWindowLong(h, GWL_STYLE) & ~FRAME);
