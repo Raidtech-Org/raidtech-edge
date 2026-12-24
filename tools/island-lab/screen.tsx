@@ -1,5 +1,5 @@
 // The island lab's screen: the real interface (shell, dock, views, Edge Islands) and the real Edges (EdgeCord,
-// RaiderFlare, FlareSync, EdgeStart), started like main.tsx does, with the hub replaced by fakeHub.ts answering
+// RaiderFlare, FlareSync, EdgeStart, DiverLink), started like main.tsx does, with the hub replaced by fakeHub.ts answering
 // from a scenario (scenario.ts). The scenario comes in the page's hash, then from the lab page (postMessage):
 // data changes go in live (so islands morph as they would), a new view or orientation reloads.
 import { render } from "preact";
@@ -18,6 +18,8 @@ import { IslandHost, IslandProbes } from "../../apps/widget/src/islands/Host.tsx
 import { useModules } from "../../apps/widget/src/modules/registry.ts";
 import { dismissPopup } from "../../apps/widget/src/modules/discord/store.ts";
 import { dropPopup, currentPopup } from "../../modules/flaresync/store.ts";
+import { currentPopup as diverPopup, dropPopup as dropDiverPopup } from "../../modules/helldivers/store.ts";
+import type { HdAlert, HdState } from "../../modules/helldivers/types.ts";
 import type { ArcRaid, ArcState } from "../../modules/arc-raiders/types.ts";
 import type { EdgePlayState } from "../../modules/edgeplay/types.ts";
 import type { FlarePopup } from "../../modules/flaresync/types.ts";
@@ -217,11 +219,71 @@ function playState(): EdgePlayState {
   } as EdgePlayState;
 }
 
+// DiverLink: a made-up war (planets, order and dispatch that do not exist in the game).
+const PLANETS: [string, string, string][] = [
+  ["Kestrel IV", "Kestrel IV", "Varro"],
+  ["Hollow Meridian", "Méridien creux", "Varro"],
+  ["Ost Lantern", "Lanterne d'Ost", "Calder"],
+  ["Brine Fields", "Champs de saumure", "Calder"],
+  ["Tamsin Reach", "Confins de Tamsin", "Ulmo"],
+  ["Pell VII", "Pell VII", "Ulmo"],
+];
+const LONG_PLANET: [string, string] = ["Greater Ashwater Basin Colony", "Grande colonie du bassin d'Ashwater"];
+let diverKey = 0;
+const planet = (i: number) => (fr() ? PLANETS[i]![1] : PLANETS[i]![0]);
+
+function diverState(withAlert: boolean): HdState {
+  const d = s.diver;
+  const name = d.long ? (fr() ? LONG_PLANET[1] : LONG_PLANET[0]) : planet(0);
+  const alerts: HdAlert[] =
+    withAlert && d.mode !== "off"
+      ? [{ id: `lab-${++diverKey}`, at: Date.now(), kind: d.mode, title: d.mode === "order" ? (fr() ? `Tenir ${planet(0)} (+2)` : `Hold ${planet(0)} (+2)`) : name, planet: d.mode === "order" ? undefined : 0, enemy: 3 }]
+      : [];
+  const hour = 3_600_000;
+  return {
+    source: "arrowhead",
+    fetchedAt: T0,
+    players: 61_204,
+    order: {
+      id: 7,
+      title: fr() ? "Ordre prioritaire" : "Major Order",
+      brief: fr()
+        ? "Tenez <i=1>Kestrel IV</i> et libérez <i=1>Hollow Meridian</i> avant que la flotte ennemie n'atteigne le secteur Varro."
+        : "Hold <i=1>Kestrel IV</i> and liberate <i=1>Hollow Meridian</i> before the enemy fleet reaches the Varro sector.",
+      tasks: [
+        { type: 13, label: fr() ? `Tenir ${planet(0)}` : `Hold ${planet(0)}`, planet: 0, progress: 1, done: true },
+        { type: 11, label: fr() ? `Libérer ${planet(1)}` : `Liberate ${planet(1)}`, planet: 1, progress: 0, done: false },
+        { type: 3, label: fr() ? "Éliminer des Automates" : "Kill Automatons", goal: 2_000_000, progress: 1_240_000, done: false },
+      ],
+      endsAt: T0 + 52 * hour,
+      medals: 45,
+    },
+    fronts: [
+      { index: 0, name: planet(0), sector: PLANETS[0]![2], kind: "defense", enemy: 3, progress: 0.62, regen: 0, players: 18_400, endsAt: T0 + 9 * hour, inOrder: true },
+      { index: 1, name: planet(1), sector: PLANETS[1]![2], kind: "liberation", enemy: 3, progress: 0.41, regen: 0.021, players: 22_950, inOrder: true },
+      { index: 2, name: planet(2), sector: PLANETS[2]![2], kind: "defense", enemy: 2, progress: 0.18, regen: 0, players: 3_310, endsAt: T0 + 40 * 60_000, inOrder: false },
+      { index: 3, name: planet(3), sector: PLANETS[3]![2], kind: "liberation", enemy: 2, progress: 0.77, regen: 0.013, players: 9_020, inOrder: false },
+      { index: 4, name: planet(4), sector: PLANETS[4]![2], kind: "liberation", enemy: 4, progress: 0.05, regen: 0.033, players: 4_870, inOrder: false },
+      { index: 5, name: planet(5), sector: PLANETS[5]![2], kind: "liberation", enemy: 2, progress: 0, regen: 0.028, players: 650, inOrder: false },
+    ],
+    news: [
+      {
+        id: 1,
+        at: T0 - hour,
+        text: fr() ? "<i=3>NOUVEL ORDRE PRIORITAIRE</i>\n\nLe Haut commandement attend votre victoire sur <i=1>Kestrel IV</i>." : "<i=3>NEW MAJOR ORDER</i>\n\nHigh Command expects victory on <i=1>Kestrel IV</i>.",
+      },
+    ],
+    alerts,
+    settings: { order: true, defense: true, results: true, onlyOrder: false },
+  };
+}
+
 const packages = (): PackageInfo[] => [
   { id: "discord", name: "EdgeCord", version: "1.7.0", source: "store", icon: "/lab/m/discord/icon.svg" },
   { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
   { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
+  { id: "helldivers", name: "DiverLink", version: "1.0.0", source: "store", icon: "/lab/m/helldivers/icon.svg" },
   ...(made() ? [
     { id: TEST_ID, name: "Test Edge", version: "1.0.0", source: "local", icon: "/lab/m/discord/icon.svg" },
     { id: LEGACY_ID, name: "Old-style Edge", version: "0.9.0", source: "local", icon: "/lab/m/edgeplay/icon.svg" },
@@ -243,7 +305,7 @@ function made() {
   return s.test.on || s.legacy;
 }
 
-fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay", ...(made() ? [TEST_ID, LEGACY_ID] : [])].map((id) => ({ id, name: id, version: "lab" }));
+fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay", "helldivers", ...(made() ? [TEST_ID, LEGACY_ID] : [])].map((id) => ({ id, name: id, version: "lab" }));
 fake.handler = (module, action) => {
   if (module === UI_ID && (action === "settings" || action === "set-settings")) return uiSettings();
   if (module === STORE_ID && action === "list") return { packages: packages() };
@@ -253,6 +315,7 @@ fake.handler = (module, action) => {
   if (module === "arc-raiders" && action === "raid") return arcRaid(AMMO[s.arc.ammo].at(-1)!);
   if (module === "flaresync" && action === "state") return flareState();
   if (module === "edgeplay" && action === "state") return playState();
+  if (module === "helldivers" && action === "state") return diverState(false);
   throw new Error("lab: no data");
 };
 
@@ -289,6 +352,11 @@ function applyFlare() {
   fake.emit("flaresync", "state", flareState());
 }
 
+function applyDiver() {
+  for (let i = 0; i < 6 && diverPopup(); i++) dropDiverPopup();
+  fake.emit("helldivers", "state", diverState(true));
+}
+
 function apply(next: Scenario, prev?: Scenario) {
   s = next;
   window.__labHold = s.hold;
@@ -300,6 +368,7 @@ function apply(next: Scenario, prev?: Scenario) {
   if (changed("arc") || changed("lang")) applyArc();
   if (changed("flare") || changed("lang")) applyFlare();
   if (changed("edgeplay") || changed("lang")) fake.emit("edgeplay", "changed", playState());
+  if (changed("diver") || changed("lang")) applyDiver();
   setTestScenario(s);
 }
 
@@ -356,6 +425,7 @@ async function main() {
   await import("../../modules/arc-raiders/view.ts");
   await import("../../modules/flaresync/view.ts");
   await import("../../modules/edgeplay/view.ts");
+  await import("../../modules/helldivers/view.ts");
   if (made()) registerTestEdges();
   setTestScenario(s);
   render(STRIP ? <Strip /> : <App />, document.getElementById("app")!);
@@ -365,6 +435,7 @@ async function main() {
     ["arc-raiders", "raid"],
     ["flaresync", "state"],
     ["edgeplay", "changed"],
+    ["helldivers", "state"],
   ];
   const t0 = Date.now();
   await new Promise<void>((done) => {

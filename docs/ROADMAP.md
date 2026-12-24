@@ -145,6 +145,15 @@
 - [ ] Publish in the catalogue (raidtech-edge-modules)
 - [ ] v2: news / patch notes, players online, per-game launch actions (open RaiderFlare, Lossless Scaling)
 
+## DiverLink (Helldivers 2)
+- [x] 1.0.0: the Galactic War from the game's own servers (`api.live.prod.thehelldiversgame.com`, the community mirror `api.helldivers2.dev` as a backup), read every minute while a screen is connected: the Major Order (objectives worded per task type, progress, time left, medals), the planets fought over (liberation or defense, progress, enemy regeneration, Helldivers there, time before a defense is lost), the dispatches of the last two weeks, in English or French (Accept-Language)
+- [x] 1.0.0: planet names in both languages from helldivers-2/json, shipped (`modules/tools/hd2-planets.mjs`) and updated once a day
+- [x] 1.0.0: Edge Island pop-ups when the war moves (new Major Order, a defense starting, a planet held, lost or liberated), each kind switchable, optionally only for the Major Order's planets; a red dot on its icon until a new order is seen
+- [x] 1.0.0: dressed like the game's own menus, with no game art or font: near-black panels with thin hard edges, Windows' Bahnschrift in capitals, planet names in hazard yellow, blue labels, each planet framed in its enemy's color with the faction in a band, striped bars (blue what we hold, the enemy's color what is left), hatched tabs, a square switch
+- [x] 1.0.0 in the Store (2026-12-24), with its presentation repo and catalogue page
+- [ ] v2: planet regions (cities) and their liberation, active effects (the game's galactic effects), the Major Order's planets on a small map
+- [ ] Stratagem pad (a tap types the stratagem's code into the game): only if sending keys to the game proves safe with its anti-cheat (GameGuard), off by default
+
 ## CockpitSwap (Star Citizen)
 - [x] 1.0.0: hands the Xeneon to Spooner Systems (CitizenSpooner's free Star Citizen dashboard, installed by the user, not included): finds it in the usual folders or the running copy (or the user picks the exe), starts it, steps the hub's window aside once it runs, comes back on a swipe or when it closes; says when it is set to a floating window, or when the hub runs inside iCUE
 - [x] Validated on the device (2026-12-21): switching to Spooner Systems and back

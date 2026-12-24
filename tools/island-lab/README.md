@@ -1,9 +1,9 @@
 # Edge Island lab
 
 Every state the Edge Islands can show, drawn by the real code: the interface (shell, dock, views, `islands/Host.tsx`,
-`islands.css`), the real Edges (EdgeCord, RaiderFlare, its add-on FlareSync, EdgeStart) and the real styles
+`islands.css`), the real Edges (EdgeCord, RaiderFlare, its add-on FlareSync, EdgeStart, DiverLink) and the real styles
 (`cosmetics/*/skin.css`). Only the hub is made up: `fakeHub.ts` takes the place of `apps/widget/src/hub.ts` and answers
-from a scenario, with made-up people, messages, raids and a game that does not exist.
+from a scenario, with made-up people, messages, raids, a game and a war that do not exist.
 
 Use it for any inspection of the islands (see "Inspections cover every case" in `CLAUDE.md`), and to compare before and
 after a change.
@@ -27,7 +27,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet (138 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
+`scenario.ts` lists the inputs and the cases of the contact sheet (110 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
   an incoming call, a DM or a mention (1 to 3 waiting, long text), someone joining or leaving, a favorite
@@ -36,6 +36,8 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
   before and after it starts, with or without its art.
 - **FlareSync**: its four pop-ups.
 - **EdgeStart**: a game with or without a cover and art, a long name.
+- **DiverLink**: its five pop-ups (new Major Order, defense, planet held, lost, liberated), a long planet name, in French,
+  next to other islands, muted, and its view on screen (landscape and upright) with a made-up war.
 - **Settings**: islands on or off, animations, Lite mode, quiet while playing, each Edge muted, the view on screen
   (its own island hides), the orientation, the language.
 - **Any Edge** (`testEdge.tsx`): a made-up third-party "Test Edge" whose island is built from controls, so every

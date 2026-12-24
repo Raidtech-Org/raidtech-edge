@@ -64,11 +64,13 @@ export type DiscordMode = "off" | "call" | "ring" | "message" | "join" | "leave"
 export type ArcMode = "off" | "raid" | "reminder";
 export type FlareMode = "off" | "quest-step" | "quest-ready" | "station" | "raid";
 export type PlayMode = "off" | "game";
+/** DiverLink's pop-ups: what just happened in the war. */
+export type DiverMode = "off" | "order" | "defense" | "held" | "lost" | "liberated";
 
 export interface Scenario {
   lang: "en" | "fr";
   /** The view on screen: its own island is not shown (an add-on's notification still is). */
-  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay";
+  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay" | "helldivers";
   orientation: "landscape" | "portrait";
   /** Pop-ups and join / leave stay instead of going after 6 s / 3.5 s. */
   hold: boolean;
@@ -106,6 +108,8 @@ export interface Scenario {
   };
   flare: { mode: FlareMode };
   edgeplay: { mode: PlayMode; cover: boolean; hero: boolean; long: boolean };
+  /** DiverLink: a pop-up (a long planet name to see the text cut). */
+  diver: { mode: DiverMode; long: boolean };
   test: TestEdge;
   /** A made-up old-style Edge that draws its own pill (`Island`, no `useIsland`): shown after the bar. */
   legacy: boolean;
@@ -123,6 +127,7 @@ export const DEFAULT: Scenario = {
   arc: { mode: "off", health: 82, shield: 60, ammo: "ok", downed: false, voice: "none", started: false, condition: "Matriarch" },
   flare: { mode: "off" },
   edgeplay: { mode: "off", cover: true, hero: true, long: false },
+  diver: { mode: "off", long: false },
   test: {
     on: false,
     priority: "info",
@@ -197,6 +202,7 @@ const one = (id: string): Scenario["skins"] => {
 const test = (t: Partial<TestEdge> = {}) => ({ test: { on: true, ...t } });
 /** Enough islands besides a call and a game for every one to go slim. */
 const crowd = { arc: { mode: "reminder" as const }, flare: { mode: "station" as const } };
+const diver = (mode: DiverMode, long = false) => ({ diver: { mode, long } });
 
 /** The bar every style is tried on: a call with a speaker, a game (picture behind), a message waiting as a slim view. */
 const STYLE_BAR = { ...call({ speaking: "one" as const }), ...game, ...raid() };
@@ -260,6 +266,19 @@ export function cases(): Group[] {
     ],
   });
   g.push({
+    title: "DiverLink alone",
+    note: "DiverLink's pop-ups when the war moves: icon (red for danger), title, subtitle, time bar",
+    cases: [
+      { label: "new Major Order", s: make({ ...off, ...diver("order") }) },
+      { label: "defense starts (danger)", s: make({ ...off, ...diver("defense") }) },
+      { label: "planet held", s: make({ ...off, ...diver("held") }) },
+      { label: "planet lost (danger)", s: make({ ...off, ...diver("lost") }) },
+      { label: "planet liberated", s: make({ ...off, ...diver("liberated") }) },
+      { label: "defense, long planet name", s: make({ ...off, ...diver("defense", true) }) },
+      { label: "French: liberated, long name", s: make({ ...off, lang: "fr", ...diver("liberated", true) }) },
+    ],
+  });
+  g.push({
     title: "Sharing the bar (slim views)",
     note: "Several Edges at once: each goes slim, the bar grows; portrait has less room (dots, +N)",
     cases: [
@@ -278,6 +297,8 @@ export function cases(): Group[] {
       { label: "all four: leave slim (−)", s: make({ discord: { mode: "leave" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
       { label: "all four: raid slim (rings)", s: make({ ...call(), ...game, ...raid(), flare: { mode: "station" } }) },
       { label: "all four: downed raid slim", s: make({ ...call(), ...game, ...raid({ downed: true }), flare: { mode: "station" } }) },
+      { label: "call + game + DiverLink defense (slim icon)", s: make({ ...call(), ...game, ...diver("defense") }) },
+      { label: "call + game + raid + DiverLink order", s: make({ ...call(), ...game, ...raid(), ...diver("order") }) },
       { label: "all four: game without cover slim", s: make({ ...call(), edgeplay: { mode: "game", cover: false }, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
 
       { label: "portrait, Edges app: call alone", s: make({ orientation: "portrait", active: "edges", ...call() }) },
@@ -293,6 +314,7 @@ export function cases(): Group[] {
     cases: [
       { label: "quiet while playing: the message waits", s: make({ islands: { quietInGame: true }, discord: { mode: "message" }, ...game }) },
       { label: "EdgeCord muted", s: make({ islands: { muted: ["discord"] }, ...call(), ...game }) },
+      { label: "DiverLink muted: its pop-up waits", s: make({ islands: { muted: ["helldivers"] }, ...call(), ...diver("defense") }) },
 
       { label: "animations off (no time bar)", s: make({ islands: { animations: false }, discord: { mode: "message" }, ...game }) },
       { label: "Lite mode", s: make({ lite: true, discord: { mode: "message" }, ...game }) },
@@ -338,6 +360,8 @@ export function cases(): Group[] {
       { label: "portrait, Home: the island above the clock", s: make({ orientation: "portrait", ...call() }) },
       { label: "EdgeCord on screen: its island hides", s: make({ active: "discord", ...call(), ...game }) },
       { label: "RaiderFlare on screen + FlareSync pop-up", s: make({ ...off, active: "arc-raiders", ...raid(), flare: { mode: "raid" } }) },
+      { label: "DiverLink on screen: its pop-up hides, a call shows", s: make({ active: "helldivers", ...call(), ...diver("defense") }) },
+      { label: "portrait, DiverLink on screen + call", s: make({ orientation: "portrait", active: "helldivers", ...call() }) },
       { label: "Edges app on screen", s: make({ active: "edges", ...call(), ...game }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "Media on screen", s: make({ active: "media", ...call(), ...game }) },

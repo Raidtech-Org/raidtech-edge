@@ -109,9 +109,11 @@ Each Edge has its own page:
 | [**FlareSync**](https://github.com/raidoudou/raiderflare#add-on-flaresync) (add-on of RaiderFlare) | ArcTracker | Your ArcTracker account in a RaiderFlare tab: items still needed, quests, research, stash, recent raids |
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 | [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back |
+| [**DiverLink**](https://github.com/raidoudou/diverlink) | Helldivers 2 | The Galactic War at a glance: the Major Order and its objectives, the planets fought over with their progress, the dispatches from Super Earth |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
-Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems or the game stores. EdgeCord talks to Discord only through its official local RPC,
+Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems, Arrowhead Game Studios, Sony Interactive
+Entertainment or the game stores. EdgeCord talks to Discord only through its official local RPC,
 with a Discord application you create yourself ([setup](docs/DISCORD.md)): it never reads your token and never runs
 as a self-bot.
 
@@ -127,6 +129,7 @@ button or text: it slides to a free spot, or shrinks away while there is none.
 | RaiderFlare | In a raid, shield, health, voice and ammo (an alert when you are downed); a reminder before a favorite map condition |
 | FlareSync | A pop-up when a sync brings progress (quest, workshop, new raid) |
 | EdgeStart | The game you are playing and its timer |
+| DiverLink | A new Major Order, a defense starting, a planet liberated, held or lost |
 
 When several Edges have something to show, the most important goes first: an incoming call, then alerts, then what is
 going on, then pop-ups. The others wait as small dots; tap one to bring it forward. Swipe an island away to hide it,

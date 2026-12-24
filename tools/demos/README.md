@@ -16,6 +16,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | FlareSync's pages | `flaresync` demo, FlareSync stills | `raiderflare/assets/` |
 | EdgeStart's views, sheet, settings or island | `edgestart` demo and stills, banner | `edgeplay/assets/` |
 | CockpitSwap's view, or the aside strip | `cockpitswap` demo and stills, banner | `cockpitswap/assets/` |
+| DiverLink's view or island | `diverlink` demo and stills, banner | `diverlink/assets/` |
 
 A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
 redone: they say what the demo shows.
@@ -23,10 +24,11 @@ redone: they say what the demo shows.
 ## Steps
 
 ```powershell
-.\tools\demos\setup.ps1                 # clean worktree of HEAD in .demo\wt, built, and the four demo homes
+.\tools\demos\setup.ps1                 # clean worktree of HEAD in .demo\wt, built, and the demo homes
 ```
 
-Commit first: the worktree is made from a commit (`-Ref`), not from the checkout's unsaved changes.
+Commit first: the worktree is made from a commit (`-Ref`), not from the checkout's unsaved changes. `-Here` skips the
+worktree and runs this checkout as it is: only when it is clean and no other session is editing it.
 
 | Demo | Hub | Record | Encode |
 | --- | --- | --- | --- |
@@ -36,11 +38,19 @@ Commit first: the worktree is made from a commit (`-Ref`), not from the checkout
 | FlareSync | `hub.ps1 flare` | `node tools\demos\record.mjs flaresync` | `encode.ps1 flaresync` |
 | EdgeStart | `hub.ps1 start` | `node tools\demos\edgestart\record.mjs demo` | `encode.ps1 edgestart` |
 | CockpitSwap | `hub.ps1 swap` | `node tools\demos\record.mjs cockpitswap` | `encode.ps1 cockpitswap` |
+| DiverLink | `hub.ps1 diver` | `node tools\demos\record.mjs diverlink` | `encode.ps1 diverlink` |
 
 Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hub.ps1 start` then
 `node tools\demos\edgestart\record.mjs shots` (EdgeStart); `hub.ps1 swap` then, for each of `ready`, `running`,
 `missing` and `floating`, `$env:STATE='<state>'; $env:OUT='cockpitswap\<state>.png'; node tools\demos\record.mjs cockpitswap shot`
-(CockpitSwap; make `.demo\out\cockpitswap` first).
+(CockpitSwap; make `.demo\out\cockpitswap` first). The other Edges' stills come from the `page` scenario, several in one
+run: `PAGE` is the dock label, `PROBE` the steps with `|` between them (a selector to tap, `>dir/name.png` a picture
+taken now, `@<edge id>/<step>` a step of its fake hub part):
+
+```powershell
+$env:PAGE='DiverLink'; $env:PROBE='>diverlink/war.png|.dl-tabs button::Dispatches|>diverlink/dispatches.png|.dl-icon-btn[aria-label="Settings"]|>diverlink/settings.png'
+node tools\demos\record.mjs page shot
+```
 
 Another session recording at the same time? Two takes on the same ports break each other: set `$env:DEMO_PORT` (hub, 47830
 by default) and `$env:DEMO_CDP_PORT` (browser, 9333 by default) to free ports before `hub.ps1` and `record.mjs`.
@@ -64,7 +74,8 @@ git worktree remove --force .demo\wt
 - **Fakes** (`fakes/`): a `modules/<id>/index.js` in a home replaces a built-in module (`media`: made-up tracks,
   covers, lyrics, queue, mixer; `system`: the PC XENEON-RIG). EdgeCord gets a scripted `hub.js` (call, chat, DMs;
   `/m/discord/demo/<step>`). CockpitSwap gets made-up states (`/m/cockpitswap/demo/<state>`) and a `swap` that moves
-  no window; its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
+  no window; its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. DiverLink gets a made-up war
+  (`/m/helldivers/demo/<order|defense|held|lost|liberated>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
   "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
   `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).
 - **Fake game** (`fakegame.mjs`): ARC Raiders' pipe at `\\.\pipe\arc-raiders-demo` (`RAIDTECH_ARC_PIPE`), scripted
@@ -72,6 +83,6 @@ git worktree remove --force .demo\wt
 - **Record** (`record.mjs`): headless Edge over the DevTools protocol on port 9333, screencast frames, tap and finger
   marks; `all` also injects `fake-update.js` (a hub update answered in the page). Selectors are `css::text`: the first
   visible element matching `css` whose text has `text` (islands: `.hisl::<label>`). Env: `SIZE=WxH`, `OUT`, `PAGE`
-  (dock label), `PROBE` (`sel|sel` tapped in turn) for `page shot`.
+  (dock label), `PROBE` (steps, see Stills) for `page shot`.
 - **Encode**: ffmpeg (`FFMPEG`, else on the PATH, else ShareX's): MP4 2560x720 at 30 fps, GIF 1280 wide at 15 fps.
 - **Banners**: hand-drawn SVGs, 1200x320, the Xeneon drawn from a real screenshot of the current UI.

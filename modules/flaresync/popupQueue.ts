@@ -1,4 +1,4 @@
-// FlareSync's pop-up queue for the island, without the DOM (tested from apps/hub/test). A pop-up's time only runs
+// FlareSync's (and DiverLink's) pop-up queue for the island, without the DOM (tested from apps/hub/test). A pop-up's time only runs
 // while an island is on screen to show it: under RaiderFlare's raid pill, its reminder, on the FlareSync tab or on
 // RaiderFlare's settings pages, nobody draws FlareSync's island, so the pop-up waits for one, but not for ever: one
 // that waited longer than `maxAgeMs` is old news and is dropped unseen.
@@ -6,11 +6,11 @@ import type { FlarePopup } from "./types.ts";
 
 export interface PopupTimers { set(fn: () => void, ms: number): unknown; clear(handle: unknown): void; now(): number }
 
-export interface PopupQueue {
+export interface PopupQueue<P = FlarePopup> {
   /** Adds a refresh's new pop-ups (the newest shows first; at most `max` wait). */
-  add(popups: FlarePopup[]): void;
+  add(popups: P[]): void;
   /** The pop-up to show now, if any. */
-  current(): FlarePopup | undefined;
+  current(): P | undefined;
   /** Closes the pop-up shown (the next one, if any, follows). */
   drop(): void;
   /** An island able to show pop-ups is on screen; call the returned function when it goes. */
@@ -20,9 +20,9 @@ export interface PopupQueue {
 /** Below this, a paused pop-up gets this much again when an island comes back (it would only flash). */
 const MIN_LEFT_MS = 1500;
 
-export function createPopupQueue(opts: { ms: number; max: number; maxAgeMs: number; timers: PopupTimers; onChange(): void }): PopupQueue {
+export function createPopupQueue<P = FlarePopup>(opts: { ms: number; max: number; maxAgeMs: number; timers: PopupTimers; onChange(): void }): PopupQueue<P> {
   const { ms, max, maxAgeMs, timers, onChange } = opts;
-  type Entry = { p: FlarePopup; at: number };
+  type Entry = { p: P; at: number };
   let queue: Entry[] = [];
   let shown: Entry | undefined;
   /** The shown pop-up has been on screen already (its age no longer matters). */

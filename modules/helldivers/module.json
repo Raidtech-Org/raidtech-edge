@@ -1,0 +1,34 @@
+{
+  "id": "helldivers",
+  "name": "DiverLink",
+  "version": "1.0.0",
+  "description": {
+    "en": "An unofficial Edge for Helldivers 2 on your Xeneon: the Galactic War at a glance. The Major Order with each objective and its time left, the planets fought over now (liberation or defense, how far along, Helldivers there, time before a defense is lost), and the dispatches from Super Earth, in English or French. The Edge Island tells you when a new order comes, a defense starts, or a planet is liberated, held or lost. War data from the game's servers. Not affiliated with Arrowhead Game Studios or Sony Interactive Entertainment.",
+    "fr": "Un Edge non officiel pour Helldivers 2 sur ton Xeneon : la Guerre galactique en un coup d'œil. L'ordre prioritaire avec chaque objectif et le temps restant, les planètes où l'on se bat (libération ou défense, avancée, Helldivers présents, temps avant qu'une défense soit perdue), et les dépêches de Super-Terre, en français ou en anglais. L'Edge Island te prévient d'un nouvel ordre, d'une défense qui commence, ou d'une planète libérée, tenue ou perdue. Données de la guerre depuis les serveurs du jeu. Sans lien avec Arrowhead Game Studios ni Sony Interactive Entertainment."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.5",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version: the Major Order, the fronts, the dispatches, and Edge Island pop-ups for new orders, defenses and results.",
+          "fr": "Première version : l'ordre prioritaire, les fronts, les dépêches, et des pop-ups dans l'Edge Island pour les nouveaux ordres, les défenses et les résultats."
+        }
+      ]
+    }
+  ],
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg"
+    }
+  }
+}
