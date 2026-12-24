@@ -209,7 +209,7 @@ export default function createDiverLinkModule(): HubModule {
   }
 
   return {
-    info: { id: HD_ID, name: "DiverLink", version: "1.0.0" },
+    info: { id: HD_ID, name: "DiverLink", version: "1.0.1" },
 
     start(context) {
       ctx = context;
