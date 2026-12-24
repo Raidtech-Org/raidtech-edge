@@ -9,7 +9,7 @@ From the Edge:
 - mic and sound volume, voice activity / push to talk;
 - per participant: volume for you (0–200 %) and "Mute for me";
 - your **favorite** and **recent** channels (default page when not in a channel), all your servers and their channels, with who is inside;
-- the voice channel's **chat**, or a text channel you pick, with images, GIFs, links (opened on the PC), replies and reactions;
+- the voice channel's **chat**, or a text channel you pick, with Discord's formatting (bold, italic, code…), ||spoilers|| hidden until tapped, images, GIFs, links (opened on the PC), replies and reactions;
 - camera, screen share, **soundboard**; microphone and output choice, noise suppression, echo cancellation, gain;
 - **notifications**: DMs and mentions as pop-ups, 🔔 tab, **incoming call** banner (Answer / Decline), also in the island on the other modules;
 - **send** a message (input bar + quick replies);
@@ -21,7 +21,7 @@ From the Edge:
 - **streams**: in a call, the screen button next to the 🔔 opens the call in Discord on the PC, where you click a stream.
 
 Favorites, recents, picked text channel, pinned servers and known DMs are kept in
-`channels.json` (same folder as `discord.json`).
+`channels.json` (same folder as `discord.json`). If that file cannot be read, it is kept as `channels.json.broken`.
 
 ### Direct messages
 
@@ -46,11 +46,13 @@ the stream.
 
 Discord's RPC has **no send command**. Like other Discord tools for Stream Deck / Edge, the hub:
 1. opens the right channel in Discord (`SELECT_TEXT_CHANNEL`, official);
-2. brings Discord to the front for a split second, pastes the text and presses Enter;
-3. puts back the previous window and your clipboard.
+2. brings Discord to the front for a split second, sets aside a message you had started there, pastes the text and
+   presses Enter;
+3. puts back your unfinished message, the previous window and your clipboard, whatever it held (text, picture, files).
 
 Limits: Discord must be open (if minimized, it is restored then minimized again); a game running **as administrator**
-blocks typing; the hub checks that Discord really is in front before pasting and gives up otherwise.
+blocks typing; the hub checks that Discord really is in front before each key and gives up otherwise. If your unfinished message cannot be put back,
+it stays in the clipboard and the Edge says so.
 
 ### Notifications
 
@@ -59,7 +61,7 @@ show itself (server notification settings apply).
 Answering a call uses `SELECT_VOICE_CHANNEL` on the private conversation (official, no keyboard).
 RPC has no way to decline a call: **Decline** brings Discord in front for a moment, presses its own shortcut (`Esc`)
 and gives the focus back, like sending a message.
-A conversation opened in a chat on the Edge counts as read there: its notifications leave the 🔔 list. Discord itself
+A conversation counts as read while its chat is on screen on the Edge, or once you answer: its notifications leave the 🔔 list. Discord itself
 still shows it unread (RPC cannot mark messages as read).
 
 ### Island
@@ -68,7 +70,7 @@ While you are in a voice channel and another module is on screen, a small black 
 people in the call (green ring: speaking), a mic key and hang up (hold). Tap the faces to open Discord. An incoming call
 shows there too, with Answer / Decline. It grows for a moment when someone joins or leaves the channel (their face,
 "joined" / "left"), and shows DMs and mentions for a few seconds (tap: the conversation opens in the Discord module;
-streamer mode blurs the text). With Raidtech Edge Hub 0.16 or later the hub draws it with the other Edges' islands: its
+streamer mode hides who wrote and the text, and blurs a caller's name). With Raidtech Edge Hub 0.16 or later the hub draws it with the other Edges' islands: its
 place, its motion and whether it shows at all follow the **Edge Islands** card of the control panel (tap the time at the
 bottom of the dock).
 
@@ -100,7 +102,8 @@ their own application** (2 minutes, free). Other community tools (Stream Deck pl
    (file: `%APPDATA%\RaidtechEdge\modules-data\discord\discord.json`). The hub reloads it by itself when saved.
 4. On the Edge, open **Discord** → **Authorize in Discord**, then accept the window that opens in Discord.
 
-The token is kept in `tokens.json` (same folder) and renewed automatically: authorization is only asked once.
+The token is kept in `tokens.json` (same folder) and renewed automatically: authorization is only asked once. Without
+a network the hub keeps it and tries again by itself; it is only dropped when Discord says it is no longer valid.
 If you use another Discord account than the one owning the application, add it under the application's **App Testers**.
 
 ## Security
@@ -134,4 +137,4 @@ seen in messages; a link is only opened on the PC if it is in the message.
 | `unauthorized` | connected, but not authorized yet (button on the Edge) |
 | `authorizing` | authorization window open in Discord |
 | `ready` | everything works |
-| `error` | e.g. Client ID refused by Discord |
+| `error` | e.g. Client ID refused by Discord, or a request that failed (tried again by itself) |

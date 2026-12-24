@@ -114,6 +114,10 @@
 - [x] 0.16.30: with "Keep the mouse off the Xeneon" on, the cursor no longer gets stuck in the corner between the main screen and a narrower Xeneon: a move past the Edge's ends, onto no monitor, was let through and Windows 11's "Ease cursor movement between displays" put it on the Edge, where the fence sent it back again and again; such a move now slides along the main screen's border
 - [x] 0.16.31: the hub's window on the Xeneon can step aside for another program's own window (`RaidtechEdgeHub.screen`, for Edges): it hides and leaves a 24 px strip with a grip on the dock's side (left, at the bottom upright); a swipe from it toward the middle brings the window back
 - [x] 0.16.32: the strip left while the window steps aside is see-through: only its grip shows over the other program, and the whole strip still takes the swipe
+- [x] EdgeCord 1.4.2: bug fixes: the authorization survives a PC started without network, a failed setup starts over, no
+  one of the previous channel left in the new one, chats switch cleanly and keep their drafts, the clipboard and an
+  unfinished Discord message come back after sending, the mic closes when the view goes while held, Discord's formatting
+  and spoilers, streamer mode hides every private name, Decline in the compact island
 - [x] Next hub version: a web page in a sandboxed frame can no longer drive the hub: it has the same `Origin: null` as the iCUE widget, which is now also told by its engine (`QtWebEngine` in the User-Agent)
 - [ ] From users' feedback (no iCUE here to test with): the iCUE widget still connects after that version; if not, `hub.log` has the User-Agent it sent
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card

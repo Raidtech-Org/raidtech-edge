@@ -1,16 +1,14 @@
 import { cloneElement, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiscordChannel, DiscordVoiceUser } from "@raidtech/protocol";
-import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { CloseIcon, HangUpIcon, HeadphonesIcon, MicIcon, PhoneIcon } from "../../icons.tsx";
 import { useNav } from "../../shell/nav.ts";
-import { STREAMER } from "./DiscordView.tsx";
 import { useHold } from "./extras.tsx";
 import { splitTitle } from "./notifs.ts";
 import { useDiscordCall } from "./parts.tsx";
-import { POPUP_MS, dismissPopup, requestOpen, useDiscord } from "./store.ts";
+import { POPUP_MS, dismissPopup, isStreamer, requestOpen, useDiscord } from "./store.ts";
 import { useCalm } from "./themes.ts";
 import "./island.css";
 
@@ -138,7 +136,7 @@ function useIslandView(onOpen: () => void): VNode | null {
   if (msg) {
     const { author, place } = splitTitle(msg.title);
     return (
-      <div key={`msg-${msg.id}`} class={`island wide message${loadPref(STREAMER, false) ? " streamer" : ""}`} role="status">
+      <div key={`msg-${msg.id}`} class={`island wide message${isStreamer() ? " streamer" : ""}`} role="status">
         <button
           class="isl-msg"
           onClick={() => {
@@ -169,7 +167,7 @@ function useIslandView(onOpen: () => void): VNode | null {
 
   if (evt) {
     return (
-      <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}`} onClick={onOpen} role="status">
+      <button key={`evt-${evt.key}`} class={`island wide event ${evt.kind}${isStreamer() ? " streamer" : ""}`} onClick={onOpen} role="status">
         <span class="isl-faces">
           <Face src={evt.user.avatar} name={evt.user.name} />
           <span class="isl-burst" aria-hidden="true" />

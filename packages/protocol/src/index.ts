@@ -826,6 +826,8 @@ export interface DiscordChatChannel {
   name: string;
   guild?: string;
   kind: "voice" | "text" | "dm";
+  /** Its messages are on their way from Discord. */
+  loading?: boolean;
 }
 
 export interface DiscordState {

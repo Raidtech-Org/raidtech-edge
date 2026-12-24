@@ -10,7 +10,7 @@ import { useIslandDodge } from "./dodge.ts";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
 import { StreamsButton } from "./streams.tsx";
-import { dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
+import { STREAMER, dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useCalm, useReactive, useTheme } from "./themes.ts";
 import "./discord.css";
 
@@ -116,7 +116,6 @@ function useWide(min: number, scale: number) {
 type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "members"; channelId: string } | null;
 type Tab = "call" | "channels" | "chat";
 
-export const STREAMER = "discord.streamer";
 const SCALE = "discord.scale";
 const DEFAULT_SCALE = 1.25;
 
@@ -201,7 +200,8 @@ function Ready({ state }: { state: DiscordState }) {
         </section>
       )}
 
-      <section class="dc-card dc-main" hidden={showBig}>
+      {/* A private call is named after its people: streamer mode blurs that title too. */}
+      <section class="dc-card dc-main" hidden={showBig} data-private={ch && !ch.guildId ? "" : undefined}>
         {state.missingScopes && <MissingScopesBar />}
         <header class="dc-head">
           {ch ? (

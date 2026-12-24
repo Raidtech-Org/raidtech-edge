@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { DISCORD_ID, type DiscordDm, type DiscordMessage, type DiscordNotification, type DiscordPlaces, type DiscordState } from "@raidtech/protocol";
+import { loadPref } from "../../hooks.ts";
 import { HUB_HTTP, hub } from "../../hub.ts";
 import { tr } from "../../i18n.ts";
 import { HeadphonesIcon, MicIcon } from "../../icons.tsx";
@@ -34,6 +35,10 @@ function refresh() {
     emit();
   }, () => {});
 }
+
+/** Streamer mode's preference: no message or name readable on the Xeneon. */
+export const STREAMER = "discord.streamer";
+export const isStreamer = () => loadPref(STREAMER, false);
 
 export const POPUP_MS = 6000;
 
@@ -194,15 +199,18 @@ export function useDiscordGlance(): ModuleGlance {
   if (state.status === "offline") return tr("Discord is closed", "Discord est fermé");
   if (state.status === "unauthorized") return tr("Authorization needed", "Autorisation à donner");
   if (state.status !== "ready") return null;
-  if (state.ringing) return { text: tr(`Call: ${state.ringing.title}`, `Appel : ${state.ringing.title}`), live: true };
+  const hide = isStreamer();
+  if (state.ringing) return { text: hide ? tr("Incoming call", "Appel entrant") : tr(`Call: ${state.ringing.title}`, `Appel : ${state.ringing.title}`), live: true };
   const ch = state.channel;
   if (ch) {
+    // A private call is named after the people in it.
+    const name = hide && !ch.guildId ? tr("Private call", "Appel privé") : ch.name;
     const n = ch.users.length;
     return {
-      text: `${ch.name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`,
+      text: `${name} · ${n === 1 ? tr("1 in voice", "1 en vocal") : tr(`${n} in voice`, `${n} en vocal`)}`,
       live: true,
       image: ch.guildIcon ? HUB_HTTP + ch.guildIcon : undefined,
-      label: ch.name,
+      label: name,
       people: ch.users.map((u) => ({
         name: u.name,
         avatar: u.avatar ? HUB_HTTP + u.avatar : undefined,

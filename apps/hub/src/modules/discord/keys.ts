@@ -71,7 +71,13 @@ export class DiscordKeyboard {
       }
       this.pending.clear();
     };
-    child.on("error", (err) => failAll(err));
+    // Could not start (or be stopped): the next message starts a new one.
+    child.on("error", (err) => {
+      if (this.child === child) this.child = undefined;
+      failAll(err);
+    });
+    // Writing to a helper that just died: its "exit" already fails what waits.
+    child.stdin!.on("error", () => {});
     child.on("exit", () => {
       if (this.child === child) this.child = undefined;
       failAll(new Error(tr("keyboard helper stopped", "assistant clavier arrêté")));
@@ -95,6 +101,7 @@ export class DiscordKeyboard {
 }
 
 function friendly(error = ""): string {
+  if (/draft/i.test(error)) return tr("Your unfinished message in Discord could not be put back: it is in the clipboard, paste it (Ctrl+V)", "Ton message en cours dans Discord n'a pas pu être remis : il est dans le presse-papiers, colle-le (Ctrl+V)");
   if (/not found/i.test(error)) return tr("Discord window not found: open Discord on the PC", "Fenêtre Discord introuvable : ouvre Discord sur le PC");
   if (/front|focus/i.test(error)) return tr("Cannot bring Discord to the front (game running as administrator?)", "Impossible de passer Discord au premier plan (jeu en administrateur ?)");
   return error || tr("cannot send", "envoi impossible");

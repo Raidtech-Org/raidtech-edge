@@ -11,7 +11,7 @@ import {
   type DiscordTextPart,
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
-import { tr } from "../../i18n.ts";
+import { getLang, tr } from "../../i18n.ts";
 
 export interface DiscordConfig {
   clientId: string;
@@ -333,7 +333,7 @@ export function emojiPath(id: unknown): string | undefined {
 }
 
 const TOKEN_RE =
-  /<@!?(\d+)>|<@&\d+>|<#\d+>|<(a?):(\w+):(\d+)>|<t:(\d+)(?::\w)?>|<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])>?/g;
+  /<@!?(\d+)>|<@&\d+>|<#\d+>|<(a?):(\w+):(\d+)>|<t:(\d+)(?::\w)?>|<?(https?:\/\/(?:(?!\|\|)[^\s<>])*[^\s<>.,;:!?)\]'"|*~])>?/g;
 
 /** Splits Discord markup into text, links, mentions and custom emojis. */
 export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTextPart[] {
@@ -355,12 +355,17 @@ export function parseParts(content: string, mentions: RpcUser[] = []): DiscordTe
     else if (whole.startsWith("<#")) parts.push({ t: "mention", v: tr("#channel", "#salon") });
     else if (emojiId && emojiName) parts.push({ t: "emoji", name: emojiName, src: emojiPath(emojiId)! });
     else if (unix)
-      text(new Date(Number(unix) * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
+      text(new Date(Number(unix) * 1000).toLocaleString(getLang() === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
     else if (url) parts.push({ t: "link", v: url });
     else text(whole);
   }
   text(content.slice(at));
   return parts;
+}
+
+/** Previews (replies, DM list, notifications) never give a ||spoiler|| away. */
+export function maskSpoilers(text: string): string {
+  return text.replace(/\|\|([\s\S]+?)\|\|/g, "▒▒▒▒");
 }
 
 export function partsToText(parts: DiscordTextPart[]): string {
@@ -423,7 +428,7 @@ export function toMessage(
     const kind = attachmentKind(a);
     if (a.url) links.add(a.url);
     return {
-      name: a.filename ?? "fichier",
+      name: a.filename ?? tr("file", "fichier"),
       size: a.size ?? 0,
       kind,
       url: a.url,
@@ -478,7 +483,7 @@ export function toMessage(
       attachments,
       embeds,
       reactions,
-      reply: ref ? { author: ref.author, text: clip(ref.content || (ref.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : ""), 120) ?? "" } : undefined,
+      reply: ref ? { author: ref.author, text: clip(maskSpoilers(ref.content) || (ref.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : ""), 120) ?? "" } : undefined,
       timestamp: Number.isFinite(ts) ? ts : Date.now(),
       edited: !!m.edited_timestamp,
       bot: !!author.bot,
@@ -672,7 +677,7 @@ export function dmPeer(messages: DiscordMessage[], selfId?: string): { name: str
 
 /** One-line preview of a message for the DM list. */
 export function messagePreview(m: DiscordMessage): string {
-  return clip(m.content.replace(/\s+/g, " ").trim() || (m.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : m.embeds.length ? tr("🔗 link", "🔗 lien") : ""), 200) ?? "";
+  return clip(maskSpoilers(m.content).replace(/\s+/g, " ").trim() || (m.attachments.length ? tr("📎 attachment", "📎 pièce jointe") : m.embeds.length ? tr("🔗 link", "🔗 lien") : ""), 200) ?? "";
 }
 
 function parsePlace(v: unknown, allowDirect = false): Place | undefined {
@@ -772,7 +777,7 @@ export function toNotification(raw: unknown, media: MediaRegistry, now = Date.no
     kind,
     channelId,
     title: clip(typeof v.title === "string" ? v.title : author ? displayName(author) : "Discord", 80) ?? "Discord",
-    body: clip(typeof v.body === "string" ? v.body : "", 200) ?? "",
+    body: clip(typeof v.body === "string" ? maskSpoilers(v.body) : "", 200) ?? "",
     icon,
     timestamp: Number.isFinite(ts) ? ts : now,
     direct,

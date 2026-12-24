@@ -18,6 +18,8 @@ export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void;
   const timer = useRef<number>();
   const held = useRef(false);
   const [holding, setHolding] = useState(false);
+  const latest = useRef(opts);
+  latest.current = opts;
   const end = (cancel: boolean) => {
     clearTimeout(timer.current);
     if (timer.current === undefined && !held.current) return;
@@ -30,7 +32,15 @@ export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void;
       opts.onTap();
     }
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      // Gone while held (another view opened, Discord closed): that is a release too, or the mic would stay open.
+      if (held.current) latest.current.onHoldEnd?.();
+      held.current = false;
+    },
+    [],
+  );
   return {
     holding,
     handlers: {

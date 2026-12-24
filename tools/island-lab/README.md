@@ -27,10 +27,10 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet (127 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
+`scenario.ts` lists the inputs and the cases of the contact sheet (129 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
-  an incoming call, a DM or a mention (1 to 3 waiting, long text, streamer mode), someone joining or leaving.
+  an incoming call, a DM or a mention (1 to 3 waiting, long text), someone joining or leaving, each in streamer mode too.
 - **RaiderFlare**: the raid (health, shield, magazine full, low or empty, voice open, downed), a favorite condition
   before and after it starts, with or without its art.
 - **FlareSync**: its four pop-ups.

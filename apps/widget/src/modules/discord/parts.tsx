@@ -15,6 +15,7 @@ import { HUB_HTTP, hub } from "../../hub.ts";
 import { loadPref } from "../../hooks.ts";
 import { locale, tr } from "../../i18n.ts";
 import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
+import { formatParts, type Run } from "./format.ts";
 import { useDms } from "./store.ts";
 import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
 import { useNav } from "../../shell/nav.ts";
@@ -269,35 +270,70 @@ function sizeText(bytes: number) {
 function Text({ parts, onLink }: { parts: DiscordTextPart[]; onLink(url: string): void }) {
   // A message made only of custom emojis shows them big, like Discord.
   const jumbo = parts.length <= 27 && parts.every((p) => p.t === "emoji" || (p.t === "text" && !p.v.trim()));
-  return (
-    <p class={jumbo ? "jumbo" : ""}>
-      {parts.map((p, i) => {
-        switch (p.t) {
-          case "link":
-            return (
-              <a key={i} class="dc-link" onClick={() => onLink(p.v)}>
-                {p.v.replace(/^https?:\/\/(www\.)?/, "")}
-              </a>
-            );
-          case "mention":
-            return (
-              <span key={i} class="dc-mention">
-                {p.v}
-              </span>
-            );
-          case "emoji":
-            return <img key={i} class="dc-emoji" src={HUB_HTTP + p.src} alt={`:${p.name}:`} title={`:${p.name}:`} draggable={false} />;
-          default:
-            return p.v;
-        }
-      })}
-    </p>
-  );
+  /** Spoilers tapped open. */
+  const [shown, setShown] = useState<number[]>([]);
+  const piece = (p: DiscordTextPart) => {
+    switch (p.t) {
+      case "link":
+        return (
+          <a class="dc-link" onClick={() => onLink(p.v)}>
+            {p.v.replace(/^https?:\/\/(www\.)?/, "")}
+          </a>
+        );
+      case "mention":
+        return <span class="dc-mention">{p.v}</span>;
+      case "emoji":
+        return <img class="dc-emoji" src={HUB_HTTP + p.src} alt={`:${p.name}:`} title={`:${p.name}:`} draggable={false} />;
+      default:
+        return p.v;
+    }
+  };
+  const styled = (r: Run, i: number) => {
+    const cls = [r.bold && "b", r.italic && "i", r.underline && "u", r.strike && "s", r.code && "code"].filter(Boolean).join(" ");
+    return (
+      <span key={i} class={cls || undefined}>
+        {piece(r.part)}
+      </span>
+    );
+  };
+  // The runs of one spoiler share one cover: a tap shows it whole, and only that (not the link under it).
+  const out: preact.ComponentChildren[] = [];
+  const runs = formatParts(parts);
+  for (let i = 0; i < runs.length; i++) {
+    const id = runs[i]!.spoiler;
+    if (id === undefined) {
+      out.push(styled(runs[i]!, i));
+      continue;
+    }
+    const from = i;
+    while (runs[i + 1]?.spoiler === id) i++;
+    const inside = runs.slice(from, i + 1).map((r, j) => styled(r, from + j));
+    out.push(
+      shown.includes(id) ? (
+        <span key={`s${id}`} class="dc-spoiler shown">
+          {inside}
+        </span>
+      ) : (
+        <span key={`s${id}`} class="dc-spoiler" role="button" aria-label={tr("Spoiler: tap to show", "Spoiler : touche pour afficher")} onClick={() => setShown((s) => [...s, id])}>
+          <span aria-hidden="true">{inside}</span>
+        </span>
+      ),
+    );
+  }
+  return <p class={jumbo ? "jumbo" : ""}>{out}</p>;
 }
 
 function Attachment({ a, onImage, onLink }: { a: DiscordAttachment; onImage(src: string): void; onLink(url: string): void }) {
+  // Discord marks a picture sent as a spoiler in its file name.
+  const [covered, setCovered] = useState(a.name.startsWith("SPOILER_"));
   if (a.kind === "image" && a.src) {
     const ratio = a.width && a.height ? `${a.width} / ${a.height}` : undefined;
+    if (covered)
+      return (
+        <button class="dc-att-spoiler" style={ratio ? { aspectRatio: ratio } : undefined} onClick={() => setCovered(false)}>
+          {tr("Spoiler: tap to show", "Spoiler : touche pour afficher")}
+        </button>
+      );
     return (
       <img
         class="dc-att-img"
@@ -379,6 +415,9 @@ function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: 
 const QUICK = "discord.quickReplies";
 const defaultQuick = () => tr("On my way!|2 min|gg|brb|👍", "J'arrive !|2 min|gg|Je reviens|👍").split("|");
 
+/** What is being typed, per conversation: never carried over to another one, and found again when coming back. */
+const drafts = new Map<string, string>();
+
 /**
  * Message bar. Discord has no API to send: the hub types the text into the Discord app on the
  * PC (it comes to the front for a moment). Quick replies avoid needing a keyboard on the Edge.
@@ -386,7 +425,12 @@ const defaultQuick = () => tr("On my way!|2 min|gg|brb|👍", "J'arrive !|2 min|
 function Composer({ chatId, label }: { chatId: string; label: string }) {
   const call = useDiscordCall();
   const { toast } = useNav();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => drafts.get(chatId) ?? "");
+  const type = (v: string) => {
+    if (v) drafts.set(chatId, v);
+    else drafts.delete(chatId);
+    setText(v);
+  };
   const [busy, setBusy] = useState(false);
   const [quick] = useState<string[]>(() => loadPref(QUICK, defaultQuick()));
 
@@ -396,7 +440,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
     setBusy(true);
     call("send", { channelId: chatId, text: v }, 20_000)
       .then(() => {
-        if (v === text.trim()) setText("");
+        if (v === drafts.get(chatId)?.trim()) type("");
         toast(tr("Sent through Discord", "Envoyé via Discord"));
       }, ignore)
       .finally(() => setBusy(false));
@@ -422,7 +466,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
           value={text}
           maxLength={2000}
           placeholder={tr(`Message ${label}`, `Envoyer un message dans ${label}`)}
-          onInput={(e) => setText(e.currentTarget.value)}
+          onInput={(e) => type(e.currentTarget.value)}
           enterKeyHint="send"
         />
         <button type="submit" class="dc-send" disabled={busy || !text.trim()} aria-label={tr("Send", "Envoyer")}>
@@ -476,16 +520,35 @@ export function Chat({
   const dms = useDms();
   const group = chat?.kind === "dm" && !!dms?.find((d) => d.id === chat.id)?.group;
 
-  useEffect(() => {
+  /** At the bottom: follows new messages. Scrolled up to read: stays there, a button tells what arrived. */
+  const follow = useRef(true);
+  const seenLast = useRef(last);
+  const [fresh, setFresh] = useState(false);
+  const toBottom = () => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [last, chat?.id]);
+    follow.current = true;
+    setFresh(false);
+  };
+  useEffect(toBottom, [chat?.id]);
+  useEffect(() => {
+    const added = !!last && last !== seenLast.current && messages.some((m) => m.id === last);
+    seenLast.current = last;
+    if (follow.current || messages[messages.length - 1]?.authorId === state.user?.id) toBottom();
+    else if (added) setFresh(true);
+  }, [last]);
+  const onScroll = () => {
+    const el = list.current;
+    if (!el) return;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (follow.current) setFresh(false);
+  };
 
   const openLink = (messageId: string) => (url: string) =>
     call("open-link", { messageId, url }).then(() => toast(tr("Opened on the PC", "Ouvert sur le PC")), ignore);
 
   return (
-    <div class="dc-chat">
+    <div class={`dc-chat${chat?.kind === "dm" ? " dm" : ""}`}>
       <header class="dc-chat-head">
         {chat?.kind === "text" ? <HashIcon /> : group ? <PeopleIcon /> : chat?.kind === "dm" ? <span class="dc-at">@</span> : <HeadphonesIcon />}
         <span>
@@ -508,13 +571,14 @@ export function Chat({
           </button>
         )}
       </header>
-      <div class="dc-chat-list" ref={list}>
+      {/* A picture that loads makes the list taller: stay at the bottom ("load" does not bubble, hence the capture). */}
+      <div class="dc-chat-list" ref={list} onScroll={onScroll} onLoadCapture={() => follow.current && toBottom()}>
         {!chat ? (
           <div class="empty">
             {tr("Join a voice channel or pick a text channel in the channel list.", "Rejoins un salon vocal ou choisis un salon textuel dans la liste des salons.")}
           </div>
         ) : messages.length === 0 ? (
-          <div class="empty">{tr("No messages.", "Aucun message.")}</div>
+          <div class="empty">{chat.loading ? tr("Loading messages…", "Chargement des messages…") : tr("No messages.", "Aucun message.")}</div>
         ) : (
           messages.map((m, i) => {
             if (m.system) return <SystemLine key={m.id} m={m} />;
@@ -524,8 +588,16 @@ export function Chat({
           })
         )}
       </div>
+      {fresh && (
+        <div class="dc-fresh">
+          <button class="dc-chip strong" onClick={toBottom}>
+            {tr("New messages", "Nouveaux messages")}
+          </button>
+        </div>
+      )}
       {chat && (
         <Composer
+          key={chat.id}
           chatId={chat.id}
           label={chat.kind === "voice" ? tr("the channel chat", "le chat du salon") : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
         />

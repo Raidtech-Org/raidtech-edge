@@ -187,6 +187,7 @@
   font-size: 0.75em;
   vertical-align: middle;
 }
+.island.streamer .isl-evt-text strong,
 .island.streamer .isl-msg-text {
   filter: blur(7px);
 }

@@ -221,6 +221,8 @@ export function cases(): Group[] {
       { label: "message, streamer mode (blurred)", s: make({ discord: { mode: "message", streamer: true } }) },
       { label: "someone joins (tone join)", s: make({ discord: { mode: "join" } }) },
       { label: "someone leaves (tone leave)", s: make({ discord: { mode: "leave" } }) },
+      { label: "incoming call, streamer mode (blurred)", s: make({ discord: { mode: "ring", streamer: true } }) },
+      { label: "someone joins, streamer mode (blurred)", s: make({ discord: { mode: "join", streamer: true } }) },
     ],
   });
   g.push({
@@ -262,7 +264,7 @@ export function cases(): Group[] {
       { label: "call + reminder + FlareSync", s: make({ ...call(), arc: { mode: "reminder" }, flare: { mode: "quest-ready" } }) },
       { label: "call deafened + downed raid", s: make({ ...call({ deaf: true, speaking: "none" }), ...raid({ downed: true }) }) },
       { label: "all four: call slim", s: make({ ...call(), ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
-      { label: "all four: ring slim (Answer only)", s: make({ discord: { mode: "ring" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
+      { label: "all four: ring slim (Answer, Decline)", s: make({ discord: { mode: "ring" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
       { label: "all four: message slim (badge, ring of time)", s: make({ discord: { mode: "message", messages: 2 }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
       { label: "all four: join slim (+)", s: make({ discord: { mode: "join" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
       { label: "all four: leave slim (−)", s: make({ discord: { mode: "leave" }, ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },

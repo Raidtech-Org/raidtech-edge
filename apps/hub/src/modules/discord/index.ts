@@ -37,6 +37,7 @@ import { ModuleError } from "../../module.ts";
 import { tr } from "../../i18n.ts";
 import { DiscordIpc, RpcError } from "./ipc.ts";
 import { DiscordKeyboard } from "./keys.ts";
+import { createSaver, writeWhole } from "./files.ts";
 import {
   cleanOutgoing,
   hasScopes,
@@ -59,6 +60,7 @@ import {
   type DmMember,
   pushRecentGuild,
   messagePreview,
+  maskSpoilers,
   upsertDm,
   MAX_PINNED_GUILDS,
   guildIconPath,
@@ -85,6 +87,8 @@ const RETRY_MS = 5000;
 const REJECTED_RETRY_MS = 60_000;
 const REFRESH_MARGIN_MS = 24 * 3600_000;
 const AUTHORIZE_TIMEOUT_MS = 5 * 60_000;
+/** RPC error of AUTHENTICATE when Discord does not accept the token (any other error says nothing about it). */
+const INVALID_TOKEN = 4009;
 const MAX_MESSAGES = 100;
 const PREVIEW_USERS = 6;
 const TOKEN_URL = "https://discord.com/api/oauth2/token";
@@ -154,6 +158,15 @@ interface RpcVoiceSettings {
 const MAX_NOTIFICATIONS = 50;
 const RING_MS = 45_000;
 
+/** The token endpoint refused a request (`error` is OAuth2's code, e.g. "invalid_grant"). */
+class OAuthError extends Error {
+  error: string;
+  constructor(error: string, message: string) {
+    super(message);
+    this.error = error;
+  }
+}
+
 const devices = (list: RpcDevice[] | undefined) =>
   list?.filter((d) => typeof d.id === "string" && typeof d.name === "string").map((d) => ({ id: d.id!, name: d.name! }));
 
@@ -175,6 +188,8 @@ export function createDiscordModule(): HubModule {
   let tokens: StoredTokens | undefined;
   let ipc: DiscordIpc | undefined;
   let connecting = false;
+  /** Setups that failed in a row: each one waits longer before the next. */
+  let setupFailures = 0;
   let stopped = false;
   let retryTimer: NodeJS.Timeout | undefined;
   let reloadTimer: NodeJS.Timeout | undefined;
@@ -211,6 +226,8 @@ export function createDiscordModule(): HubModule {
   const voiceStates = new Map<string, RpcVoiceState>();
   const speaking = new Set<string>();
 
+  /** Saves `places` (set once the folder is known). */
+  let writePlaces: () => Promise<void> = async () => {};
   let places: PlacesFile = { favorites: [], recents: [], chat: null, pinnedGuilds: [], recentGuilds: [], dms: [] };
   let chat: DiscordChatChannel | null = null;
   let chatSubscribed: string | undefined;
@@ -275,7 +292,10 @@ export function createDiscordModule(): HubModule {
     });
   }
 
+  /** Forgets everything the connection told us (Discord closed, or we reconnect). */
   function resetVoice() {
+    clearTimeout(ringTimer);
+    state = { ...state, ringing: null, video: false, screenshare: false };
     channel = null;
     subscribedChannel = undefined;
     voiceStates.clear();
@@ -326,18 +346,23 @@ export function createDiscordModule(): HubModule {
   async function saveTokens(next: StoredTokens | undefined) {
     tokens = next;
     try {
-      if (next) await fsp.writeFile(tokensPath, JSON.stringify(next), "utf8");
+      if (next) await writeWhole(tokensPath, JSON.stringify(next));
       else await fsp.rm(tokensPath, { force: true });
     } catch (err) {
       ctx.log.warn(`cannot write ${tokensPath}: ${(err as Error).message}`);
     }
   }
 
-  async function writePlaces() {
+  /** Reads channels.json; one that cannot be read is kept aside instead of being written over. */
+  async function loadPlaces() {
+    const text = await fsp.readFile(placesPath, "utf8").catch(() => undefined);
+    if (text === undefined) return; // none yet
     try {
-      await fsp.writeFile(placesPath, JSON.stringify(places, null, 2), "utf8");
+      places = parsePlaces(JSON.parse(text));
     } catch (err) {
-      ctx.log.warn(`cannot write ${placesPath}: ${(err as Error).message}`);
+      const aside = `${placesPath}.broken`;
+      ctx.log.warn(`channels.json: ${(err as Error).message}; kept as ${aside}`);
+      await fsp.rename(placesPath, aside).catch(() => {});
     }
   }
 
@@ -373,7 +398,7 @@ export function createDiscordModule(): HubModule {
       signal: AbortSignal.timeout(15_000),
     });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) throw new Error(`OAuth2 Discord : ${String(body.error_description ?? body.error ?? `HTTP ${res.status}`)}`);
+    if (!res.ok) throw new OAuthError(String(body.error ?? ""), `OAuth2 Discord: ${String(body.error_description ?? body.error ?? `HTTP ${res.status}`)}`);
     return tokensFromResponse(cfg.clientId, body);
   }
 
@@ -418,9 +443,11 @@ export function createDiscordModule(): HubModule {
     } catch (err) {
       const e = err as RpcError;
       if (ipc) {
-        // Connected but setup failed midway.
+        // Connected but setup failed midway: start over with a new connection.
         ctx.log.warn(`Discord setup failed: ${e.message}`);
-        set({ status: "error", message: e.message });
+        disconnect();
+        set({ status: "error", user: undefined, message: e.message });
+        scheduleRetry(Math.min(REJECTED_RETRY_MS, RETRY_MS * 2 ** setupFailures++));
       } else if (e.code >= 4000) {
         // Discord refused the handshake (e.g. 4000 "Invalid Client ID").
         ctx.log.warn(`Discord rejected the connection: ${e.code} ${e.message}`);
@@ -433,6 +460,8 @@ export function createDiscordModule(): HubModule {
       }
     } finally {
       connecting = false;
+      // discord.json changed meanwhile: its own connect() found us busy.
+      if (config !== cfg && !ipc) scheduleRetry(0);
     }
   }
 
@@ -447,8 +476,13 @@ export function createDiscordModule(): HubModule {
         await saveTokens(t);
       } catch (err) {
         ctx.log.warn(`token refresh failed: ${(err as Error).message}`);
-        t = undefined;
-        await saveTokens(undefined);
+        if (err instanceof OAuthError && err.error === "invalid_grant") {
+          t = undefined; // revoked, or too old: only the user can give a new one
+          await saveTokens(undefined);
+        } else if (t.expiresAt <= Date.now()) {
+          // No network yet (PC just started), Discord down, wrong secret: the authorization itself is still good.
+          throw new Error(tr("Cannot renew the authorization, trying again: ", "Impossible de renouveler l'autorisation, nouvel essai : ") + (err as Error).message);
+        }
       }
     }
     if (!t) {
@@ -472,8 +506,17 @@ export function createDiscordModule(): HubModule {
       auth = await conn.request("AUTHENTICATE", { access_token: t.accessToken });
     } catch (err) {
       if (conn.isClosed) throw err;
-      ctx.log.warn(`AUTHENTICATE failed: ${(err as Error).message}`);
-      await saveTokens(undefined);
+      const code = err instanceof RpcError ? err.code : -1;
+      ctx.log.warn(`AUTHENTICATE failed: ${code} ${(err as Error).message}`);
+      if (force) {
+        // New token on a connection already signed in with the old one: sign in from a new connection.
+        disconnect();
+        set({ status: "connecting" });
+        scheduleRetry(0);
+        return;
+      }
+      if (code < 0) throw err; // no answer: says nothing about the token
+      if (code === INVALID_TOKEN) await saveTokens(undefined);
       set({ status: "unauthorized", message: tr("The authorization expired, authorize again.", "L'autorisation a expiré, autorise à nouveau.") });
       return;
     }
@@ -500,7 +543,11 @@ export function createDiscordModule(): HubModule {
       if (!t.scopes.includes(scope)) continue;
       await conn.subscribe(evt).catch((err: Error) => ctx.log.warn(`cannot subscribe ${evt}: ${err.message}`));
     }
-    await showChannel(conn, await conn.request<RpcChannel | null>("GET_SELECTED_VOICE_CHANNEL"));
+    const seq = channelSeq;
+    const selected = await conn.request<RpcChannel | null>("GET_SELECTED_VOICE_CHANNEL");
+    // A channel joined while we were asking is newer than the answer.
+    if (seq === channelSeq) await showChannel(conn, selected);
+    setupFailures = 0;
   }
 
   function stopRinging() {
@@ -515,16 +562,16 @@ export function createDiscordModule(): HubModule {
     unreadIds.add(n.id);
     syncUnread();
     if (n.direct) {
-      const open = chat?.id === n.channelId;
       const known = places.dms.find((d) => d.id === n.channelId);
       rememberDm({
         id: n.channelId,
         // In a known group the title is the sender, not the conversation: keep the group's name.
         name: known?.group ? undefined : n.title,
         icon: n.icon,
-        preview: n.kind === "call" ? tr("📞 Call", "📞 Appel") : known?.group ? `${n.title} : ${n.body}` : n.body,
+        preview: n.kind === "call" ? tr("📞 Call", "📞 Appel") : known?.group ? `${n.title}: ${n.body}` : n.body,
         lastAt: n.timestamp,
-        unread: open ? 0 : "+1",
+        // Counted even when it is the chat's conversation: the Edge may show something else ("seen" clears it).
+        unread: "+1",
       });
     }
     if (n.kind === "call") {
@@ -584,13 +631,17 @@ export function createDiscordModule(): HubModule {
     }
   }
 
+  /** Stops following the voice channel we were in (unless it is `keep`). */
+  function leaveVoiceEvents(conn: DiscordIpc, keep?: string) {
+    const old = subscribedChannel;
+    if (!old || old === keep) return;
+    subscribedChannel = undefined;
+    for (const evt of VOICE_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
+  }
+
   async function showChannel(conn: DiscordIpc, ch: RpcChannel | null) {
     const seq = ++channelSeq;
-    const old = subscribedChannel;
-    if (old && old !== ch?.id) {
-      subscribedChannel = undefined;
-      for (const evt of VOICE_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
-    }
+    leaveVoiceEvents(conn, ch?.id);
     voiceStates.clear();
     speaking.clear();
     // Keep the join time when only the channel's details are refreshed.
@@ -613,7 +664,10 @@ export function createDiscordModule(): HubModule {
 
     if (ch && subscribedChannel !== ch.id) {
       subscribedChannel = ch.id;
-      for (const evt of VOICE_EVENTS) await conn.subscribe(evt, { channel_id: ch.id });
+      // All sent at once: one still to send when we change channel would follow the old one for good
+      // (voice states do not say their channel: its people would show up in the new one).
+      await Promise.all(VOICE_EVENTS.map((evt) => conn.subscribe(evt, { channel_id: ch.id })));
+      if (seq !== channelSeq) return; // another channel meanwhile
     }
     // The chat is a bonus: never let it break the voice part.
     updateChat(conn, ch).catch((err: Error) => ctx.log.warn(`chat update failed: ${err.message}`));
@@ -647,6 +701,8 @@ export function createDiscordModule(): HubModule {
   async function selectChannel(conn: DiscordIpc, channelId: string | null | undefined) {
     if (!channelId) return showChannel(conn, null);
     const seq = ++channelSeq;
+    // Before asking for the new channel, so nothing about the old one can come after the answer.
+    leaveVoiceEvents(conn, channelId);
     const ch = await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: channelId });
     if (seq === channelSeq && ipc === conn) await showChannel(conn, ch);
   }
@@ -691,25 +747,28 @@ export function createDiscordModule(): HubModule {
       chatSubscribed = undefined;
       for (const evt of MESSAGE_EVENTS) conn.unsubscribe(evt, { channel_id: old }).catch(() => {});
     }
-    chat = target;
+    chat = target && { ...target, loading: true };
     messages = [];
     messageLinks.clear();
     scheduleBroadcast();
-    if (!target) {
-      ctx.broadcast("messages", messages);
-      return;
-    }
+    // The previous chat's messages leave the Edge now, not once the new ones are there.
+    ctx.broadcast("messages", messages);
+    if (!target) return;
     try {
       const raw = voiceCh?.id === target.id ? voiceCh.messages : (await conn.request<RpcChannel>("GET_CHANNEL", { channel_id: target.id })).messages;
       if (seq !== chatSeq) return;
       const sorted = [...(raw ?? [])].sort((a, b) => Date.parse(a.timestamp ?? "") - Date.parse(b.timestamp ?? ""));
       for (const m of sorted) addMessage(m);
       chatSubscribed = target.id;
-      for (const evt of MESSAGE_EVENTS) await conn.subscribe(evt, { channel_id: target.id });
+      await Promise.all(MESSAGE_EVENTS.map((evt) => conn.subscribe(evt, { channel_id: target.id })));
     } catch (err) {
       ctx.log.warn(`cannot read chat of ${target.kind} channel: ${(err as Error).message}`);
+      if (seq === chatSeq) chatSubscribed = undefined; // opening it again tries again
     }
-    if (seq === chatSeq) ctx.broadcast("messages", messages);
+    if (seq !== chatSeq) return;
+    if (chat) chat = { ...chat, loading: undefined };
+    scheduleBroadcast();
+    ctx.broadcast("messages", messages);
   }
 
   function onMessage(evt: string, data: Record<string, unknown>) {
@@ -722,11 +781,14 @@ export function createDiscordModule(): HubModule {
       ctx.broadcast("message-deleted", { id: raw.id });
       return;
     }
+    // Discord also tells edits, pins and reactions of messages older than the ones we loaded: not new messages.
+    if (evt === "MESSAGE_UPDATE" && !(typeof raw.id === "string" && findMessage(raw.id))) return;
     const msg = addMessage(raw);
     if (!msg) return;
     ctx.broadcast("message", msg);
     if (chat.kind === "dm" && evt === "MESSAGE_CREATE") {
-      rememberDm({ id: chat.id, name: chat.name, lastAt: msg.timestamp, preview: messagePreview(msg), unread: 0 });
+      // Answering reads it; a message received is counted by its notification, and cleared by "seen".
+      rememberDm({ id: chat.id, name: chat.name, lastAt: msg.timestamp, preview: messagePreview(msg), unread: msg.authorId === state.user?.id ? 0 : undefined });
     }
   }
 
@@ -1245,11 +1307,12 @@ export function createDiscordModule(): HubModule {
         await fsp.writeFile(configPath, JSON.stringify(defaultDiscordConfig(), null, 2) + "\n", "utf8");
         ctx.log.info(`created ${configPath}`);
       }
-      try {
-        places = parsePlaces(JSON.parse(await fsp.readFile(placesPath, "utf8")));
-      } catch {
-        /* none yet */
-      }
+      writePlaces = createSaver(
+        placesPath,
+        () => JSON.stringify(places, null, 2),
+        (err) => ctx.log.warn(`cannot write ${placesPath}: ${err.message}`),
+      );
+      await loadPlaces();
       await loadConfig();
       void connect();
       watcher = fs.watch(path.dirname(configPath), (_event, file) => {
@@ -1286,10 +1349,14 @@ export function createDiscordModule(): HubModule {
           if (state.status === "ready" && !state.missingScopes) return null;
           const conn = ipc;
           const again = state.status === "ready";
+          // Tokens still there while unauthorized: Discord just refused them, ask for new ones.
+          const force = again || !!tokens;
           // Resolves when the user answers in Discord: report progress through "state" events.
-          login(conn, true, again).catch((err: Error) => {
+          login(conn, true, force).catch((err: Error) => {
             if (ipc !== conn) return;
             ctx.log.warn(`authorization failed: ${err.message}`);
+            // Only the newer permissions were refused: everything that worked goes on working.
+            if (again) return set({ status: "ready", message: undefined });
             const denied = err instanceof RpcError && err.code > 0;
             set({ status: "unauthorized", message: denied ? tr("Authorization denied in Discord.", "Autorisation refusée dans Discord.") : err.message });
           });

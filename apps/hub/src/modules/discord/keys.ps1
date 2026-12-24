@@ -7,7 +7,8 @@
 #                   {"id":4,"decline":true}     (decline the incoming call: Esc in Discord)
 #   helper -> hub : {"id":1,"ok":true} or {"id":1,"ok":false,"error":"..."}
 # Steps: remember the foreground window and clipboard, bring Discord to the front (restoring it if
-# minimized), check it really is in front, paste + Enter, then put everything back.
+# minimized), check it really is in front, take out what the user had started to type there, paste +
+# Enter, then put everything back (their draft, the clipboard whatever it held, the window).
 # ASCII only.
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -103,6 +104,35 @@ function Show-Discord {
 $script:remembered = [IntPtr]::Zero
 $script:rememberedMinimized = $false
 
+# Copy of everything on the clipboard (text, picture, files...), to put back later; $null when empty.
+# A real copy: the object Windows gives reads the clipboard itself, and is worth nothing once it changes.
+function Save-Clipboard {
+  $data = [System.Windows.Forms.Clipboard]::GetDataObject()
+  if ($null -eq $data) { return $null }
+  $copy = New-Object System.Windows.Forms.DataObject
+  $any = $false
+  foreach ($format in $data.GetFormats($false)) {
+    try {
+      $value = $data.GetData($format, $false)
+      if ($null -ne $value) { $copy.SetData($format, $false, $value); $any = $true }
+    } catch { }
+  }
+  if ($any) { return $copy }
+  return $null
+}
+
+function Restore-Clipboard($saved) {
+  if ($null -eq $saved) { [System.Windows.Forms.Clipboard]::Clear() }
+  else { [System.Windows.Forms.Clipboard]::SetDataObject($saved, $true, 5, 60) }
+}
+
+# Keys go to the window in front: never type into anything but Discord.
+function Send-Keys([IntPtr]$h, [string]$keys, [int]$wait) {
+  if ([RtWin]::GetForegroundWindow() -ne $h) { throw "Discord lost the focus" }
+  [System.Windows.Forms.SendKeys]::SendWait($keys)
+  Start-Sleep -Milliseconds $wait
+}
+
 function Send-Message([string]$text) {
   $h = Get-DiscordWindow
   if ($h -eq [IntPtr]::Zero) { throw "Discord window not found" }
@@ -111,23 +141,31 @@ function Send-Message([string]$text) {
   $script:remembered = [IntPtr]::Zero
   $script:rememberedMinimized = $false
   if ($previous -eq [IntPtr]::Zero) { $previous = [RtWin]::LastApp($script:skipApps) }
-  $savedClip = $null
-  try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $savedClip = [System.Windows.Forms.Clipboard]::GetText() } } catch { }
+  $savedClip = Save-Clipboard
+  $draft = $null
   try {
     if ($wasMinimized) { [void][RtWin]::ShowWindow($h, 9); Start-Sleep -Milliseconds 250 }
     if (-not (Set-Front $h)) { throw "cannot bring Discord to the front" }
     Start-Sleep -Milliseconds 150
+    # A message the user had started there would go out with ours: cut it, it comes back after.
+    [System.Windows.Forms.Clipboard]::Clear()
+    Send-Keys $h "^a" 30
+    Send-Keys $h "^x" 100
+    if ([System.Windows.Forms.Clipboard]::ContainsText()) { $draft = Save-Clipboard }
     [System.Windows.Forms.Clipboard]::SetText($text)
-    # Never type into anything else: check again right before pasting.
-    if ([RtWin]::GetForegroundWindow() -ne $h) { throw "Discord lost the focus" }
-    [System.Windows.Forms.SendKeys]::SendWait("^v")
-    Start-Sleep -Milliseconds 60
-    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-    Start-Sleep -Milliseconds 120
+    Send-Keys $h "^v" 60
+    Send-Keys $h "{ENTER}" 120
+    if ($null -ne $draft) {
+      Restore-Clipboard $draft
+      Send-Keys $h "^v" 100
+      $draft = $null
+    }
+  } catch {
+    if ($null -ne $draft) { throw "draft left in the clipboard" }
+    throw
   } finally {
-    try {
-      if ($null -ne $savedClip) { [System.Windows.Forms.Clipboard]::SetText($savedClip) } else { [System.Windows.Forms.Clipboard]::Clear() }
-    } catch { }
+    # Something failed with the draft in our hands: the clipboard keeps it, so it is not lost.
+    try { if ($null -ne $draft) { Restore-Clipboard $draft } else { Restore-Clipboard $savedClip } } catch { }
     if ($wasMinimized) { [void][RtWin]::ShowWindow($h, 6) }
     if ($previous -ne [IntPtr]::Zero -and $previous -ne $h) { [void](Set-Front $previous) }
   }

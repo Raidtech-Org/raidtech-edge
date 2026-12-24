@@ -1325,6 +1325,66 @@
   color: var(--dc-faint);
   font-size: 12px;
 }
+/* Discord's formatting */
+.dc-msg-body .b {
+  font-weight: 700;
+}
+.dc-msg-body .i {
+  font-style: italic;
+}
+.dc-msg-body .u {
+  text-decoration: underline;
+}
+.dc-msg-body .s {
+  text-decoration: line-through;
+}
+.dc-msg-body .u.s {
+  text-decoration: underline line-through;
+}
+.dc-msg-body .code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--dc-bg1);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 0.92em;
+  white-space: pre-wrap;
+}
+.dc-spoiler {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--dc-bg3);
+}
+.dc-spoiler:not(.shown) {
+  cursor: pointer;
+}
+.dc-spoiler:not(.shown) > span {
+  visibility: hidden;
+}
+.dc-att-spoiler {
+  display: grid;
+  place-items: center;
+  width: min(100%, 320px);
+  min-height: var(--tap);
+  max-height: 240px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dc-bg3);
+  color: var(--dc-text);
+  font-size: 16px;
+}
+/* New messages while reading older ones: over the bottom of the list. */
+.dc-fresh {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-content: center;
+  height: 0;
+}
+.dc-fresh .dc-chip {
+  align-self: end;
+  margin-bottom: 12px;
+}
 .dc-link {
   color: var(--dc-link);
   cursor: pointer;
@@ -2158,8 +2218,19 @@
 .discord.streamer .dc-chat-list,
 .discord.streamer .dc-popup-text,
 .discord.streamer .dc-dm-text,
-.discord.streamer .dc-ring-text small {
+.discord.streamer .dc-ring-text,
+.discord.streamer .dc-inbox-body,
+.discord.streamer .dc-person-name,
+.discord.streamer .dc-pop-head strong,
+.discord.streamer .dc-member strong,
+.discord.streamer .dc-sheet:has(.dc-member) .dc-sheet-head strong,
+.discord.streamer .dc-main[data-private] .dc-head-title strong,
+.discord.streamer .dc-chat.dm .dc-chat-head strong {
   filter: blur(7px);
+}
+/* "Message @name" */
+.discord.streamer .dc-chat.dm .dc-composer input::placeholder {
+  color: transparent;
 }
 
 /* ---------- responsive ---------- */
