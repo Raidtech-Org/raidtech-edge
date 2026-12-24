@@ -157,7 +157,7 @@ function cover(t) {
 <rect width="600" height="600" fill="url(#a)"/><rect width="600" height="600" fill="url(#b)"/>
 <circle cx="300" cy="330" r="150" fill="#fff" fill-opacity=".14"/><circle cx="300" cy="330" r="96" fill="#fff" fill-opacity=".18"/>
 <g stroke="#fff" stroke-opacity=".35" stroke-width="6" fill="none">${[0, 1, 2, 3, 4].map((k) => `<path d="M0 ${470 + k * 26} Q150 ${440 + k * 26} 300 ${470 + k * 26} T600 ${470 + k * 26}"/>`).join("")}</g>
-<text x="44" y="78" font-family="Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#fff" fill-opacity=".9" letter-spacing="6">${t.artist.toUpperCase()}</text></svg>`;
+<text x="44" y="78" font-family="Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#fff" fill-opacity=".9" letter-spacing="6">${t.artist.toUpperCase().replace(/&/g, "&amp;")}</text></svg>`;
 }
 const edgeArt = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#0f172a"/><g stroke="#38bdf8" stroke-width="8" fill="none"><path d="M40 200 Q100 80 160 200 T280 200 T400 200 T520 200 T640 200"/></g><g fill="#1e293b">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<rect x="${60 + k * 66}" y="260" width="50" height="70" rx="6"/>`).join("")}</g></svg>`;
 const icons = {

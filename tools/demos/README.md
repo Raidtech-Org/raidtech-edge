@@ -10,6 +10,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | What changed | Redo | Where it goes |
 | --- | --- | --- |
 | Home, dock, Media, Apps, System, Edges page, Store, control panel, hub update | `all` demo | `docs/images/raidtech-edge-demo.*` |
+| An Edge's island, the islands' look, a style in `cosmetics/`, the home screen | island pictures (`tools/island-lab`: `build.mjs`, then `readme.mjs`) | `docs/images/edge-islands.png`, `edge-island-styles.png` |
 | Home screen look, dock icons, the Edges on the home screen | main banner | `docs/images/banner.svg` |
 | EdgeCord's view or its island | `edgecord` demo | `edgecord/assets/edgecord-demo.*` |
 | RaiderFlare's raid page, map conditions or island | `raiderflare` demo, RaiderFlare stills, banner | `raiderflare/assets/` |

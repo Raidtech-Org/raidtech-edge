@@ -98,6 +98,10 @@ whole kind says so too. Four styles to start with:
 | **Liquid glass** | Material | The bar turns into frosted glass with a highlight on its top edge; smoked glass in Lite mode |
 | **Sound aura** | Effect | While someone speaks, an aura in the Edge's colour and a small equalizer |
 
+<p align="center">
+  <img src="docs/images/edge-island-styles.png" alt="The same three islands (a voice call, a raid, a game) in the default look, Notch, Edge tint, Liquid glass, Sound aura, and Notch + Liquid glass + Sound aura together" width="100%">
+</p>
+
 Their sources live in [`cosmetics/`](cosmetics).
 
 Each Edge has its own page:
@@ -126,6 +130,12 @@ While another screen is shown, each Edge can keep what is going on in an **Edge 
 top of the Xeneon (like a phone's dynamic island). The hub draws all of them the same way and never lets one cover a
 button or text: it slides to a free spot, or shrinks away while there is none.
 
+<p align="center">
+  <img src="docs/images/edge-islands.png" alt="Edge Islands over the home screen: a voice call, a raid and a game side by side. Below, one at a time: an incoming call, a direct message, the raid, a favorite map condition about to start, the game and its timer, a defense starting" width="100%">
+</p>
+
+<p align="center"><sub>Made-up people, raid, game and war.</sub></p>
+
 | Edge | Its island |
 |---|---|
 | EdgeCord | The voice call, an incoming call, DMs and mentions, someone joining or leaving, a favorite friend in voice |
@@ -140,15 +150,14 @@ When several Edges have something to show, the most important goes first: an inc
 going on, then pop-ups. The others wait as small dots; tap one to bring it forward. Swipe an island away to hide it,
 tap it to open its Edge.
 
-The **Edge Islands** card of the control panel sets them for every Edge: what to do over a button or text (move, hide
-or stay), top or bottom of the screen, 1 to 3 islands at once, animations, **Quiet while playing** (while a game runs,
-only calls, alerts and the game's own islands show), one switch per Edge, and the recent pop-ups. Next to other
-islands, each one goes compact (a face, a ring, a clock) so that up to three fit.
+The **Edge Islands** card of the control panel sets them for every Edge: islands on or off, animations, **Quiet while playing** (while
+a game runs, only calls, alerts and the game's own islands show), one switch per Edge, and the recent pop-ups. Next to
+other islands, each one goes compact (a face, a ring, a clock) so that up to three fit.
 
 ## How it works
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart), and talks to Windows, Discord and games, and GitHub." width="100%">
+  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart, CockpitSwap, DiverLink), and talks to Windows, Discord and games, and GitHub." width="100%">
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on
@@ -198,7 +207,7 @@ menu, starts with Windows and runs in the background.
 - On the Edge, the interface fills the screen. Touching it never takes the focus from the game or app on your main
   screen. A text field (chat, app search) takes the keyboard while you type, then gives the focus back.
 - The control panel opens when you tap the time at the bottom of the dock. It shows the hub status and updates, and
-  holds the settings: language, **Keep the mouse off the Edge** (the cursor stops at the border of the Edge while touch
+  holds the settings: language, [Lite mode](#lite-mode), **Keep the mouse off the Edge** (the cursor stops at the border of the Edge while touch
   still works; hub window only), **Start with Windows** and the [Edge Islands](#edge-islands).
 - In the notification area, right-click the hub icon for apps, Discord settings, the settings folder, logs,
   **Show on the XENEON EDGE**, **Start with Windows**, **Language** and Quit. The dot turns green once the Edge is connected.
@@ -224,6 +233,15 @@ and every 6 hours: a ring around the dot means a new version is out. Running the
 
 The iCUE widget is only a loader for the interface served by the hub, so it is updated along with the hub: re-import it
 only when the release notes say so.
+
+### Lite mode
+
+If the Edge lags or freezes, tap the time at the bottom of the dock and turn on **Lite mode**. It is easier on the graphics
+card: no blur, Media's blurred artwork goes, and animations that loop play once then stop. Loading indicators keep
+moving, the Edge Islands appear without animation and Liquid glass turns into smoked glass. The Edges from the Store
+follow it too. It is off by default and applies at once; turn it off to get everything back.
+
+If the whole PC freezes, see [Choose how the Edge shows it](#choose-how-the-edge-shows-it) first.
 
 ### Language
 
