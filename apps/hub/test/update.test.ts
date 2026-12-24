@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { HubUpdateState } from "@raidtech/protocol";
 import { silentLogger } from "../src/log.ts";
 import type { ModuleContext } from "../src/module.ts";
-import { createUpdateModule, isNewer, isTrustedAssetUrl, REPO, splitNotes } from "../src/modules/update/index.ts";
+import { cleanDownloads, createUpdateModule, isNewer, isTrustedAssetUrl, REPO, splitNotes } from "../src/modules/update/index.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raidtech-update-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -169,6 +169,23 @@ test("install downloads, verifies and launches the new exe", async () => {
   await until((s) => s.phase === "installing" || s.phase === "error");
   assert.equal(launched.length, 1);
   assert.deepEqual(fs.readFileSync(launched[0]!), EXE);
+  mod.stop?.();
+});
+
+test("downloading an update removes the installers of earlier ones", async () => {
+  const { mod, launched, until } = setup(fakeFetch({}));
+  await mod.handle("check", undefined);
+  await mod.handle("install", undefined);
+  await until((s) => s.phase === "installing" || s.phase === "error");
+  const dir = path.dirname(path.dirname(launched[0]!));
+  const old = path.join(dir, "0.2.0");
+  fs.mkdirSync(old);
+  fs.writeFileSync(path.join(old, "RaidtechEdgeHub.exe"), EXE);
+  cleanDownloads(dir, path.basename(path.dirname(launched[0]!)));
+  assert.deepEqual(fs.readdirSync(dir), ["0.4.0"], "the one just downloaded stays");
+  cleanDownloads(dir);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  cleanDownloads(path.join(dir, "missing")); // never downloaded anything: no error
   mod.stop?.();
 });
 

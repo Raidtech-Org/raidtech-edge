@@ -1,0 +1,30 @@
+---
+layout: default
+---
+{%- comment -%}
+Every page of the GitHub Pages site goes through here (jekyll-default-layout picks "page" when it exists), then through
+the theme's own layout. The Markdown is written for GitHub; this fixes what Jekyll renders differently:
+- GitHub's alerts ([!NOTE], [!WARNING]…) come out as plain text;
+- links to files the site does not serve (excluded in _config.yml, or folders) go to the repository;
+- a raw HTML link to a .md page is not rewritten by jekyll-relative-links.
+{%- endcomment -%}
+{%- assign repo = "https://github.com/raidoudou/raidtech-edge/" -%}
+{%- capture license %}href="{{ repo }}blob/main/LICENSE"{% endcapture -%}
+{%- capture cosmetics %}href="{{ repo }}tree/main/cosmetics"{% endcapture -%}
+{%- capture apps %}href="{{ repo }}blob/main/apps/{% endcapture -%}
+{%- capture packages %}href="{{ repo }}blob/main/packages/{% endcapture -%}
+{%- capture github %}href="{{ repo }}blob/main/.github/{% endcapture -%}
+{{ content
+  | replace: "<p>[!NOTE]", "<p><strong>Note</strong><br>"
+  | replace: "<p>[!TIP]", "<p><strong>Tip</strong><br>"
+  | replace: "<p>[!IMPORTANT]", "<p><strong>Important</strong><br>"
+  | replace: "<p>[!WARNING]", "<p><strong>Warning</strong><br>"
+  | replace: "<p>[!CAUTION]", "<p><strong>Caution</strong><br>"
+  | replace: 'href="LICENSE"', license
+  | replace: 'href="cosmetics"', cosmetics
+  | replace: 'href="../cosmetics"', cosmetics
+  | replace: 'href="../apps/', apps
+  | replace: 'href="../packages/', packages
+  | replace: 'href=".github/', github
+  | replace: 'href="docs/ROADMAP.md"', 'href="docs/ROADMAP.html"'
+}}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -7,7 +8,7 @@ import WebSocket from "ws";
 import type { HubToWidget } from "@raidtech/protocol";
 import { silentLogger } from "../src/log.ts";
 import type { HubModule } from "../src/module.ts";
-import { isAllowedOrigin, startHub, type Hub } from "../src/server.ts";
+import { isAllowedOrigin, isLoopbackHost, startHub, type Hub } from "../src/server.ts";
 
 const echo: HubModule = {
   info: { id: "echo", name: "Echo", version: "1.0.0" },
@@ -76,6 +77,30 @@ test("origin policy", () => {
   assert.equal(isAllowedOrigin("http://localhost:5173"), true);
   assert.equal(isAllowedOrigin("https://evil.example"), false);
   assert.equal(isAllowedOrigin("http://localhost.evil.example"), false);
+});
+
+test("only a loopback name is served: a site that points its name at 127.0.0.1 is refused", async () => {
+  for (const host of [undefined, "", "localhost", "localhost:47821", "LOCALHOST:47821", "127.0.0.1:47821", "[::1]:47821"])
+    assert.equal(isLoopbackHost(host), true, String(host));
+  for (const host of ["evil.example", "evil.example:47821", "localhost.evil.example:47821", "127.0.0.1.evil.example", "192.168.1.10:47821"])
+    assert.equal(isLoopbackHost(host), false, host);
+
+  const get = (host: string | undefined, route = "/health") =>
+    new Promise<number>((resolve, reject) => {
+      const req = http.request({ host: "127.0.0.1", port: hub.port, path: route, setHost: false, headers: host ? { Host: host } : {} }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on("error", reject);
+      req.end();
+    });
+  assert.equal(await get(`localhost:${hub.port}`), 200);
+  assert.equal(await get(`127.0.0.1:${hub.port}`), 200);
+  assert.equal(await get(`evil.example:${hub.port}`), 403);
+  assert.equal(await get(`localhost:${hub.port}`, "/m/echo/%zz"), 400, "a broken escape never reaches a module");
+
+  const ws = new WebSocket(`ws://127.0.0.1:${hub.port}`, { headers: { Host: `evil.example:${hub.port}` } });
+  assert.equal(await refusal(ws), 403);
 });
 
 test("hello, request/response and errors", async () => {

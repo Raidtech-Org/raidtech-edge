@@ -54,6 +54,17 @@ export function isAllowedOrigin(origin: string | undefined, userAgent = ""): boo
   }
 }
 
+/**
+ * The hub only listens on loopback, but a website can point its own name at 127.0.0.1 (DNS rebinding) and then read
+ * the hub's pages as its own. Its requests still carry its name in Host: only a loopback name is served.
+ * No Host at all (HTTP/1.0, a script) is no browser.
+ */
+export function isLoopbackHost(host: string | undefined): boolean {
+  if (host === undefined || host === "") return true;
+  const name = host.replace(/:\d+$/, "").toLowerCase();
+  return name === "localhost" || name === "127.0.0.1" || name === "[::1]";
+}
+
 const MODULE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 export async function startHub(opts: HubOptions): Promise<Hub> {
@@ -125,7 +136,20 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   };
 
   const server = http.createServer(async (req, res) => {
+    if (!isLoopbackHost(req.headers.host)) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
     const url = new URL(req.url ?? "/", "http://localhost");
+    try {
+      // Modules decode their part of the path: a broken escape ("%zz") is refused here, once.
+      decodeURIComponent(url.pathname);
+    } catch {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
     // Resources (icons…) are loaded by the widget with <img>; allow any origin to read them.
     res.setHeader("Access-Control-Allow-Origin", "*");
 
@@ -156,8 +180,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   server.on("upgrade", (req, socket, head) => {
     const origin = req.headers.origin;
     const userAgent = req.headers["user-agent"];
-    if (!isAllowedOrigin(origin, userAgent)) {
-      log.warn(`rejected WebSocket from origin ${origin} (${userAgent ?? "no User-Agent"})`);
+    if (!isAllowedOrigin(origin, userAgent) || !isLoopbackHost(req.headers.host)) {
+      log.warn(`rejected WebSocket from origin ${origin}, host ${req.headers.host} (${userAgent ?? "no User-Agent"})`);
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;

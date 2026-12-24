@@ -231,6 +231,7 @@ export default function createArcRaidersModule(): HubModule {
   let error: string | null = null;
   let timer: NodeJS.Timeout | undefined;
   let inflight: Promise<void> | undefined;
+  let stopped = true;
   let offLang: (() => void) | undefined;
   let game: ReturnType<typeof createGameLink> | undefined;
   /** Conditions already logged as having no French name. */
@@ -323,6 +324,7 @@ export default function createArcRaidersModule(): HubModule {
 
   function fetchSchedule(): Promise<void> {
     if (inflight) return inflight;
+    if (stopped) return Promise.resolve();
     const region = settings.region;
     inflight = (async () => {
       try {
@@ -342,10 +344,13 @@ export default function createArcRaidersModule(): HubModule {
         ctx.log.warn("schedule download failed:", error);
       } finally {
         inflight = undefined;
-        // The region changed during the download: fetch the new one now.
-        if (region !== settings.region) void fetchSchedule();
-        else schedule();
-        push();
+        // Stopped during the download (updated, uninstalled): it plans no other and tells no one.
+        if (!stopped) {
+          // The region changed during the download: fetch the new one now.
+          if (region !== settings.region) void fetchSchedule();
+          else schedule();
+          push();
+        }
       }
     })();
     return inflight;
@@ -391,10 +396,11 @@ export default function createArcRaidersModule(): HubModule {
   }
 
   return {
-    info: { id: ARC_ID, name: "RaiderFlare", version: "1.11.0" },
+    info: { id: ARC_ID, name: "RaiderFlare", version: "1.13.4" },
 
     start(context) {
       ctx = context;
+      stopped = false;
       const saved = readJson<Settings>(file("settings.json"));
       if (saved) {
         if (isRegion(saved.region)) settings.region = saved.region;
@@ -431,6 +437,7 @@ export default function createArcRaidersModule(): HubModule {
     },
 
     stop() {
+      stopped = true;
       clearTimeout(timer);
       offLang?.();
       game?.stop();

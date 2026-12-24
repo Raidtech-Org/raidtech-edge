@@ -201,3 +201,37 @@ test("hub: the war from the game's servers, settings kept, alerts filtered by th
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("hub: stopped during a round (updated, uninstalled), it tells no one and asks nothing more", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hd2-"));
+  const real = globalThis.fetch;
+  let asked = 0;
+  let answer!: () => void;
+  const held = new Promise<void>((r) => (answer = r));
+  globalThis.fetch = (async (url: string | URL) => {
+    asked++;
+    await held;
+    const u = String(url);
+    return new Response(JSON.stringify(u.endsWith("/WarID") ? { id: 801 } : u.endsWith("/WarInfo") ? { planetInfos: [] } : u.endsWith("/Status") ? status() : []), { status: 200 });
+  }) as typeof fetch;
+  const events: unknown[] = [];
+  try {
+    const m = createDiverLinkModule();
+    // Someone looks: the first round starts, and waits for the game's servers.
+    await m.start!({ log: silentLogger, dir, broadcast: (_e, p) => events.push(p), clientCount: () => 1 });
+    assert.equal(asked, 1);
+    const round = m.handle("refresh", {});
+    m.stop?.();
+    answer();
+    await round;
+    const after = asked;
+    assert.deepEqual(events, [], "the round that ended after the stop tells no one");
+    // No next round planned (it would come a minute later), and a screen that connects starts none.
+    m.onClientsChanged?.(1);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(asked, after);
+  } finally {
+    globalThis.fetch = real;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

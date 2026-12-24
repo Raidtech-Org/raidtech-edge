@@ -30,6 +30,7 @@ same go, without being asked, and they are pushed with the release:
 | CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
 | DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
 | EdgeFin (`jellyfin`), MPV Shim (`jellyfin-mpv`) | `edgefin` | `modules/jellyfin`, `modules/jellyfin-mpv` |
+| Captuwured (`captuwured`), not in the Store yet | `captuwured-edge` | `modules/captuwured` (branch `captuwured-1.1.0`) |
 | AppSwap (`appswap`, not published yet) | `appswap` (local only until its release) | made with its release |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
@@ -40,7 +41,8 @@ same go, without being asked, and they are pushed with the release:
   `README.md` pointing to its page.
 - **This README**: the Edges table, the islands table, the Store.
 - A new Edge: its own presentation repo (banner, logo, GIF + MP4, screenshots, CHANGELOG, LICENSE), a line in `PAGES` of
-  `modules/check-pages.mjs` and in the table above.
+  `modules/check-pages.mjs` and in the table above. Until it is in the Store its id is also in `UNPUBLISHED` there
+  (its catalogue page cannot exist yet); the check asks to remove it once the catalogue has it.
 
 `pnpm docs:check` must pass before a release (hub or Edge) is called done: it checks the changelog headings, the
 Install hub version, the catalogue READMEs and this README against `modules/*/module.json`, and that every picture a

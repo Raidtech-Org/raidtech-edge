@@ -23,7 +23,9 @@ your PC, your apps, system stats, and the modules you add from the Store. Those 
 [EdgeCord](https://github.com/raidoudou/edgecord) brings Discord to the screen,
 [RaiderFlare](https://github.com/raidoudou/raiderflare) follows your ARC Raiders raid,
 [EdgeStart](https://github.com/raidoudou/edgestart) launches your PC games,
-[CockpitSwap](https://github.com/raidoudou/cockpitswap) hands the screen to Spooner Systems for Star Citizen, and you can
+[CockpitSwap](https://github.com/raidoudou/cockpitswap) hands the screen to Spooner Systems for Star Citizen,
+[DiverLink](https://github.com/raidoudou/diverlink) follows the Galactic War of Helldivers 2,
+[EdgeFin](https://github.com/raidoudou/edgefin) plays your Jellyfin library, and you can
 [write your own](docs/MODULES.md). Install only the ones you want.
 
 A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in its own window, so you don't need iCUE
@@ -36,7 +38,8 @@ A small Windows app, **Raidtech Edge Hub**, shows the interface on the Edge in i
 <p align="center"><sub>Demo with made-up songs, lyrics, PC and update. <a href="docs/images/raidtech-edge-demo.mp4">Full-size video (2560 × 720)</a></sub></p>
 
 > [!NOTE]
-> Raidtech Edge is a work in progress. EdgeCord is finished; the other modules are previews and may change.
+> Raidtech Edge is a work in progress: Home, Apps and System are previews and may change. The Edges in the Store are
+> released, each with its own version and changelog.
 > Feedback and bug reports are welcome in the [issues](https://github.com/raidoudou/raidtech-edge/issues).
 
 > [!WARNING]
@@ -306,7 +309,8 @@ account token and never runs as a self-bot.
 
 **Is it free?** Yes. It is open source (MIT), with no account and no subscription.
 
-**Is it finished?** Not yet. EdgeCord is complete; the other modules are still previews.
+**Is it finished?** Not yet: Home, Apps and System are still previews. The Edges in the Store are released, each with its
+own version and changelog, and keep getting updates.
 
 ## Security
 
@@ -339,8 +343,13 @@ The README demos, screenshots and banners are made with made-up content by `tool
   `.icuewidget` only when `apps/widget/static/` changes (manifest, permissions, iCUE settings).
 - Texts are written in both languages where they are used: `tr("English", "Français")`
   (`apps/widget/src/i18n.ts`, `apps/hub/src/i18n.ts`).
+- The notes of a release list the SHA-256 of both files under a `## Install / update` heading, placed before the French
+  block: GitHub shows it, the control panel on the Xeneon leaves that section out.
 - To publish a version, bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe` and `pnpm package`, then
   create a GitHub release tagged `vX.Y.Z` with `RaidtechEdgeHub.exe` and `raidtech-edge.icuewidget` attached (exact names).
+- GitHub Actions ([build.yml](.github/workflows/build.yml)) types, tests and builds both files for every `v*` tag and for
+  pull requests that touch the hub or the widget. They stay with the run for 14 days: it never creates or changes a
+  release.
 
 ## License
 
