@@ -45,6 +45,9 @@ Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hu
 Another session recording at the same time? Two takes on the same ports break each other: set `$env:DEMO_PORT` (hub, 47830
 by default) and `$env:DEMO_CDP_PORT` (browser, 9333 by default) to free ports before `hub.ps1` and `record.mjs`.
 
+A second `all` take needs a fresh home (`setup.ps1 -Homes main`): the first one leaves its favorites and dock order in
+it. The Store it shows is the live catalogue, which GitHub serves up to five minutes late after a merge.
+
 Check each take on its contact sheet (`.demo\out\sheet-<name>.png`) before copying, then:
 
 ```powershell
