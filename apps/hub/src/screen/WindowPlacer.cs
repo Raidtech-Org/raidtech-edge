@@ -276,7 +276,22 @@ public class WindowPlacer {
     return error;
   }
 
+  /// Set by the helper: screen.ps1, started once to give the window back if this process is killed.
+  public string GuardScript;
+  System.Diagnostics.Process guard;
+
+  void Guard() {
+    if (GuardScript == null || (guard != null && !guard.HasExited)) return;
+    try {
+      // Through the shell: it must not inherit the pipes to the hub.
+      guard = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+        "-NoProfile -NonInteractive -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"" + GuardScript + "\" -Recover -Journal \"" + journal
+        + "\" -After " + System.Diagnostics.Process.GetCurrentProcess().Id) { UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden });
+    } catch (Exception e) { Send("log no guard for the window: " + e.Message); }
+  }
+
   string Take(IntPtr h, Saved was) {
+    Guard();
     var s = was ?? Capture(h);
     int style = GetWindowLong(h, GWL_STYLE), ex = GetWindowLong(h, GWL_EXSTYLE);
     s.Style = style & FRAME;

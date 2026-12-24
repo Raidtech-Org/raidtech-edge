@@ -111,6 +111,9 @@ public class EdgeScreenForm : Form {
     windows.Command(id, op, window ?? "", text ?? "");
   }
 
+  /// The script that gives a window back if this process is killed (screen.ps1 -Recover -After).
+  public void GuardWith(string script) { windows.GuardScript = script; }
+
   /// The hub stops: the window it placed goes back first.
   public void ReleaseWindows() { windows.Stop(); }
 

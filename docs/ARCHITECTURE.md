@@ -43,8 +43,9 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
     bottom of the pile; its taskbar button or Alt+Tab shows it again.
   - It leaves by itself when it is closed, minimized, hidden or moved away, or when the Xeneon is unplugged: its frame
     comes back and the hub's window too.
-  - The hub stopping gives it back. If the helper crashes or is killed, the next one reads `placed-window.txt` and puts
-    the frame and the place back; so does the uninstaller (`screen.ps1 -Recover`).
+  - The hub stopping gives it back. If the hub or the helper is killed, a guard does it at once: a second `screen.ps1`
+    (`-Recover -After <pid>`) that the helper starts with the first window it places. Should the
+    guard be killed too, the next helper reads `placed-window.txt` and does it; so does the uninstaller.
   - Windows does not let a normal program move the window of one that runs as administrator: it is listed, marked, and
     refused with that reason.
 - **Drag and drop** (hub 0.16.33+, when an Edge asks for it): the helper follows windows being moved with the mouse
