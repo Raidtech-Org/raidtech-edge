@@ -210,7 +210,7 @@ function playState(): EdgePlayState {
 }
 
 const packages = (): PackageInfo[] => [
-  { id: "discord", name: "EdgeCord", version: "1.6.0", source: "store", icon: "/lab/m/discord/icon.svg" },
+  { id: "discord", name: "EdgeCord", version: "1.6.1", source: "store", icon: "/lab/m/discord/icon.svg" },
   { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
   { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
