@@ -1,58 +1,58 @@
-/* ---------- Window Edge: what is on the Xeneon and the option on one side, the open windows on the other ---------- */
+/* ---------- AppSwap: what is on the Xeneon and the option on one side, the open windows on the other ---------- */
 
-.we-view {
+.as-view {
   --cp-ease: cubic-bezier(0.2, 0, 0, 1); /* .cp-switch outside the control panel */
-  --we-gap: clamp(12px, 2.4cqmin, 20px);
+  --as-gap: clamp(12px, 2.4cqmin, 20px);
   height: 100%;
   display: grid;
   grid-template-columns: minmax(280px, 30%) minmax(0, 1fr);
-  gap: calc(var(--we-gap) * 1.6);
+  gap: calc(var(--as-gap) * 1.6);
   padding: var(--pad);
   color: var(--text);
 }
-.we-view.we-center {
+.as-view.as-center {
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.we-center .we-line {
+.as-center .as-line {
   max-width: 62ch;
   text-align: center;
 }
 
-.we-side {
+.as-side {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--we-gap);
+  gap: var(--as-gap);
   overflow: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
-.we-title {
+.as-title {
   margin: 0 0 4px;
   font-size: clamp(22px, 6cqmin, 40px);
   font-weight: 600;
   line-height: 1.15;
 }
-.we-line {
+.as-line {
   margin: 0;
   font-size: clamp(15px, 3cqmin, 20px);
   line-height: 1.4;
 }
-.we-muted {
+.as-muted {
   color: var(--muted);
 }
-.we-error {
+.as-error {
   color: #fca5a5;
 }
 
-.we-text {
+.as-text {
   flex: 1;
   min-width: 0;
   text-align: left;
 }
-.we-text strong {
+.as-text strong {
   display: block;
   font-size: clamp(16px, 3.2cqmin, 21px);
   font-weight: 500;
@@ -60,7 +60,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.we-text small {
+.as-text small {
   display: block;
   margin-top: 4px;
   color: var(--muted);
@@ -68,29 +68,29 @@
   line-height: 1.35;
 }
 
-.we-now {
+.as-now {
   display: flex;
   flex-direction: column;
-  gap: var(--we-gap);
+  gap: var(--as-gap);
   padding: clamp(16px, 3cqmin, 24px);
   border-radius: 16px;
   background: var(--surface);
 }
-.we-now-head,
-.we-row {
+.as-now-head,
+.as-row {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.we-row {
+.as-row {
   margin-top: auto;
 }
-.we-actions {
+.as-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
-.we-btn {
+.as-btn {
   flex: 1 1 140px;
   min-height: clamp(64px, 10cqmin, 72px);
   padding: 0 20px;
@@ -100,19 +100,19 @@
   font-weight: 500;
   transition: transform 0.12s var(--cp-ease);
 }
-.we-primary {
+.as-primary {
   background: var(--accent);
   color: #fff;
 }
-.we-btn:active:not(:disabled),
-.we-tile:active:not(:disabled) {
+.as-btn:active:not(:disabled),
+.as-tile:active:not(:disabled) {
   transform: scale(0.97);
 }
-.we-btn:disabled {
+.as-btn:disabled {
   opacity: 0.5;
 }
 
-.we-list {
+.as-list {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
@@ -123,7 +123,7 @@
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
-.we-tile {
+.as-tile {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -132,46 +132,46 @@
   background: var(--surface);
   transition: transform 0.12s var(--cp-ease), opacity 0.16s var(--cp-ease);
 }
-.we-tile small {
+.as-tile small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.we-tile:disabled:not(.busy, .locked) {
+.as-tile:disabled:not(.busy, .locked) {
   opacity: 0.55;
 }
 /* Its reason stays readable. */
-.we-tile.locked :is(.we-icon, strong) {
+.as-tile.locked :is(.as-icon, strong) {
   opacity: 0.55;
 }
-.we-tile.busy {
+.as-tile.busy {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.we-btn:focus-visible,
-.we-tile:focus-visible {
+.as-btn:focus-visible,
+.as-tile:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.we-tag {
+.as-tag {
   flex: none;
   color: var(--muted);
   font-size: clamp(13px, 2.6cqmin, 17px);
 }
 
-.we-icon {
+.as-icon {
   flex: none;
   display: grid;
   place-items: center;
   width: clamp(44px, 8cqmin, 56px);
   aspect-ratio: 1;
 }
-.we-icon img {
+.as-icon img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.we-icon b {
+.as-icon b {
   display: grid;
   place-items: center;
   width: 100%;
@@ -183,41 +183,41 @@
 }
 
 /* Where to swipe from, by the shape of the slot. */
-.we-tall {
+.as-tall {
   display: none;
 }
 
 /* Upright or a small slot: one column, the list under the rest (and under the islands: 96 px). */
 @container (aspect-ratio < 1) {
-  .we-view:not(.we-center) {
+  .as-view:not(.as-center) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     padding-top: 96px;
   }
-  .we-row {
+  .as-row {
     margin-top: 0;
   }
-  .we-wide {
+  .as-wide {
     display: none;
   }
-  .we-tall {
+  .as-tall {
     display: inline;
   }
 }
 @container (aspect-ratio >= 1) and (width < 760px) {
-  .we-view:not(.we-center) {
+  .as-view:not(.as-center) {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     overflow: auto;
     scrollbar-width: none;
   }
-  .we-side,
-  .we-list {
+  .as-side,
+  .as-list {
     overflow: visible;
   }
 }
 
-html.lite .we-tile,
-html.lite .we-btn {
+html.lite .as-tile,
+html.lite .as-btn {
   transition: none;
 }

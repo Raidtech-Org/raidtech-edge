@@ -1,6 +1,6 @@
 {
-  "id": "window-edge",
-  "name": "Window Edge",
+  "id": "appswap",
+  "name": "AppSwap",
   "version": "1.0.0",
   "description": {
     "en": "Any window of your PC, full screen on the Xeneon: tap it in the list, or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one more tap puts the window exactly where it was.",

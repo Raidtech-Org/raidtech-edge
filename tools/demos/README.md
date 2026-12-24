@@ -16,7 +16,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | FlareSync's pages | `flaresync` demo, FlareSync stills | `raiderflare/assets/` |
 | EdgeStart's views, sheet, settings or island | `edgestart` demo and stills, banner | `edgeplay/assets/` |
 | CockpitSwap's view, or the aside strip | `cockpitswap` demo and stills, banner | `cockpitswap/assets/` |
-| Window Edge's view | its stills (no page yet: made with its release, once it has a name) | later |
+| AppSwap's view, the aside strip or the drop zone | `appswap` demo and stills, banner | `appswap/assets/` |
 | DiverLink's view or island | `diverlink` demo and stills, banner | `diverlink/assets/` |
 
 A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
@@ -40,6 +40,7 @@ worktree and runs this checkout as it is: only when it is clean and no other ses
 | EdgeStart | `hub.ps1 start` | `node tools\demos\edgestart\record.mjs demo` | `encode.ps1 edgestart` |
 | CockpitSwap | `hub.ps1 swap` | `node tools\demos\record.mjs cockpitswap` | `encode.ps1 cockpitswap` |
 | DiverLink | `hub.ps1 diver` | `node tools\demos\record.mjs diverlink` | `encode.ps1 diverlink` |
+| AppSwap | `hub.ps1 window` | `node tools\demos\record.mjs appswap` | `encode.ps1 appswap` |
 
 Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hub.ps1 start` then
 `node tools\demos\edgestart\record.mjs shots` (EdgeStart); `hub.ps1 swap` then, for each of `ready`, `running`,
@@ -75,8 +76,8 @@ git worktree remove --force .demo\wt
 - **Fakes** (`fakes/`): a `modules/<id>/index.js` in a home replaces a built-in module (`media`: made-up tracks,
   covers, lyrics, queue, mixer; `system`: the PC XENEON-RIG). EdgeCord gets a scripted `hub.js` (call, chat, DMs;
   `/m/discord/demo/<step>`). CockpitSwap gets made-up states (`/m/cockpitswap/demo/<state>`) and a `swap` that moves
-  no window (`floating` is the refusal of a hub older than 0.16.33); its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. Window Edge gets made-up apps and
-  states (`/m/window-edge/demo/<list|placed|limited|empty|icue>`): it never lists or moves the PC's windows. DiverLink gets a made-up war
+  no window (`floating` is the refusal of a hub older than 0.16.33); its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. AppSwap gets made-up apps and
+  states (`/m/appswap/demo/<list|placed|limited|empty|icue|dropped|under>`): it never lists or moves the PC's windows, and its demo draws the made-up app and the hub's drop zone. DiverLink gets a made-up war
   (`/m/helldivers/demo/<order|defense|held|lost|liberated>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
   "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
   `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).

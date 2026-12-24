@@ -23,7 +23,7 @@ Push-Location $wt
 try {
   if (-not $Here) { Invoke-Step { pnpm install --frozen-lockfile } }
   Invoke-Step { pnpm build }                              # the hub serves apps/widget/dist/ui
-  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers', 'window-edge') { Invoke-Step { node modules/build.mjs $id } }
+  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers', 'appswap') { Invoke-Step { node modules/build.mjs $id } }
 } finally { Pop-Location }
 
 function New-DemoHome([string]$Name, [string[]]$Dock, [string[]]$Edges) {
@@ -68,7 +68,7 @@ if ($Homes -contains 'diver') {
   Copy-Item "$D\fakes\helldivers-hub.js" "$h\modules\helldivers\hub.js" -Force     # a made-up war
 }
 if ($Homes -contains 'window') {
-  $h = New-DemoHome window @('window-edge', 'store') @('window-edge')
-  Copy-Item "$D\fakes\window-edge-hub.js" "$h\modules\window-edge\hub.js" -Force   # made-up apps, no window listed or moved
+  $h = New-DemoHome window @('appswap', 'store') @('appswap')
+  Copy-Item "$D\fakes\appswap-hub.js" "$h\modules\appswap\hub.js" -Force   # made-up apps, no window listed or moved
 }
 "Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap|diver|window>"

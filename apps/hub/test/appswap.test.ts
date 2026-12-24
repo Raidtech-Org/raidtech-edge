@@ -5,8 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { createScreenAside } from "../src/screen/aside.ts";
 import { createScreenWindows, type OpenWindow, type WindowOp } from "../src/screen/windows.ts";
-import { createWindowEdgeModule } from "../../../modules/window-edge/hub.ts";
-import type { WindowItem, WindowState } from "../../../modules/window-edge/types.ts";
+import { createAppSwapModule } from "../../../modules/appswap/hub.ts";
+import type { WindowItem, WindowState } from "../../../modules/appswap/types.ts";
 
 const png = Buffer.from("not really a picture").toString("base64");
 const open: OpenWindow[] = [
@@ -15,7 +15,7 @@ const open: OpenWindow[] = [
   { id: "13", title: "Paper Notes", app: "Paper Notes", pid: 3, icon: png, minimized: true },
 ];
 
-function setup(attached = true, dir = fs.mkdtempSync(path.join(os.tmpdir(), "window-edge-"))) {
+function setup(attached = true, dir = fs.mkdtempSync(path.join(os.tmpdir(), "appswap-"))) {
   const aside = createScreenAside();
   const windows = createScreenWindows(aside.api);
   const ops: string[] = [];
@@ -33,12 +33,12 @@ function setup(attached = true, dir = fs.mkdtempSync(path.join(os.tmpdir(), "win
   };
   if (attached) attach();
   const events: WindowState[] = [];
-  const mod = createWindowEdgeModule({ windows: () => windows.api, screen: () => aside.api });
+  const mod = createAppSwapModule({ windows: () => windows.api, screen: () => aside.api });
   mod.start!({ log: { info() {}, warn() {}, error() {}, child() { return this; } } as never, dir, broadcast: (_e, p) => events.push(p as WindowState), clientCount: () => 1 });
   return { mod, aside, windows, ops, events, dir, attach };
 }
 
-test("window-edge: the list never carries a program's path; icons are served once by the hub", async () => {
+test("appswap: the list never carries a program's path; icons are served once by the hub", async () => {
   const { mod, dir } = setup();
   try {
     const list = (await mod.handle("list", undefined)) as WindowItem[];
@@ -47,7 +47,7 @@ test("window-edge: the list never carries a program's path; icons are served onc
     assert.equal(list[1]!.elevated, true);
     assert.equal(list[2]!.minimized, true);
     assert.equal(list[0]!.icon, list[2]!.icon, "the same picture, one address");
-    const sub = list[0]!.icon!.replace("/m/window-edge", "");
+    const sub = list[0]!.icon!.replace("/m/appswap", "");
     let body: Buffer | undefined;
     const res = { writeHead() {}, end: (b: Buffer) => void (body = b) };
     assert.equal(mod.http!(sub, {} as never, res as never), true);
@@ -59,7 +59,7 @@ test("window-edge: the list never carries a program's path; icons are served onc
   }
 });
 
-test("window-edge: send, swipe, show, back", async () => {
+test("appswap: send, swipe, show, back", async () => {
   const { mod, aside, events, dir } = setup();
   try {
     let s = (await mod.handle("send", { id: "11" })) as WindowState;
@@ -83,7 +83,7 @@ test("window-edge: send, swipe, show, back", async () => {
   }
 });
 
-test("window-edge: drag and drop is on by default, and the choice is kept", async () => {
+test("appswap: drag and drop is on by default, and the choice is kept", async () => {
   const a = setup();
   assert.deepEqual(a.ops, ["drop:on"]);
   assert.equal(((await a.mod.handle("set-drop", { on: false })) as WindowState).drop, false);
@@ -99,12 +99,12 @@ test("window-edge: drag and drop is on by default, and the choice is kept", asyn
   }
 });
 
-test("window-edge: in iCUE or on an older hub it says what it needs; turned off, it gives the window back", async () => {
+test("appswap: in iCUE or on an older hub it says what it needs; turned off, it gives the window back", async () => {
   const none = setup(false);
   assert.equal(((await none.mod.handle("state", undefined)) as WindowState).available, false);
   await assert.rejects(async () => none.mod.handle("list", undefined), /not in iCUE/);
   await none.mod.stop!();
-  const old = createWindowEdgeModule({ windows: () => undefined, screen: () => undefined });
+  const old = createAppSwapModule({ windows: () => undefined, screen: () => undefined });
   old.start!({ log: {} as never, dir: none.dir, broadcast() {}, clientCount: () => 1 });
   assert.equal(((await old.handle("state", undefined)) as WindowState).available, false);
   await old.stop!();

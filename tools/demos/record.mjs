@@ -17,7 +17,7 @@ const mode = process.argv[3] ?? "record";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const profile = path.join(WORK, "profile");
-fs.rmSync(profile, { recursive: true, force: true });
+fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // the last take's browser may still be closing
 const edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
   "--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
   "--hide-scrollbars", "--force-device-scale-factor=1", "--no-first-run", "--mute-audio", "about:blank",
@@ -107,6 +107,10 @@ const step = (id, name) => fetch(`${HUB}/m/${id}/demo/${name}`); // an Edge's fa
 // What the Xeneon shows while CockpitSwap stepped aside: a plain stand-in for the other app's own window, and the
 // hub's strip (24 px, a grip) on the dock's side, drawn like AsideStrip in EdgeScreen.cs.
 const ASIDE_HTML = `<style>#demo-aside{position:fixed;inset:0;z-index:9000;background:#070b10;opacity:0;transition:opacity .35s;display:grid;place-items:center;font:500 26px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#5f6b78}#demo-aside.on{opacity:1}#demo-aside .strip{position:absolute;left:0;top:0;bottom:0;width:24px}#demo-aside .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59)}</style><div class="strip"></div><div>Spooner Systems, in its own window</div>`;
+// AppSwap's demo: two made-up apps in their own windows, the hub's strip over them, the drop zone and a dragged window.
+const ROAD = `<svg viewBox="0 0 2560 720" preserveAspectRatio="xMidYMid slice"><rect width="2560" height="720" fill="#18202b"/><path d="M0 0H900L760 300 0 420ZM1500 720L1660 430 2560 300V720Z" fill="#1a2b29"/><path d="M1180 0C1120 200 1320 330 1240 720H1420C1480 360 1300 200 1360 0Z" fill="#142c47"/><g fill="none" stroke="#2c3949" stroke-width="26"><path d="M0 560C500 520 900 600 1300 460S2100 160 2560 180M620 0C680 260 560 480 640 720M1900 0C1860 260 2020 500 1960 720M0 200H2560"/></g><path d="M640 720C600 560 700 560 900 552S1260 480 1500 390 1880 250 1905 200" fill="none" stroke="#3e7be0" stroke-width="18" stroke-linecap="round"/><circle cx="1905" cy="200" r="26" fill="#fff" stroke="#3e7be0" stroke-width="12"/><path d="M900 512l34 80-34-18-34 18z" fill="#fff"/></svg>`;
+const RADIO = `<div class="disc"></div><div><b>Late session</b><span>Live from Lisbon</span><div class="bars">${Array.from({ length: 40 }, (_, i) => `<i style="height:${18 + Math.round(70 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)))}px"></i>`).join("")}</div></div>`;
+const APPSWAP_HTML = `<style>#demo-as{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif}#demo-as .app,#demo-as .zone{position:absolute;inset:0;opacity:0;transition:opacity .25s}#demo-as .on{opacity:1!important}#demo-as .app.on{pointer-events:auto}#demo-as .strip{position:absolute;left:0;top:0;bottom:0;width:24px}#demo-as .strip::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:96px;margin-top:-48px;border-radius:3px;background:rgba(236,238,243,.59);box-shadow:0 0 0 1px rgba(0,0,0,.15)}#demo-as svg{width:100%;height:100%;display:block}#demo-as .card{position:absolute;left:72px;top:56px;width:460px;padding:32px 36px;border-radius:20px;background:#263243;color:#fff}#demo-as .card b{display:block;font-size:54px}#demo-as .card span{font-size:26px;color:#a9b6c6}#demo-as .radio{background:#2a1420;color:#fff;display:flex;align-items:center;justify-content:center;gap:90px}#demo-as .disc{width:420px;height:420px;border-radius:50%;background:radial-gradient(#fff 0 6%,#d9467a 6% 24%,#160a11 24% 100%)}#demo-as .radio b{display:block;font-size:80px}#demo-as .radio span{font-size:36px;color:#e6a9c0}#demo-as .bars{display:flex;gap:10px;align-items:center;height:110px;margin-top:40px}#demo-as .bars i{width:10px;border-radius:5px;background:#d9467a}#demo-as .zone{background:rgba(0,0,0,.55);color:#e8ecf4;font:600 45px "Segoe UI";display:grid;place-items:center}#demo-as .zone::before{content:"";position:absolute;inset:20px;border-radius:22px;border:2px solid rgba(232,236,244,.47)}#demo-as .zone.hot{background:rgba(0,0,0,.7)}#demo-as .zone.hot::before{border:4px solid rgb(124,92,255);background:rgba(124,92,255,.28)}#demo-as .ghost{position:absolute;left:0;top:0;width:760px;height:470px;border-radius:10px;overflow:hidden;transform:translate(60px,-520px);background:#2a1420;color:#fff;box-shadow:0 18px 60px rgba(0,0,0,.5)}#demo-as .ghost p{margin:0;padding:12px 18px;background:#f3f3f3;color:#222;font-size:20px}#demo-as .ghost .in{height:420px;display:flex;align-items:center;justify-content:center;gap:36px;font-size:30px}#demo-as .ghost .disc{width:200px;height:200px}#demo-as .ghost .ptr{position:absolute;left:330px;top:14px;width:34px;height:48px}</style><div class="app atlas">${ROAD}<div class="card"><b>42 min</b><span>Night drive, 38 km by the coast</span></div><div class="strip"></div></div><div class="app radio">${RADIO}<div class="strip"></div></div><div class="zone"><span>Drop here to fill the Xeneon</span></div><div class="ghost"><p>Wave Radio</p><div class="in"><div class="disc"></div>Late session</div><svg class="ptr" viewBox="0 0 17 24"><path d="M1 1v18l4.500-4 3 7 3-1.300-3-6.700H15z" fill="#fff" stroke="#000"/></svg></div>`;
 async function still(file) {
   const { data } = await send("Page.captureScreenshot", { format: "png" });
   fs.mkdirSync(path.dirname(path.join(WORK, file)), { recursive: true });
@@ -301,6 +305,37 @@ const scenarios = {
       await at(11.2); await step("helldivers", "defense");
       await at(14.8); await step("helldivers", "liberated");
       await at(18.4);
+    },
+  },
+  // AppSwap: a tap sends a made-up app full screen, the swipe back, the window put back, then one dragged with the
+  // mouse onto the drop zone (drawn like DropZone in WindowPlacer.cs). Stills: the page scenario.
+  appswap: {
+    async setup() {
+      await tap('.dock-btn[aria-label="AppSwap"]');
+      await waitFor(".as-tile::Atlas");
+      await js(`(() => { const o = document.createElement("div"); o.id = "demo-as"; o.innerHTML = ${JSON.stringify(APPSWAP_HTML)}; document.body.appendChild(o); })()`);
+    },
+    async run(at) {
+      const on = (sel, yes) => js(`document.querySelector("${sel}").classList.toggle("on", ${yes})`);
+      const back = async () => {
+        await drag("#demo-as .app.on .strip", (a) => ({ x: a.x + 220, y: a.y }), { ms: 700 });
+        await js(`document.querySelectorAll("#demo-as .app").forEach((e) => e.classList.remove("on"))`);
+        await step("appswap", "under");
+      };
+      await at(1.6); await tap(".as-tile::Atlas");
+      await at(2.7); await on("#demo-as .atlas", true);
+      await at(5.6); await back();
+      await at(8.6); await tap(".as-btn::Put it back");
+      // The mouse brings the radio's window down from the main screen, above the Xeneon.
+      await at(11.0); await on("#demo-as .zone", true);
+      await js(`(() => { const g = document.querySelector("#demo-as .ghost"); g.animate([{ transform: "translate(60px,-520px)" }, { transform: "translate(60px,-330px)", offset: 0.35 }, { transform: "translate(180px,130px)" }], { duration: 2200, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }); })()`);
+      await at(12.3); await js(`document.querySelector("#demo-as .zone").classList.add("hot")`);
+      await at(14.2);
+      await step("appswap", "dropped");
+      await on("#demo-as .radio", true);
+      await js(`(() => { document.querySelector("#demo-as .zone").classList.remove("on", "hot"); document.querySelector("#demo-as .ghost").getAnimations().forEach((a) => a.cancel()); })()`);
+      await at(17.0); await back();
+      await at(19.6);
     },
   },
   rfprobe: {

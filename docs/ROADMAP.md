@@ -163,9 +163,10 @@
 - [ ] Validate on the device: upright, the floating window with the real app
 - [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
 
-## Window Edge (working name)
+## AppSwap
 - [x] 1.0.0: the open windows as a touch list with their icons, one tap sends one full screen to the Xeneon, "Show it" and "Put it back" after a swipe, drag and drop with a switch; says when an app runs as administrator or keeps its own size
-- [ ] Choose its name, then its presentation repo, demo, catalogue page and Store release
+- [x] Its name, its logo (the arrows that send a window down and back), its page and demo, ready locally
+- [ ] Publish: hub 0.16.33, the page's repo, the catalogue page, the Store release
 - [ ] Validate on the device: the swipe by finger, a real mouse with "Keep the mouse off the Xeneon" on, upright, screens with different scaling, unplugging, a game
 - [ ] Maybe: favorite apps sent there in one tap, or by themselves when they open
 

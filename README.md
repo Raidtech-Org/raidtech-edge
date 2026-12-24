@@ -110,7 +110,7 @@ Each Edge has its own page:
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 | [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window (a floating one included), a swipe from the dock's edge brings Raidtech Edge back |
 | [**DiverLink**](https://github.com/raidoudou/diverlink) | Helldivers 2 | The Galactic War at a glance: the Major Order and its objectives, the planets fought over with their progress, the dispatches from Super Earth |
-| **Window Edge** (working name, not in the Store yet) | Any app | Any open window full screen on the Xeneon: tap it in the list or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one tap puts the window exactly where it was |
+| **AppSwap** (not in the Store yet) | Any app | Any open window full screen on the Xeneon: tap it in the list or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one tap puts the window exactly where it was |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
 Discord, Embark Studios, ArcTracker, Cloud Imperium, Spooner Systems, Arrowhead Game Studios, Sony Interactive

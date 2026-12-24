@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { useHubStatus } from "../../apps/widget/src/hooks.ts";
 import { hub } from "../../apps/widget/src/hub.ts";
-import { WINDOW_EDGE_ID, type WindowState } from "./types.ts";
+import { APPSWAP_ID, type WindowState } from "./types.ts";
 
 let last: WindowState | undefined;
 const listeners = new Set<(s: WindowState) => void>();
@@ -11,7 +11,7 @@ export function setWindowState(s: WindowState) {
   last = s;
   for (const fn of listeners) fn(s);
 }
-hub.on<WindowState>(WINDOW_EDGE_ID, "state", setWindowState);
+hub.on<WindowState>(APPSWAP_ID, "state", setWindowState);
 
 export function useWindowState(): WindowState | undefined {
   const status = useHubStatus();
@@ -22,7 +22,7 @@ export function useWindowState(): WindowState | undefined {
     return () => void listeners.delete(setState);
   }, []);
   useEffect(() => {
-    if (status === "online") hub.request<WindowState>(WINDOW_EDGE_ID, "state").then(setWindowState, () => {});
+    if (status === "online") hub.request<WindowState>(APPSWAP_ID, "state").then(setWindowState, () => {});
   }, [status]);
   return state;
 }

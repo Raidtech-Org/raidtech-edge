@@ -1,4 +1,4 @@
-export const WINDOW_EDGE_ID = "window-edge";
+export const APPSWAP_ID = "appswap";
 
 /** A window of the list. `id` is all the Edge sends back; what it stands for stays on the PC. */
 export interface WindowItem {

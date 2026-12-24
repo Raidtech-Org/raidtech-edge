@@ -31,7 +31,7 @@ copied into `dist/ui` by the build), the same bundle as the iCUE widget.
   can also bring it back (`comeBack`); a restarted helper is stepped aside again, and turning the window off brings it
   back. Not possible with the iCUE widget: `screen.available()` is false then.
 - **Another program's window, full screen** (hub 0.16.33+): `RaidtechEdgeHub.windows`
-  ([MODULES.md](MODULES.md#sending-a-window-to-the-xeneon)) sends any open window to the Xeneon and back; Window Edge
+  ([MODULES.md](MODULES.md#sending-a-window-to-the-xeneon)) sends any open window to the Xeneon and back; AppSwap
   lists them, CockpitSwap uses it for Spooner Systems' floating window. `apps/hub/src/screen/windows.ts` keeps who asked
   and ties it to the stepping aside; the work is done in the helper by `WindowPlacer.cs`, on a thread of its own so a
   program that hangs never freezes the hub's window:

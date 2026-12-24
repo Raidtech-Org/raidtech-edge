@@ -1,5 +1,5 @@
-// Demo stand-in for Window Edge's hub part: made-up apps and icons, no window read, listed or moved.
-// The states are set from the recorder: GET /m/window-edge/demo/<list|placed|limited|empty|icue>.
+// Demo stand-in for AppSwap's hub part: made-up apps and icons, no window read, listed or moved.
+// The states are set from the recorder: GET /m/appswap/demo/<list|placed|limited|empty|icue|dropped|under>.
 // "send" answers like the real one, a moment later; "back" and "show" too.
 "use strict";
 
@@ -18,7 +18,7 @@ const apps = [
   { id: "4", app: "Sprint Board", title: "Launch week: 12 cards left to sort before Friday evening", icon: "board" },
   { id: "5", app: "Terminal", title: "build --watch", icon: "terminal", minimized: true },
   { id: "6", app: "Fan Control", title: "Fan Control", elevated: true },
-].map((a) => ({ ...a, ...(a.icon ? { icon: `/m/window-edge/icon/${a.icon}.svg` } : {}) }));
+].map((a) => ({ ...a, ...(a.icon ? { icon: `/m/appswap/icon/${a.icon}.svg` } : {}) }));
 const on = (id, more) => ({ ...apps.find((a) => a.id === id), filled: true, width: 2560, height: 720, ...more });
 
 const base = { available: true, drop: true, showing: false };
@@ -26,6 +26,7 @@ const states = {
   list: base,
   placed: { ...base, window: on("1") },
   limited: { ...base, window: on("2", { filled: false, width: 1600, height: 720 }) },
+  dropped: { ...base, window: on("3"), showing: true },
   empty: base,
   icue: { ...base, available: false },
 };
@@ -39,7 +40,7 @@ const set = (s) => {
 };
 
 module.exports = {
-  info: { id: "window-edge", name: "Window Edge", version: "1.0.0" },
+  info: { id: "appswap", name: "AppSwap", version: "1.0.0" },
   start(c) {
     ctx = c;
   },
@@ -63,9 +64,10 @@ module.exports = {
       return true;
     }
     const m = /^\/demo\/(\w+)$/.exec(sub);
-    if (!m || !states[m[1]]) return false;
+    if (!m || (!states[m[1]] && m[1] !== "under")) return false;
     empty = m[1] === "empty";
-    set(states[m[1]]);
+    if (m[1] === "under") set({ ...state, showing: false });
+    else set(states[m[1]]);
     res.end("ok");
     return true;
   },

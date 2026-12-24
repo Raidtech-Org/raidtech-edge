@@ -29,7 +29,7 @@ same go, without being asked, and they are pushed with the release:
 | EdgeStart (`edgeplay`) | `edgeplay` (GitHub: `raidoudou/edgestart`) | `modules/edgeplay` |
 | CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
 | DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
-| Window Edge (`window-edge`, working name, not published) | none yet: made once the name is chosen | none yet |
+| AppSwap (`appswap`, not published yet) | `appswap` (local only until its release) | made with its release |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
   `## RaiderFlare 1.13.1 and FlareSync 1.8.1 (date)`), from the manifest's `changelog` notes.
