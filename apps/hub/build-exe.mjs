@@ -6,7 +6,7 @@
 // 2. bundles the hub (src/exe.ts) into one CommonJS file with esbuild
 // 3. node --build-sea: copies this node.exe and injects the bundle + assets (tray.ps1, front.ps1, media.ps1,
 //    the XENEON EDGE window with its WebView2 DLLs, UI)
-// 4. puts the Raidtech Edge logo (icon.ico) in place of Node's icon
+// 4. puts the Raidtech Edge logo (icon.ico) and version info in place of Node's
 // 5. marks the exe as a GUI program, so it never opens a console window
 import * as esbuild from "esbuild";
 import * as ResEdit from "resedit";
@@ -86,7 +86,7 @@ console.log("· executable");
 fs.rmSync(exe, { force: true });
 execFileSync(process.execPath, ["--build-sea", config], { stdio: "inherit" });
 
-// The Raidtech Edge logo in place of Node's icon (Explorer, taskbar, Start menu, Apps list).
+// The Raidtech Edge logo and version info in place of Node's (Explorer, Task Manager, taskbar, Start menu, Apps list).
 {
   const pe = ResEdit.NtExecutable.from(fs.readFileSync(exe), { ignoreCert: true });
   const res = ResEdit.NtExecutableResource.from(pe);
@@ -94,6 +94,26 @@ execFileSync(process.execPath, ["--build-sea", config], { stdio: "inherit" });
   const groups = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
   if (groups.length === 0) throw new Error("no icon group in node.exe");
   for (const g of groups) ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, g.id, g.lang, icons);
+
+  // Node's own strings go first, or the ones not replaced here would stay.
+  const [info] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
+  if (!info) throw new Error("no version info in node.exe");
+  for (const lang of info.getAllLanguagesForStringValues()) info.removeAllStringValues(lang);
+  const english = { lang: 1033, codepage: 1200 };
+  info.setFileVersion(version, english.lang);
+  info.setProductVersion(version, english.lang);
+  info.setStringValues(english, {
+    FileDescription: "Raidtech Edge Hub",
+    ProductName: "Raidtech Edge Hub",
+    CompanyName: "Raidtech",
+    FileVersion: version,
+    ProductVersion: version,
+    InternalName: "RaidtechEdgeHub",
+    OriginalFilename: "RaidtechEdgeHub.exe",
+    LegalCopyright: "Raidtech Edge, MIT license. Includes Node.js, copyright Node.js contributors, MIT license.",
+  });
+  info.outputToResourceEntries(res.entries);
+
   res.outputResource(pe);
   fs.writeFileSync(exe, Buffer.from(pe.generate()));
 }

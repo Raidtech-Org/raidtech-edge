@@ -14,7 +14,8 @@
 - [x] Hub: tray icon (menu, connection status), start with Windows, no console window, log file
 - [x] Interface served by the hub: updates without re-import, automatic reload
 - [x] Hub: single executable (Node SEA) that installs itself (per user, start with Windows, uninstall), automatic restart after a crash
-- [ ] Hub: icon and version info in the exe, code signing
+- [x] Hub: icon and version info in the exe
+- [ ] Hub: code signing
 - [x] Launcher: add apps from the PC (Start menu, with their icons), drag and drop, favorites, opened app brought to the front
 
 ## v0.3 — Discord module
@@ -34,7 +35,7 @@
 - [x] Time next to the hub status in the dock, hub panel (version, connection)
 - [x] Update Raidtech Edge Hub from the Edge (GitHub releases, SHA-256 check), automatic reload of the Edge
 - [x] English by default, French option (tray menu and hub panel)
-- [ ] GitHub Actions: build the exe and the `.icuewidget` on each release
+- [x] GitHub Actions: build the exe and the `.icuewidget` on each version tag (kept with the run, attached to the release by hand)
 
 ## v0.5 — Music module
 - [x] Now playing from Windows' media sessions (any player: Spotify, YouTube Music, browsers, VLC…): artwork, accent color, position
