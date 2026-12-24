@@ -340,6 +340,9 @@ The README demos, screenshots and banners are made with made-up content by `tool
   (`apps/widget/src/i18n.ts`, `apps/hub/src/i18n.ts`).
 - To publish a version, bump `VERSION` in `apps/hub/src/version.ts`, run `pnpm hub:exe` and `pnpm package`, then
   create a GitHub release tagged `vX.Y.Z` with `RaidtechEdgeHub.exe` and `raidtech-edge.icuewidget` attached (exact names).
+- GitHub Actions ([build.yml](.github/workflows/build.yml)) types, tests and builds both files for every `v*` tag and for
+  pull requests that touch the hub or the widget. They stay with the run for 14 days: it never creates or changes a
+  release.
 
 ## License
 

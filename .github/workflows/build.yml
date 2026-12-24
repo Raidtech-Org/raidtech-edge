@@ -1,0 +1,77 @@
+name: Build
+
+# Builds RaidtechEdgeHub.exe and raidtech-edge.icuewidget for every version tag, and keeps them as artifacts of the run.
+# It publishes nothing: no release is created or changed, and the token can only read the repository.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/build.yml"
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Actions pinned to a commit: a moved tag cannot change what builds the exe.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # This node.exe ends up inside RaidtechEdgeHub.exe: an exact version, raised on purpose.
+          node-version: 26.13.1
+
+      - name: The tag matches VERSION
+        if: github.ref_type == 'tag'
+        run: |
+          $version = [regex]::Match((Get-Content -Raw apps/hub/src/version.ts), 'VERSION = "([^"]+)"').Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "tag $env:GITHUB_REF_NAME, but VERSION is $version" }
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm hub:exe
+
+      - name: The exe carries the hub's name and version
+        run: |
+          $version = [regex]::Match((Get-Content -Raw apps/hub/src/version.ts), 'VERSION = "([^"]+)"').Groups[1].Value
+          $info = (Get-Item apps/hub/dist/RaidtechEdgeHub.exe).VersionInfo
+          $info | Format-List FileDescription, ProductName, CompanyName, FileVersion, ProductVersion
+          if ($info.FileDescription -ne 'Raidtech Edge Hub' -or $info.FileVersion -ne $version) { throw 'wrong version info' }
+
+      - run: npm install -g icuewidget-cli@0.5.2
+      - run: pnpm package
+
+      - name: SHA-256
+        run: |
+          Get-FileHash apps/hub/dist/RaidtechEdgeHub.exe, apps/widget/dist/raidtech-edge.icuewidget |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raidtech-edge
+          path: |
+            apps/hub/dist/RaidtechEdgeHub.exe
+            apps/widget/dist/raidtech-edge.icuewidget
+          if-no-files-found: error
+          retention-days: 14
