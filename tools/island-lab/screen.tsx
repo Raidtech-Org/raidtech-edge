@@ -367,8 +367,8 @@ function applyCaptuwured() {
 
 const packages = (): PackageInfo[] => [
   { id: "discord", name: "EdgeCord", version: "1.7.0", source: "store", icon: "/lab/m/discord/icon.svg" },
-  { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
-  { id: "flaresync", name: "FlareSync", version: "1.8.1", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
+  { id: "arc-raiders", name: "RaiderFlare", version: "1.13.3", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
+  { id: "flaresync", name: "FlareSync", version: "1.8.2", source: "store", icon: "/lab/m/flaresync/icon.svg", addonOf: "arc-raiders" },
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
   { id: "helldivers", name: "DiverLink", version: "1.0.0", source: "store", icon: "/lab/m/helldivers/icon.svg" },
   { id: "jellyfin", name: "EdgeFin", version: "1.0.0", source: "store", icon: "/lab/m/jellyfin/icon.svg" },
