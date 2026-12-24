@@ -17,7 +17,7 @@ const mode = process.argv[3] ?? "record";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const profile = path.join(WORK, "profile");
-fs.rmSync(profile, { recursive: true, force: true });
+fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // the last take's browser may still be closing
 const edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
   "--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
   "--hide-scrollbars", "--force-device-scale-factor=1", "--no-first-run", "--mute-audio", "about:blank",
