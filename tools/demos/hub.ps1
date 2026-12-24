@@ -1,8 +1,8 @@
 # Starts the demo hub on port 47830 from the tree setup.ps1 chose (.demo/tree.txt) with the home .demo/home-<name> (stops the previous one first).
 #   -Game also (re)starts the fake ARC Raiders pipe (fakegame.mjs), fresh: it keeps its state between takes.
 #   -Stop stops the hub and the fake game.
-# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap|diver [-Game]    |    .\tools\demos\hub.ps1 -Stop
-param([ValidateSet('main', 'edges', 'flare', 'start', 'swap', 'diver')][string]$Name, [switch]$Game, [switch]$Stop)
+# Usage: .\tools\demos\hub.ps1 main|edges|flare|start|swap|diver|window [-Game]    |    .\tools\demos\hub.ps1 -Stop
+param([ValidateSet('main', 'edges', 'flare', 'start', 'swap', 'diver', 'window')][string]$Name, [switch]$Game, [switch]$Stop)
 $work = Join-Path (Resolve-Path "$PSScriptRoot\..\..").Path '.demo'
 foreach ($f in 'hub.pid', 'game.pid') {
   $pf = Join-Path $work $f
@@ -11,7 +11,7 @@ foreach ($f in 'hub.pid', 'game.pid') {
   }
 }
 if ($Stop) { return }
-if (-not $Name) { throw 'Give a home: main, edges, flare, start, swap or diver' }
+if (-not $Name) { throw 'Give a home: main, edges, flare, start, swap, diver or window' }
 $h = Join-Path $work "home-$Name"
 if (-not (Test-Path $h)) { throw "No ${h}: run setup.ps1 first" }
 

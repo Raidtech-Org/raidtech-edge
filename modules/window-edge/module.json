@@ -1,0 +1,34 @@
+{
+  "id": "window-edge",
+  "name": "Window Edge",
+  "version": "1.0.0",
+  "description": {
+    "en": "Any window of your PC, full screen on the Xeneon: tap it in the list, or drag it there with the mouse. A swipe from the dock's edge brings Raidtech Edge back, and one more tap puts the window exactly where it was.",
+    "fr": "N'importe quelle fenêtre du PC en plein écran sur le Xeneon : touche-la dans la liste, ou glisse-la à la souris. Un glissé depuis le bord du dock ramène Raidtech Edge, et un tap de plus remet la fenêtre exactement où elle était."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.33",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version: the list of open windows, one tap sends one full screen to the Xeneon, drag and drop with the mouse, and the window put back exactly where it was.",
+          "fr": "Première version : la liste des fenêtres ouvertes, un tap en envoie une en plein écran sur le Xeneon, le glisser-déposer à la souris, et la fenêtre remise exactement où elle était."
+        }
+      ]
+    }
+  ],
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg"
+    }
+  }
+}

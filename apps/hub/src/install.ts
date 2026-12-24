@@ -12,6 +12,8 @@ import path from "node:path";
 import { reg, setAutostart } from "./autostart.ts";
 import { tr } from "./i18n.ts";
 import type { Logger } from "./log.ts";
+import { dataDir } from "./paths.ts";
+import { recoverPlacedWindow } from "./screen/index.ts";
 import { VERSION } from "./version.ts";
 
 export const APP_NAME = "Raidtech Edge Hub";
@@ -116,6 +118,7 @@ export async function install(log: Logger): Promise<"install" | "update"> {
 export async function uninstall(log: Logger) {
   log.info("uninstall");
   await stopOtherInstances();
+  await recoverPlacedWindow(dataDir()); // the hub was just killed: nothing else would give it back
   await setAutostart(false);
   await reg(["delete", UNINSTALL_KEY, "/f"]);
   fs.rmSync(shortcutPath(), { force: true });

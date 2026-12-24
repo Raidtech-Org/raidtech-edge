@@ -18,6 +18,7 @@ import { isExe, uiDir } from "./runtime.ts";
 import { installHubSdk } from "./sdk.ts";
 import { createScreenAside } from "./screen/aside.ts";
 import { isIcueInstalled, startScreen, type EdgeScreen } from "./screen/index.ts";
+import { createScreenWindows } from "./screen/windows.ts";
 import { startHub } from "./server.ts";
 import { startTray, type TrayCommand } from "./tray/index.ts";
 import { VERSION } from "./version.ts";
@@ -143,7 +144,9 @@ export async function runHub(opts: RunOptions = {}) {
   // Installed modules (<dataDir>\modules) share the hub's language and helpers, and may replace a built-in one.
   // An Edge can step the window on the XENEON EDGE aside for another program's own window (CockpitSwap).
   const aside = createScreenAside(log.child("screen"));
-  installHubSdk(VERSION, aside.api);
+  // ... or put any program's window there, full screen, and back.
+  const windows = createScreenWindows(aside.api, log.child("screen"));
+  installHubSdk(VERSION, aside.api, windows.api);
   // Built in: Home, Apps, Media, System (and the Store). Discord and the others come from the Store.
   const builtins: Record<string, () => HubModule> = {
     launcher: createLauncherModule,
@@ -227,9 +230,12 @@ export async function runHub(opts: RunOptions = {}) {
           dataDir: home,
           blockMouse,
           onSwipeBack: () => aside.swiped(),
+          onWindowEvent: (e) => windows.event(e),
+          onRestart: () => windows.restarted(),
           log: log.child("screen"),
         })
       : undefined;
+    windows.attach(screen);
     aside.attach(screen);
   };
 
@@ -284,6 +290,7 @@ export async function runHub(opts: RunOptions = {}) {
   onLangChange((lang) => {
     log.info(`language: ${lang}`);
     tray?.relabel();
+    windows.relabel();
     tray?.update(describe(clients));
   });
   if (opts.installed) {

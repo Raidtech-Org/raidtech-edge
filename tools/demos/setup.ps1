@@ -4,8 +4,8 @@
 #   .demo/edgestart     EdgeStart's made-up game art
 #   .demo/tree.txt      where the demo hub runs from (the worktree, or this checkout with -Here)
 # -Here: no worktree, this checkout as it is (only when it is clean and nobody else is editing it).
-# Usage: .\tools\demos\setup.ps1 [-Ref HEAD] [-Here] [-Homes main,edges,flare,start,swap,diver]
-param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start', 'swap', 'diver'), [switch]$Here)
+# Usage: .\tools\demos\setup.ps1 [-Ref HEAD] [-Here] [-Homes main,edges,flare,start,swap,diver,window]
+param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start', 'swap', 'diver', 'window'), [switch]$Here)
 $ErrorActionPreference = 'Stop'
 $D = $PSScriptRoot
 $repo = (Resolve-Path "$D\..\..").Path
@@ -23,7 +23,7 @@ Push-Location $wt
 try {
   if (-not $Here) { Invoke-Step { pnpm install --frozen-lockfile } }
   Invoke-Step { pnpm build }                              # the hub serves apps/widget/dist/ui
-  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers') { Invoke-Step { node modules/build.mjs $id } }
+  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers', 'window-edge') { Invoke-Step { node modules/build.mjs $id } }
 } finally { Pop-Location }
 
 function New-DemoHome([string]$Name, [string[]]$Dock, [string[]]$Edges) {
@@ -67,4 +67,8 @@ if ($Homes -contains 'diver') {
   $h = New-DemoHome diver @('helldivers', 'store') @('helldivers')
   Copy-Item "$D\fakes\helldivers-hub.js" "$h\modules\helldivers\hub.js" -Force     # a made-up war
 }
-"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap|diver>"
+if ($Homes -contains 'window') {
+  $h = New-DemoHome window @('window-edge', 'store') @('window-edge')
+  Copy-Item "$D\fakes\window-edge-hub.js" "$h\modules\window-edge\hub.js" -Force   # made-up apps, no window listed or moved
+}
+"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap|diver|window>"

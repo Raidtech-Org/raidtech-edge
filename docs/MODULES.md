@@ -224,7 +224,7 @@ arbitrated).
 `hub` is the interface's own hub connection (`hub.request`, `hub.on`, `HUB_HTTP`), `i18n` its `tr()` and language.
 Use these instead of bundling your own Preact or WebSocket.
 
-**On the PC**, `globalThis.RaidtechEdgeHub`: `{ sdk, hubVersion, i18n: { tr, getLang, onLangChange }, module: { ModuleError }, runtime: { isExe }, screen }`.
+**On the PC**, `globalThis.RaidtechEdgeHub`: `{ sdk, hubVersion, i18n: { tr, getLang, onLangChange }, module: { ModuleError }, runtime: { isExe }, screen, windows }`.
 
 #### Stepping the window aside
 
@@ -241,6 +241,30 @@ screen.comeBack("cockpitswap");                       // only the module that as
 `available()` is false while the interface runs inside iCUE (the hub cannot hide iCUE's widget). The user brings the
 window back with a swipe from the strip; listen to `onChange` rather than assume it stays aside. Start the other
 program first: until its window is up, the Xeneon shows nothing but the strip.
+
+#### Sending a window to the Xeneon
+
+`RaidtechEdgeHub.windows` (hub 0.16.33+, `ScreenWindows` in `apps/hub/src/screen/windows.ts`) puts any window of the PC
+full screen on the Xeneon and back exactly where it was; the hub's window steps aside by itself. One window at a time,
+whichever Edge asked:
+
+```js
+const windows = globalThis.RaidtechEdgeHub.windows;   // undefined on older hubs
+if (windows?.available()) {                            // false inside iCUE, like screen.available()
+  const open = await windows.list();                   // { id, title, app, pid, exe?, icon? (PNG, base64), minimized?, elevated? }
+  const placed = await windows.send("my-edge", open[0].id); // + { filled, width, height }; the one already there goes back
+}
+windows.show("my-edge");                               // again after a swipe: the window stayed there; false when it is gone
+await windows.giveBack("my-edge");                     // frame, place, size and state as before; the hub's window is back
+windows.onChange((state, reason, error) => {});        // { owner?, window? }; "sent" | "dropped" | "back" | "closed" | …
+windows.setDrop("my-edge", true);                      // takes the windows dragged onto the Xeneon with the mouse
+```
+
+- `send` rejects with a message to show as it is: the program runs as administrator (`elevated` says it in the list),
+  does not respond, or refuses. `filled: false` means the program keeps a size of its own; it is there all the same.
+- The window can leave by itself (closed, minimized, moved, screen unplugged): listen to `onChange`.
+- Give it back in your `stop()`. The hub does it too when it stops, and after a crash.
+- `exe` is for the PC side only: never send a program's path to the view, and only take ids from it.
 
 ### Building one from this repo
 

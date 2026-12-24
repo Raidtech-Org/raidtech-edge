@@ -54,7 +54,7 @@ const assets = {
 };
 // The window on the XENEON EDGE: helper script, its C# code and the WebView2 SDK files (DLLs + license).
 const screenDir = path.join(root, "src", "screen");
-for (const f of ["screen.ps1", "EdgeScreen.cs"]) assets[`screen/${f}`] = path.join(screenDir, f);
+for (const f of ["screen.ps1", "EdgeScreen.cs", "WindowPlacer.cs"]) assets[`screen/${f}`] = path.join(screenDir, f);
 for (const f of fs.readdirSync(path.join(screenDir, "webview2")))
   assets[`screen/webview2/${f}`] = path.join(screenDir, "webview2", f);
 const uiDir = path.join(widget, "dist", "ui");
