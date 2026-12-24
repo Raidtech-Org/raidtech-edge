@@ -1,0 +1,451 @@
+/* ---------- Captuwured: three buttons to press in the middle of a game, and what they made ----------
+   Its own colors, those of the app's dark theme: a warm dark ground, cream and rose. */
+
+.cu-view {
+  --cu-ground: #2a1a1d;
+  --cu-card: #3a272c;
+  --cu-card-2: #4a3238;
+  --cu-cream: #fbf1f1;
+  --cu-soft: #d9c5c8;
+  --cu-rose: #e8818f;
+  --cu-bad: #ffb0b8;
+  --cu-gap: clamp(8px, 2.6cqmin, 20px);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--cu-ground);
+  color: var(--cu-cream);
+  container-type: size;
+}
+.cu-view h1,
+.cu-view h2,
+.cu-view p {
+  margin: 0;
+}
+.cu-view button:focus-visible {
+  outline: 2px solid var(--cu-cream);
+  outline-offset: 2px;
+}
+
+.cu-page {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(72px, 1fr) minmax(0, 1.25fr);
+  gap: var(--cu-gap);
+  padding: var(--cu-gap);
+}
+
+/* ---------- what it does now ---------- */
+
+.cu-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.cu-head > div {
+  min-width: 0;
+}
+.cu-mark {
+  flex: none;
+  width: clamp(36px, 9cqmin, 64px);
+  aspect-ratio: 1;
+  color: var(--cu-soft);
+}
+.cu-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cu-head[data-tone="on"] .cu-mark {
+  color: var(--cu-rose);
+}
+.cu-head h1 {
+  overflow: hidden;
+  font-size: clamp(20px, 5.4cqmin, 38px);
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-head p {
+  overflow: hidden;
+  color: var(--cu-soft);
+  font-size: clamp(14px, 3.6cqmin, 26px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-dot {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.5em;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.cu-head[data-tone="on"] .cu-dot {
+  border-color: var(--cu-rose);
+  background: var(--cu-rose);
+}
+.cu-head[data-tone="bad"] p {
+  color: var(--cu-bad);
+}
+
+/* ---------- the buttons ---------- */
+
+.cu-acts {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: var(--cu-gap);
+  min-height: 0;
+}
+.cu-act {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3cqmin, 24px);
+  min-width: 0;
+  padding: 8px 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cu-card);
+  color: var(--cu-cream);
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background-color 0.16s ease;
+}
+.cu-act:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.cu-act.cu-main,
+.cu-btn.cu-main {
+  background: var(--cu-rose);
+  color: var(--cu-ground);
+}
+.cu-act-icon {
+  position: relative;
+  flex: none;
+  width: clamp(30px, 10cqmin, 72px);
+  aspect-ratio: 1;
+}
+.cu-act-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cu-act-text {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.cu-act b {
+  overflow: hidden;
+  font-size: clamp(17px, 5.4cqmin, 38px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-act small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(13px, 3.5cqmin, 25px);
+  line-height: 1.25;
+}
+.cu-act:not(.cu-main) small {
+  color: var(--cu-soft);
+}
+.cu-act[data-phase="working"] .cu-act-icon {
+  opacity: 0.45;
+}
+.cu-act[data-phase="failed"]:not(.cu-main),
+.cu-act[data-phase="silent"]:not(.cu-main) {
+  box-shadow: inset 0 0 0 2px var(--cu-bad);
+}
+.cu-act[data-phase="failed"]:not(.cu-main) small,
+.cu-act[data-phase="silent"]:not(.cu-main) small {
+  color: var(--cu-bad);
+}
+
+/* The hold fills the button. */
+.cu-hold {
+  touch-action: none;
+}
+.cu-hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--cu-rose) 45%, var(--cu-card));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.15s ease-out;
+}
+.cu-hold.holding::before {
+  transform: scaleX(1);
+  transition: transform var(--cu-hold) linear;
+}
+
+/* ---------- the latest captures ---------- */
+
+.cu-latest {
+  min-height: 0;
+  min-width: 0;
+}
+.cu-row {
+  display: flex;
+  gap: var(--cu-gap);
+  height: 100%;
+  overflow: auto hidden;
+  border-radius: 16px;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.cu-tile {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: var(--cu-card);
+  color: var(--cu-cream);
+  font: inherit;
+  transition: transform 0.12s ease;
+}
+.cu-tile:active {
+  transform: scale(0.97);
+}
+.cu-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cu-tile:focus-visible {
+  outline-offset: -3px !important;
+}
+.cu-nopic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--cu-soft);
+}
+.cu-nopic svg {
+  width: 22%;
+}
+.cu-tile-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 24px 12px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
+  font-size: clamp(13px, 3.3cqmin, 23px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cu-tile-when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cu-tile-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cu-tile-kind svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.cu-none {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--cu-card-2);
+  color: var(--cu-soft);
+  font-size: clamp(14px, 3.6cqmin, 26px);
+  text-align: center;
+}
+
+/* ---------- a capture, over the view ---------- */
+
+.cu-sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 24cqw, 440px);
+  gap: var(--cu-gap);
+  padding: var(--cu-gap);
+  background: var(--cu-ground);
+  animation: cu-in 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes cu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.cu-sheet-pic {
+  min-width: 0;
+  min-height: 0;
+}
+.cu-sheet-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cu-sheet-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--cu-gap);
+  min-width: 0;
+}
+.cu-sheet-side > div {
+  margin-bottom: auto;
+}
+.cu-sheet h2 {
+  font-size: clamp(19px, 5cqmin, 34px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cu-sheet p {
+  margin-top: 4px;
+  color: var(--cu-soft);
+  font-size: clamp(14px, 3.6cqmin, 26px);
+}
+.cu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: clamp(56px, 13cqmin, 88px);
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--cu-card);
+  color: var(--cu-cream);
+  font: inherit;
+  font-size: clamp(16px, 3.4cqmin, 23px);
+  font-weight: 500;
+  transition: transform 0.12s ease;
+}
+.cu-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.cu-btn:disabled {
+  opacity: 0.6;
+}
+.cu-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* ---------- no link ---------- */
+
+.cu-closed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cu-gap);
+  height: 100%;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+}
+.cu-closed .cu-mark {
+  width: clamp(48px, 16cqmin, 112px);
+}
+.cu-closed h1 {
+  font-size: clamp(20px, 6cqmin, 40px);
+  font-weight: 600;
+}
+.cu-closed p {
+  max-width: 46em;
+  color: var(--cu-soft);
+  font-size: clamp(14px, 3.2cqmin, 22px);
+  line-height: 1.45;
+}
+
+/* ---------- upright, and small slots ---------- */
+
+@container (aspect-ratio < 1) {
+  .cu-page {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    padding-top: max(var(--cu-gap), min(96px, 6cqh));
+  }
+  .cu-acts {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: clamp(96px, 11cqh, 240px);
+  }
+  .cu-act.cu-main {
+    grid-column: 1 / -1;
+  }
+  .cu-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    overflow: hidden auto;
+  }
+  .cu-tile {
+    width: 100%;
+    height: auto;
+  }
+  .cu-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+  }
+  .cu-sheet-pic {
+    aspect-ratio: 16 / 9;
+  }
+}
+/* Room for the buttons only. */
+@container (height < 300px) and (aspect-ratio >= 1) {
+  .cu-page {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .cu-latest {
+    display: none;
+  }
+}
+@container (width < 640px) {
+  .cu-act {
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .cu-act-text {
+    justify-items: center;
+    max-width: 100%;
+  }
+}
+
+html.lite .cu-act,
+html.lite .cu-btn,
+html.lite .cu-tile {
+  transition: none;
+}
+html.lite .cu-sheet {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cu-sheet {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 // The island lab's screen: the real interface (shell, dock, views, Edge Islands) and the real Edges (EdgeCord,
-// RaiderFlare, FlareSync, EdgeStart, DiverLink, EdgeFin), started like main.tsx does, with the hub replaced by fakeHub.ts answering
+// RaiderFlare, FlareSync, EdgeStart, DiverLink, EdgeFin, Captuwured), started like main.tsx does, with the hub replaced by fakeHub.ts answering
 // from a scenario (scenario.ts). The scenario comes in the page's hash, then from the lab page (postMessage):
 // data changes go in live (so islands morph as they would), a new view or orientation reloads.
 import { render } from "preact";
@@ -21,10 +21,12 @@ import { dropPopup, currentPopup } from "../../modules/flaresync/store.ts";
 import { currentPopup as diverPopup, dropPopup as dropDiverPopup } from "../../modules/helldivers/store.ts";
 import type { HdAlert, HdState } from "../../modules/helldivers/types.ts";
 import type { ArcRaid, ArcState } from "../../modules/arc-raiders/types.ts";
+import type { Capture, CaptuwuredState } from "../../modules/captuwured/types.ts";
 import type { EdgePlayState } from "../../modules/edgeplay/types.ts";
 import { CLIENT_ID as FIN_CLIENT } from "../../modules/jellyfin/store.ts";
 import type { JfNow, JfState } from "../../modules/jellyfin/types.ts";
 import type { FlarePopup } from "../../modules/flaresync/types.ts";
+import { notices } from "../../modules/captuwured/store.ts";
 import { decode, skinList, STYLES, type Scenario } from "./scenario.ts";
 import { LEGACY_ID, registerTestEdges, setTestScenario, TEST_ID } from "./testEdge.tsx";
 
@@ -335,6 +337,33 @@ function finState(): JfState {
   }
 }
 
+const capture = (): Capture => ({
+  media: 7,
+  kind: s.captuwured.mode === "screenshot" ? "screenshot" : "clip",
+  game: s.captuwured.long ? "Tidewater: The Lighthouse Keeper's Long Night" : "Tidewater",
+  taken_at: "2026-05-12 21:04:33",
+  duration_ms: s.captuwured.mode === "screenshot" ? null : 60_000,
+  favourite: false,
+});
+
+/** Whatever the capture, its picture is the made-up scene. */
+const captuwuredState = (): CaptuwuredState => ({
+  link: "open",
+  status: { running: true, error: null, game: "Tidewater", recording: true, seconds: 60 },
+  recent: [capture()],
+  pictures: "/lab/hero.svg?",
+});
+
+function applyCaptuwured() {
+  const { mode, long } = s.captuwured;
+  if (mode === "off") return notices.clear();
+  if (mode !== "failed") return fake.emit("captuwured", "saved", capture());
+  const message = long
+    ? fr() ? "Aucun encodeur vidéo trouvé sur cette carte graphique : mets son pilote à jour" : "No video encoder found on this graphics card: update its driver"
+    : fr() ? "Le disque est plein" : "The disk is full";
+  fake.emit("captuwured", "failed", { message });
+}
+
 const packages = (): PackageInfo[] => [
   { id: "discord", name: "EdgeCord", version: "1.7.0", source: "store", icon: "/lab/m/discord/icon.svg" },
   { id: "arc-raiders", name: "RaiderFlare", version: "1.13.1", source: "store", icon: "/lab/m/arc-raiders/icon.svg" },
@@ -342,6 +371,7 @@ const packages = (): PackageInfo[] => [
   { id: "edgeplay", name: "EdgeStart", version: "1.7.3", source: "store", icon: "/lab/m/edgeplay/icon.svg" },
   { id: "helldivers", name: "DiverLink", version: "1.0.0", source: "store", icon: "/lab/m/helldivers/icon.svg" },
   { id: "jellyfin", name: "EdgeFin", version: "1.0.0", source: "store", icon: "/lab/m/jellyfin/icon.svg" },
+  { id: "captuwured", name: "Captuwured", version: "1.0.0", source: "local", icon: "/lab/m/captuwured/icon.svg" },
   ...(made() ? [
     { id: TEST_ID, name: "Test Edge", version: "1.0.0", source: "local", icon: "/lab/m/discord/icon.svg" },
     { id: LEGACY_ID, name: "Old-style Edge", version: "0.9.0", source: "local", icon: "/lab/m/edgeplay/icon.svg" },
@@ -363,7 +393,7 @@ function made() {
   return s.test.on || s.legacy;
 }
 
-fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay", "helldivers", "jellyfin", ...(made() ? [TEST_ID, LEGACY_ID] : [])].map((id) => ({ id, name: id, version: "lab" }));
+fake.modules = ["ui", "store", "media", "system", "launcher", "discord", "arc-raiders", "flaresync", "edgeplay", "helldivers", "jellyfin", "captuwured", ...(made() ? [TEST_ID, LEGACY_ID] : [])].map((id) => ({ id, name: id, version: "lab" }));
 fake.handler = (module, action) => {
   if (module === UI_ID && (action === "settings" || action === "set-settings")) return uiSettings();
   if (module === STORE_ID && action === "list") return { packages: packages() };
@@ -375,6 +405,7 @@ fake.handler = (module, action) => {
   if (module === "edgeplay" && action === "state") return playState();
   if (module === "helldivers" && action === "state") return diverState(false);
   if (module === "jellyfin" && action === "state") return finState();
+  if (module === "captuwured" && action === "state") return captuwuredState();
   throw new Error("lab: no data");
 };
 
@@ -429,6 +460,7 @@ function apply(next: Scenario, prev?: Scenario) {
   if (changed("edgeplay") || changed("lang")) fake.emit("edgeplay", "changed", playState());
   if (changed("diver") || changed("lang")) applyDiver();
   if (changed("fin") || changed("lang")) fake.emit("jellyfin", "state", finState());
+  if (changed("captuwured") || changed("lang")) applyCaptuwured();
   setTestScenario(s);
 }
 
@@ -487,6 +519,7 @@ async function main() {
   await import("../../modules/edgeplay/view.ts");
   await import("../../modules/helldivers/view.ts");
   await import("../../modules/jellyfin/view.ts");
+  await import("../../modules/captuwured/view.ts");
   if (made()) registerTestEdges();
   setTestScenario(s);
   render(STRIP ? <Strip /> : <App />, document.getElementById("app")!);
@@ -498,6 +531,7 @@ async function main() {
     ["edgeplay", "changed"],
     ["helldivers", "state"],
     ["jellyfin", "state"],
+    ["captuwured", "saved"],
   ];
   const t0 = Date.now();
   await new Promise<void>((done) => {

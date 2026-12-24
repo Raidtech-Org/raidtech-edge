@@ -1,7 +1,7 @@
 # Edge Island lab
 
 Every state the Edge Islands can show, drawn by the real code: the interface (shell, dock, views, `islands/Host.tsx`,
-`islands.css`), the real Edges (EdgeCord, RaiderFlare, its add-on FlareSync, EdgeStart, DiverLink, EdgeFin) and the real styles
+`islands.css`), the real Edges (EdgeCord, RaiderFlare, its add-on FlareSync, EdgeStart, DiverLink, EdgeFin, Captuwured) and the real styles
 (`cosmetics/*/skin.css`). Only the hub is made up: `fakeHub.ts` takes the place of `apps/widget/src/hub.ts` and answers
 from a scenario, with made-up people, messages, raids, a game and a war that do not exist.
 
@@ -27,7 +27,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 
 ## What the scenario covers
 
-`scenario.ts` lists the inputs and the cases of the contact sheet (164 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
+`scenario.ts` lists the inputs and the cases of the contact sheet (178 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
 
 - **EdgeCord**: a call (1 to 8 people, who speaks, someone hidden behind "+N", pictures or initials, muted, deafened),
   an incoming call, a DM or a mention (1 to 3 waiting, long text), someone joining or leaving, a favorite
@@ -41,6 +41,7 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 - **EdgeFin**: a film, an episode in its opening (skip), paused, music, with or without pictures, a long name, slim (the
   ring of the time, or the skip button), played on the Xeneon itself (a film waits, without button; music goes on), muted, and its view on screen (landscape and upright). Its add-on MPV Shim has
   no island.
+- **Captuwured**: a clip or a screenshot saved, or why one was not, with a short or a long text.
 - **Settings**: islands on or off, animations, Lite mode, quiet while playing, each Edge muted, the view on screen
   (its own island hides), the orientation, the language.
 - **Any Edge** (`testEdge.tsx`): a made-up third-party "Test Edge" whose island is built from controls, so every
@@ -82,5 +83,5 @@ After a change to the islands, rebuild with `--shot` and keep `dist/sheet.png` f
   `window.RaidtechEdge` as an installed Edge would), waits for their stores to listen, and pushes the scenario as hub
   events: a join is the call without, then with, the newcomer; a low magazine is a magazine emptied round by round.
 - `screen.html` gives each screen its own storage (the contact sheet runs many on one origin) and, with "Pop-ups
-  stay", stops the 6 s of a pop-up and the 3.5 s of a join or leave from running out.
+  stay", stops the 6 s of a pop-up, the 5 s of a capture and the 3.5 s of a join or leave from running out.
 - `window.__labHub.log` in a screen lists what was asked and pushed, to debug a scenario.
