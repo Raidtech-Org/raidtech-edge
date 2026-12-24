@@ -114,8 +114,8 @@ Each Edge has its own page:
 | [**EdgeStart**](https://github.com/raidoudou/edgestart) | PC games | Your installed games (Steam, Epic, Battle.net, Riot, Ubisoft Connect, GOG, Rockstar, EA app, Xbox, Amazon Games, HoYoPlay, RSI Launcher, Roblox, Minecraft) with their covers and playtime, Play in one tap and a timer while you play, in six views (Featured, Full grid, Shelf, Carousel, List, Cartridges) |
 | [**CockpitSwap**](https://github.com/raidoudou/cockpitswap) | Star Citizen | Hands the Xeneon over to Spooner Systems (the free Star Citizen cockpit dashboard you install yourself) and back: one tap starts it and makes room for its window, a swipe from the dock's edge brings Raidtech Edge back |
 | [**DiverLink**](https://github.com/raidoudou/diverlink) | Helldivers 2 | The Galactic War at a glance: the Major Order and its objectives, the planets fought over with their progress, the dispatches from Super Earth |
-| **EdgeFin** (not in the Store yet) | Jellyfin | Your Jellyfin library on the Xeneon: play a film or an episode there or on another screen, with the remote, tracks and skip buttons |
-| **MPV Shim** (add-on of EdgeFin, not in the Store yet) | Jellyfin MPV Shim | Starts and drives Jellyfin MPV Shim on this PC: a remote pad, and speed, delays and chapters with a direct link to mpv |
+| [**EdgeFin**](https://github.com/raidoudou/edgefin) | Jellyfin | Your Jellyfin library on the Xeneon: play a film or an episode there or on another screen, with the remote, tracks and skip buttons |
+| [**MPV Shim**](https://github.com/raidoudou/edgefin#add-on-mpv-shim) (add-on of EdgeFin) | Jellyfin MPV Shim | Starts and drives Jellyfin MPV Shim on this PC: a remote pad, and speed, delays and chapters with a direct link to mpv |
 | **Captuwured** (not in the Store yet) | [Captuwured](https://github.com/raidoudou/captuwured) | Save a clip of what just happened or take a screenshot from the Xeneon, enlarged up to 4 times if you want (hotsampling), start and stop the recording, see your latest captures and open one on the PC |
 
 Each Edge's page has its full feature list, screenshots and changelog. They are unofficial and not affiliated with
@@ -157,7 +157,7 @@ other islands, each one goes compact (a face, a ring, a clock) so that up to thr
 ## How it works
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart, CockpitSwap, DiverLink), and talks to Windows, Discord and games, and GitHub." width="100%">
+  <img src="docs/images/architecture.svg" alt="Architecture: the interface on the XENEON EDGE talks to Raidtech Edge Hub on the PC over a local WebSocket (localhost:47821). The hub opens the window on the Edge, runs the built-in modules (Media, Apps, System, Store, Interface, Update) and the Edges from the Store (EdgeCord, RaiderFlare, FlareSync, EdgeStart, CockpitSwap, DiverLink, EdgeFin and its add-on MPV Shim), and talks to Windows, Discord and games, and GitHub." width="100%">
 </p>
 
 - **The interface** (`apps/widget`) is a web page (Preact) that displays things and sends actions. The hub shows it on

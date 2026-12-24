@@ -164,8 +164,7 @@
 - [x] MPV Shim 1.0.0: optional direct link with its mpv (one line added first in its `mpv.conf`, a copy kept, removed in one tap): speed, subtitle and audio delay, subtitle size, chapters, frame by frame, stats
 - [x] A made-up Jellyfin server for the tests and to look at it without anyone's library (`tools/demos/fakes/jellyfin-server.mjs`; `jellyfin-fake` then `hub-dev-jellyfin` in `.claude/launch.json`)
 - [ ] Validate on a real server: films played on the Xeneon (direct, converted, full screen, 4K / HDR), a TV and MPV Shim as players, tracks, media segments, the direct link after MPV Shim restarts
-- [x] Its presentation repo and catalogue pages, prepared locally (`X:\Dev\edgefin`, branch `diverlink-edgefin` of `raidtech-edge-modules`)
-- [ ] Publish, once films played on the Xeneon are validated on a real server: push both, date the changelog, link it in the README's Edges table
+- [x] Published in the Store (2026-12-24), with its page [raidoudou/edgefin](https://github.com/raidoudou/edgefin)
 - [ ] With MPV Shim or the Xeneon playing, Windows' media session shows the same film in Media: one island for both
 
 ## CockpitSwap (Star Citizen)
