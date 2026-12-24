@@ -25,6 +25,9 @@ Then open http://localhost:5190/ (or `preview_start` with `island-lab` from `.cl
 | `sheet.png` | The contact sheet as a picture (`build.mjs --shot`, headless Microsoft Edge), to keep a before and an after |
 | `screen.html` | One screen, its scenario in the hash. With `?strip`, the islands alone: the same probes, host, Edges and screen size as the interface, without the dock and the views |
 
+The two island pictures of the main README come from here too: after `build.mjs`, `node tools/island-lab/readme.mjs`
+redraws `docs/images/edge-islands.png` and `edge-island-styles.png` (cases at the top of the script).
+
 ## What the scenario covers
 
 `scenario.ts` lists the inputs and the cases of the contact sheet (150 today). A case marked `context` is drawn on the whole screen: the view under the islands (it moves or hides them), the upright Home, a see-through material over a picture. Every other case is the islands alone, so the sheet stays light and its picture sharp.
