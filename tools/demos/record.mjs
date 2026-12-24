@@ -169,6 +169,7 @@ const scenarios = {
   },
   edgecord: {
     async setup() {
+      await js(`localStorage.setItem("raidtech:discord.soundFavorites", JSON.stringify(["g1:1", "g1:2", "g1:3", "g1:4"]))`);
       await tap('.dock-btn[aria-label="EdgeCord"]');
       await waitFor(".dc-person");
     },
@@ -177,15 +178,20 @@ const scenarios = {
       await at(4.0); await tap('.dc-keys .dc-key[aria-label="Mic"]');
       await at(5.6); await tap('.dc-keys .dc-key[aria-label="Muted"]');
       await at(7.0); await demo("join-noor");
-      await at(8.2); await demo("msg-kenza");
-      await at(9.6); await tap(".dc-seg button:nth-child(2)");
-      await at(12.0); await tap(".dc-seg button:nth-child(1)");
-      await at(13.6); await tap('.dock-btn[aria-label="Home"]');
-      await at(17.0); await demo("ring");
-      await at(21.0); await demo("ring-stop");
-      await at(22.4); await demo("dm-lina");
-      await at(25.4); await tap(".hisl::Lina");
-      await at(29.5);
+      // Hold a picture: muted for us, then heard again; a volume profile; a favorite sound.
+      await at(8.4); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
+      await at(11.2); await longPress(".dc-person:nth-child(4) .dc-person-pic", 800);
+      await at(13.6); await tap(".dc-profiles .dc-chip::Game");
+      await at(15.4); await tap('.dc-key[aria-label="Applause"]');
+      await at(16.6); await demo("msg-kenza");
+      await at(18.0); await tap(".dc-seg button:nth-child(2)");
+      await at(20.4); await tap(".dc-seg button:nth-child(1)");
+      await at(22.0); await tap('.dock-btn[aria-label="Home"]');
+      await at(25.0); await demo("ring");
+      await at(28.6); await demo("ring-stop");
+      await at(30.0); await demo("dm-lina");
+      await at(32.8); await tap(".hisl::Lina");
+      await at(36.5);
     },
   },
   raiderflare: {

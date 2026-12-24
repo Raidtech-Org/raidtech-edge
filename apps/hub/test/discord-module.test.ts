@@ -10,7 +10,8 @@ import { createSaver } from "../src/modules/discord/files.ts";
 import { createDiscordModule } from "../src/modules/discord/index.ts";
 import { FrameDecoder, OP, encodeFrame } from "../src/modules/discord/ipc.ts";
 import { DiscordKeyboard } from "../src/modules/discord/keys.ts";
-import { CORE_SCOPES, SCOPES } from "../src/modules/discord/state.ts";
+import { parseProfiles } from "../src/modules/discord/profiles.ts";
+import { CORE_SCOPES, SCOPES, configProblem } from "../src/modules/discord/state.ts";
 
 const id = (n: number) => String(100000000000000000n + BigInt(n));
 const user = (n: number, name: string) => ({ id: id(n), username: name });
@@ -287,6 +288,127 @@ test("a DM left as the chat still counts its unread messages, until seen or answ
   d.push("MESSAGE_CREATE", { channel_id: id(80), message: text("12", "yes", 2e12, SELF) });
   await until("our answer", async () => (await unread()) === 0);
   await d.end();
+});
+
+/** A made-up voice channel; `set` keeps what EdgeCord asked for each person. */
+const room = (people: { n: number; name: string; volume?: number; mute?: boolean }[], set: any[]) => ({
+  GET_CHANNEL: ({ channel_id }: any) => ({
+    id: channel_id,
+    type: 2,
+    name: "A",
+    messages: [],
+    voice_states: [{ user: SELF }, ...people.map((p) => ({ user: user(p.n, p.name), volume: p.volume ?? 100, mute: !!p.mute }))],
+  }),
+  SET_USER_VOICE_SETTINGS: (args: any) => (set.push(args), { volume: args.volume, mute: args.mute }),
+});
+
+test("volume profiles: saved from the call, put back in one go, also for who joins later, once each", async () => {
+  const set: any[] = [];
+  const d = await start({ answers: room([{ n: 2, name: "Ann", volume: 100 }, { n: 3, name: "Bob", mute: true }], set) });
+  await d.status("ready");
+  await assert.rejects(async () => d.mod.handle("save-volume-profile", { name: "Game" }), /call|appel/i, "nobody to save");
+  await sleep(100);
+  d.push("VOICE_CHANNEL_SELECT", { channel_id: id(60) });
+  await until("the call", async () => (await d.state()).channel?.users.length === 3);
+
+  await d.mod.handle("user", { userId: id(2), volume: 50 });
+  const p = (await d.mod.handle("save-volume-profile", { name: "  Game " })) as any;
+  assert.deepEqual([p.name, p.people.map((x: any) => [x.name, x.volume, x.localMute])], ["Game", [["Ann", 50, false], ["Bob", 100, true]]]);
+  assert.equal((await d.state()).volumeProfile, p.id);
+  assert.equal(JSON.parse(fs.readFileSync(d.file("volume-profiles.json"), "utf8"))[0].name, "Game");
+
+  await d.mod.handle("user", { userId: id(2), volume: 150, localMute: true });
+  set.length = 0;
+  await d.mod.handle("apply-volume-profile", { id: p.id });
+  assert.deepEqual(set.map((s) => [s.user_id, s.volume, s.mute]), [[id(2), 12.5, false], [id(3), 100, true]]);
+
+  // Bob leaves, comes back: already set in this call. Someone unknown: left alone.
+  set.length = 0;
+  d.push("VOICE_STATE_DELETE", { user: user(3, "Bob") });
+  d.push("VOICE_STATE_CREATE", { user: user(3, "Bob"), volume: 100 });
+  d.push("VOICE_STATE_CREATE", { user: user(4, "Cid"), volume: 100 });
+  await sleep(60);
+  assert.deepEqual(set, []);
+
+  // Another call: the profile is off until asked again, then waits for those not there yet.
+  d.push("VOICE_CHANNEL_SELECT", { channel_id: null });
+  await until("left", async () => !(await d.state()).channel);
+  assert.equal((await d.state()).volumeProfile, undefined);
+  await d.end();
+});
+
+test("volume profiles: someone who joins after it was put on gets their volume", async () => {
+  const set: any[] = [];
+  const people = [{ n: 2, name: "Ann" }, { n: 3, name: "Bob", volume: 12.5 }];
+  const d = await start({ answers: room(people, set) });
+  await d.status("ready");
+  await sleep(100);
+  d.push("VOICE_CHANNEL_SELECT", { channel_id: id(60) });
+  await until("the call", async () => (await d.state()).channel?.users.length === 3);
+  const p = (await d.mod.handle("save-volume-profile", { name: "Evening" })) as any;
+  people.pop();
+  d.push("VOICE_CHANNEL_SELECT", { channel_id: id(61) });
+  await until("the other call", async () => (await d.state()).channel?.id === id(61));
+  await d.mod.handle("apply-volume-profile", { id: p.id });
+  set.length = 0;
+  d.push("VOICE_STATE_CREATE", { user: user(3, "Bob"), volume: 100 });
+  await until("Bob's volume", () => set.length > 0);
+  assert.deepEqual([set[0].user_id, set[0].volume], [id(3), 12.5]);
+  // Renamed without a call, then deleted.
+  await d.mod.handle("save-volume-profile", { id: p.id, name: "Night" });
+  assert.deepEqual(((await d.mod.handle("volume-profiles", undefined)) as any[]).map((x) => [x.name, x.people.length]), [["Night", 2]]);
+  await d.mod.handle("delete-volume-profile", { id: p.id });
+  assert.deepEqual(await d.mod.handle("volume-profiles", undefined), []);
+  await d.end();
+});
+
+test("volume profiles: a file with anything in it", () => {
+  assert.deepEqual(parseProfiles("x"), []);
+  const [p, ...rest] = parseProfiles([{ id: "a", name: " G ", people: [{ id: id(2), volume: 999, avatar: "https://evil" }, { id: "../x", volume: 5 }, { id: id(2), volume: 5 }] }, { id: "a", name: "twice" }, { id: "b" }]);
+  assert.equal(rest.length, 0);
+  assert.equal(p!.name, "G");
+  assert.deepEqual(p!.people[0], { id: id(2), name: "?", avatar: undefined, volume: 200, localMute: false });
+});
+
+for (const known of [true, false])
+  test(`a caller who gives up ${known ? "stops the ringing at once" : "that Discord tells nothing about: it goes on ringing"}`, async () => {
+    let there = known;
+    const d = await start({ answers: { GET_CHANNEL: () => ({ id: id(80), type: 1, messages: [], voice_states: there ? [{ user: user(2, "Bob") }] : [] }) } });
+    await d.status("ready");
+    d.push("NOTIFICATION_CREATE", { channel_id: id(80), title: "Bob", body: "", message: { id: "9", type: 3, author: user(2, "Bob") } });
+    await until("ringing", async () => !!(await d.state()).ringing);
+    await sleep(1800);
+    assert.ok((await d.state()).ringing, "still calling");
+    there = false;
+    await sleep(1800);
+    assert.equal(!!(await d.state()).ringing, !known);
+    await d.end();
+  });
+
+test("chat: #channel mentions get their real name, even when it comes after the messages", async () => {
+  const d = await start({
+    answers: {
+      GET_CHANNEL: () => ({ id: id(50), type: 0, guild_id: id(70), name: "a", messages: [text("1", `see <#${id(52)}> and <#${id(99)}>`, 2e12)] }),
+      GET_CHANNELS: async () => (await sleep(80), { channels: [{ id: id(52), name: "clips", type: 0 }] }),
+    },
+  });
+  await d.status("ready");
+  await d.mod.handle("chat", { channelId: id(50) });
+  await until("the name", async () => !!(await d.messages())[0]?.content.startsWith("see #clips and #"));
+  assert.doesNotMatch((await d.messages())[0]!.content, /99/);
+  await d.end();
+});
+
+test("a wrong Client Secret says so", async () => {
+  oauth(401, { error: "invalid_client" });
+  const d = await start({ expiresIn: -1000 });
+  await d.status("error");
+  assert.match((await d.state()).message!, /Client Secret/);
+  assert.ok(fs.existsSync(d.file("tokens.json")));
+  await d.end();
+  assert.match(configProblem("", "Invalid Client ID")!, /Client ID/);
+  assert.match(configProblem("", "OAuth2 Error: invalid_request: Missing \"redirect_uri\" in request.")!, /Redirects/);
+  assert.equal(configProblem("access_denied", "User denied"), undefined);
 });
 
 test("channels.json: many saves at once leave one whole file with the last state", async () => {

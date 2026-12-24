@@ -762,6 +762,11 @@ export interface MediaLyrics {
 // action "dm-info"     (DiscordChannelRef) -> DiscordDmInfo   (members of a DM / group, who is in its call)
 // action "dms"         -> DiscordDm[]                     (known direct conversations, most recent first)
 // action "forget-dm"   (DiscordChannelRef) -> null        (removes a conversation from that list)
+// action "volume-profiles" -> DiscordVolumeProfile[]
+// action "save-volume-profile" (DiscordSaveProfilePayload) -> DiscordVolumeProfile (new one, or over an existing one)
+// action "apply-volume-profile" (DiscordProfileRef) -> null (the people in the call, then those who join it)
+// action "delete-volume-profile" (DiscordProfileRef) -> null
+// event  "volume-profiles-changed" -> null   (request "volume-profiles" again)
 // event  "dms-changed" -> null       (request "dms" again)
 // event  "notification" -> DiscordNotification
 // event  "notifications" -> DiscordNotification[]   (the whole list, after some were cleared)
@@ -871,6 +876,36 @@ export interface DiscordState {
   ringing: DiscordNotification | null;
   /** Granted permissions are missing for some features: authorize again. */
   missingScopes: boolean;
+  /** Volume profile put on during this call. */
+  volumeProfile?: string;
+}
+
+/** One person's volume in a profile (same scale as DiscordVoiceUser.volume). */
+export interface DiscordProfilePerson {
+  id: string;
+  name: string;
+  avatar?: string;
+  volume: number;
+  localMute: boolean;
+}
+
+export interface DiscordVolumeProfile {
+  id: string;
+  name: string;
+  people: DiscordProfilePerson[];
+}
+
+export interface DiscordProfileRef {
+  id: string;
+}
+
+export interface DiscordSaveProfilePayload {
+  /** An existing profile; omit for a new one. */
+  id?: string;
+  /** Needed for a new one; renames an existing one. */
+  name?: string;
+  /** Existing one: also take the volumes of the call (always done for a new one). */
+  capture?: boolean;
 }
 
 export interface DiscordDevice {

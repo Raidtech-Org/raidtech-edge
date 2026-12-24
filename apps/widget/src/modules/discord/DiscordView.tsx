@@ -9,6 +9,8 @@ import { ChannelsView, FAVORITES, MembersSheet, useGuilds } from "./channels.tsx
 import { useIslandDodge } from "./dodge.ts";
 import { CallBanner, InboxButton, InboxSheet, MissingScopesBar, Popups, SoundboardSheet } from "./extras.tsx";
 import { AudioSheet, Chat, FavoriteButton, SCALES, useDiscordCall } from "./parts.tsx";
+import { ProfilesSheet } from "./profiles.tsx";
+import { QuickSheet } from "./quick.tsx";
 import { StreamsButton } from "./streams.tsx";
 import { STREAMER, dismissPopup, markSeen, takeOpenRequest, useDiscord, usePlaces } from "./store.ts";
 import { reactiveClasses, useCalm, useReactive, useTheme } from "./themes.ts";
@@ -113,7 +115,7 @@ function useWide(min: number, scale: number) {
   return [ref, wide] as const;
 }
 
-type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "members"; channelId: string } | null;
+type Sheet = { kind: "audio" } | { kind: "inbox" } | { kind: "sounds" } | { kind: "quick" } | { kind: "profiles" } | { kind: "members"; channelId: string } | null;
 type Tab = "call" | "channels" | "chat";
 
 const SCALE = "discord.scale";
@@ -152,6 +154,8 @@ function Ready({ state }: { state: DiscordState }) {
   useIslandDodge(root);
   const close = () => setSheet(null);
   const openAudio = () => setSheet({ kind: "audio" });
+  const openQuick = () => setSheet({ kind: "quick" });
+  const openProfiles = () => setSheet({ kind: "profiles" });
   const openMembers = (channelId: string) => setSheet({ kind: "members", channelId });
   const hasChat = !!state.chat;
   /** Chat taking the whole module (next to the keys). */
@@ -194,7 +198,7 @@ function Ready({ state }: { state: DiscordState }) {
 
       {showBig && (
         <section class="dc-card dc-chatcard big">
-          <Chat state={state} messages={messages} big onBig={toggleBig} onMembers={openMembers} />
+          <Chat state={state} messages={messages} big onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
           <CallBanner state={state} />
           <Popups popups={popups} onOpen={openNotification} />
         </section>
@@ -260,9 +264,9 @@ function Ready({ state }: { state: DiscordState }) {
               onMembers={openMembers}
             />
           ) : mainTab === "call" ? (
-            <CallView state={state} onSelf={openAudio} />
+            <CallView state={state} onSelf={openAudio} onProfiles={openProfiles} />
           ) : (
-            <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
+            <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
           )}
         </div>
 
@@ -272,7 +276,7 @@ function Ready({ state }: { state: DiscordState }) {
 
       {chatCard && !showBig && (
         <section class="dc-card dc-chatcard">
-          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} />
+          <Chat state={state} messages={messages} onBig={toggleBig} onMembers={openMembers} onQuick={openQuick} />
         </section>
       )}
 
@@ -290,10 +294,14 @@ function Ready({ state }: { state: DiscordState }) {
             setScale(v);
             savePref(SCALE, v);
           }}
+          onProfiles={openProfiles}
         />
       )}
       {sheet?.kind === "inbox" && <InboxSheet notifications={notifications} onOpen={openNotification} onClose={close} />}
-      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
+      {sheet?.kind === "sounds" && <SoundboardSheet onClose={close} />}
+      {sheet?.kind === "quick" && <QuickSheet onClose={close} />}
+      {sheet?.kind === "profiles" && <ProfilesSheet state={state} onClose={close} />}
+      {sheet?.kind === "members" && <MembersSheet channelId={sheet.channelId} onClose={close} onJoined={() => setTab("call")} />}
     </div>
   );
 }

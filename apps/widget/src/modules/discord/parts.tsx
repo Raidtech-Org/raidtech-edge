@@ -12,10 +12,10 @@ import {
   type DiscordVoiceUser,
 } from "@raidtech/protocol";
 import { HUB_HTTP, hub } from "../../hub.ts";
-import { loadPref } from "../../hooks.ts";
 import { locale, tr } from "../../i18n.ts";
 import { BackIcon, CloseIcon, ExpandIcon, FileIcon, HashIcon, HeadphonesIcon, MicIcon, PeopleIcon, SendIcon, ShrinkIcon, StarIcon } from "../../icons.tsx";
 import { formatParts, type Run } from "./format.ts";
+import { useQuickReplies } from "./quick.tsx";
 import { useDms } from "./store.ts";
 import { THEMES, useAnimations, useReactive, useTheme } from "./themes.ts";
 import { useNav } from "../../shell/nav.ts";
@@ -167,6 +167,7 @@ export function AudioSheet(props: {
   onStreamer(v: boolean): void;
   scale: number;
   onScale(v: number): void;
+  onProfiles(): void;
 }) {
   const { state, onClose, streamer, onStreamer } = props;
   const call = useDiscordCall();
@@ -213,6 +214,9 @@ export function AudioSheet(props: {
           </button>
         ))}
       </div>
+      <button class="dc-chip" onClick={props.onProfiles}>
+        {tr("Volume profiles…", "Profils de volume…")}
+      </button>
       </section>
       <AppearanceColumn scale={props.scale} onScale={props.onScale} />
       <section class="dc-settings-col">
@@ -412,9 +416,6 @@ function Message({ m, grouped, onImage, onLink }: { m: DiscordMessage; grouped: 
   );
 }
 
-const QUICK = "discord.quickReplies";
-const defaultQuick = () => tr("On my way!|2 min|gg|brb|👍", "J'arrive !|2 min|gg|Je reviens|👍").split("|");
-
 /** What is being typed, per conversation: never carried over to another one, and found again when coming back. */
 const drafts = new Map<string, string>();
 
@@ -422,7 +423,14 @@ const drafts = new Map<string, string>();
  * Message bar. Discord has no API to send: the hub types the text into the Discord app on the
  * PC (it comes to the front for a moment). Quick replies avoid needing a keyboard on the Edge.
  */
-function Composer({ chatId, label }: { chatId: string; label: string }) {
+/** Edit: a pencil. Drawn here: icons.tsx is the hub's, and an older hub would not have it. */
+export const PencilIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 20l1-4.5L16.2 4.3a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20ZM14 6.5l3.5 3.5" />
+  </svg>
+);
+
+function Composer({ chatId, label, onQuick }: { chatId: string; label: string; onQuick?(): void }) {
   const call = useDiscordCall();
   const { toast } = useNav();
   const [text, setText] = useState(() => drafts.get(chatId) ?? "");
@@ -432,7 +440,7 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
     setText(v);
   };
   const [busy, setBusy] = useState(false);
-  const [quick] = useState<string[]>(() => loadPref(QUICK, defaultQuick()));
+  const quick = useQuickReplies();
 
   const send = (value: string) => {
     const v = value.trim();
@@ -454,6 +462,11 @@ function Composer({ chatId, label }: { chatId: string; label: string }) {
             {q}
           </button>
         ))}
+        {onQuick && (
+          <button class="dc-quick-chip edit" onClick={onQuick} aria-label={tr("Edit the quick replies", "Modifier les réponses rapides")}>
+            <PencilIcon />
+          </button>
+        )}
       </div>
       <form
         class="dc-composer"
@@ -503,6 +516,7 @@ export function Chat({
   big,
   onBig,
   onMembers,
+  onQuick,
 }: {
   state: DiscordState;
   messages: DiscordMessage[];
@@ -510,6 +524,8 @@ export function Chat({
   onBig?(): void;
   /** DM / group: show its members. */
   onMembers?(channelId: string): void;
+  /** Edit the quick replies. */
+  onQuick?(): void;
 }) {
   const call = useDiscordCall();
   const { toast } = useNav();
@@ -599,6 +615,7 @@ export function Chat({
         <Composer
           key={chat.id}
           chatId={chat.id}
+          onQuick={onQuick}
           label={chat.kind === "voice" ? tr("the channel chat", "le chat du salon") : group ? chat.name : chat.kind === "dm" ? `@${chat.name}` : `#${chat.name}`}
         />
       )}

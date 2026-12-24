@@ -118,6 +118,7 @@
   one of the previous channel left in the new one, chats switch cleanly and keep their drafts, the clipboard and an
   unfinished Discord message come back after sending, the mic closes when the view goes while held, Discord's formatting
   and spoilers, streamer mode hides every private name, Decline in the compact island
+- [x] EdgeCord 1.5.0: hold a picture in the call to mute that person for you (ring, then the badge flies to its corner), volume profiles, favorite sounds as keys, editable quick replies, ringing that stops with the caller, real channel names in messages, clear messages for a wrong Discord ID or secret
 - [x] Next hub version: a web page in a sandboxed frame can no longer drive the hub: it has the same `Origin: null` as the iCUE widget, which is now also told by its engine (`QtWebEngine` in the User-Agent)
 - [ ] From users' feedback (no iCUE here to test with): the iCUE widget still connects after that version; if not, `hub.log` has the User-Agent it sent
 - [ ] Styles for more than the islands (the dock, the home screen, the whole theme) under their own filters; trying a style for a few seconds before wearing it; a picture of the look on each card

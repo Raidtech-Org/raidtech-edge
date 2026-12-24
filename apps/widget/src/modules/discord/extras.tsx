@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { DiscordNotification, DiscordSound, DiscordState } from "@raidtech/protocol";
-import { HUB_HTTP } from "../../hub.ts";
-import { loadPref, savePref } from "../../hooks.ts";
+import { DISCORD_ID, type DiscordNotification, type DiscordSound, type DiscordState } from "@raidtech/protocol";
+import { HUB_HTTP, hub } from "../../hub.ts";
+import { useSharedPref } from "../../hooks.ts";
 import { locale, tr } from "../../i18n.ts";
 import { BellIcon, CloseIcon, HangUpIcon, PhoneIcon, StarIcon } from "../../icons.tsx";
 import { Sheet, useDiscordCall } from "./parts.tsx";
@@ -13,10 +13,12 @@ const ignore = () => {};
 /**
  * Tap vs press-and-hold on one button (pointer events: works with touch and mouse).
  * `onHoldStart` fires after `ms`; `onHoldEnd` when released after a hold; `onTap` otherwise.
+ * `slop`: a finger that slides further than this (px) before the end wants neither.
  */
-export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void; onHoldEnd?(): void }) {
+export function useHold(opts: { ms?: number; slop?: number; onTap(): void; onHoldStart(): void; onHoldEnd?(): void }) {
   const timer = useRef<number>();
   const held = useRef(false);
+  const from = useRef({ x: 0, y: 0 });
   const [holding, setHolding] = useState(false);
   const latest = useRef(opts);
   latest.current = opts;
@@ -45,6 +47,8 @@ export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void;
     holding,
     handlers: {
       onPointerDown: (e: PointerEvent) => {
+        if (e.button > 0) return;
+        from.current = { x: e.clientX, y: e.clientY };
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         held.current = false;
         setHolding(true);
@@ -54,6 +58,11 @@ export function useHold(opts: { ms?: number; onTap(): void; onHoldStart(): void;
           opts.onHoldStart();
         }, opts.ms ?? 350);
       },
+      ...(opts.slop !== undefined && {
+        onPointerMove: (e: PointerEvent) => {
+          if (timer.current !== undefined && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > opts.slop!) end(true);
+        },
+      }),
       onPointerUp: () => end(false),
       onPointerCancel: () => end(true),
       // Keyboard / assistive "click" without pointer events.
@@ -199,34 +208,84 @@ export function InboxButton({ unread, onClick }: { unread: number; onClick(): vo
 }
 
 const FAV_SOUNDS = "discord.soundFavorites";
+/** How many favorite sounds get their own key in the column. */
+const QUICK_SOUNDS = 4;
+const soundKey = (s: DiscordSound) => `${s.guildId}:${s.id}`;
+
+const useFavoriteSounds = () => useSharedPref<string[]>(FAV_SOUNDS, []);
+
+/** Plays a sound; `played` is its key for a moment. */
+function usePlaySound() {
+  const call = useDiscordCall();
+  const [played, setPlayed] = useState<string | null>(null);
+  const play = (s: DiscordSound) => {
+    setPlayed(soundKey(s));
+    setTimeout(() => setPlayed((p) => (p === soundKey(s) ? null : p)), 800);
+    call("play-sound", { guildId: s.guildId, soundId: s.id }).catch(ignore);
+  };
+  return [played, play] as const;
+}
+
+function SoundEmoji({ s }: { s: DiscordSound }) {
+  return <span class="dc-sound-emoji">{s.emojiSrc ? <img src={HUB_HTTP + s.emojiSrc} alt="" draggable={false} /> : (s.emoji ?? s.name.slice(0, 2))}</span>;
+}
+
+/** Sounds as Discord last listed them, so the keys are there at once when the view opens again. */
+let knownSounds: DiscordSound[] = [];
+
+/** The first favorite sounds, one key each under the big keys. */
+export function QuickSounds({ channelId }: { channelId: string }) {
+  const [favs] = useFavoriteSounds();
+  const [sounds, setSounds] = useState(knownSounds);
+  const [played, play] = usePlaySound();
+  const wanted = favs.length > 0;
+  useEffect(() => {
+    if (!wanted) return;
+    let alive = true;
+    // Quietly: the soundboard itself says what is wrong when it is opened.
+    hub.request<DiscordSound[]>(DISCORD_ID, "sounds", undefined, 15_000).then((list) => {
+      if (!Array.isArray(list)) return;
+      knownSounds = list;
+      if (alive) setSounds(list);
+    }, ignore);
+    return () => {
+      alive = false;
+    };
+  }, [wanted, channelId]);
+  const keys = favs.map((k) => sounds.find((s) => soundKey(s) === k)).filter((s) => s !== undefined).slice(0, QUICK_SOUNDS);
+  if (!keys.length) return null;
+  return (
+    <div class="dc-quick-sounds">
+      {keys.map((s) => (
+        <button key={soundKey(s)} class={`dc-key sound${played === soundKey(s) ? " played" : ""}`} onClick={() => play(s)} aria-label={s.name}>
+          <SoundEmoji s={s} />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function SoundboardSheet({ onClose }: { onClose(): void }) {
   const call = useDiscordCall();
   const [sounds, setSounds] = useState<DiscordSound[] | null>(null);
-  const [favs, setFavs] = useState<string[]>(() => loadPref(FAV_SOUNDS, [] as string[]));
-  const [played, setPlayed] = useState<string | null>(null);
+  const [favs, setFavs] = useFavoriteSounds();
+  const [played, play] = usePlaySound();
 
   useEffect(() => {
     call<DiscordSound[]>("sounds", undefined, 15_000).then(setSounds, () => setSounds([]));
   }, []);
 
-  const key = (s: DiscordSound) => `${s.guildId}:${s.id}`;
+  const key = soundKey;
   const toggleFav = (s: DiscordSound) => {
     const k = key(s);
-    const next = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k];
-    setFavs(next);
-    savePref(FAV_SOUNDS, next);
-  };
-  const play = (s: DiscordSound) => {
-    setPlayed(key(s));
-    setTimeout(() => setPlayed((p) => (p === key(s) ? null : p)), 800);
-    call("play-sound", { guildId: s.guildId, soundId: s.id }).catch(ignore);
+    setFavs(favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]);
   };
 
   // Favorites first, then grouped by server as the hub sorted them.
   const groups: [string, DiscordSound[]][] = [];
   if (sounds) {
-    const fav = sounds.filter((s) => favs.includes(key(s)));
+    // In the order they were picked: the first ones are the keys of the column.
+    const fav = favs.map((k) => sounds.find((s) => key(s) === k)).filter((s) => s !== undefined);
     if (fav.length) groups.push([tr("Favorites", "Favoris"), fav]);
     for (const s of sounds) {
       const g = s.guild ?? tr("Server", "Serveur");
@@ -248,15 +307,17 @@ export function SoundboardSheet({ onClose }: { onClose(): void }) {
           )}
         </p>
       ) : (
-        groups.map(([title, list]) => (
+        <>
+        <p class="dc-side-hint">
+          {tr(`Star a sound: your first ${QUICK_SOUNDS} favorites get a key under the big keys.`, `Mets une étoile à un son : tes ${QUICK_SOUNDS} premiers favoris ont leur touche sous les grandes touches.`)}
+        </p>
+        {groups.map(([title, list]) => (
           <section key={title}>
             <h4 class="dc-cat">{title}</h4>
             <div class="dc-sounds">
               {list.map((s) => (
                 <div key={key(s)} class={`dc-sound${played === key(s) ? " played" : ""}`} role="button" onClick={() => play(s)}>
-                  <span class="dc-sound-emoji">
-                    {s.emojiSrc ? <img src={HUB_HTTP + s.emojiSrc} alt="" draggable={false} /> : (s.emoji ?? "🔊")}
-                  </span>
+                  <SoundEmoji s={s} />
                   <span class="dc-sound-name">{s.name}</span>
                   <button
                     class={`dc-sound-fav${favs.includes(key(s)) ? " on" : ""}`}
@@ -272,7 +333,8 @@ export function SoundboardSheet({ onClose }: { onClose(): void }) {
               ))}
             </div>
           </section>
-        ))
+        ))}
+        </>
       )}
     </Sheet>
   );

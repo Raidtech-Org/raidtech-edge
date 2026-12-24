@@ -7,12 +7,14 @@ had set it up before, the hub installs it by itself and keeps your settings.
 From the Edge:
 - the voice channel you are in, who is speaking, mute / deafen, hang up;
 - mic and sound volume, voice activity / push to talk;
-- per participant: volume for you (0–200 %) and "Mute for me";
+- per participant: volume for you (0–200 %) and "Mute for me"; **hold someone's picture** to mute them for you, hold
+  again to hear them (your own picture: your mic);
+- **volume profiles**: everyone's volume saved under a name, put back with one tap under the call;
 - your **favorite** and **recent** channels (default page when not in a channel), all your servers and their channels, with who is inside;
 - the voice channel's **chat**, or a text channel you pick, with Discord's formatting (bold, italic, code…), ||spoilers|| hidden until tapped, images, GIFs, links (opened on the PC), replies and reactions;
-- camera, screen share, **soundboard**; microphone and output choice, noise suppression, echo cancellation, gain;
+- camera, screen share, **soundboard** (star a sound: the first 4 favorites get a key under the big keys); microphone and output choice, noise suppression, echo cancellation, gain;
 - **notifications**: DMs and mentions as pop-ups, 🔔 tab, **incoming call** banner (Answer / Decline), also in the island on the other modules;
-- **send** a message (input bar + quick replies);
+- **send** a message (input bar + quick replies, edited with the pencil next to them);
 - hold **Mic** to talk, hold **Leave** to hang up, **streamer mode** (blurs messages and names);
 - **direct messages**: conversation list (bubble button in "Channels"), read and send;
 - **pinned servers**: kept at the top of the servers menu (grid button); the left column shows recent servers;
@@ -34,6 +36,14 @@ list (✕) without changing anything in Discord.
 
 The RPC value is not the percentage Discord shows. Measured on the client: shown = 100 × ∛(RPC value / 100)
 (RPC 61.3 ↔ 84 %, rounded down like Discord). The hub converts both ways: the Edge shows the same percentage as Discord. The slider snaps to 100 %.
+
+### Volume profiles
+
+The pencil under the call, or Settings → **Volume profiles…**, saves the volume and "Mute for me" of each person in the
+call under a name (8 at most). A tap on its name sets them again: the people in the call at once, those who join later
+when they arrive. Each person is set once per call, so a volume changed by hand afterwards stays. "Save again" takes the
+call's volumes into an existing profile; people who are not there keep theirs. Profiles are kept in
+`volume-profiles.json` (same folder as `discord.json`), kept as `.broken` if it cannot be read.
 
 ### Streams
 
@@ -61,6 +71,9 @@ show itself (server notification settings apply).
 Answering a call uses `SELECT_VOICE_CHANNEL` on the private conversation (official, no keyboard).
 RPC has no way to decline a call: **Decline** brings Discord in front for a moment, presses its own shortcut (`Esc`)
 and gives the focus back, like sending a message.
+Discord does not say when a caller gives up. While it rings, the hub asks every 1.5 s who is in that conversation's call
+(`GET_CHANNEL`): once someone was seen there and nobody is left, the ringing stops. If Discord lists nobody from the
+start, it stops after 45 s as before.
 A conversation counts as read while its chat is on screen on the Edge, or once you answer: its notifications leave the 🔔 list. Discord itself
 still shows it unread (RPC cannot mark messages as read).
 
@@ -137,4 +150,4 @@ seen in messages; a link is only opened on the PC if it is in the message.
 | `unauthorized` | connected, but not authorized yet (button on the Edge) |
 | `authorizing` | authorization window open in Discord |
 | `ready` | everything works |
-| `error` | e.g. Client ID refused by Discord, or a request that failed (tried again by itself) |
+| `error` | Client ID, Client Secret or redirect refused (the message says which one), or a request that failed (tried again by itself) |

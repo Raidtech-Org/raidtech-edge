@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "EdgeCord",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": {
     "en": "An unofficial companion for Discord on your Xeneon: your voice channel, chat, DMs, soundboard and notifications by touch, with the Edge Island. Not affiliated with Discord.",
     "fr": "Un compagnon non officiel pour Discord sur ton Xeneon : ton salon vocal, le chat, les MP, la soundboard et les notifications au doigt, avec l'Edge Island. Sans lien avec Discord."
@@ -14,6 +14,43 @@
   "style": "view.css",
   "icon": "icon.svg",
   "changelog": [
+    {
+      "version": "1.5.0",
+      "notes": [
+        {
+          "en": "Hold someone's picture in a call to mute them for you, hold again to hear them: a ring fills around the picture, then the badge flies to its corner. Hold your own picture for your mic.",
+          "fr": "Maintiens la photo de quelqu'un dans un appel pour le couper pour toi, maintiens encore pour l'entendre : un anneau se remplit autour de la photo, puis le badge file dans son coin. Maintiens ta propre photo pour ton micro."
+        },
+        {
+          "en": "Volume profiles: save everyone's volume under a name (Game, Evening…) and put it all back with one tap under the call, also for those who join later.",
+          "fr": "Profils de volume : enregistre le volume de chacun sous un nom (Jeu, Soirée…) et remets tout d'un toucher sous l'appel, aussi pour ceux qui arrivent ensuite."
+        },
+        {
+          "en": "Your first 4 favorite sounds get their own key under the big keys.",
+          "fr": "Tes 4 premiers sons favoris ont leur propre touche sous les grandes touches."
+        },
+        {
+          "en": "Quick replies are yours: the pencil next to them adds, changes, sorts and removes them.",
+          "fr": "Les réponses rapides sont à toi : le crayon à côté permet d'en ajouter, de les changer, de les trier et d'en enlever."
+        },
+        {
+          "en": "An incoming call stops ringing on the Xeneon when the caller hangs up, if Discord says who is in the call.",
+          "fr": "Un appel entrant arrête de sonner sur le Xeneon quand la personne raccroche, si Discord indique qui est dans l'appel."
+        },
+        {
+          "en": "Channels named in a message show their real name instead of #channel.",
+          "fr": "Les salons cités dans un message affichent leur vrai nom au lieu de #salon."
+        },
+        {
+          "en": "A wrong Client ID, Client Secret or redirect says which one it is and where to fix it.",
+          "fr": "Un Client ID, un Client Secret ou une redirection incorrects : EdgeCord dit lequel et où le corriger."
+        },
+        {
+          "en": "Compact mode: the keys no longer pile up when the Xeneon is upright.",
+          "fr": "Mode compact : les touches ne s'empilent plus quand le Xeneon est à la verticale."
+        }
+      ]
+    },
     {
       "version": "1.4.2",
       "notes": [

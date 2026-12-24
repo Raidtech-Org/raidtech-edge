@@ -68,6 +68,21 @@ const state = {
   missingScopes: false,
 };
 
+// Volume profiles and soundboard, made up too.
+const profiles = [
+  { id: "p-game", name: "Game", people: [{ id: "milo", volume: 120 }, { id: "kenza", volume: 90 }, { id: "jules", volume: 60 }, { id: "sasha", volume: 100 }, { id: "noor", volume: 110 }] },
+  { id: "p-evening", name: "Evening", people: [{ id: "milo", volume: 100 }, { id: "kenza", volume: 100 }, { id: "jules", volume: 80 }, { id: "sasha", volume: 100 }, { id: "noor", volume: 100 }] },
+];
+for (const p of profiles) for (const x of p.people) Object.assign(x, { name: people[x.id].name, avatar: P(x.id), localMute: false });
+const sounds = [
+  ["1", "Airhorn", "📯"],
+  ["2", "Applause", "👏"],
+  ["3", "Drum roll", "🥁"],
+  ["4", "Sad trombone", "🎺"],
+  ["5", "Crickets", "🦗"],
+  ["6", "Level up", "🎮"],
+].map(([id, name, emoji]) => ({ id, name, emoji, guildId: GUILD.id, guild: GUILD.name }));
+
 let seq = 0;
 const msg = (who, text, ago, extra = {}) => ({
   id: `m${++seq}`,
@@ -180,7 +195,7 @@ const voiceInfo = () => [
 
 module.exports = {
   default: {
-    info: { id: "discord", name: "EdgeCord", version: "1.4.1" },
+    info: { id: "discord", name: "EdgeCord", version: "1.5.0" },
     start(c) {
       ctx = c;
       setTimeout(talk, 600);
@@ -244,7 +259,44 @@ module.exports = {
           push();
           return null;
         case "sounds":
-          return [];
+          return sounds;
+        case "user": {
+          const u = state.channel && state.channel.users.find((x) => x.id === payload.userId);
+          if (u) {
+            if (typeof payload.volume === "number") u.volume = payload.volume;
+            if (typeof payload.localMute === "boolean") u.localMute = payload.localMute;
+            push();
+          }
+          return null;
+        }
+        case "volume-profiles":
+          return profiles;
+        case "apply-volume-profile": {
+          const p = profiles.find((x) => x.id === payload.id);
+          state.volumeProfile = p.id;
+          for (const x of p.people) {
+            const u = state.channel && state.channel.users.find((y) => y.id === x.id);
+            if (u) Object.assign(u, { volume: x.volume, localMute: x.localMute });
+          }
+          push();
+          return null;
+        }
+        case "save-volume-profile": {
+          let p = profiles.find((x) => x.id === payload.id);
+          if (!p) profiles.push((p = { id: `p${++seq}`, people: [] }));
+          if (payload.name) p.name = payload.name;
+          if (!payload.id || payload.capture) {
+            p.people = state.channel.users.filter((u) => !u.self).map((u) => ({ id: u.id, name: u.name, avatar: u.avatar, volume: u.volume, localMute: u.localMute }));
+            state.volumeProfile = p.id;
+          }
+          ctx.broadcast("volume-profiles-changed", null);
+          push();
+          return p;
+        }
+        case "delete-volume-profile":
+          profiles.splice(profiles.findIndex((x) => x.id === payload.id), 1);
+          ctx.broadcast("volume-profiles-changed", null);
+          return null;
         case "dm-info":
           return { id: "dm-lina", name: "Lina", group: false, members: [{ ...mini("lina"), inCall: false }], inCall: 0 };
         default:
