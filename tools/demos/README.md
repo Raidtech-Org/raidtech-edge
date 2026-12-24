@@ -10,6 +10,7 @@ A change that alters what a picture shows redoes that picture in the same releas
 | What changed | Redo | Where it goes |
 | --- | --- | --- |
 | Home, dock, Media, Apps, System, Edges page, Store, control panel, hub update | `all` demo | `docs/images/raidtech-edge-demo.*` |
+| An Edge's island, the islands' look, a style in `cosmetics/`, the home screen | island pictures (`tools/island-lab`: `build.mjs`, then `readme.mjs`) | `docs/images/edge-islands.png`, `edge-island-styles.png` |
 | Home screen look, dock icons, the Edges on the home screen | main banner | `docs/images/banner.svg` |
 | EdgeCord's view or its island | `edgecord` demo | `edgecord/assets/edgecord-demo.*` |
 | RaiderFlare's raid page, map conditions or island | `raiderflare` demo, RaiderFlare stills, banner | `raiderflare/assets/` |
@@ -18,6 +19,8 @@ A change that alters what a picture shows redoes that picture in the same releas
 | CockpitSwap's view, or the aside strip | `cockpitswap` demo and stills, banner | `cockpitswap/assets/` |
 | AppSwap's view, the aside strip or the drop zone | `appswap` demo and stills, banner | `appswap/assets/` |
 | DiverLink's view or island | `diverlink` demo and stills, banner | `diverlink/assets/` |
+| EdgeFin's or MPV Shim's view, or the island | `edgefin` demo and stills, banner | `edgefin/assets/` |
+| Captuwured's view or island | `captuwured` demo and stills (`ready`, `capture`, `app-0.1.3`, `closed`; open a capture once first, so the pictures are loaded), banner | `captuwured-edge/assets/` |
 
 A text the picture shows (a title, a label) counts too. Then reread the README caption and `alt` of each picture
 redone: they say what the demo shows.
@@ -40,6 +43,8 @@ worktree and runs this checkout as it is: only when it is clean and no other ses
 | EdgeStart | `hub.ps1 start` | `node tools\demos\edgestart\record.mjs demo` | `encode.ps1 edgestart` |
 | CockpitSwap | `hub.ps1 swap` | `node tools\demos\record.mjs cockpitswap` | `encode.ps1 cockpitswap` |
 | DiverLink | `hub.ps1 diver` | `node tools\demos\record.mjs diverlink` | `encode.ps1 diverlink` |
+| EdgeFin | `hub.ps1 fin` (also starts the fake Jellyfin server) | `node tools\demos\record.mjs edgefin` | `encode.ps1 edgefin` |
+| Captuwured | `hub.ps1 capture` | `node tools\demos\record.mjs captuwured` | `encode.ps1 captuwured` |
 | AppSwap | `hub.ps1 window` | `node tools\demos\record.mjs appswap` | `encode.ps1 appswap` |
 
 Stills: `hub.ps1 flare -Game` then `stills.ps1` (RaiderFlare and FlareSync); `hub.ps1 start` then
@@ -78,9 +83,13 @@ git worktree remove --force .demo\wt
   `/m/discord/demo/<step>`). CockpitSwap gets made-up states (`/m/cockpitswap/demo/<state>`) and a `swap` that moves
   no window (`floating` is the refusal of a hub older than 0.16.33); its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. AppSwap gets made-up apps and
   states (`/m/appswap/demo/<list|placed|limited|empty|icue|dropped|under>`): it never lists or moves the PC's windows, and its demo draws the made-up app and the hub's drop zone. DiverLink gets a made-up war
-  (`/m/helldivers/demo/<order|defense|held|lost|liberated>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
+  (`/m/helldivers/demo/<order|defense|held|lost|liberated>`), Captuwured made-up captures with EdgeStart's art
+  (`/m/captuwured/demo/<step>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account
   "Voyager" (public data stays live). EdgeStart's real hub code is bundled with 16 made-up games and art drawn by
   `edgestart/gen-art.mjs` (`edgestart/build-demo.mjs`).
+- **Fake Jellyfin server** (`fakes/jellyfin-server.mjs`): made-up films, series, albums and players for EdgeFin, and a
+  made-up MPV Shim folder for its add-on. Used by their tests, by the `edgefin` demo (`hub.ps1 fin`), and by hand with `jellyfin-fake` then `hub-dev-jellyfin`
+  in `.claude/launch.json` (which also draws a 3 min film with ffmpeg, for EdgeFin's own player); `/demo/<step>` drives it (`approve`, `play`, `stop`, `players`, `down`, `revoke`, `quick`).
 - **Fake game** (`fakegame.mjs`): ARC Raiders' pipe at `\\.\pipe\arc-raiders-demo` (`RAIDTECH_ARC_PIPE`), scripted
   moments over `http://localhost:47841/<fire|hit|reload|heal|...>`.
 - **Record** (`record.mjs`): headless Edge over the DevTools protocol on port 9333, screencast frames, tap and finger

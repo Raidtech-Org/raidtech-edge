@@ -1,0 +1,1242 @@
+/* EdgeFin: a dark room. The film's own picture is the only light on the wall; everything else stays quiet so the
+   posters carry the color. One tint, the Edge's water blue, for where the film is and what is chosen.
+   Sizes follow the slot (container queries), never the window. */
+.jf-root {
+  --jf: #5cc4e4;
+  --jf-ink: #06222c;
+  --jf-text: #edf1f3;
+  --jf-soft: rgb(237 241 243 / 0.62);
+  --jf-line: rgb(255 255 255 / 0.1);
+  --jf-fill: rgb(255 255 255 / 0.08);
+  --jf-fill-2: rgb(255 255 255 / 0.14);
+  --jf-on: color-mix(in srgb, var(--jf) 26%, transparent);
+  --jf-pad: clamp(12px, 3.4cqmin, 28px);
+  --jf-small: clamp(13px, 2.4cqmin, 17px);
+  --jf-body: clamp(15px, 2.8cqmin, 20px);
+  --jf-ease: cubic-bezier(0.2, 0, 0, 1);
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: clamp(8px, 2.2cqmin, 16px);
+  padding: var(--jf-pad);
+  background: #0a0d0f;
+  color: var(--jf-text);
+  font-size: var(--jf-body);
+  overflow: hidden;
+}
+.jf-root svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.jf-root :is(h1, h2, h3, p, ol) {
+  margin: 0;
+  padding: 0;
+}
+.jf-root button {
+  color: inherit;
+  font: inherit;
+}
+.jf-root :is(button, input):focus-visible {
+  outline: 2px solid var(--jf);
+  outline-offset: 2px;
+}
+.jf-root button:disabled {
+  opacity: 0.4;
+}
+.jf-soft {
+  color: var(--jf-soft);
+  font-size: var(--jf-small);
+}
+.jf-problem {
+  color: #fca5a5;
+  font-size: var(--jf-small);
+}
+
+/* The film's picture on the wall: dark where the text is. */
+.jf-art {
+  position: absolute;
+  inset: 0;
+  background: center 25% / cover no-repeat;
+  opacity: 0.5;
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.25), #000 45%, rgb(0 0 0 / 0.3));
+  animation: jf-fade 400ms var(--jf-ease);
+}
+@keyframes jf-fade {
+  from {
+    opacity: 0;
+  }
+}
+.jf-top,
+.jf-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.jf-stage {
+  animation: jf-in 200ms var(--jf-ease);
+}
+@keyframes jf-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.jf-root.calm :is(.jf-art, .jf-stage, .jf-sheet) {
+  animation: none;
+}
+
+/* Top bar */
+.jf-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+}
+.jf-brand {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--jf);
+}
+.jf-brand svg {
+  width: 44px;
+  height: 44px;
+}
+.jf-top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* Pieces */
+.jf-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--jf-fill);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.jf-seg button,
+.jf-chip {
+  flex: none;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 160ms var(--jf-ease);
+}
+.jf-chip {
+  min-height: 60px;
+  background: var(--jf-fill);
+}
+.jf-seg button.on,
+.jf-chip.on,
+.jf-btn.on,
+.jf-key.on {
+  background: var(--jf-on);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--jf) 60%, transparent);
+}
+.jf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--jf-fill-2);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: transform 120ms var(--jf-ease);
+}
+.jf-btn.icon {
+  width: 56px;
+  padding: 0;
+}
+.jf-btn.primary {
+  background: var(--jf);
+  color: var(--jf-ink);
+}
+.jf-btn.danger {
+  color: #f87171;
+}
+.jf-key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(56px, 12cqmin, 84px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--jf-fill);
+  transition: transform 120ms var(--jf-ease);
+}
+.jf-key svg {
+  width: 46%;
+  height: 46%;
+}
+.jf-key.small {
+  width: 56px;
+}
+.jf-key.main {
+  width: clamp(72px, 15.5cqmin, 108px);
+  background: var(--jf-text);
+  color: #0a0d0f;
+}
+.jf-key.quiet {
+  background: none;
+  color: var(--jf-soft);
+}
+:is(.jf-btn, .jf-key, .jf-seg button, .jf-chip, .jf-server, .jf-card-open, .jf-card-play, .jf-line):active:not(:disabled) {
+  transform: scale(0.96);
+}
+.jf-player {
+  min-width: 0;
+}
+.jf-player span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 26cqw;
+}
+.jf-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  height: 100%;
+  color: var(--jf-soft);
+  text-align: center;
+}
+.jf-empty strong {
+  color: var(--jf-text);
+  font-weight: 500;
+}
+
+/* Now playing */
+.jf-now {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) clamp(320px, 23cqw, 540px);
+  gap: clamp(20px, 5cqmin, 44px);
+  height: 100%;
+}
+.jf-now.no-side {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.jf-now-poster {
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--jf-fill);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+  min-height: 0;
+}
+.jf-now.square .jf-now-poster {
+  aspect-ratio: 1;
+}
+.jf-now-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+.jf-now-head {
+  display: grid;
+  gap: 4px;
+  padding-top: clamp(0px, 3cqmin, 24px);
+}
+.jf-now-sub {
+  color: var(--jf);
+  font-size: clamp(16px, 3.6cqmin, 26px);
+  font-weight: 500;
+}
+.jf-now h1 {
+  font-size: clamp(26px, 9cqmin, 64px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.jf-now-head .jf-soft {
+  min-height: 1.5em;
+}
+.jf-timeline {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.jf-time {
+  min-width: 4.4em;
+  font-size: clamp(15px, 3.2cqmin, 22px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.jf-time.end {
+  color: var(--jf-soft);
+  text-align: right;
+}
+.jf-live {
+  color: var(--jf-soft);
+}
+/* The rail is thin; the finger gets 64 px of it. */
+.jf-rail {
+  position: relative;
+  flex: 1;
+  height: 64px;
+  min-width: 0;
+}
+.jf-rail::before,
+.jf-rail-fill,
+.jf-rail-part {
+  content: "";
+  position: absolute;
+  top: 27px;
+  height: 10px;
+  border-radius: 5px;
+}
+.jf-rail::before {
+  inset-inline: 0;
+  background: rgb(255 255 255 / 0.18);
+}
+.jf-rail-fill {
+  left: 0;
+  width: var(--p);
+  background: var(--jf);
+}
+/* What can be skipped: a line under the rail. */
+.jf-rail-part {
+  top: 43px;
+  height: 3px;
+  background: var(--jf-soft);
+}
+.jf-rail-mark {
+  position: absolute;
+  top: 27px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1px;
+  background: #0a0d0f;
+  opacity: 0.7;
+}
+.jf-rail-knob {
+  position: absolute;
+  top: 20px;
+  left: var(--p);
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border-radius: 50%;
+  background: var(--jf-text);
+}
+.jf-rail:has(input:disabled) .jf-rail-knob {
+  display: none;
+}
+.jf-rail input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  touch-action: none;
+}
+.jf-rail:has(input:focus-visible) .jf-rail-knob {
+  outline: 2px solid var(--jf);
+  outline-offset: 2px;
+}
+.jf-transport {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2.6cqmin, 20px);
+}
+.jf-skip {
+  margin-left: auto;
+  min-height: 64px;
+}
+.jf-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+.jf-volume {
+  /* The hub's slider, in our water: deep enough for its white label. */
+  --accent: #26758f;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jf-volume .slider {
+  flex: 1;
+  min-width: 0;
+}
+.jf-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-height: 116px;
+}
+.jf-tracks h3,
+.jf-row h2,
+.jf-panel h2 {
+  color: var(--jf-soft);
+  font-size: var(--jf-small);
+  font-weight: 500;
+}
+.jf-track-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: rgb(10 13 15 / 0.62);
+  scrollbar-width: none;
+}
+.jf-track-list button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  font-size: var(--jf-small);
+}
+.jf-track-list button.on {
+  background: var(--jf-on);
+  font-weight: 500;
+}
+
+/* The film on this screen: its picture takes the poster's place, or the whole Xeneon. */
+.jf-now.film {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) clamp(300px, 19cqw, 460px);
+}
+.jf-now.film.no-side {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+/* Narrower keys: the skip button fits beside them. */
+@container (width >= 1600px) {
+  .jf-now.film .jf-now-main .jf-key {
+    width: clamp(56px, 10cqmin, 68px);
+  }
+  .jf-now.film .jf-now-main .jf-key.main {
+    width: clamp(72px, 13cqmin, 88px);
+  }
+}
+.jf-film {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  container-type: size;
+}
+/* The picture in its own shape: no black box around it. */
+.jf-film video {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 100cqh * var(--r));
+  aspect-ratio: var(--r);
+  margin: auto;
+  border-radius: 12px;
+  background: #000;
+}
+.jf-film.full video {
+  border-radius: 0;
+}
+.jf-now.film .jf-now-head {
+  position: relative;
+  padding-right: 72px;
+}
+.jf-fill {
+  position: absolute;
+  top: clamp(0px, 2cqmin, 14px);
+  right: 0;
+}
+.jf-film video::cue {
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: clamp(16px, 6cqmin, 34px);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.jf-film-tap {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.jf-root .jf-film-tap:focus-visible {
+  outline-offset: -4px;
+}
+.jf-film-wait {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgb(8 11 13 / 0.72);
+  font-size: var(--jf-small);
+  pointer-events: none;
+}
+/* Fixed to the Edge's root, for hosts that refuse the real full screen. */
+.jf-stage:has(.jf-film.full) {
+  z-index: 1;
+}
+.jf-film.full {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #000;
+}
+.jf-film-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  transition: opacity 200ms var(--jf-ease);
+}
+.jf-film-over > * {
+  padding: var(--jf-pad);
+}
+.jf-film-over :is(button, input) {
+  pointer-events: auto;
+}
+.jf-film-over header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(rgb(0 0 0 / 0.78), transparent);
+}
+.jf-film-over header span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.jf-film-over strong {
+  font-size: clamp(20px, 5cqmin, 34px);
+  font-weight: 600;
+}
+.jf-film-over small {
+  color: var(--jf-soft);
+  font-size: var(--jf-body);
+}
+.jf-film-over footer {
+  display: grid;
+  gap: 8px;
+  padding-top: 64px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.82) 45%);
+}
+.jf-film-over .jf-transport {
+  justify-content: center;
+}
+.jf-film-over .jf-skip {
+  margin: 0;
+}
+.jf-film.bare .jf-film-over {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms var(--jf-ease), visibility 0s 200ms;
+}
+.jf-film.bare {
+  cursor: none;
+}
+
+/* Rows of films */
+.jf-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3.4cqmin, 28px);
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.jf-idle {
+  font-size: clamp(18px, 4cqmin, 28px);
+  font-weight: 500;
+}
+.jf-rows-top {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(20px, 4cqmin, 36px);
+}
+.jf-row {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.jf-row-items {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.jf-card {
+  position: relative;
+  flex: none;
+  width: clamp(120px, 22.4cqmin, 176px);
+}
+.jf-card.wide {
+  width: clamp(220px, 46cqmin, 340px);
+}
+.jf-card-open {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  transition: transform 120ms var(--jf-ease);
+}
+.jf-card-pic {
+  position: relative;
+  display: grid;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: var(--jf-fill);
+  overflow: hidden;
+}
+.jf-card.square .jf-card-pic {
+  aspect-ratio: 1;
+}
+.jf-card.wide .jf-card-pic {
+  aspect-ratio: 16 / 9;
+}
+.jf-root :is(.jf-card-pic, .jf-line-pic, .jf-detail-poster) img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.jf-card-letter {
+  place-self: center;
+  color: var(--jf-soft);
+  font-size: 32px;
+  font-weight: 600;
+}
+.jf-card :is(strong, small),
+.jf-line-text :is(strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.jf-card strong {
+  font-size: var(--jf-small);
+  font-weight: 500;
+}
+.jf-card small,
+.jf-line small,
+.jf-server small,
+.jf-setting small {
+  color: var(--jf-soft);
+  font-size: clamp(13px, 2.2cqmin, 15px);
+}
+.jf-card-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: linear-gradient(90deg, var(--jf) var(--p), rgb(0 0 0 / 0.6) 0);
+}
+.jf-card-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--jf-text);
+  color: #0a0d0f;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.jf-card-count.seen {
+  padding: 0;
+  background: rgb(0 0 0 / 0.62);
+  color: var(--jf-text);
+}
+.jf-card-count.seen svg {
+  width: 18px;
+  height: 18px;
+}
+/* Over the picture's corner; its own button beside the card's, not inside it. */
+.jf-card-play {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(8 11 13 / 0.72);
+  transition: transform 120ms var(--jf-ease);
+}
+
+/* Library */
+.jf-browse {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+}
+.jf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.jf-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 480px;
+  margin-left: auto;
+}
+.jf-search svg {
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  color: var(--jf-soft);
+  pointer-events: none;
+}
+.jf-root .jf-search input {
+  min-height: 60px;
+  padding: 0 20px 0 56px;
+  border-radius: 999px;
+  background: var(--jf-fill);
+}
+.jf-root :is(.jf-search, .jf-address) input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+.jf-root :is(.jf-search, .jf-address) input::placeholder {
+  color: var(--jf-soft);
+}
+.jf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(116px, 24cqmin, 176px), 1fr));
+  align-content: start;
+  gap: 20px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.jf-grid .jf-card {
+  width: auto;
+}
+.jf-more {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+/* One film, one series */
+.jf-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(360px, 36cqw);
+  gap: clamp(20px, 5cqmin, 44px);
+  height: 100%;
+}
+.jf-detail.alone {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.jf-detail-poster {
+  position: relative;
+  display: grid;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 16px;
+  background: var(--jf-fill);
+  overflow: hidden;
+  min-height: 0;
+}
+.jf-detail-poster.square {
+  aspect-ratio: 1;
+  height: auto;
+  width: 60cqmin;
+  align-self: start;
+}
+.jf-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.jf-detail h1 {
+  font-size: clamp(24px, 7cqmin, 48px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.jf-facts {
+  color: var(--jf-soft);
+}
+.jf-overview {
+  flex: 0 1 auto;
+  max-width: 68ch;
+  min-height: 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.jf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.jf-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.jf-seasons {
+  flex: none;
+  align-self: start;
+  max-width: 100%;
+}
+.jf-list {
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: rgb(10 13 15 / 0.62);
+  scrollbar-width: none;
+}
+.jf-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 8px;
+}
+.jf-list li + li {
+  border-top: 1px solid var(--jf-line);
+}
+.jf-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  transition: transform 120ms var(--jf-ease);
+}
+.jf-line-pic {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: clamp(112px, 22cqmin, 152px);
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: var(--jf-fill);
+  overflow: hidden;
+}
+.jf-line-n {
+  width: 2.4em;
+  color: var(--jf-soft);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.jf-line-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.jf-line-text strong {
+  font-weight: 500;
+}
+.jf-line-seen {
+  color: var(--jf-soft);
+}
+
+/* Setup, settings, player sheet */
+.jf-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 6cqmin, 64px);
+  height: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.jf-setup.top {
+  align-items: start;
+}
+.jf-setup-text {
+  display: grid;
+  gap: 16px;
+}
+.jf-setup-text h1 {
+  font-size: clamp(24px, 7cqmin, 48px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.jf-setup-text p {
+  max-width: 56ch;
+  line-height: 1.5;
+}
+.jf-steps {
+  display: grid;
+  gap: 12px;
+  list-style-position: inside;
+}
+.jf-steps b {
+  font-weight: 600;
+}
+.jf-panel,
+.jf-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(16px, 3.6cqmin, 28px);
+  border-radius: 22px;
+  background: #15191c;
+}
+.jf-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.jf-servers {
+  display: grid;
+  gap: 8px;
+  max-height: 44cqh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.jf-server {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 68px;
+  align-content: center;
+  padding: 12px 56px 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--jf-fill);
+  text-align: left;
+  transition: transform 120ms var(--jf-ease);
+}
+.jf-server strong,
+.jf-setting strong {
+  font-weight: 500;
+}
+.jf-server.on {
+  background: var(--jf-on);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--jf) 60%, transparent);
+}
+.jf-server svg {
+  position: absolute;
+  right: 16px;
+  top: calc(50% - 12px);
+}
+.jf-address {
+  display: flex;
+  gap: 12px;
+}
+.jf-root .jf-address input {
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--jf-fill);
+}
+.jf-code-panel {
+  align-items: center;
+  text-align: center;
+}
+.jf-code-panel > small {
+  color: var(--jf-soft);
+}
+.jf-code {
+  font-size: clamp(56px, 20cqmin, 144px);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.jf-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 64px;
+}
+.jf-setting > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jf-setting + .jf-setting {
+  padding-top: 16px;
+  border-top: 1px solid var(--jf-line);
+}
+.jf-switch {
+  flex: none;
+  width: 96px;
+  height: 56px;
+  padding: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--jf-fill-2);
+}
+.jf-switch i {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--jf-soft);
+  transition: transform 160ms var(--jf-ease);
+}
+.jf-switch.on {
+  background: var(--jf-on);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--jf) 60%, transparent);
+}
+.jf-switch.on i {
+  transform: translateX(40px);
+  background: var(--jf-text);
+}
+.jf-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: var(--jf-pad);
+  background: rgb(0 0 0 / 0.55);
+}
+.jf-sheet {
+  position: static;
+  margin: 0;
+  border: 0;
+  color: inherit;
+  width: min(560px, 100%);
+  max-height: 100%;
+  animation: jf-in 180ms var(--jf-ease);
+}
+.jf-sheet .jf-servers {
+  max-height: none;
+}
+.jf-addon {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+}
+.jf-addon > :only-child {
+  grid-row: 1 / -1;
+}
+.jf-addon-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Upright, or a small slot: one column. */
+@container (aspect-ratio < 1.35) {
+  .jf-top {
+    flex-wrap: wrap;
+    /* Room for the islands' row above (the root's own padding included). */
+    padding-top: calc(96px - var(--jf-pad));
+  }
+  .jf-now,
+  .jf-now.no-side {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .jf-now-poster {
+    height: min(38cqh, 100cqw);
+    justify-self: center;
+  }
+  .jf-now.film,
+  .jf-now.film.no-side {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .jf-film:not(.full) {
+    height: auto;
+    aspect-ratio: var(--r);
+  }
+  .jf-now.film .jf-now-head {
+    padding-inline: 72px;
+  }
+  .jf-now-head {
+    text-align: center;
+  }
+  .jf-transport {
+    justify-content: center;
+  }
+  .jf-skip {
+    margin: 0;
+    flex-basis: 100%;
+  }
+  .jf-rows-top {
+    grid-auto-flow: row;
+  }
+  .jf-detail,
+  .jf-detail.alone {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .jf-detail-poster {
+    height: 26cqh;
+  }
+  .jf-detail-poster.square {
+    width: 26cqh;
+  }
+  .jf-overview {
+    max-height: 18cqh;
+  }
+  .jf-setup {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+  .jf-setup.top {
+    align-content: start;
+  }
+  .jf-art {
+    background-position: center top;
+    background-size: auto 60%;
+    mask-image: linear-gradient(#000, transparent 60%);
+  }
+}
+/* Half the screen: the poster gives its room to the controls. */
+@container (width < 1600px) and (aspect-ratio >= 1.35) {
+  .jf-now,
+  .jf-detail {
+    column-gap: 24px;
+  }
+  .jf-now {
+    grid-template-columns: auto minmax(0, 1fr) 300px;
+  }
+  .jf-now-poster,
+  .jf-detail-poster {
+    align-self: start;
+    width: 22cqw;
+    height: auto;
+  }
+  .jf-now.film,
+  .jf-now.film.no-side {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .jf-now.film .jf-side {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    max-height: 30cqh;
+  }
+  .jf-now h1 {
+    font-size: clamp(24px, 4cqw, 44px);
+  }
+  .jf-time {
+    min-width: 0;
+  }
+  .jf-transport {
+    gap: 8px;
+  }
+  .jf-transport .jf-key {
+    width: 56px;
+  }
+  .jf-transport .jf-key.main {
+    width: 72px;
+  }
+  .jf-skip {
+    margin: 0;
+    flex-basis: 100%;
+  }
+}
+/* A short, small slot: the remote alone. */
+@container (height < 420px) {
+  .jf-side,
+  .jf-now-head .jf-soft,
+  .jf-brand {
+    display: none;
+  }
+  .jf-now,
+  .jf-now.no-side,
+  .jf-now.film,
+  .jf-now.film.no-side {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .jf-now.film,
+  .jf-now.film.no-side {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .jf-now.film .jf-side {
+    display: none;
+  }
+  .jf-now-main {
+    gap: 0;
+  }
+  .jf-now-head {
+    padding: 0;
+  }
+  .jf-now h1 {
+    font-size: 24px;
+    -webkit-line-clamp: 1;
+  }
+  .jf-now-poster {
+    width: auto;
+    height: 100%;
+  }
+  .jf-transport {
+    flex-wrap: nowrap;
+  }
+  .jf-skip {
+    flex-basis: auto;
+    min-height: 56px;
+    padding: 0 12px;
+  }
+}

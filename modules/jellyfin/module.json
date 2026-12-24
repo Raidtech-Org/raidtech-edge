@@ -1,0 +1,36 @@
+{
+  "id": "jellyfin",
+  "name": "EdgeFin",
+  "version": "1.0.0",
+  "description": {
+    "en": "An unofficial Edge for Jellyfin: pick a film or an episode on your Xeneon, watch it right there or on any screen with a Jellyfin app, and keep the remote under your fingers. What is playing with its timeline, audio and subtitles in one tap, skip the intro, continue watching, next episodes, your whole library with search. Signs in with Quick Connect (no password typed) to your own server, Jellyfin 10.9 or newer. Not affiliated with the Jellyfin project.",
+    "fr": "Un Edge non officiel pour Jellyfin : choisis un film ou un épisode sur ton Xeneon, regarde-le dessus ou sur n'importe quel écran avec une app Jellyfin, et garde la télécommande sous les doigts. La lecture en cours et sa barre de temps, l'audio et les sous-titres en un geste, le générique à passer, tes reprises, les épisodes suivants, toute ta bibliothèque avec la recherche. Se connecte avec Quick Connect (aucun mot de passe à taper) à ton propre serveur, Jellyfin 10.9 ou plus récent. Sans lien avec le projet Jellyfin."
+  },
+  "author": "raidoudou",
+  "sdk": 1,
+  "minHub": "0.16.5",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "notes": [
+        {
+          "en": "First version: films, series and music played on the Xeneon or on another screen, home, library and search, Quick Connect, and an Edge Island while something plays.",
+          "fr": "Première version : films, séries et musique lus sur le Xeneon ou sur un autre écran, l'accueil, la bibliothèque et la recherche, Quick Connect, et une Edge Island pendant la lecture."
+        }
+      ]
+    }
+  ],
+  "hub": "hub.js",
+  "view": "view.js",
+  "style": "view.css",
+  "icon": "icon.svg",
+  "build": {
+    "hub": "hub.ts",
+    "view": "view.ts",
+    "files": {
+      "icon.svg": "icon.svg",
+      "hls.js": "../../apps/widget/node_modules/hls.js/dist/hls.light.min.js",
+      "hls.LICENSE.txt": "../../apps/widget/node_modules/hls.js/LICENSE"
+    }
+  }
+}

@@ -168,8 +168,10 @@ Rules:
     Each viewBox frames its object so every icon reads at the same optical size.
   - Colors in use: Home `#3E7BE0`, Edges `#6E56E8`, Apps `#EE7A45`, Media `#D9467A`, System `#1FA88F`,
     Store `#45A866`. A new built-in gets its own hue, not one of these.
-- **Edges from the Store** ship a full-color `icon.svg` in that same style (flat colored tile, dark object, one bright
-  detail) and a mono version for the dock (EdgeCord and EdgeStart are the references).
+- **Edges from the Store** ship a full-color `icon.svg` in that same style (flat colored tile, dark object with its hard
+  shadow, one bright detail) and a mono version for the dock, shadow included (EdgeCord and EdgeStart are the
+  references). EdgeFin's tile is a gradient, violet to blue, because those are Jellyfin's colors and what ties the
+  Edge to it; the object, its shadow and the bright detail follow the rule.
 - **Home cards** show the mono icons in `--accent`.
 - **Apps page tiles** take their color from the app's own icon ([`iconColor.ts`](../apps/widget/src/iconColor.ts)):
   the most vivid color, lifted if it is too dark to show. It lives in the fill only; the tile's edge is a `--line`
@@ -200,7 +202,7 @@ Reuse these before making a new one. Class names are in `styles.css` unless note
 | Drop zone | While a window is dragged near the Xeneon (hub 0.16.33+, an Edge with drag and drop): the whole screen dimmed (black at 55 %) with a rounded 2 px outline 1/36 of its short side in, and one line of text in Segoe UI Semibold; black at 70 %, a 4 px accent outline and an accent fill at 28 % once the mouse is over it. The same zone says for 3.5 s why a window was refused. No motion. Native, not CSS | `DropZone` in [`WindowPlacer.cs`](../apps/hub/src/screen/WindowPlacer.cs) |
 | Edge Island | Black pill (`#0c0c0f` → `#000`), light 1 px top edge, two-layer shadow; two text roles, white (title 600, clock 500 at the title's size in both formats) and `--isl-text-2` (72 %); buttons and icon wells in `--isl-chip`, initials and "+N" on `--isl-chip-solid`, icons at 60 % with a 1.8 stroke; a 10 % hairline between islands in the bar; a button to hold wears a thin ring of its own color; the Edge's color only on its time bar, its picture's ring and the still ring of a fresh dot; tones (live, join, danger) as a thin ring | [`islands/islands.css`](../apps/widget/src/islands/islands.css) |
 
-Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges, DiverLink dressed like the game's menus: hard edges, Bahnschrift capitals, striped war bars), as free as they like
+Edges have their own look inside their view (RaiderFlare's game art, EdgeStart's cartridges, DiverLink dressed like the game's menus: hard edges, Bahnschrift capitals, striped war bars, EdgeFin's dark room where only the film's picture gives light), as free as they like
 (see [Defaults, skins and Edges](#defaults-skins-and-edges)). Their islands are drawn by the hub
 ([MODULES.md](MODULES.md)), so they wear the default look or the skins the user chose. A picture behind an island (`backdrop`) is a glow behind
 its picture and title: faded in from the left and out to the right (never a pill of its own inside the bar, wherever

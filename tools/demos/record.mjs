@@ -307,6 +307,46 @@ const scenarios = {
       await at(18.4);
     },
   },
+  // Captuwured: a clip, an enlarged screenshot, a capture opened, then a clip saved by a hotkey while another view is shown.
+  captuwured: {
+    async setup() {
+      await tap('.dock-btn[aria-label="Captuwured"]');
+      await waitFor(".cu-tile");
+    },
+    async run(at) {
+      await at(1.6); await tap(".cu-act::Clip");
+      await at(5.0); await tap(".cu-factor::×2");
+      await at(8.4); await tap(".cu-tile:nth-child(3)");
+      await at(11.0); await tap(".cu-btn::Close");
+      await at(12.4); await tap('.dock-btn[aria-label="Home"]');
+      await at(13.8); await step("captuwured", "clip");
+      await at(17.6);
+    },
+  },
+  // EdgeFin: the home page, the library, a film played on the Xeneon itself, then the TV's remote and its island.
+  edgefin: {
+    async setup() {
+      await tap('.dock-btn[aria-label="EdgeFin"]');
+      await tap('.jf-seg button::Home');
+      await waitFor(".jf-card-pic img");
+    },
+    async run(at) {
+      await at(2.4); await tap(".jf-seg button::Library");
+      await at(4.8); await tap(".jf-card-open::Salt and Thunder");
+      await at(7.0); await tap(".jf-player");
+      await at(8.4); await tap(".jf-server::This screen");
+      await at(9.6); await tap(".jf-actions .jf-btn.primary");
+      await at(12.6); await tap(".jf-film-tap");
+      await at(16.0); await tap('.jf-key[aria-label="Leave full screen"]');
+      await at(17.6); await tap('.jf-key[aria-label="Stop"]');
+      await at(18.6); await tap(".jf-player");
+      await at(19.8); await tap(".jf-server::Living room TV");
+      await at(21.2); await tap(".jf-seg button::Now playing");
+      await at(23.4); await tap(".jf-skip");
+      await at(25.6); await tap('.dock-btn[aria-label="Home"]');
+      await at(29.4);
+    },
+  },
   // AppSwap: a tap sends a made-up app full screen, the swipe back, the window put back, then one dragged with the
   // mouse onto the drop zone (drawn like DropZone in WindowPlacer.cs). Stills: the page scenario.
   appswap: {

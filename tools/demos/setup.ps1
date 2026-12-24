@@ -4,8 +4,8 @@
 #   .demo/edgestart     EdgeStart's made-up game art
 #   .demo/tree.txt      where the demo hub runs from (the worktree, or this checkout with -Here)
 # -Here: no worktree, this checkout as it is (only when it is clean and nobody else is editing it).
-# Usage: .\tools\demos\setup.ps1 [-Ref HEAD] [-Here] [-Homes main,edges,flare,start,swap,diver,window]
-param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start', 'swap', 'diver', 'window'), [switch]$Here)
+# Usage: .\tools\demos\setup.ps1 [-Ref HEAD] [-Here] [-Homes main,edges,flare,start,swap,diver,capture,fin,window]
+param([string]$Ref = 'HEAD', [string[]]$Homes = @('main', 'edges', 'flare', 'start', 'swap', 'diver', 'capture', 'fin', 'window'), [switch]$Here)
 $ErrorActionPreference = 'Stop'
 $D = $PSScriptRoot
 $repo = (Resolve-Path "$D\..\..").Path
@@ -23,7 +23,7 @@ Push-Location $wt
 try {
   if (-not $Here) { Invoke-Step { pnpm install --frozen-lockfile } }
   Invoke-Step { pnpm build }                              # the hub serves apps/widget/dist/ui
-  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers', 'appswap') { Invoke-Step { node modules/build.mjs $id } }
+  foreach ($id in 'discord', 'arc-raiders', 'flaresync', 'edgeplay', 'cockpitswap', 'helldivers', 'captuwured', 'jellyfin', 'jellyfin-mpv', 'appswap') { Invoke-Step { node modules/build.mjs $id } }
 } finally { Pop-Location }
 
 function New-DemoHome([string]$Name, [string[]]$Dock, [string[]]$Edges) {
@@ -54,7 +54,8 @@ if ($Homes -contains 'flare') {
   New-Item -ItemType Directory -Force "$h\modules-data\flaresync" | Out-Null
   Set-Content "$h\modules-data\flaresync\keys.json" '{ "appKey": "arc_k1_dev", "userKey": "arc_u1_dev" }'
 }
-if (($Homes -contains 'start') -and -not (Test-Path "$work\edgestart\art\tiny-logo.png")) { Invoke-Step { node "$D\edgestart\gen-art.mjs" } }
+# EdgeStart's made-up art, also the pictures of Captuwured's made-up captures.
+if ((($Homes -contains 'start') -or ($Homes -contains 'capture')) -and -not (Test-Path "$work\edgestart\art\tiny-logo.png")) { Invoke-Step { node "$D\edgestart\gen-art.mjs" } }
 if ($Homes -contains 'start') {
   $h = New-DemoHome start @('edgeplay', 'store') @('edgeplay')
   Invoke-Step { node "$D\edgestart\build-demo.mjs" "$h\modules\edgeplay\hub.js" }  # real hub code, made-up library
@@ -71,4 +72,11 @@ if ($Homes -contains 'window') {
   $h = New-DemoHome window @('appswap', 'store') @('appswap')
   Copy-Item "$D\fakes\appswap-hub.js" "$h\modules\appswap\hub.js" -Force   # made-up apps, no window listed or moved
 }
-"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap|diver|window>"
+if ($Homes -contains 'capture') {
+  $h = New-DemoHome capture @('captuwured', 'store') @('captuwured')
+  Copy-Item "$D\fakes\captuwured-hub.js" "$h\modules\captuwured\hub.js" -Force     # made-up captures, no pipe
+  New-Item -ItemType Directory -Force "$h\modules\captuwured\art" | Out-Null
+  Get-ChildItem "$work\edgestart\art\*-hero.png" | ForEach-Object { Copy-Item $_ "$h\modules\captuwured\art\$($_.Name -replace '-hero', '')" }
+}
+if ($Homes -contains 'fin') { New-DemoHome fin @('jellyfin', 'store') @('jellyfin', 'jellyfin-mpv') | Out-Null }   # the real hub parts, in front of a fake server (hub.ps1)
+"Ready. Start a hub with .\tools\demos\hub.ps1 <main|edges|flare|start|swap|diver|capture|fin|window>"

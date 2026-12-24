@@ -1,0 +1,160 @@
+/* The MPV Shim tab: drawn with EdgeFin's pieces (.jf-*, from the parent's style); only its own layout is here. */
+.jfm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr);
+  gap: clamp(16px, 4cqmin, 36px);
+  height: 100%;
+  min-height: 0;
+}
+.jfm > * {
+  min-height: 0;
+}
+.jfm-app {
+  justify-content: space-between;
+}
+.jfm-status {
+  display: grid;
+  gap: 8px;
+}
+.jfm-status strong {
+  font-size: clamp(18px, 4.4cqmin, 30px);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* The remote: a cross, and what surrounds it in columns. */
+.jfm-remote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3cqmin, 24px);
+}
+.jfm-side {
+  display: grid;
+  gap: clamp(12px, 3cqmin, 24px);
+}
+.jfm-pad {
+  display: grid;
+  grid-template-areas: ". up ." "left ok right" ". down .";
+  gap: 8px;
+}
+.jfm-pad .jf-key {
+  width: clamp(72px, 17cqmin, 116px);
+  border-radius: 22px;
+}
+.jfm-pad .up {
+  grid-area: up;
+}
+.jfm-pad .down {
+  grid-area: down;
+}
+.jfm-pad .left {
+  grid-area: left;
+}
+.jfm-pad .left svg {
+  transform: rotate(90deg);
+}
+.jfm-pad .right {
+  grid-area: right;
+}
+.jfm-pad .right svg {
+  transform: rotate(-90deg);
+}
+.jfm-pad .ok {
+  grid-area: ok;
+  background: var(--jf);
+  color: var(--jf-ink);
+  font-weight: 600;
+}
+
+.jfm-mpv {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.jfm-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px 32px;
+}
+.jfm-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jfm-step-label {
+  flex: 1;
+  min-width: 0;
+}
+.jfm-step-value {
+  width: 6em;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+.jf-root .jfm-step-value:disabled {
+  opacity: 1;
+  color: var(--jf-soft);
+}
+.jfm-step-value.changed {
+  color: var(--jf);
+  font-weight: 600;
+}
+.jfm-minus {
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.jfm-chapters {
+  flex: none;
+}
+.jfm-chapters small {
+  color: var(--jf-soft);
+  font-variant-numeric: tabular-nums;
+}
+.jfm-link {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 62ch;
+  line-height: 1.5;
+}
+
+@container (aspect-ratio < 1.35) {
+  .jfm {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+}
+/* Half the screen: the remote on the left, the rest stacked beside it. */
+@container (width < 1600px) and (aspect-ratio >= 1.35) {
+  .jfm {
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .jfm-remote {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    flex-wrap: wrap;
+    align-content: center;
+    width: min(38cqw, 420px);
+  }
+  .jfm-pad {
+    order: -1;
+  }
+  .jfm-side {
+    grid-auto-flow: column;
+  }
+  .jfm-app,
+  .jfm-mpv {
+    grid-column: 2;
+  }
+}
+@container (height < 420px) {
+  .jfm {
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+  }
+}

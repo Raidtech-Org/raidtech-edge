@@ -130,6 +130,7 @@
 - [x] RaiderFlare 1.8.0 / FlareSync 1.4.0: ARC data from RaidTheory's arcraiders-data (modules/arc-raiders/arcs.ts): an "ARC here" list on each map card; FlareSync's needed items tell slots, kilos and what can be crafted now, "Where to find" adds the ARC's threat and weak point, crafting and traders' limits; an Upgrades page
 - [x] RaiderFlare 1.9.0 / FlareSync 1.5.0: the 24 ARC from arctracker.io/arc (all maps, official French names, how they move, toughness, spawns per map and the conditions that bring more, detection range)
 - [x] FlareSync 1.8.1: after a match, the rounds checks start at +15 s and +30 s (ArcTracker has the raid ~15 s after the end), then +1, +2, +3, +5 min; the hub's log says when a match ended, when the new raid was found and when it gave up
+- [x] RaiderFlare 1.13.3 / FlareSync 1.8.2: new logos in the Edges' style: the flare, its trail, its halo and its light on the ground, on copper (`#BE7B4F`, its islands' tint too), with a dock mark from the same shapes (three bigger dots); a raider's backpack with the sync arrows around a check, on steel gray (`#8593AD`)
 - [ ] Validate on the device: FlareSync pages on the Xeneon, side by side with the ArcTracker app (room per page, text size, image scrolling in iCUE)
 
 ## v0.14 — EdgePlay
@@ -155,6 +156,18 @@
 - [ ] v2: planet regions (cities) and their liberation, active effects (the game's galactic effects), the Major Order's planets on a small map
 - [ ] Stratagem pad (a tap types the stratagem's code into the game): only if sending keys to the game proves safe with its anti-cheat (GameGuard), off by default
 
+## EdgeFin (Jellyfin) and its add-on MPV Shim
+- [x] EdgeFin 1.0.0: signs in to the user's own Jellyfin server (10.9 or newer) with Quick Connect (servers found on the network, or an address typed; no password on the Xeneon, the token stays on the PC); any Jellyfin app that takes remote control can be chosen as the player
+- [x] EdgeFin 1.0.0: Now playing (timeline with chapters, ±10 / 30 s, volume, audio and subtitles in one tap, skip the intro, recap and credits when the server has media segments), home (continue watching, next up, latest per library), library with order, not watched and search, a page per film, series, album or collection (resume, from the start, shuffle, queue, watched, favorite)
+- [x] EdgeFin 1.0.0: plays on the Xeneon itself ("This screen" among the players): films, series (the next episode by itself) and music, the file as it is when this screen can read it, else converted by the server (HLS, `hls.js`); text subtitles over the picture, the others drawn by the server; full screen on a tap; a film waits while another view is shown, music goes on; where it was left is told to the server
+- [x] EdgeFin 1.0.0: Edge Island while something plays (poster, pause, skip button during an opening), a ring of the time when compact
+- [x] MPV Shim 1.0.0 (add-on, a tab in EdgeFin): Jellyfin MPV Shim on this PC: running or not, start, show its window, close, a remote pad for its library, full screen, screenshot
+- [x] MPV Shim 1.0.0: optional direct link with its mpv (one line added first in its `mpv.conf`, a copy kept, removed in one tap): speed, subtitle and audio delay, subtitle size, chapters, frame by frame, stats
+- [x] A made-up Jellyfin server for the tests and to look at it without anyone's library (`tools/demos/fakes/jellyfin-server.mjs`; `jellyfin-fake` then `hub-dev-jellyfin` in `.claude/launch.json`)
+- [ ] Validate on a real server: films played on the Xeneon (direct, converted, full screen, 4K / HDR), a TV and MPV Shim as players, tracks, media segments, the direct link after MPV Shim restarts
+- [x] Published in the Store (2026-12-24), with its page [raidoudou/edgefin](https://github.com/raidoudou/edgefin)
+- [ ] With MPV Shim or the Xeneon playing, Windows' media session shows the same film in Media: one island for both
+
 ## CockpitSwap (Star Citizen)
 - [x] 1.0.0: hands the Xeneon to Spooner Systems (CitizenSpooner's free Star Citizen dashboard, installed by the user, not included): finds it in the usual folders or the running copy (or the user picks the exe), starts it, steps the hub's window aside once it runs, comes back on a swipe or when it closes; says when it is set to a floating window, or when the hub runs inside iCUE
 - [x] Validated on the device (2026-12-21): switching to Spooner Systems and back
@@ -162,6 +175,13 @@
 - [x] 1.1.0: Spooner Systems set to a floating window works too: the hub puts that window full screen and back (hub 0.16.33+; older hubs still ask for another setting)
 - [ ] Validate on the device: upright, the floating window with the real app
 - [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
+
+## Captuwured (clips and screenshots)
+- [x] 1.0.0: talks to the Captuwured app on this PC over its named pipe (`\\.\pipe\captuwured`, JSON lines, protocol 1; nothing on the network): Clip, Screenshot, Start, Stop (held), what it does now, the latest captures with their pictures and Open on the PC; an Edge Island for 5 s when a capture is saved (hotkeys included) or fails; says when the app is closed, too old or newer than the Edge. Needs a Captuwured version with **Control from other devices** (Settings > General)
+- [x] 1.1.0: enlarged screenshots (hotsampling), ×2, ×3 and ×4: of the game, wherever the focus is. The buttons show when the app says in its `hello` that it has the order (`hotsample`), so from Captuwured 0.1.4; with 0.1.3 they stay hidden and the rest works; off without a game; the card says when the game did not follow and the picture is a normal one
+- [ ] Validate on the device: the buttons in a game, the island, vertical layout
+- [x] Its page and catalogue entry, prepared locally (`X:\Dev\captuwured-edge`, branch `captuwured-1.1.0` of `raidtech-edge-modules`)
+- [ ] Publish, once Captuwured 0.1.4 is released: push both, date the changelog, link it in the README's Edges table
 
 ## AppSwap
 - [x] 1.0.0: the open windows as a touch list with their icons, one tap sends one full screen to the Xeneon, "Show it" and "Put it back" after a swipe, drag and drop with a switch; says when an app runs as administrator or keeps its own size

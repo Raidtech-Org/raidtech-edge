@@ -67,12 +67,17 @@ export type PlayMode = "off" | "game";
 /** DiverLink's pop-ups: what just happened in the war. */
 export type DiverMode = "off" | "order" | "defense" | "held" | "lost" | "liberated";
 
+/** EdgeFin: what plays on its player ("skip": an episode in its opening). */
+export type FinMode = "off" | "film" | "skip" | "paused" | "music";
+
+export type CaptuwuredMode = "off" | "clip" | "screenshot" | "failed";
+
 export interface Scenario {
   lang: "en" | "fr";
   /** The view on screen: its own island is not shown (an add-on's notification still is). */
-  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay" | "helldivers";
+  active: "home" | "edges" | "media" | "discord" | "arc-raiders" | "edgeplay" | "helldivers" | "jellyfin" | "captuwured";
   orientation: "landscape" | "portrait";
-  /** Pop-ups and join / leave stay instead of going after 6 s / 3.5 s. */
+  /** Pop-ups, captures and join / leave stay instead of going after 6 s / 5 s / 3.5 s. */
   hold: boolean;
   lite: boolean;
   islands: { enabled: boolean; animations: boolean; quietInGame: boolean; muted: string[] };
@@ -110,6 +115,10 @@ export interface Scenario {
   edgeplay: { mode: PlayMode; cover: boolean; hero: boolean; long: boolean };
   /** DiverLink: a pop-up (a long planet name to see the text cut). */
   diver: { mode: DiverMode; long: boolean };
+  /** `here`: played on the Xeneon itself instead of a TV. */
+  fin: { mode: FinMode; art: boolean; long: boolean; here: boolean };
+  /** A clip or a screenshot just saved, or the reason why one was not. */
+  captuwured: { mode: CaptuwuredMode; long: boolean };
   test: TestEdge;
   /** A made-up old-style Edge that draws its own pill (`Island`, no `useIsland`): shown after the bar. */
   legacy: boolean;
@@ -128,6 +137,8 @@ export const DEFAULT: Scenario = {
   flare: { mode: "off" },
   edgeplay: { mode: "off", cover: true, hero: true, long: false },
   diver: { mode: "off", long: false },
+  fin: { mode: "off", art: true, long: false, here: false },
+  captuwured: { mode: "off", long: false },
   test: {
     on: false,
     priority: "info",
@@ -203,6 +214,7 @@ const test = (t: Partial<TestEdge> = {}) => ({ test: { on: true, ...t } });
 /** Enough islands besides a call and a game for every one to go slim. */
 const crowd = { arc: { mode: "reminder" as const }, flare: { mode: "station" as const } };
 const diver = (mode: DiverMode, long = false) => ({ diver: { mode, long } });
+const fin = (mode: FinMode, o: { art?: boolean; long?: boolean; here?: boolean } = {}) => ({ fin: { mode, ...o } });
 
 /** The bar every style is tried on: a call with a speaker, a game (picture behind), a message waiting as a slim view. */
 const STYLE_BAR = { ...call({ speaking: "one" as const }), ...game, ...raid() };
@@ -279,6 +291,32 @@ export function cases(): Group[] {
     ],
   });
   g.push({
+    title: "EdgeFin alone",
+    note: "What plays on the chosen Jellyfin player: poster (square for music), title, episode, pause; skip while an opening or the credits play",
+    cases: [
+      { label: "film", s: make({ ...off, ...fin("film") }) },
+      { label: "episode, opening: skip", s: make({ ...off, ...fin("skip") }) },
+      { label: "paused", s: make({ ...off, ...fin("paused") }) },
+      { label: "music (square cover)", s: make({ ...off, ...fin("music") }) },
+      { label: "no picture (icon)", s: make({ ...off, ...fin("film", { art: false }) }) },
+      { label: "film, long name", s: make({ ...off, ...fin("film", { long: true }) }) },
+      { label: "French: paused", s: make({ ...off, lang: "fr", ...fin("paused") }) },
+      { label: "film on the Xeneon, waiting (no button)", s: make({ ...off, ...fin("film", { here: true }) }) },
+      { label: "music on the Xeneon, paused (keeps its button)", s: make({ ...off, ...fin("music", { here: true }) }) },
+    ],
+  });
+  g.push({
+    title: "Captuwured alone",
+    note: "What was just saved, with its picture, for 5 s; or why nothing was",
+    cases: [
+      { label: "clip saved", s: make({ ...off, captuwured: { mode: "clip" } }) },
+      { label: "screenshot saved", s: make({ ...off, captuwured: { mode: "screenshot" } }) },
+      { label: "clip saved, long game name", s: make({ ...off, captuwured: { mode: "clip", long: true } }) },
+      { label: "failed (danger)", s: make({ ...off, captuwured: { mode: "failed" } }) },
+      { label: "failed, long reason", s: make({ ...off, captuwured: { mode: "failed", long: true } }) },
+    ],
+  });
+  g.push({
     title: "Sharing the bar (slim views)",
     note: "Several Edges at once: each goes slim, the bar grows; portrait has less room (dots, +N)",
     cases: [
@@ -287,6 +325,9 @@ export function cases(): Group[] {
       { label: "ring + game + raid", s: make({ discord: { mode: "ring" }, ...game, ...raid() }) },
       { label: "message + game", s: make({ discord: { mode: "message", messages: 2 }, ...game }) },
       { label: "friend in voice + game", s: make({ discord: { mode: "friend" }, ...game }) },
+      { label: "clip saved + call + game", s: make({ ...call(), ...game, captuwured: { mode: "clip" } }) },
+      { label: "clip saved + call + game + raid", s: make({ ...call(), ...game, ...raid(), captuwured: { mode: "clip" } }) },
+      { label: "capture failed + call + game + raid", s: make({ ...call(), ...game, ...raid(), captuwured: { mode: "failed" } }) },
       { label: "join + game", s: make({ discord: { mode: "join" }, ...game }) },
       { label: "call + reminder + FlareSync", s: make({ ...call(), arc: { mode: "reminder" }, flare: { mode: "quest-ready" } }) },
       { label: "call deafened + downed raid", s: make({ ...call({ deaf: true, speaking: "none" }), ...raid({ downed: true }) }) },
@@ -298,9 +339,15 @@ export function cases(): Group[] {
       { label: "all four: raid slim (rings)", s: make({ ...call(), ...game, ...raid(), flare: { mode: "station" } }) },
       { label: "all four: downed raid slim", s: make({ ...call(), ...game, ...raid({ downed: true }), flare: { mode: "station" } }) },
       { label: "call + game + DiverLink defense (slim icon)", s: make({ ...call(), ...game, ...diver("defense") }) },
+      { label: "portrait, Edges app: call + EdgeFin film (slim, ring of the time)", s: make({ ...off, orientation: "portrait", active: "edges", ...call(), ...fin("film"), arc: { mode: "reminder" } }) },
+      { label: "portrait, Edges app: call + EdgeFin opening (slim skip)", s: make({ ...off, orientation: "portrait", active: "edges", ...call(), ...fin("skip"), arc: { mode: "reminder" } }) },
       { label: "call + game + raid + DiverLink order", s: make({ ...call(), ...game, ...raid(), ...diver("order") }) },
       { label: "all four: game without cover slim", s: make({ ...call(), edgeplay: { mode: "game", cover: false }, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
+      { label: "all five: clip saved", s: make({ ...call(), ...game, ...crowd, captuwured: { mode: "clip" } }) },
 
+      { label: "portrait, Edges app: clip saved + call + game", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, captuwured: { mode: "clip" } }) },
+      { label: "portrait, Edges app: all five, the clip saved stays whole", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...crowd, captuwured: { mode: "clip" } }) },
+      { label: "portrait, Edges app: all five, the failure stays whole", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...crowd, captuwured: { mode: "failed" } }) },
       { label: "portrait, Edges app: call alone", s: make({ orientation: "portrait", active: "edges", ...call() }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "portrait, Edges app: all four (dots, +N)", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, arc: { mode: "reminder" }, flare: { mode: "station" } }) },
@@ -313,7 +360,9 @@ export function cases(): Group[] {
     note: "What the island settings change",
     cases: [
       { label: "quiet while playing: the message waits", s: make({ islands: { quietInGame: true }, discord: { mode: "message" }, ...game }) },
+      { label: "quiet while playing: the clip saved waits", s: make({ islands: { quietInGame: true }, ...off, captuwured: { mode: "clip" }, ...game }) },
       { label: "EdgeCord muted", s: make({ islands: { muted: ["discord"] }, ...call(), ...game }) },
+      { label: "EdgeFin muted", s: make({ ...off, islands: { muted: ["jellyfin"] }, ...call(), ...fin("film") }) },
       { label: "DiverLink muted: its pop-up waits", s: make({ islands: { muted: ["helldivers"] }, ...call(), ...diver("defense") }) },
 
       { label: "animations off (no time bar)", s: make({ islands: { animations: false }, discord: { mode: "message" }, ...game }) },
@@ -361,7 +410,10 @@ export function cases(): Group[] {
       { label: "EdgeCord on screen: its island hides", s: make({ active: "discord", ...call(), ...game }) },
       { label: "RaiderFlare on screen + FlareSync pop-up", s: make({ ...off, active: "arc-raiders", ...raid(), flare: { mode: "raid" } }) },
       { label: "DiverLink on screen: its pop-up hides, a call shows", s: make({ active: "helldivers", ...call(), ...diver("defense") }) },
+      { label: "EdgeFin on screen: its island hides, a call shows", s: make({ ...off, active: "jellyfin", ...call(), ...fin("film") }) },
+      { label: "portrait, EdgeFin on screen + call", s: make({ ...off, orientation: "portrait", active: "jellyfin", ...call(), ...fin("skip") }) },
       { label: "portrait, DiverLink on screen + call", s: make({ orientation: "portrait", active: "helldivers", ...call() }) },
+      { label: "Captuwured on screen: its button says it, no island", s: make({ active: "captuwured", ...call(), captuwured: { mode: "clip" } }) },
       { label: "Edges app on screen", s: make({ active: "edges", ...call(), ...game }) },
       { label: "portrait, Edges app: call + game + raid", s: make({ orientation: "portrait", active: "edges", ...call(), ...game, ...raid() }) },
       { label: "Media on screen", s: make({ active: "media", ...call(), ...game }) },

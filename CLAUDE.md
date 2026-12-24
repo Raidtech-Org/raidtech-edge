@@ -29,6 +29,7 @@ same go, without being asked, and they are pushed with the release:
 | EdgeStart (`edgeplay`) | `edgeplay` (GitHub: `raidoudou/edgestart`) | `modules/edgeplay` |
 | CockpitSwap (`cockpitswap`) | `cockpitswap` | `modules/cockpitswap` |
 | DiverLink (`helldivers`) | `diverlink` | `modules/helldivers` |
+| EdgeFin (`jellyfin`), MPV Shim (`jellyfin-mpv`) | `edgefin` | `modules/jellyfin`, `modules/jellyfin-mpv` |
 | AppSwap (`appswap`, not published yet) | `appswap` (local only until its release) | made with its release |
 
 - **CHANGELOG.md**: one heading per version shipped to the Store (`## 1.4.1 (date)`; in `raiderflare`,
