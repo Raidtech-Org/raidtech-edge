@@ -1,7 +1,7 @@
 // PC side of CockpitSwap: finds the Spooner Systems the user installed, starts it, and steps the hub's window on the
 // Xeneon aside so its own window shows there. A swipe from the strip left on the dock's side brings the hub back
 // (the hub does that itself); so does closing Spooner Systems. Set to a floating window, it does not go to the
-// Xeneon by itself: the hub puts that window there and back (RaidtechEdgeHub.windows, hub 0.16.33 or newer).
+// Xeneon by itself: the hub puts that window there and back (RaidtechEdgeHub.windows, hub 0.16.34 or newer).
 //
 // Kept in ctx.dir\cockpitswap.json: the exe's path (found or picked). The Edge only sends action names: the hub only
 // ever runs the SpoonerSystems.exe it found or the user picked in a Windows dialog.
@@ -26,7 +26,7 @@ const WINDOW_WAIT_MS = 15_000;
 export interface Deps {
   /** The hub's window on the Xeneon (undefined on hubs older than 0.16.31). */
   screen(): ScreenAside | undefined;
-  /** Moves another program's window (undefined on hubs older than 0.16.33). */
+  /** Moves another program's window (undefined on hubs older than 0.16.34). */
   windows(): ScreenWindows | undefined;
   /** Is SpoonerSystems.exe running? Rejects when it cannot tell. */
   running(): Promise<boolean>;

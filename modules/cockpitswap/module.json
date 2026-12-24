@@ -14,8 +14,8 @@
       "version": "1.1.0",
       "notes": [
         {
-          "en": "Spooner Systems set to a floating window works too: the hub puts its window full screen on the Xeneon, and a button puts it back where it was (hub 0.16.33 or newer).",
-          "fr": "Spooner Systems réglé en fenêtre flottante marche aussi : le hub met sa fenêtre en plein écran sur le Xeneon, et un bouton la remet à sa place (hub 0.16.33 ou plus récent)."
+          "en": "Spooner Systems set to a floating window works too: the hub puts its window full screen on the Xeneon, and a button puts it back where it was (hub 0.16.34 or newer).",
+          "fr": "Spooner Systems réglé en fenêtre flottante marche aussi : le hub met sa fenêtre en plein écran sur le Xeneon, et un bouton la remet à sa place (hub 0.16.34 ou plus récent)."
         }
       ]
     },

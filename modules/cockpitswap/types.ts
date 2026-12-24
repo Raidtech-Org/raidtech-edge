@@ -13,7 +13,7 @@ export interface CockpitState {
   running: boolean;
   /** Its window setting; "window" means it does not go to the Xeneon by itself. */
   mode?: WindowMode;
-  /** The hub can put a floating window there (0.16.33 or newer). */
+  /** The hub can put a floating window there (0.16.34 or newer). */
   canPlace?: boolean;
   /** Its floating window is on the Xeneon now, maybe under ours: it can be put back. */
   placed?: boolean;

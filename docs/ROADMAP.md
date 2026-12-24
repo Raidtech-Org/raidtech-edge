@@ -115,7 +115,7 @@
 - [x] 0.16.30: with "Keep the mouse off the Xeneon" on, the cursor no longer gets stuck in the corner between the main screen and a narrower Xeneon: a move past the Edge's ends, onto no monitor, was let through and Windows 11's "Ease cursor movement between displays" put it on the Edge, where the fence sent it back again and again; such a move now slides along the main screen's border
 - [x] 0.16.31: the hub's window on the Xeneon can step aside for another program's own window (`RaidtechEdgeHub.screen`, for Edges): it hides and leaves a 24 px strip with a grip on the dock's side (left, at the bottom upright); a swipe from it toward the middle brings the window back
 - [x] 0.16.32: the strip left while the window steps aside is see-through: only its grip shows over the other program, and the whole strip still takes the swipe
-- [x] 0.16.33: any program's window can go full screen on the Xeneon and back exactly where it was (`RaidtechEdgeHub.windows`, for Edges), by a tap or dropped there with the mouse; given back when it is closed or minimized, when the hub stops, after a crash (`placed-window.txt`) or when the screen is unplugged; `pnpm test:windows` tries it on real windows
+- [x] 0.16.34: any program's window can go full screen on the Xeneon and back exactly where it was (`RaidtechEdgeHub.windows`, for Edges), by a tap or dropped there with the mouse; given back when it is closed or minimized, when the hub stops, after a crash (`placed-window.txt`) or when the screen is unplugged; `pnpm test:windows` tries it on real windows
 - [x] EdgeCord 1.4.2: bug fixes: the authorization survives a PC started without network, a failed setup starts over, no
   one of the previous channel left in the new one, chats switch cleanly and keep their drafts, the clipboard and an
   unfinished Discord message come back after sending, the mic closes when the view goes while held, Discord's formatting
@@ -176,7 +176,7 @@
 - [x] 1.0.0: hands the Xeneon to Spooner Systems (CitizenSpooner's free Star Citizen dashboard, installed by the user, not included): finds it in the usual folders or the running copy (or the user picks the exe), starts it, steps the hub's window aside once it runs, comes back on a swipe or when it closes; says when it is set to a floating window, or when the hub runs inside iCUE
 - [x] Validated on the device (2026-12-21): switching to Spooner Systems and back
 - [x] 1.0.1: new logo in the Edges' style (cyan tile, an ink MFD with the hard shadow, a bright ship on its screen, two arrows to swap pages), in the view's header too
-- [x] 1.1.0: Spooner Systems set to a floating window works too: the hub puts that window full screen and back (hub 0.16.33+; older hubs still ask for another setting)
+- [x] 1.1.0: Spooner Systems set to a floating window works too: the hub puts that window full screen and back (hub 0.16.34+; older hubs still ask for another setting)
 - [ ] Validate on the device: upright, the floating window with the real app
 - [ ] Maybe: an island fed by its local server (hull, shields, quantum ETA), only with CitizenSpooner's agreement
 
@@ -190,7 +190,7 @@
 ## AppSwap
 - [x] 1.0.0: the open windows as a touch list with their icons, one tap sends one full screen to the Xeneon, "Show it" and "Put it back" after a swipe, drag and drop with a switch; says when an app runs as administrator or keeps its own size
 - [x] Its name, its logo (the arrows that send a window down and back), its page and demo, ready locally
-- [ ] Publish: hub 0.16.33, the page's repo, the catalogue page, the Store release
+- [ ] Publish: hub 0.16.34, the page's repo, the catalogue page, the Store release
 - [ ] Validate on the device: the swipe by finger, a real mouse with "Keep the mouse off the Xeneon" on, upright, screens with different scaling, unplugging, a game
 - [ ] Maybe: favorite apps sent there in one tap, or by themselves when they open
 

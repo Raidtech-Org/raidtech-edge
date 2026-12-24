@@ -244,7 +244,7 @@ program first: until its window is up, the Xeneon shows nothing but the strip.
 
 #### Sending a window to the Xeneon
 
-`RaidtechEdgeHub.windows` (hub 0.16.33+, `ScreenWindows` in `apps/hub/src/screen/windows.ts`) puts any window of the PC
+`RaidtechEdgeHub.windows` (hub 0.16.34+, `ScreenWindows` in `apps/hub/src/screen/windows.ts`) puts any window of the PC
 full screen on the Xeneon and back exactly where it was; the hub's window steps aside by itself. One window at a time,
 whichever Edge asked:
 

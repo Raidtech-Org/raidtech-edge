@@ -18,7 +18,7 @@ export interface HubSdk {
   runtime: { isExe: typeof isExe };
   /** Hub 0.16.31+: steps the hub's window on the XENEON EDGE aside for another program's window (see screen/aside.ts). */
   screen?: ScreenAside;
-  /** Hub 0.16.33+: other programs' windows, full screen on the XENEON EDGE and back (see screen/windows.ts). */
+  /** Hub 0.16.34+: other programs' windows, full screen on the XENEON EDGE and back (see screen/windows.ts). */
   windows?: ScreenWindows;
 }
 

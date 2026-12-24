@@ -81,7 +81,7 @@ git worktree remove --force .demo\wt
 - **Fakes** (`fakes/`): a `modules/<id>/index.js` in a home replaces a built-in module (`media`: made-up tracks,
   covers, lyrics, queue, mixer; `system`: the PC XENEON-RIG). EdgeCord gets a scripted `hub.js` (call, chat, DMs;
   `/m/discord/demo/<step>`). CockpitSwap gets made-up states (`/m/cockpitswap/demo/<state>`) and a `swap` that moves
-  no window (`floating` is the refusal of a hub older than 0.16.33); its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. AppSwap gets made-up apps and
+  no window (`floating` is the refusal of a hub older than 0.16.34); its demo draws a plain stand-in for the other app's window, never Spooner Systems' real look. AppSwap gets made-up apps and
   states (`/m/appswap/demo/<list|placed|limited|empty|icue|dropped|under>`): it never lists or moves the PC's windows, and its demo draws the made-up app and the hub's drop zone. DiverLink gets a made-up war
   (`/m/helldivers/demo/<order|defense|held|lost|liberated>`), Captuwured made-up captures with EdgeStart's art
   (`/m/captuwured/demo/<step>`). FlareSync keeps its real hub as `hub-real.js` behind a fake fetch for the account

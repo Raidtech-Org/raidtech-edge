@@ -8,7 +8,7 @@
   },
   "author": "raidoudou",
   "sdk": 1,
-  "minHub": "0.16.33",
+  "minHub": "0.16.34",
   "changelog": [
     {
       "version": "1.0.0",

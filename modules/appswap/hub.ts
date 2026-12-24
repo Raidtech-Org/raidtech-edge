@@ -12,7 +12,7 @@ import type { OpenWindow, ScreenWindows } from "../../apps/hub/src/screen/window
 import { APPSWAP_ID, type WindowItem, type WindowState } from "./types.ts";
 
 export interface Deps {
-  /** Both undefined on hubs older than 0.16.33. */
+  /** Both undefined on hubs older than 0.16.34. */
   windows(): ScreenWindows | undefined;
   screen(): ScreenAside | undefined;
 }
